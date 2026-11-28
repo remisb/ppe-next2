@@ -150,7 +150,11 @@ type config struct {
 	// docworker image, ADR 0008 decision 9): it claims the outbox's jobs of
 	// the kinds its tools can serve, WorkerConcurrency at a time, each for at
 	// most WorkerJobTimeout; reading text reads at most WorkerMaxPages pages.
-	Worker            bool
+	Worker bool
+	// UpkeepIn is the process that runs the hourly upkeep (API_UPKEEP): api
+	// (the default, as before) or worker. Either way a run holds an advisory
+	// lock, so a deploy's old and new processes never run it twice.
+	UpkeepIn          string
 	WorkerConcurrency int
 	WorkerJobTimeout  time.Duration
 	WorkerMaxPages    int
@@ -239,6 +243,7 @@ func loadConfig(args []string) (config, error) {
 	if c.PersonnelScanDays, err = envInt("API_PERSONNEL_SCAN_DAYS", scan.DefaultDays); err != nil {
 		return c, err
 	}
+	c.UpkeepIn = env("API_UPKEEP", "api")
 	if c.WorkerConcurrency, err = envInt("API_WORKER_CONCURRENCY", 1); err != nil {
 		return c, err
 	}
@@ -400,6 +405,9 @@ func (c config) validate() error {
 			errs = append(errs, errors.New("-import-sims needs API_SEED_USER_EMAIL (the user the import is recorded as)"))
 		}
 		return errors.Join(errs...)
+	}
+	if c.UpkeepIn != "" && c.UpkeepIn != "api" && c.UpkeepIn != "worker" {
+		errs = append(errs, errors.New("API_UPKEEP must be api or worker"))
 	}
 	// The worker's own settings; otherwise it needs what the server does.
 	if c.Worker {

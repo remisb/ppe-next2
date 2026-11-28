@@ -112,3 +112,25 @@ func TestWorkerAttention(t *testing.T) {
 		}
 	}
 }
+
+// The upkeep runs hourly: two hours without a finished run, counted from
+// the process's start when there was none yet, needs attention.
+func TestUpkeepAttention(t *testing.T) {
+	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
+	ago := func(d time.Duration) *time.Time { at := now.Add(-d); return &at }
+	for name, c := range map[string]struct {
+		in   Upkeep
+		want []string
+	}{
+		"ran an hour ago":                 {Upkeep{LastFinished: ago(time.Hour), Started: *ago(48 * time.Hour)}, nil},
+		"ran two hours ago":               {Upkeep{LastFinished: ago(2 * time.Hour), Started: *ago(48 * time.Hour)}, []string{"warning:upkeep_stale"}},
+		"never ran, just started":         {Upkeep{Started: *ago(10 * time.Minute)}, nil},
+		"never ran, started 3 hours ago":  {Upkeep{Started: *ago(3 * time.Hour)}, []string{"warning:upkeep_stale"}},
+		"ran in another process just now": {Upkeep{LastFinished: ago(time.Minute), Started: *ago(time.Minute)}, nil},
+	} {
+		got := Attention(Inputs{Upkeep: &c.in}, now)
+		if !slices.Equal(keys(got), c.want) && !(len(c.want) == 0 && len(got) == 0) {
+			t.Errorf("%s: %v, want %v", name, keys(got), c.want)
+		}
+	}
+}

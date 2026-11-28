@@ -75,7 +75,8 @@ contract whose employment ended on 2026-01-31 is kept until 2077-01-01.
 | `order.record` | after the order's longest service period ends | 1 year (12 months) | 2.30 | the archived Items Given Record |
 | `other` | until removed | — | none | no law sets a period |
 
-**R4. Every type with a period is shredded when due, sealed or not.** The API's hourly upkeep
+**R4. Every type with a period is shredded when due, sealed or not.** The hourly upkeep (the API's, or
+the worker's with `API_UPKEEP=worker`; the Overview says when it has not run for 2 hours)
 computes each document's day (`retain_until`) and, once it has passed, shreds it through the
 database owner's function `vault.shred_document`. A sealed document's key goes with it; for every
 document its versions, files, read text and links are deleted, and its title and search words

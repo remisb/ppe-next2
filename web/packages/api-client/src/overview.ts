@@ -15,6 +15,7 @@ export const ATTENTION_KEYS = [
   'database_owner_rights',
   'audit_not_timestamped',
   'worker_silent',
+  'upkeep_stale',
   'jobs_failed',
   'database_growth',
   'stable_behind',

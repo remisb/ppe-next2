@@ -70,7 +70,7 @@ export const system: SystemText = {
   days: (n: number) => plural(n, { one: '# день', few: '# дня', many: '# дней', other: '# дня' }),
   lastUpkeep: 'Последняя очистка',
   upkeepDeleted: (signIns: number, errors: number) => `удалено записей о входах: ${signIns}, ошибок: ${errors}`,
-  upkeepFailed: 'Часть не удалась; причина в журнале API.',
+  upkeepFailed: 'Часть не удалась; причина в журнале процесса, который её выполнил (API_UPKEEP).',
   notYet: 'Ещё нет',
 
   // Фоновый обработчик (Система → Состояние)

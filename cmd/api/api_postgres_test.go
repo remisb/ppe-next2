@@ -2962,3 +2962,44 @@ func TestPostgresCompaniesAndEmploymentHTTP(t *testing.T) {
 		t.Fatalf("periods at a deleted company = %s", rec.Body)
 	}
 }
+
+// Every run of the upkeep is recorded (upkeep_runs), as ppe_app: System shows
+// the latest with its runner and tasks, and runs over 30 days old go.
+func TestPostgresUpkeepRunsRecorded(t *testing.T) {
+	api, pool := newPostgresAPI(t)
+	ctx := context.Background()
+	if _, err := pool.Exec(ctx, `DELETE FROM upkeep_runs`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO upkeep_runs (id, runner, started_at, finished_at, failed, result, tasks)
+		VALUES (gen_random_uuid(), 'api', now() - interval '40 days', now() - interval '40 days', false, '{}', '[]')`); err != nil {
+		t.Fatal(err)
+	}
+	_, admin := api.userWith(t, role.KeyAdmin)
+
+	run := upkeep(ctx, api.svc, testLogger, "manual")
+	if run.At == nil || len(run.Tasks) < 9 || run.Tasks[0].Name != "security events purge" {
+		t.Fatalf("run = %+v", run)
+	}
+	rec := api.do(t, "GET", "/api/v1/system/status", admin, nil)
+	var st SystemStatus
+	if err := json.Unmarshal(rec.Body.Bytes(), &st); err != nil || rec.Code != 200 {
+		t.Fatalf("status = %d %s", rec.Code, rec.Body)
+	}
+	last := st.Retention.LastRun
+	if last.At == nil || !last.At.Equal(*run.At) || last.Runner != "manual" || len(last.Tasks) != len(run.Tasks) || last.Failed != run.Failed {
+		t.Errorf("System's last run = %+v, want %+v", last, run)
+	}
+	// The run's check of the seals is recorded, so a process that did not
+	// run it (the API, with API_UPKEEP=worker) reads it.
+	if run.Verification == nil || last.Verification == nil || !last.Verification.CheckedAt.Equal(run.Verification.CheckedAt) {
+		t.Errorf("recorded verification = %+v, run's %+v", last.Verification, run.Verification)
+	}
+	if v := lastVerification(ctx, api.svc); v == nil || v.CheckedAt.Before(run.Verification.CheckedAt) {
+		t.Errorf("lastVerification = %+v, want the run's or newer", v)
+	}
+	var kept int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM upkeep_runs`).Scan(&kept); err != nil || kept != 1 {
+		t.Errorf("runs kept = %d, %v; the 40-day-old one should be gone", kept, err)
+	}
+}

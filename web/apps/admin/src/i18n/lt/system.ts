@@ -69,7 +69,7 @@ export const system: SystemText = {
   days: (n: number) => plural(n, { one: '# dieną', few: '# dienas', other: '# dienų' }),
   lastUpkeep: 'Paskutinis valymas',
   upkeepDeleted: (signIns: number, errors: number) => `ištrinta prisijungimų įrašų: ${signIns}, klaidų: ${errors}`,
-  upkeepFailed: 'Dalis nepavyko; priežastis API žurnale.',
+  upkeepFailed: 'Dalis nepavyko; priežastis ją vykdžiusio proceso (API_UPKEEP) žurnale.',
   notYet: 'Dar ne',
 
   // Foninė apdorojimo programa (Sistema → Būsena)

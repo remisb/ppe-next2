@@ -72,7 +72,7 @@ export const system = {
   days: (n: number) => plural(n, { one: '# day', other: '# days' }),
   lastUpkeep: 'Last cleanup',
   upkeepDeleted: (signIns: number, errors: number) => `deleted ${signIns} sign-in records and ${errors} errors`,
-  upkeepFailed: 'Part of it failed; the API’s log says why.',
+  upkeepFailed: 'Part of it failed; the log of the process that ran it (API_UPKEEP) says why.',
   notYet: 'Not yet',
 
 

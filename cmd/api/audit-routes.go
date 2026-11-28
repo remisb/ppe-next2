@@ -296,7 +296,7 @@ func auditIntegrity(r *http.Request, svc services) (Integrity, error) {
 		purges = make([]audit.Purge, 0)
 	}
 	in := Integrity{
-		Verification: svc.audit.LastVerification(), SealedDays: len(seals),
+		Verification: lastVerification(r.Context(), svc), SealedDays: len(seals),
 		RetentionDays: int(svc.audit.Retention() / (24 * time.Hour)), Purges: purges,
 	}
 	if n := len(seals); n > 0 {

@@ -80,6 +80,12 @@ export const overview = {
       detail: () => 'Jobs have waited over 5 minutes and no worker has been seen, so documents\' text is not being read. Start the docworker service on the server.',
       action: 'Open System',
     },
+    upkeep_stale: {
+      title: 'The cleanup has not run',
+      detail: () =>
+        'No hourly cleanup has finished for over 2 hours, so old records are not purged, the Audit log is not sealed and documents past their retention are not shredded. Check the process API_UPKEEP names on the server: the API, or the docworker service.',
+      action: 'Open System',
+    },
     jobs_failed: {
       title: 'Jobs failed',
       detail: ({ count }) =>

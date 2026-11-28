@@ -56,7 +56,7 @@ and `API_VAULT_KEY`), each served only by a worker that can run it.
 - **Handlers are idempotent**: a job may run more than once (a lease that expired while it
   was still working). The vault's jobs write by version id or unique source.
 - **Wake-up.** The worker `LISTEN`s on `outbox` and also polls every 10 s.
-- **Purge.** The API's upkeep deletes `done` jobs older than 7 days and `failed` ones older
+- **Purge.** The upkeep (the API's, or the worker's with `API_UPKEEP=worker`) deletes `done` jobs older than 7 days and `failed` ones older
   than 90 (`outbox.purge_jobs`, the owner's), and workers not seen for 7 days (a deploy's new
   container has another name).
 

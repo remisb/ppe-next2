@@ -245,3 +245,31 @@ func (s *PostgresStore) VersionErrors(ctx context.Context, source string) (map[s
 	}
 	return out, rows.Err()
 }
+
+// RecordUpkeep inserts run and deletes the runs that finished before prune,
+// in one transaction.
+func (s *PostgresStore) RecordUpkeep(ctx context.Context, run UpkeepRun, prune time.Time) error {
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `INSERT INTO upkeep_runs (id, runner, started_at, finished_at, failed, result, tasks)
+			VALUES ($1, $2, $3, $4, $5, $6, $7)`, run.ID, run.Runner, run.StartedAt, run.FinishedAt, run.Failed, run.Result, run.Tasks); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `DELETE FROM upkeep_runs WHERE finished_at < $1`, prune)
+		return err
+	})
+}
+
+// LastUpkeep reads the latest finished run.
+func (s *PostgresStore) LastUpkeep(ctx context.Context) (UpkeepRun, bool, error) {
+	var r UpkeepRun
+	err := s.pool.QueryRow(ctx, `SELECT id, runner, started_at, finished_at, failed, result, tasks
+		FROM upkeep_runs ORDER BY finished_at DESC LIMIT 1`).Scan(&r.ID, &r.Runner, &r.StartedAt, &r.FinishedAt, &r.Failed, &r.Result, &r.Tasks)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return UpkeepRun{}, false, nil
+	}
+	if err != nil {
+		return UpkeepRun{}, false, err
+	}
+	r.StartedAt, r.FinishedAt = r.StartedAt.UTC(), r.FinishedAt.UTC()
+	return r, true, nil
+}

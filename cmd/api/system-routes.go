@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"log/slog"
 	"net/http"
 	"runtime"
 	"slices"
@@ -194,7 +195,6 @@ func systemStatus(r *http.Request, svc services, cfg config) (SystemStatus, erro
 			AuthEventsDays:   int(cfg.AuthEventsRetention / (24 * time.Hour)),
 			ErrorEventsDays:  int(system.Retention / (24 * time.Hour)),
 			EndedSessionDays: 30,
-			LastRun:          svc.jobs.get(),
 		},
 		Timezone: cfg.OrgTimezone,
 	}
@@ -203,6 +203,13 @@ func systemStatus(r *http.Request, svc services, cfg config) (SystemStatus, erro
 		if errors.Is(err, errMigrationsPending) {
 			st.Service.Problem = "migrations"
 		}
+	}
+	// The last upkeep run is shown when it can be read; System answers even
+	// when it cannot (migration 0070 pending, say).
+	if last, err := lastJobRun(r.Context(), svc); err == nil {
+		st.Retention.LastRun = last
+	} else {
+		slog.WarnContext(r.Context(), "the last upkeep run is not readable", slog.Any("error", err))
 	}
 	db, err := svc.system.Database(r.Context())
 	if err != nil {
@@ -328,9 +335,18 @@ func buildOverview(r *http.Request, svc services, tok *tokens) (Overview, error)
 			}
 		}
 	}
+	if can(role.SystemRead) {
+		in.Upkeep = &overview.Upkeep{Started: svc.started}
+		if last, ok, err := svc.system.LastUpkeep(ctx); err != nil {
+			return out, err
+		} else if ok {
+			at := last.FinishedAt
+			in.Upkeep.LastFinished = &at
+		}
+	}
 	if can(role.AuditRead) {
 		in.Audit = &overview.Audit{}
-		if v := svc.audit.LastVerification(); v != nil {
+		if v := lastVerification(ctx, svc); v != nil {
 			if v.Mismatch != nil {
 				in.Audit.MismatchDay = v.Mismatch.Day
 			}

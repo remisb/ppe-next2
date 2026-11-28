@@ -55,13 +55,17 @@ const (
 	WorkerSilent = "worker_silent"
 	// JobsFailed: jobs failed for good in the last 7 days.
 	JobsFailed = "jobs_failed"
+	// UpkeepStale: no run of the hourly upkeep has finished for
+	// UpkeepStaleAfter (the process API_UPKEEP names is down, or cannot run
+	// it): purges, the audit trail's sealing and retention are not happening.
+	UpkeepStale = "upkeep_stale"
 )
 
 // keys is every item, in the order Attention can list them; @ppe/api-client's
 // ATTENTION_KEYS mirrors it (TestWebClientListsTheKeys).
 var allKeys = []string{
 	SealMismatch, BackupsNotRunning, LastBackupFailed, CopiedSignIn, FailedSignIns,
-	ErrorRate, NewErrors, ReviewOverdue, OwnerRights, NotTimestamped, WorkerSilent, JobsFailed, DatabaseGrowth, StableBehind,
+	ErrorRate, NewErrors, ReviewOverdue, OwnerRights, NotTimestamped, WorkerSilent, UpkeepStale, JobsFailed, DatabaseGrowth, StableBehind,
 }
 
 // Keys returns every item's key.
@@ -85,6 +89,8 @@ const (
 	StableBehindAfter = 3 * 24 * time.Hour
 	// WorkerSilentAfter is how long a due job may wait with no worker alive.
 	WorkerSilentAfter = 5 * time.Minute
+	// UpkeepStaleAfter is how long the upkeep, hourly, may go without a run.
+	UpkeepStaleAfter = 2 * time.Hour
 	// WorkerAliveWithin is how recent a heartbeat must be (outbox.Alive's).
 	WorkerAliveWithin = 2 * time.Minute
 )
@@ -164,6 +170,14 @@ type Inputs struct {
 	Audit    *Audit
 	Apps     *Apps
 	Worker   *Worker
+	Upkeep   *Upkeep
+}
+
+// Upkeep is when the upkeep last finished a run (nil for never) and when the
+// process reading it started, which a first run cannot be expected before.
+type Upkeep struct {
+	LastFinished *time.Time
+	Started      time.Time
 }
 
 // Attention is what needs attention at now, critical first.
@@ -230,6 +244,15 @@ func Attention(in Inputs, now time.Time) []Item {
 		}
 		if w.FailedRecently > 0 {
 			out = append(out, Item{Key: JobsFailed, Severity: Warning, Count: w.FailedRecently})
+		}
+	}
+	if u := in.Upkeep; u != nil {
+		since := u.Started
+		if u.LastFinished != nil {
+			since = *u.LastFinished
+		}
+		if now.Sub(since) >= UpkeepStaleAfter {
+			out = append(out, Item{Key: UpkeepStale, Severity: Warning, Since: &since})
 		}
 	}
 	if a := in.Apps; a != nil {

@@ -82,6 +82,12 @@ export const overview: OverviewText = {
       detail: () => 'Užduotys laukia ilgiau nei 5 minutes, o foninė apdorojimo programa neatsiliepia, todėl dokumentų tekstas nenuskaitomas. Paleiskite serveryje tarnybą docworker.',
       action: 'Atidaryti sistemą',
     },
+    upkeep_stale: {
+      title: 'Valymas nevykdomas',
+      detail: () =>
+        'Valandinis valymas nebaigtas jau daugiau nei 2 valandas, todėl seni įrašai netrinami, audito žurnalas neužantspauduojamas, o dokumentai, kurių saugojimo terminas baigėsi, nesunaikinami. Patikrinkite serveryje procesą, kurį nurodo API_UPKEEP: API arba tarnybą docworker.',
+      action: 'Atidaryti sistemą',
+    },
     jobs_failed: {
       title: 'Užduotys nepavyko',
       detail: ({ count }) =>

@@ -47,6 +47,7 @@ import (
 	"github.com/remisb/ppe-next2/internal/personnel/colour"
 	"github.com/remisb/ppe-next2/internal/personnel/document"
 	"github.com/remisb/ppe-next2/internal/personnel/scan"
+	"github.com/remisb/ppe-next2/internal/platform/jobs"
 	"github.com/remisb/ppe-next2/internal/sealbox"
 	"github.com/remisb/ppe-next2/internal/security"
 	"github.com/remisb/ppe-next2/internal/system"
@@ -229,7 +230,21 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 		return runWorker(ctx, svc, cfg, logger)
 	}
 	if cfg.Upkeep {
-		run := upkeep(ctx, svc, logger)
+		var run JobRun
+		ran := false
+		// Another process may be running it (the API's start-up run): wait
+		// for it, up to two minutes.
+		for try := 0; !ran && try < 60; try++ {
+			if try > 0 {
+				time.Sleep(2 * time.Second)
+			}
+			if ran, err = jobs.Leader(ctx, pool, upkeepLock, func(ctx context.Context) { run = upkeep(ctx, svc, logger, "manual") }); err != nil {
+				return err
+			}
+		}
+		if !ran {
+			return errors.New("the upkeep has been running in another process for over two minutes; try again when it has finished")
+		}
 		if run.Failed {
 			return errors.New("the upkeep failed in part; the lines above say why")
 		}
@@ -266,7 +281,9 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 		logger.Info("metrics listening", slog.String("addr", mln.Addr().String()))
 		go func() { errc <- metricsSrv.Serve(mln) }()
 	}
-	go runJobs(ctx, svc, logger)
+	if cfg.UpkeepIn != "worker" {
+		go runJobs(ctx, svc, logger, "api")
+	}
 
 	select {
 	case err := <-errc:
@@ -328,7 +345,6 @@ type services struct {
 	// pool is the database pool, for System's figures; nil in tests.
 	pool    *pgxpool.Pool
 	started time.Time
-	jobs    *jobRuns
 	usage   *usage.Service
 	// ready answers GET /ready; run sets it, tests stub it.
 	ready readiness
@@ -357,7 +373,6 @@ func newServices(loc *time.Location, confirmTTL, auditRetention time.Duration, s
 		metrics:   metrics,
 		pool:      pool,
 		started:   time.Now().UTC(),
-		jobs:      &jobRuns{},
 		usage:     usage.NewService(use, usage.WithLocation(loc)),
 	}
 	asset.WithMailer(assetMailer{templates: s.templates, settings: s.settings, companies: s.companies, users: s.users})(s.assets)
