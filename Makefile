@@ -15,7 +15,7 @@ TEST_DB ?= $(POSTGRES_DB)_test
 PSQL := docker compose exec -T -e PGOPTIONS='-c client_min_messages=warning' db psql -v ON_ERROR_STOP=1 -q -U $(POSTGRES_USER) -d $(DB)
 
 .PHONY: help build run vet lint test test-db e2e e2e-caddy new-app db-up db-down db-test-create db-test-clean migrate migrate-down migrate-status seed-admin seed-demo import-sims \
-	prod-build prod-prune-cache prod-up prod-ready prod-down prod-ps prod-logs prod-seed-admin prod-seed-demo prod-import-sims prod-vault-backfill prod-reseal-sim-codes \
+	prod-build prod-prune-cache prod-up prod-ready prod-down prod-ps prod-logs prod-seed-admin prod-seed-demo prod-import-sims prod-vault-backfill prod-reseal-sim-codes prod-rewrap \
 	prod-backup prod-backups prod-restore prod-drill backup-once publish-app prod-publish
 
 help: ## List targets
@@ -283,6 +283,9 @@ prod-vault-backfill: ## Check the signed copies moved into the Document Vault, c
 
 prod-reseal-sim-codes: ## Seal every SIM card's PIN and PUK under API_SIM_CODES_KEY again, after a key change (docs/backups.md)
 	$(PROD) run --rm --no-deps -T api -reseal-sim-codes
+prod-rewrap: ## Seal again under the current key every value a sealing key keeps under a previous one: PURPOSE=sim_codes|personnel|vault|secrets (docs/backups.md)
+	@test -n "$(PURPOSE)" || { echo 'PURPOSE= sim_codes, personnel, vault or secrets'; exit 1; }
+	$(PROD) run --rm --no-deps -T api -rewrap $(PURPOSE)
 
 prod-backup: ## Back up the deployment database now (it also backs up on DBBACKUP_SCHEDULE)
 	$(PROD) run --rm --no-deps backup once

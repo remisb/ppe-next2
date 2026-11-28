@@ -108,21 +108,34 @@ in a password manager, off the server. A restore on a new server needs the same 
 the codes are gone (the cards' carriers still have them; Add PIN and PUK keeps them again).
 Generate it once with `openssl rand -hex 32` and never reuse `API_JWT_SECRET`.
 
-#### Changing the SIM codes key
+#### Changing a sealing key
 
-Each sealed row names its key (`asset_sim_codes.key_id`), so the key can be changed without
-losing a code: when it may have been seen by someone who should not have it, or by policy.
+The same steps change any of the four sealing keys: SIM codes (`API_SIM_CODES_KEY`, purpose
+`sim_codes`), Personnel files (`API_PERSONNEL_KEY`, `personnel`), the Document Vault
+(`API_VAULT_KEY`, `vault`) and Settings secrets (`API_SECRETS_KEY`, `secrets`). Below they read
+for the SIM codes key; for another, use its variables and purpose. Each sealed row names its key
+(`key_id`), so the key can be changed without losing a value: by policy, or when it may have been seen
+by someone who should not have it. A rewrap seals the wrapped values (data keys, codes, the
+OpenAI key) again; it does not re-encrypt what data keys seal. If the old key leaked together
+with a database dump or backup, the data keys in that copy are as exposed as before: treat it as
+a breach (the people concerned, the documents), not only a key change.
 
 1. Generate the new key (`openssl rand -hex 32`) and keep a copy offline, as the first.
 2. In `.env.prod`: move the old key to `API_SIM_CODES_PREVIOUS_KEYS=1:<old key>` (its id is
    the one its rows name, 1 unless it was changed before; several are `1:<key>,2:<key>`), put
    the new one in `API_SIM_CODES_KEY` and give it the next id, `API_SIM_CODES_KEY_ID=2`.
 3. `make prod-up`. The API now seals under the new key and opens under both.
-4. `make prod-reseal-sim-codes`. It seals every card's PIN and PUK again under the new key and
-   prints the counts (`resealed`, `changed_meanwhile`, `not_opened` by key id), never a code;
-   it records nothing in the Audit log (the codes are the same) and keeps who set them and
-   when. It fails when some did not open, naming their key ids: give the API those keys and
-   run it again. Run again, it changes nothing.
+4. `make prod-rewrap PURPOSE=sim_codes` (`make prod-reseal-sim-codes` is the same). It seals
+   every value again under the new key (for SIM codes each card's PIN and PUK; for Personnel
+   files, the Vault and secrets the data keys and the OpenAI key, never the files, which their
+   data keys seal) and prints the counts per table (`resealed`, `changed_meanwhile`,
+   `not_opened` by key id), never a value. It records nothing in the Audit log (the values are
+   the same) and keeps who set them and when. Personnel files' and the Vault's keys are
+   rewritten by the owner's functions (migration 0069), as `ppe_app` may not change them. It
+   fails when some did not open, naming their key ids: give the API those keys and run it again.
+   Run again, it changes nothing. For the Vault, wait an hour after step 3 before step 5: a
+   preview or DOCX render sealed under the old key in that hour is not rewrapped, and the upkeep
+   removes renders after an hour.
 5. Keep the old key **offline** as long as a kept backup is older than step 4 (`DBBACKUP_*`
    retention): restoring one needs it, in `API_SIM_CODES_PREVIOUS_KEYS`, and then step 4
    again. It can leave `.env.prod` once step 4 has run (and `make prod-up` again).
@@ -135,10 +148,8 @@ its backups hold only ciphertext, and the files in the bucket are sealed too: **
 the same key**, and losing it loses every sealed document. Generate it once with
 `openssl rand -hex 32`, keep a copy offline beside the SIM codes key, and never reuse another key
 here (the API refuses to start if it does). Without the key the API still starts; sealed
-documents then answer 503. Changing it (`API_VAULT_KEY_ID`, `API_VAULT_PREVIOUS_KEYS`) works as
-the SIM codes key's does, but the command that seals every document key again under the new one
-(`api -reseal-vault-keys`) is still to come: until it exists, keep the old key in
-`API_VAULT_PREVIOUS_KEYS`.
+documents then answer 503. Changing it (`API_VAULT_KEY_ID`, `API_VAULT_PREVIOUS_KEYS`) follows
+"Changing a sealing key" above, with `make prod-rewrap PURPOSE=vault`.
 
 A shredded document's key is deleted at once; the backups still hold its sealed rows and key for
 as long as they are kept (`DBBACKUP_KEEP_DAYS`, 14 days), and a versioned bucket keeps the sealed

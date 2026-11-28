@@ -2225,6 +2225,10 @@ func TestPostgresAPIRoleIsLeastPrivileged(t *testing.T) {
 		`DELETE FROM vault.versions`,
 		`UPDATE vault.files SET file_name = file_name`,
 		`DELETE FROM vault.files`,
+		// Data keys are rewritten only through the owner's rewrap functions (0069).
+		`UPDATE personnel.subject_keys SET sealed_key = sealed_key`,
+		`UPDATE personnel.scans SET sealed_key = sealed_key`,
+		`UPDATE vault.document_keys SET sealed_key = sealed_key`,
 		`INSERT INTO catalogue_pictures (icon, id, size_group) VALUES ('boot', gen_random_uuid(), 'NONE')`,
 		`DROP TRIGGER audit_events_no_update_delete ON audit_events`,
 		`ALTER TABLE users ADD COLUMN x int`,

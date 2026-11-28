@@ -268,7 +268,8 @@ Built (migration 0062, `internal/vault/document/sealed.go`).
   lists and search show what is there, named by type. Each document's data key
   (`sealbox.NewDataKey`) is sealed by the keyring in `vault.document_keys`, bound to the document;
   `ppe_app` may insert and delete a key, never change one. Kept offline (`docs/backups.md`).
-  **To come:** `api -reseal-vault-keys`, for changing the key.
+  Changing the key: `api -rewrap vault` (`make prod-rewrap PURPOSE=vault`, docs/backups.md), which seals every
+  document key again through the owner's `vault.rewrap_document_key` (migration 0069); renders are not rewrapped.
 - **What is sealed:** the title (`title_sealed`; the plain `title` is empty), each version's note
   and file name (`versions.data_sealed`, JSON), and the files themselves (the stored file is named
   `document.<ext>`). Plain: type, number, dates, links and their names, sizes, hashes, retention.

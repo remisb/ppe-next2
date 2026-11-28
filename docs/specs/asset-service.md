@@ -318,12 +318,14 @@ has them). They are never in an asset's JSON, an event, an error or a log line.
   are still on the cards' carriers.
 - **The key can be changed.** Each row names the key it was sealed under (`key_id`): the API
   seals under `API_SIM_CODES_KEY` as `API_SIM_CODES_KEY_ID` (1 unless changed) and opens under
-  it and `API_SIM_CODES_PREVIOUS_KEYS` (`sealbox.Keyring`). `api -reseal-sim-codes` (`make
-  prod-reseal-sim-codes`) seals every card's codes kept under another key again under the
-  current one (`asset.Service.ResealSIMCodes`): the same codes, so nothing recorded and who set
-  them kept; a card whose codes someone sets meanwhile keeps theirs; codes that do not open are
-  counted by key and left, and the command fails naming those keys. Steps in `docs/backups.md`
-  "Changing the SIM codes key".
+  it and `API_SIM_CODES_PREVIOUS_KEYS` (`sealbox.Keyring`). `api -rewrap sim_codes` (`make
+  prod-rewrap PURPOSE=sim_codes`; `-reseal-sim-codes` and `make prod-reseal-sim-codes` are the
+  same) seals every card's codes kept under another key again under the current one
+  (`asset.Service.ResealSIMCodes`, on `sealbox.Rewrap`): the same codes, so nothing recorded and
+  who set them kept; a card whose codes someone sets meanwhile keeps theirs; codes that do not
+  open are counted by key and left, and the command fails naming those keys. It prints its counts
+  as JSON by table, `{"asset_sim_codes": {...}}`. Steps in `docs/backups.md` "Changing a sealing
+  key".
 
 ### Edit
 

@@ -20,7 +20,9 @@ their API is **built** (`document/match.go`, migration 0056), and so is the app;
   photo, **built**), `internal/personnel/scan` (kept scans, **built**), routes in
   `cmd/api/personnel-routes.go`, `cmd/api/personnel-scan-routes.go` and, for colouring,
   `cmd/api/ai-routes.go` (**built**), `@ppe/api-client`'s `personnel`. **To come:** the Overview
-  item, `api -reseal-personnel-keys` and deleting every version of a shredded object.
+  item and deleting every version of a shredded object. Changing the master key: `api -rewrap personnel`
+  (`make prod-rewrap PURPOSE=personnel`, docs/backups.md), which seals the people's and kept scans' data keys
+  again through the owner's `personnel.rewrap_subject_key` and `rewrap_scan_key` (migration 0069).
 - **Keys:** optional. Without `API_PERSONNEL_KEY` and `API_PERSONNEL_INDEX_KEY` (both or neither,
   `config.personnelKeyErrors`) Check, Save and Show Document and its copies answer 503 and nothing
   is kept; the summary, validity and the file's other actions work on what is there. A 409 says `conflict` (`document_on_file`, `other_employee`) and
@@ -358,7 +360,7 @@ id and page count (`pages`) only: `personnel.scan_kept` (and `expires_at`),
 
 | Setting | Notes |
 | --- | --- |
-| `API_PERSONNEL_KEY`, `…_KEY_ID`, `…_PREVIOUS_KEYS` | the master keyring over the data keys (64 hex each); optional: without it (and the index key) Check, Save and Show Document and its copies answer 503; `api -reseal-personnel-keys` after a change is to come; kept offline (`docs/backups.md`) |
+| `API_PERSONNEL_KEY`, `…_KEY_ID`, `…_PREVIOUS_KEYS` | the master keyring over the data keys (64 hex each); optional: without it (and the index key) Check, Save and Show Document and its copies answer 503; after a change, `api -rewrap personnel`; kept offline (`docs/backups.md`) |
 | `API_PERSONNEL_INDEX_KEY` | the blind indexes' HMAC key (64 hex); never rotated in place |
 | `API_PERSONNEL_RETENTION_MONTHS` | 36 (D3); 12 to 1200, always checked |
 | `API_PERSONNEL_SCAN_DAYS` | 3; how long a kept scan stays, 1 to 14 (checked with the keys) |

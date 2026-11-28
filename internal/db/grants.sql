@@ -47,6 +47,15 @@ REVOKE UPDATE ON personnel.subject_keys FROM ppe_app;
 -- change it gets is being saved as a document (migration 0056): its state and links, nothing sealed.
 REVOKE UPDATE ON personnel.scans FROM ppe_app;
 GRANT UPDATE (state, document_id, employee_id) ON personnel.scans TO ppe_app;
+-- Rewrapping a data key under a new master key (api -rewrap, migration 0069)
+-- runs as the owner: ppe_app may not UPDATE a key, but through these functions
+-- it can replace one with another blob under another key id. That gives it no
+-- more than its DELETE already does: a data key opens only with the master key,
+-- which ppe_app never holds, and only for its own row's context.
+REVOKE EXECUTE ON FUNCTION personnel.rewrap_subject_key(UUID, BYTEA, SMALLINT, BYTEA) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION personnel.rewrap_subject_key(UUID, BYTEA, SMALLINT, BYTEA) TO ppe_app;
+REVOKE EXECUTE ON FUNCTION personnel.rewrap_scan_key(UUID, BYTEA, SMALLINT, BYTEA) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION personnel.rewrap_scan_key(UUID, BYTEA, SMALLINT, BYTEA) TO ppe_app;
 -- App Launcher (ADR 0009), in its own schema: the same DML as the business
 -- tables (tiles are retired, never deleted, by the service).
 GRANT USAGE ON SCHEMA launcher TO ppe_app;
@@ -64,6 +73,8 @@ REVOKE UPDATE, DELETE ON vault.versions, vault.files FROM ppe_app;
 REVOKE UPDATE ON vault.document_keys FROM ppe_app;
 REVOKE EXECUTE ON FUNCTION vault.shred_document(UUID, TIMESTAMPTZ, DATE) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION vault.shred_document(UUID, TIMESTAMPTZ, DATE) TO ppe_app;
+REVOKE EXECUTE ON FUNCTION vault.rewrap_document_key(UUID, BYTEA, SMALLINT, BYTEA) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION vault.rewrap_document_key(UUID, BYTEA, SMALLINT, BYTEA) TO ppe_app;
 -- The outbox (ADR 0008): jobs are inserted, claimed and finished, never
 -- deleted but by the owner's purge; workers' heartbeats are written freely.
 GRANT USAGE ON SCHEMA outbox TO ppe_app;

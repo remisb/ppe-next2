@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/remisb/ppe-next2/internal/sealbox"
 )
 
 // Scan SIMs (docs/specs/asset-service.md "Scan SIM cards" and "PIN and PUK",
@@ -367,19 +368,10 @@ func (s *Service) ShowSIMCodes(ctx context.Context, id uuid.UUID, actor uuid.UUI
 	return SIMCodes{PIN: pin, PUK: puk}, nil
 }
 
-// ResealResult is what ResealSIMCodes did: how many cards' codes it sealed
-// again under the current key, how many were changed by someone meanwhile
-// (and so are under it already), and how many did not open, by the key they
-// name (a key the API was not given), which it left as they were.
-type ResealResult struct {
-	Key       int16         `json:"key"`
-	Resealed  int           `json:"resealed"`
-	Changed   int           `json:"changed_meanwhile"`
-	NotOpened map[int16]int `json:"not_opened"`
-}
-
-// resealPage is how many cards' codes ResealSIMCodes reads at a time.
-const resealPage = 200
+// ResealResult is what ResealSIMCodes did (sealbox.RewrapResult): how many
+// cards' codes it sealed again under the current key, how many were changed
+// by someone meanwhile, and how many did not open, by the key they name.
+type ResealResult = sealbox.RewrapResult
 
 // ResealSIMCodes seals again, under the current key, every card's PIN and
 // PUK kept under another: the second half of changing API_SIM_CODES_KEY
@@ -392,39 +384,40 @@ func (s *Service) ResealSIMCodes(ctx context.Context) (ResealResult, error) {
 	if s.sealer == nil {
 		return ResealResult{}, ErrSIMCodesUnavailable
 	}
-	res := ResealResult{Key: s.sealer.Current(), NotOpened: map[int16]int{}}
-	after := uuid.Nil
-	for {
-		page, err := s.repo.SIMCodesNotUnder(ctx, res.Key, after, resealPage)
-		if err != nil {
-			return res, err
-		}
-		for _, sc := range page {
-			after = sc.AssetID
-			plain, err := s.sealer.Open(sc.Sealed, sc.KeyID, codesContext(sc.AssetID))
-			if err != nil {
-				res.NotOpened[sc.KeyID]++
-				continue
-			}
-			sealed, keyID, err := s.sealer.Seal(plain, codesContext(sc.AssetID))
-			clear(plain)
-			if err != nil {
-				return res, err
-			}
-			ok, err := s.repo.ResealSIMCodes(ctx, SealedCodes{AssetID: sc.AssetID, Sealed: sealed, KeyID: keyID}, sc.Sealed)
-			if err != nil {
-				return res, err
-			}
-			if ok {
-				res.Resealed++
-			} else {
-				res.Changed++
-			}
-		}
-		if len(page) < resealPage {
-			return res, nil
+	return sealbox.Rewrap(ctx, s.sealer, simCodesTable{s.repo}, func(id string) []byte {
+		asset, _ := uuid.Parse(id)
+		return codesContext(asset)
+	})
+}
+
+// simCodesTable is asset_sim_codes as sealbox.Rewrap reads and writes it.
+type simCodesTable struct{ repo Repository }
+
+func (t simCodesTable) NotUnder(ctx context.Context, keyID int16, after string, limit int) ([]sealbox.Sealed, error) {
+	from := uuid.Nil
+	if after != "" {
+		var err error
+		if from, err = uuid.Parse(after); err != nil {
+			return nil, err
 		}
 	}
+	page, err := t.repo.SIMCodesNotUnder(ctx, keyID, from, limit)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]sealbox.Sealed, len(page))
+	for i, c := range page {
+		out[i] = sealbox.Sealed{ID: c.AssetID.String(), Sealed: c.Sealed, KeyID: c.KeyID}
+	}
+	return out, nil
+}
+
+func (t simCodesTable) Replace(ctx context.Context, next sealbox.Sealed, old []byte) (bool, error) {
+	asset, err := uuid.Parse(next.ID)
+	if err != nil {
+		return false, err
+	}
+	return t.repo.ResealSIMCodes(ctx, SealedCodes{AssetID: asset, Sealed: next.Sealed, KeyID: next.KeyID}, old)
 }
 
 // SetSIMCodes keeps a SIM card's PIN and PUK, sealed, in place of any it had
