@@ -49,6 +49,10 @@ type JobRun struct {
 	Failed bool `json:"failed"`
 	// Tasks are its tasks in order, with their times.
 	Tasks []jobs.Result `json:"tasks,omitempty"`
+	// Verification is what its check of the Audit log's seals found, so a
+	// process that did not run it (the API, with API_UPKEEP=worker) still
+	// knows (lastVerification).
+	Verification *audit.Verification `json:"verification,omitempty"`
 }
 
 // runJobs runs the upkeep when the process starts and then every jobEvery,
@@ -120,6 +124,22 @@ func lastJobRun(ctx context.Context, svc services) (JobRun, error) {
 	return run, nil
 }
 
+// lastVerification is the latest check of the Audit log's seals: this
+// process's own (Verify, or its upkeep), or the last recorded upkeep run's
+// when that is newer, so the Overview and the Seals panel know of a mismatch
+// whichever process ran the upkeep.
+func lastVerification(ctx context.Context, svc services) *audit.Verification {
+	mine := svc.audit.LastVerification()
+	run, err := lastJobRun(ctx, svc)
+	if err != nil || run.Verification == nil {
+		return mine
+	}
+	if mine == nil || run.Verification.CheckedAt.After(mine.CheckedAt) {
+		return run.Verification
+	}
+	return mine
+}
+
 // upkeepTasks are the upkeep's tasks, in the order they run. Each writes its
 // counts into run. A task's name is what the log says failed ("audit
 // timestamping failed"); a task that logged its own failures returns
@@ -178,6 +198,9 @@ func upkeepTasks(svc services, logger *slog.Logger, run *JobRun) []jobs.Task {
 	})
 	add("audit verification", func(ctx context.Context) error {
 		v, err := svc.audit.Verify(ctx)
+		if err == nil {
+			run.Verification = &v
+		}
 		if err == nil && !v.OK {
 			logger.Error("audit seals do not match", slog.Time("day", v.Mismatch.Day), slog.String("problem", v.Mismatch.Problem))
 		}

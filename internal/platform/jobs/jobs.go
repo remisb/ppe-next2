@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -51,23 +52,26 @@ func Run(ctx context.Context, logger *slog.Logger, tasks []Task) ([]Result, bool
 	return results, failed
 }
 
-// Leader runs fn only while it holds the advisory lock key, on a connection
-// of its own: with an API and a worker, or an old and a new process during a
-// deploy, one runs and the others skip. It reports whether fn ran.
+// Leader runs fn only while it holds the advisory lock key: with an API and
+// a worker, or an old and a new process during a deploy, one runs and the
+// others skip. It reports whether fn ran. The lock is held on a connection of
+// its own, outside pool, and closing that connection releases it: fn's
+// queries never wait for a connection the lock holds, and no pooled
+// connection ever keeps the lock.
 func Leader(ctx context.Context, pool *pgxpool.Pool, key int64, fn func(ctx context.Context)) (bool, error) {
-	conn, err := pool.Acquire(ctx)
+	conn, err := pgx.ConnectConfig(ctx, pool.Config().ConnConfig.Copy())
 	if err != nil {
 		return false, err
 	}
-	defer conn.Release()
+	defer func() {
+		closing, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		_ = conn.Close(closing)
+	}()
 	var got bool
 	if err := conn.QueryRow(ctx, `SELECT pg_try_advisory_lock($1)`, key).Scan(&got); err != nil || !got {
 		return false, err
 	}
-	defer func() {
-		// Unlock even when ctx has ended, so the lock never outlives the run.
-		_, _ = conn.Exec(context.WithoutCancel(ctx), `SELECT pg_advisory_unlock($1)`, key)
-	}()
 	fn(ctx)
 	return true, nil
 }

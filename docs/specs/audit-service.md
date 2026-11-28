@@ -153,8 +153,9 @@ them off. Seals make such a change visible.
   - `chain`: a seal does not follow the one before;
   - `gap`: a seal is missing.
 - It also counts the events since the last sealed day, not yet sealed. The latest result is
-  kept in memory, so it starts again at a restart, when the upkeep verifies first. The
-  Overview raises `audit_seal_mismatch` (critical) from it for `audit.read`.
+  kept in memory and recorded with each upkeep run (`upkeep_runs`): a process reads the newer
+  of its own and the last run's, so the API knows of a mismatch when the worker runs the
+  upkeep (`API_UPKEEP=worker`). The Overview raises `audit_seal_mismatch` (critical) from it for `audit.read`.
 - An old backup holds the seals it was taken with, so it is a second witness.
 
 ## Timestamps (migration 0028)

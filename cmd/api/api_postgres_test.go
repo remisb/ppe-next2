@@ -2990,6 +2990,14 @@ func TestPostgresUpkeepRunsRecorded(t *testing.T) {
 	if last.At == nil || !last.At.Equal(*run.At) || last.Runner != "manual" || len(last.Tasks) != len(run.Tasks) || last.Failed != run.Failed {
 		t.Errorf("System's last run = %+v, want %+v", last, run)
 	}
+	// The run's check of the seals is recorded, so a process that did not
+	// run it (the API, with API_UPKEEP=worker) reads it.
+	if run.Verification == nil || last.Verification == nil || !last.Verification.CheckedAt.Equal(run.Verification.CheckedAt) {
+		t.Errorf("recorded verification = %+v, run's %+v", last.Verification, run.Verification)
+	}
+	if v := lastVerification(ctx, api.svc); v == nil || v.CheckedAt.Before(run.Verification.CheckedAt) {
+		t.Errorf("lastVerification = %+v, want the run's or newer", v)
+	}
 	var kept int
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM upkeep_runs`).Scan(&kept); err != nil || kept != 1 {
 		t.Errorf("runs kept = %d, %v; the 40-day-old one should be gone", kept, err)

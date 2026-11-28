@@ -231,12 +231,19 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 	}
 	if cfg.Upkeep {
 		var run JobRun
-		ran, err := jobs.Leader(ctx, pool, upkeepLock, func(ctx context.Context) { run = upkeep(ctx, svc, logger, "manual") })
-		if err != nil {
-			return err
+		ran := false
+		// Another process may be running it (the API's start-up run): wait
+		// for it, up to two minutes.
+		for try := 0; !ran && try < 60; try++ {
+			if try > 0 {
+				time.Sleep(2 * time.Second)
+			}
+			if ran, err = jobs.Leader(ctx, pool, upkeepLock, func(ctx context.Context) { run = upkeep(ctx, svc, logger, "manual") }); err != nil {
+				return err
+			}
 		}
 		if !ran {
-			return errors.New("the upkeep is running in another process now; try again when it has finished")
+			return errors.New("the upkeep has been running in another process for over two minutes; try again when it has finished")
 		}
 		if run.Failed {
 			return errors.New("the upkeep failed in part; the lines above say why")

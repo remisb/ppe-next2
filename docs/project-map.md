@@ -146,8 +146,8 @@ sign-in and app it was made in; employees, catalogue items and orders show their
 **Security** (`security.read`, migration 0024, spec `docs/specs/security-service.md`, ADR
 0003) reads the security log `auth_events` (`internal/security`): every sign-in, failed
 attempt and ended session with its address, written by the session repository in the
-session's own transaction, kept `API_AUTH_EVENTS_RETENTION` (180 days) and purged hourly by
-the API (`cmd/api/jobs.go`); the per-email sign-in limit counts it. It also lists every
+session's own transaction, kept `API_AUTH_EVENTS_RETENTION` (180 days) and purged by the hourly
+upkeep (`cmd/api/jobs.go`, in the API or the worker by `API_UPKEEP`, each run recorded in `upkeep_runs`); the per-email sign-in limit counts it. It also lists every
 user's signed-in devices (signing one out takes `users.manage`) and the access review, whose
 Mark as reviewed is an audit event. **System** (`system.read`, migration 0025, spec
 `docs/specs/system-service.md`) shows the API (`internal/monitor`: a 24-hour request window

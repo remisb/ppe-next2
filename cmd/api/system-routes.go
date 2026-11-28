@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"log/slog"
 	"net/http"
 	"runtime"
 	"slices"
@@ -197,16 +198,18 @@ func systemStatus(r *http.Request, svc services, cfg config) (SystemStatus, erro
 		},
 		Timezone: cfg.OrgTimezone,
 	}
-	last, err := lastJobRun(r.Context(), svc)
-	if err != nil {
-		return SystemStatus{}, err
-	}
-	st.Retention.LastRun = last
 	if err := svc.ready.Ready(r.Context()); err != nil {
 		st.Service.Ready, st.Service.Problem = false, "database"
 		if errors.Is(err, errMigrationsPending) {
 			st.Service.Problem = "migrations"
 		}
+	}
+	// The last upkeep run is shown when it can be read; System answers even
+	// when it cannot (migration 0070 pending, say).
+	if last, err := lastJobRun(r.Context(), svc); err == nil {
+		st.Retention.LastRun = last
+	} else {
+		slog.WarnContext(r.Context(), "the last upkeep run is not readable", slog.Any("error", err))
 	}
 	db, err := svc.system.Database(r.Context())
 	if err != nil {
@@ -343,7 +346,7 @@ func buildOverview(r *http.Request, svc services, tok *tokens) (Overview, error)
 	}
 	if can(role.AuditRead) {
 		in.Audit = &overview.Audit{}
-		if v := svc.audit.LastVerification(); v != nil {
+		if v := lastVerification(ctx, svc); v != nil {
 			if v.Mismatch != nil {
 				in.Audit.MismatchDay = v.Mismatch.Day
 			}
