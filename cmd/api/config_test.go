@@ -131,6 +131,21 @@ func TestConfigValidate(t *testing.T) {
 	if c, err := loadConfig([]string{"-reseal-sim-codes"}); err != nil || c.Rewrap != "sim_codes" {
 		t.Errorf("-reseal-sim-codes = %q, %v; want -rewrap sim_codes", c.Rewrap, err)
 	}
+	for _, args := range [][]string{
+		{"-reseal-sim-codes", "-rewrap", "vault"},
+		{"-rewrap", "vault", "-publish-app", "sim-scan"},
+		{"-rewrap", "personnel", "-upkeep"},
+	} {
+		if _, err := loadConfig(args); err == nil {
+			t.Errorf("%v: -rewrap with another command should fail", args)
+		}
+	}
+	// -rewrap personnel checks the index key too, before it would fail later.
+	noIndex := config{DBDSN: "postgres://x", DBMaxConns: 1, Rewrap: "personnel", PersonnelKey: strings.Repeat("01", 32), PersonnelKeyID: 1,
+		PersonnelRetentionMonths: 36, PersonnelScanDays: 3}
+	if noIndex.validate() == nil {
+		t.Error("-rewrap personnel without API_PERSONNEL_INDEX_KEY should fail")
+	}
 	verify := config{DBDSN: "postgres://x", DBMaxConns: 1, VerifyAudit: true}
 	if err := verify.validate(); err != nil {
 		t.Errorf("-verify-audit needs only the database: %v", err)

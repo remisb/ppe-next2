@@ -48,7 +48,10 @@ REVOKE UPDATE ON personnel.subject_keys FROM ppe_app;
 REVOKE UPDATE ON personnel.scans FROM ppe_app;
 GRANT UPDATE (state, document_id, employee_id) ON personnel.scans TO ppe_app;
 -- Rewrapping a data key under a new master key (api -rewrap, migration 0069)
--- runs as the owner: ppe_app calls the functions, still never updates the keys.
+-- runs as the owner: ppe_app may not UPDATE a key, but through these functions
+-- it can replace one with another blob under another key id. That gives it no
+-- more than its DELETE already does: a data key opens only with the master key,
+-- which ppe_app never holds, and only for its own row's context.
 REVOKE EXECUTE ON FUNCTION personnel.rewrap_subject_key(UUID, BYTEA, SMALLINT, BYTEA) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION personnel.rewrap_subject_key(UUID, BYTEA, SMALLINT, BYTEA) TO ppe_app;
 REVOKE EXECUTE ON FUNCTION personnel.rewrap_scan_key(UUID, BYTEA, SMALLINT, BYTEA) FROM PUBLIC;

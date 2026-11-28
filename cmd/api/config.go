@@ -318,6 +318,15 @@ func loadConfig(args []string) (config, error) {
 	if c.ResealSIMCodes && c.Rewrap == "" {
 		c.Rewrap = "sim_codes"
 	}
+	if c.Rewrap != "" {
+		if c.ResealSIMCodes && c.Rewrap != "sim_codes" {
+			return c, errors.New("-reseal-sim-codes is -rewrap sim_codes: give one of them")
+		}
+		if c.SeedAdmin || c.SeedDemo || c.Healthcheck || c.VerifyAudit || c.Worker || c.HealthcheckWorker || c.VaultReindex ||
+			c.VaultBackfill || c.Upkeep || c.ImportSIMs != "" || c.PublishApp != "" || c.PruneApps {
+			return c, errors.New("-rewrap runs alone: give no other command with it")
+		}
+	}
 	return c, nil
 }
 
@@ -354,10 +363,14 @@ func (c config) validate() error {
 		if !ok {
 			return fmt.Errorf("-rewrap must be one of %s", strings.Join(rewrapPurposes, ", "))
 		}
-		if k.value == "" {
+		switch {
+		case k.value == "":
 			errs = append(errs, fmt.Errorf("-rewrap %s needs %s", c.Rewrap, k.name))
+		case c.Rewrap == "personnel":
+			errs = append(errs, c.personnelKeyErrors()...)
+		default:
+			errs = append(errs, k.errors()...)
 		}
-		errs = append(errs, k.errors()...)
 		errs = append(errs, c.keyReuseErrors()...)
 		return errors.Join(errs...)
 	}

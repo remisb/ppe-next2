@@ -114,8 +114,11 @@ The same steps change any of the four sealing keys: SIM codes (`API_SIM_CODES_KE
 `sim_codes`), Personnel files (`API_PERSONNEL_KEY`, `personnel`), the Document Vault
 (`API_VAULT_KEY`, `vault`) and Settings secrets (`API_SECRETS_KEY`, `secrets`). Below they read
 for the SIM codes key; for another, use its variables and purpose. Each sealed row names its key
-(`key_id`), so the key can be changed without losing a value: when it may have been seen by
-someone who should not have it, or by policy.
+(`key_id`), so the key can be changed without losing a value: by policy, or when it may have been seen
+by someone who should not have it. A rewrap seals the wrapped values (data keys, codes, the
+OpenAI key) again; it does not re-encrypt what data keys seal. If the old key leaked together
+with a database dump or backup, the data keys in that copy are as exposed as before: treat it as
+a breach (the people concerned, the documents), not only a key change.
 
 1. Generate the new key (`openssl rand -hex 32`) and keep a copy offline, as the first.
 2. In `.env.prod`: move the old key to `API_SIM_CODES_PREVIOUS_KEYS=1:<old key>` (its id is
@@ -130,7 +133,9 @@ someone who should not have it, or by policy.
    the same) and keeps who set them and when. Personnel files' and the Vault's keys are
    rewritten by the owner's functions (migration 0069), as `ppe_app` may not change them. It
    fails when some did not open, naming their key ids: give the API those keys and run it again.
-   Run again, it changes nothing.
+   Run again, it changes nothing. For the Vault, wait an hour after step 3 before step 5: a
+   preview or DOCX render sealed under the old key in that hour is not rewrapped, and the upkeep
+   removes renders after an hour.
 5. Keep the old key **offline** as long as a kept backup is older than step 4 (`DBBACKUP_*`
    retention): restoring one needs it, in `API_SIM_CODES_PREVIOUS_KEYS`, and then step 4
    again. It can leave `.env.prod` once step 4 has run (and `make prod-up` again).

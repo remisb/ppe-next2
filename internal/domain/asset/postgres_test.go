@@ -668,7 +668,7 @@ func TestPostgresAddSIMsAtTheSameMoment(t *testing.T) {
 
 // A key change in the database: every card's codes sealed again under the
 // new key as ppe_app, nothing recorded, who set them kept, and the codes
-// shown under the new key alone (docs/backups.md "Changing the SIM codes key").
+// shown under the new key alone (docs/backups.md "Changing a sealing key").
 func TestPostgresResealSIMCodes(t *testing.T) {
 	app, owner, actor, _ := newTestPool(t)
 	ctx := context.Background()

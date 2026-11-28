@@ -589,11 +589,14 @@ func rewrapKeys(ctx context.Context, cfg config, pool *pgxpool.Pool, assets *ass
 		}
 		for _, t := range tables {
 			res, err := sealbox.Rewrap(ctx, ring, t.rows, t.context)
-			if err != nil {
-				return fmt.Errorf("%s: %w", t.name, err)
-			}
 			results[t.name] = res
 			notOpened += sum(res.NotOpened)
+			if err != nil {
+				// What was done so far, then why it stopped: a run again
+				// picks up where this one ended.
+				_ = json.NewEncoder(out).Encode(results)
+				return fmt.Errorf("%s: %w", t.name, err)
+			}
 		}
 	}
 	if err := json.NewEncoder(out).Encode(results); err != nil {
