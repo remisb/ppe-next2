@@ -1,12 +1,11 @@
 package asset
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/remisb/ppe-next2/internal/platform/canon"
 )
 
 // Assignment is one giving of an asset to one employee, open until the asset
@@ -112,13 +111,11 @@ type FormResult struct {
 	DocumentHash string          `json:"document_hash"`
 }
 
-// encode is the form's canonical JSON and its hex SHA-256. Go encodes struct
-// fields in declaration order, so the encoding is deterministic.
+// encode is the form's canonical JSON and its hash (internal/platform/canon).
 func (f Form) encode() (json.RawMessage, string) {
-	b, err := json.Marshal(f)
+	b, h, err := canon.Encode(f)
 	if err != nil {
 		panic("asset: form is not marshalable: " + err.Error()) // fixed struct of plain fields
 	}
-	sum := sha256.Sum256(b)
-	return b, hex.EncodeToString(sum[:])
+	return b, h
 }

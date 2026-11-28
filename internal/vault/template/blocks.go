@@ -6,14 +6,14 @@ package template
 
 import (
 	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"regexp"
 	"slices"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/remisb/ppe-next2/internal/platform/canon"
 )
 
 // Format names the body's format.
@@ -373,13 +373,8 @@ func (b Body) PlainText(value func(key string) string) string {
 // Hash is the SHA-256 of the body and asked fields as canonical JSON: part
 // of every generated document's hash.
 func Hash(b Body, asked []Asked) (string, error) {
-	raw, err := json.Marshal(struct {
+	return canon.Hash(struct {
 		Body  Body    `json:"body"`
 		Asked []Asked `json:"asked"`
 	}{b, asked})
-	if err != nil {
-		return "", err
-	}
-	sum := sha256.Sum256(raw)
-	return hex.EncodeToString(sum[:]), nil
 }

@@ -11,7 +11,7 @@ import (
 // change for the same inputs. Map keys are written sorted.
 func TestGeneratedHashesAreStable(t *testing.T) {
 	tpl := uuid.MustParse("11111111-2222-3333-4444-555555555555")
-	values := map[string]string{"employee.name": "Jonas <&>", "today": "2026-11-28", "input.note": "a b"}
+	values := map[string]string{"employee.name": "Jonas <&>", "today": "2026-11-28", "input.note": "a\u2028b"}
 	v, err := valuesCanon{tpl, 3, "abc", values}.hash()
 	if err != nil || v != "caddd5aead365f902d684fc0a0644ad11cd73a6247068b868a022c2cf36a6861" {
 		t.Errorf("values hash = %s, %v", v, err)

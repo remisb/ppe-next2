@@ -5,7 +5,7 @@ import "testing"
 // Assignments store the form and this hash (asset_assignments.document_hash)
 // and Verify checks it again: it must never change for the same form.
 func TestFormHashIsStable(t *testing.T) {
-	code, name := "E-7", "Laptop <&> "
+	code, name := "E-7", "Laptop <&>\u2028"
 	f := Form{
 		TemplateVersion: "2026-10-plain", Kind: KindEquipment, Employee: FormEmployee{FirstName: "Jonas", LastName: "Ąžuolas", Code: &code},
 		InventoryNo: "INV-1", Name: &name, NonReturnValueCents: 50000, Currency: "EUR", GivenDate: "2026-11-28",

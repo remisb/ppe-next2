@@ -15,6 +15,7 @@ import (
 	"github.com/remisb/ppe-next2/internal/apperr"
 	"github.com/remisb/ppe-next2/internal/docpdf"
 	"github.com/remisb/ppe-next2/internal/files"
+	"github.com/remisb/ppe-next2/internal/platform/canon"
 	"github.com/remisb/ppe-next2/internal/vault"
 	"github.com/remisb/ppe-next2/internal/vault/docx"
 	"github.com/remisb/ppe-next2/internal/vault/template"
@@ -361,20 +362,6 @@ type documentCanon struct {
 	Values   map[string]string `json:"values"`
 }
 
-func (v valuesCanon) hash() (string, error) {
-	raw, err := json.Marshal(v)
-	if err != nil {
-		return "", err
-	}
-	sum := sha256.Sum256(raw)
-	return hex.EncodeToString(sum[:]), nil
-}
+func (v valuesCanon) hash() (string, error) { return canon.Hash(v) }
 
-func (d documentCanon) hash() (string, error) {
-	raw, err := json.Marshal(d)
-	if err != nil {
-		return "", err
-	}
-	sum := sha256.Sum256(raw)
-	return hex.EncodeToString(sum[:]), nil
-}
+func (d documentCanon) hash() (string, error) { return canon.Hash(d) }

@@ -327,4 +327,5 @@ publish writes a recorded version's files again when they are missing (a restore
 **Platform packages** (foundation review P2, `remisb/foundation` `docs/review/11-ppe-migration.md`): `internal/platform/<pkg>`
 holds the one implementation of a feature several domains use. It knows no domain and speaks no HTTP (depguard
 `platform-is-generic`), so it can move into `remisb/foundation` as it is. `links`: public link tokens (an order's
-confirmation link, a Share Link) and the hash stored in their place.
+confirmation link, a Share Link) and the hash stored in their place. `canon`: the one canonical-JSON SHA-256 every kept record
+is hashed with (Items Given Record, assignment form, template body, generated document); its encoding is part of stored data.

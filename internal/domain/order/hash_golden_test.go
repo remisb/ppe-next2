@@ -12,7 +12,7 @@ import (
 func TestDocumentHashIsStable(t *testing.T) {
 	code := "E-7"
 	r := Receipt{
-		RecordNumber: "R-0001", EmployeeFirstName: "Jonas <&>", EmployeeLastName: "Ąžuolas ", EmployeeCode: &code,
+		RecordNumber: "R-0001", EmployeeFirstName: "Jonas <&>", EmployeeLastName: "Ąžuolas\u2028", EmployeeCode: &code,
 		OrderedAt: time.Date(2026, 11, 28, 10, 11, 12, 123456789, time.UTC), PreparedByName: "M",
 		Lines: []ReceiptLine{{}}, TotalCents: 1234, Currency: "EUR", TextVersion: "v1",
 		TitleEN: "t", TextEN: "x", TitleRU: "т", TextRU: "х",
