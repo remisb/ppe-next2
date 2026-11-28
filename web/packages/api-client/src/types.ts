@@ -1293,6 +1293,10 @@ export interface SystemStatus {
       /** Shared links whose rows were erased once expired. */
       shares_erased: number
       failed: boolean
+      /** The process that ran it (API_UPKEEP): api, worker, or manual (-upkeep); absent before the first run. */
+      runner?: 'api' | 'worker' | 'manual'
+      /** Its tasks in order, with their times; absent before the first run. */
+      tasks?: { name: string; took_ms: number; failed?: boolean }[]
     }
   }
   timezone: string

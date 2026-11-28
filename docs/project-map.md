@@ -330,4 +330,6 @@ holds the one implementation of a feature several domains use. It knows no domai
 confirmation link, a Share Link) and the hash stored in their place. `canon`: the one canonical-JSON SHA-256 every kept record
 is hashed with (Items Given Record, assignment form, template body, generated document); its encoding is part of stored data. `sealedtable`: a
 table of sealed values keyed by a UUID as `api -rewrap` (`sealbox.Rewrap`) reads and writes it. `retention`: the one
-rule for when the Vault's documents and Personnel files are due (`docs/privacy/document-retention-policy.md`).
+rule for when the Vault's documents and Personnel files are due (`docs/privacy/document-retention-policy.md`). `jobs`: the
+hourly upkeep's runner (named tasks in order, one process at a time by an advisory lock), its runs recorded in
+`upkeep_runs` and run in the API or the worker (`API_UPKEEP`).

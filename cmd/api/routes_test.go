@@ -339,6 +339,23 @@ func (m *memSessions) Prune(context.Context, uuid.UUID, time.Time) error { retur
 type memSystem struct {
 	mu     sync.Mutex
 	errors []system.ErrorEvent
+	upkeep *system.UpkeepRun
+}
+
+func (m *memSystem) RecordUpkeep(_ context.Context, run system.UpkeepRun, _ time.Time) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.upkeep = &run
+	return nil
+}
+
+func (m *memSystem) LastUpkeep(context.Context) (system.UpkeepRun, bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.upkeep == nil {
+		return system.UpkeepRun{}, false, nil
+	}
+	return *m.upkeep, true, nil
 }
 
 func (m *memSystem) RecordError(_ context.Context, ev system.ErrorEvent, _ time.Time) error {

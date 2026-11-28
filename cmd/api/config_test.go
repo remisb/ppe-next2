@@ -125,6 +125,11 @@ func TestConfigValidate(t *testing.T) {
 			t.Errorf("-rewrap %s without its key should fail", purpose)
 		}
 	}
+	upkeepElsewhere := ok
+	upkeepElsewhere.UpkeepIn = "cron"
+	if err := upkeepElsewhere.validate(); err == nil || !strings.Contains(err.Error(), "API_UPKEEP") {
+		t.Errorf("API_UPKEEP=cron: %v", err)
+	}
 	if err := (config{DBDSN: "postgres://x", DBMaxConns: 1, Rewrap: "everything"}).validate(); err == nil {
 		t.Error("-rewrap of an unknown purpose should fail")
 	}
@@ -211,7 +216,7 @@ func TestConfigValidate(t *testing.T) {
 // TestLoadConfigDefaults loads the real defaults, so a setting added to the
 // struct but not read in loadConfig fails here rather than at startup.
 func TestLoadConfigDefaults(t *testing.T) {
-	for _, k := range []string{"API_PUBLIC_BASE_URL", "API_CONFIRM_TTL", "API_ORG_TIMEZONE", "API_JWT_TTL", "API_SESSION_MAX_AGE", "API_SESSION_KEEP_MAX_AGE", "API_SESSION_KEEP_IDLE", "API_RECENT_SIGN_IN", "API_TRUSTED_PROXIES", "API_LOGIN_EMAIL_FAILURES", "API_LOGIN_EMAIL_INTERVAL", "API_AUTH_EVENTS_RETENTION", "API_METRICS_ADDR", "API_AUDIT_RETENTION", "API_APPS_DIR", "API_WORKER_CONCURRENCY", "API_WORKER_JOB_TIMEOUT", "API_WORKER_MAX_PAGES"} {
+	for _, k := range []string{"API_PUBLIC_BASE_URL", "API_CONFIRM_TTL", "API_ORG_TIMEZONE", "API_JWT_TTL", "API_SESSION_MAX_AGE", "API_SESSION_KEEP_MAX_AGE", "API_SESSION_KEEP_IDLE", "API_RECENT_SIGN_IN", "API_TRUSTED_PROXIES", "API_LOGIN_EMAIL_FAILURES", "API_LOGIN_EMAIL_INTERVAL", "API_AUTH_EVENTS_RETENTION", "API_METRICS_ADDR", "API_AUDIT_RETENTION", "API_APPS_DIR", "API_WORKER_CONCURRENCY", "API_WORKER_JOB_TIMEOUT", "API_WORKER_MAX_PAGES", "API_UPKEEP"} {
 		t.Setenv(k, "")
 	}
 	t.Setenv("API_DB_DSN", "postgres://x")
@@ -229,6 +234,9 @@ func TestLoadConfigDefaults(t *testing.T) {
 		c.SessionKeepMaxAge != 30*24*time.Hour || c.SessionKeepIdle != 14*24*time.Hour || c.RecentSignIn != 12*time.Hour ||
 		c.AuthEventsRetention != 180*24*time.Hour || c.MetricsAddr != "" || c.AuditRetention != 3653*24*time.Hour || c.AuditTSAURL != "" || c.AppsDir != "" {
 		t.Errorf("defaults = %+v", c)
+	}
+	if c.UpkeepIn != "api" {
+		t.Errorf("API_UPKEEP default = %q, want api", c.UpkeepIn)
 	}
 	if c.WorkerConcurrency != 1 || c.WorkerJobTimeout != 5*time.Minute || c.WorkerMaxPages != 50 || c.Worker || c.VaultReindex {
 		t.Errorf("worker defaults = %d %s %d", c.WorkerConcurrency, c.WorkerJobTimeout, c.WorkerMaxPages)

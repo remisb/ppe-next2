@@ -2,6 +2,7 @@ package system
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"github.com/google/uuid"
@@ -33,7 +34,28 @@ type Store interface {
 	// VersionErrors counts, for each version of source's app, the kinds of
 	// error whose latest occurrence came from it and their occurrences.
 	VersionErrors(ctx context.Context, source string) (map[string]VersionErrors, error)
+	// RecordUpkeep adds one upkeep run and deletes those that finished before
+	// prune.
+	RecordUpkeep(ctx context.Context, run UpkeepRun, prune time.Time) error
+	// LastUpkeep is the latest finished upkeep run; false when there is none.
+	LastUpkeep(ctx context.Context) (UpkeepRun, bool, error)
 }
+
+// UpkeepRun is one run of the hourly upkeep as kept (upkeep_runs): Result is
+// what it did (its counts), Tasks each task's time and outcome, both JSON as
+// the API writes them.
+type UpkeepRun struct {
+	ID         uuid.UUID
+	Runner     string // api, worker or manual
+	StartedAt  time.Time
+	FinishedAt time.Time
+	Failed     bool
+	Result     json.RawMessage
+	Tasks      json.RawMessage
+}
+
+// UpkeepKept is how long upkeep runs are kept.
+const UpkeepKept = 30 * 24 * time.Hour
 
 // VersionErrors is the error list as one version of a published app left it:
 // the kinds of error last seen on it (one row each) and how often they came.
@@ -177,4 +199,17 @@ func (s *Service) Database(ctx context.Context) (Database, error) {
 // SampleSize records today's size of the database (UTC days).
 func (s *Service) SampleSize(ctx context.Context) error {
 	return s.store.SampleSize(ctx, s.now().Truncate(24*time.Hour))
+}
+
+// RecordUpkeep keeps run and lets runs older than UpkeepKept go.
+func (s *Service) RecordUpkeep(ctx context.Context, run UpkeepRun) error {
+	if run.ID == uuid.Nil {
+		run.ID = uuid.New()
+	}
+	return s.store.RecordUpkeep(ctx, run, run.FinishedAt.Add(-UpkeepKept))
+}
+
+// LastUpkeep is the latest upkeep run; false when none has finished yet.
+func (s *Service) LastUpkeep(ctx context.Context) (UpkeepRun, bool, error) {
+	return s.store.LastUpkeep(ctx)
 }

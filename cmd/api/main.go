@@ -47,6 +47,7 @@ import (
 	"github.com/remisb/ppe-next2/internal/personnel/colour"
 	"github.com/remisb/ppe-next2/internal/personnel/document"
 	"github.com/remisb/ppe-next2/internal/personnel/scan"
+	"github.com/remisb/ppe-next2/internal/platform/jobs"
 	"github.com/remisb/ppe-next2/internal/sealbox"
 	"github.com/remisb/ppe-next2/internal/security"
 	"github.com/remisb/ppe-next2/internal/system"
@@ -229,7 +230,14 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 		return runWorker(ctx, svc, cfg, logger)
 	}
 	if cfg.Upkeep {
-		run := upkeep(ctx, svc, logger)
+		var run JobRun
+		ran, err := jobs.Leader(ctx, pool, upkeepLock, func(ctx context.Context) { run = upkeep(ctx, svc, logger, "manual") })
+		if err != nil {
+			return err
+		}
+		if !ran {
+			return errors.New("the upkeep is running in another process now; try again when it has finished")
+		}
 		if run.Failed {
 			return errors.New("the upkeep failed in part; the lines above say why")
 		}
@@ -266,7 +274,9 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 		logger.Info("metrics listening", slog.String("addr", mln.Addr().String()))
 		go func() { errc <- metricsSrv.Serve(mln) }()
 	}
-	go runJobs(ctx, svc, logger)
+	if cfg.UpkeepIn != "worker" {
+		go runJobs(ctx, svc, logger, "api")
+	}
 
 	select {
 	case err := <-errc:
@@ -328,7 +338,6 @@ type services struct {
 	// pool is the database pool, for System's figures; nil in tests.
 	pool    *pgxpool.Pool
 	started time.Time
-	jobs    *jobRuns
 	usage   *usage.Service
 	// ready answers GET /ready; run sets it, tests stub it.
 	ready readiness
@@ -357,7 +366,6 @@ func newServices(loc *time.Location, confirmTTL, auditRetention time.Duration, s
 		metrics:   metrics,
 		pool:      pool,
 		started:   time.Now().UTC(),
-		jobs:      &jobRuns{},
 		usage:     usage.NewService(use, usage.WithLocation(loc)),
 	}
 	asset.WithMailer(assetMailer{templates: s.templates, settings: s.settings, companies: s.companies, users: s.users})(s.assets)

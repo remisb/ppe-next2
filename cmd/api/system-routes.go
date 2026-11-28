@@ -194,10 +194,14 @@ func systemStatus(r *http.Request, svc services, cfg config) (SystemStatus, erro
 			AuthEventsDays:   int(cfg.AuthEventsRetention / (24 * time.Hour)),
 			ErrorEventsDays:  int(system.Retention / (24 * time.Hour)),
 			EndedSessionDays: 30,
-			LastRun:          svc.jobs.get(),
 		},
 		Timezone: cfg.OrgTimezone,
 	}
+	last, err := lastJobRun(r.Context(), svc)
+	if err != nil {
+		return SystemStatus{}, err
+	}
+	st.Retention.LastRun = last
 	if err := svc.ready.Ready(r.Context()); err != nil {
 		st.Service.Ready, st.Service.Problem = false, "database"
 		if errors.Is(err, errMigrationsPending) {
@@ -326,6 +330,15 @@ func buildOverview(r *http.Request, svc services, tok *tokens) (Overview, error)
 					in.Worker.LastSeen = &at
 				}
 			}
+		}
+	}
+	if can(role.SystemRead) {
+		in.Upkeep = &overview.Upkeep{Started: svc.started}
+		if last, ok, err := svc.system.LastUpkeep(ctx); err != nil {
+			return out, err
+		} else if ok {
+			at := last.FinishedAt
+			in.Upkeep.LastFinished = &at
 		}
 	}
 	if can(role.AuditRead) {

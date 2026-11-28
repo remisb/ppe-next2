@@ -75,6 +75,10 @@ func runWorker(ctx context.Context, svc services, cfg config, logger *slog.Logge
 			}
 		},
 	}
+	if cfg.UpkeepIn == "worker" {
+		// API_UPKEEP=worker: the hourly upkeep runs here, not in the API.
+		go runJobs(ctx, svc, logger, "worker")
+	}
 	logger.Info("worker started", slog.String("name", r.Worker.Name), slog.Any("kinds", r.Kinds()), slog.Any("tools", tools),
 		slog.Int("concurrency", cfg.WorkerConcurrency), slog.Duration("job_timeout", cfg.WorkerJobTimeout), slog.String("commit", buildCommit()))
 	err := r.Run(ctx)

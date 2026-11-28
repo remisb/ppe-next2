@@ -93,7 +93,14 @@ oldest kept.
 
 ## Upkeep (`cmd/api/jobs.go`)
 
-At start and hourly, until ADR 0001's worker exists, the upkeep:
+At start and hourly the upkeep runs, in the API (`API_UPKEEP=api`, the default) or in the
+worker (`API_UPKEEP=worker`). It is a list of named tasks run in order (`upkeepTasks`, on
+`internal/platform/jobs`): a task that fails is logged as `<its name> failed` and the rest still
+run. A run holds an advisory lock (`jobs.Leader`), so the API, the worker, `-upkeep` and a
+deploy's old and new processes never run it at once. Each run is recorded in `upkeep_runs`
+(migration 0070: its runner, times, counts and each task's time and outcome, kept 30 days),
+which System shows as the last run and the Overview reads: `upkeep_stale` when no run has
+finished for 2 hours (counted from the API's start when there is none). The tasks:
 - purges security events older than `API_AUTH_EVENTS_RETENTION`, under an advisory lock;
 - deletes error-list rows not seen for 30 days;
 - records today's database size;
@@ -112,11 +119,13 @@ not match logs `audit seals do not match` with the day.
 What it deleted and when are shown on System, and a part that failed is logged: `security
 events purge failed`, `error list purge failed`, `database size sample failed`, `usage
 activity purge failed`, `data quality sample failed`, `audit timestamping failed`, `audit
-verification failed to run`, `personnel files shredding failed`.
+verification failed`, `personnel files shredding failed`, `kept scans purge failed`, `shared links erasing
+failed`, `document shredding failed`, `render purge failed`, `outbox purge failed`, `archive sweep failed`,
+`document link names failed`; a run that could not take its lock or record itself logs `upkeep not run` or
+`upkeep run not recorded`.
 
-`api -upkeep` runs it once and exits, non-zero when a part failed. It runs as a separate
-process, so a running API's System and Seals panel show it only after their own next run,
-or after **Verify**. The Help guide's setup (`web/e2e/guide/setup.ts`) uses it to seal the
+`api -upkeep` runs it once (recorded as runner `manual`) and exits, non-zero when a part failed
+or when another process is running it at that moment. The Help guide's setup (`web/e2e/guide/setup.ts`) uses it to seal the
 demo's past days.
 
 ## Metrics
