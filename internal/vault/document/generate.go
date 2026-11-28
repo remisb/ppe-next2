@@ -134,7 +134,7 @@ func (s *Service) fill(ctx context.Context, reader Reader, req GenerateRequest) 
 	for k, v := range inputs {
 		values[k] = v
 	}
-	hash, err := valuesCanon{tpl.ID, ver.Number, ver.BodySHA256, values}.hash()
+	hash, err := valuesCanon{Template: tpl.ID, Version: ver.Number, Body: ver.BodySHA256, Values: values}.hash()
 	if err != nil {
 		return filled{}, err
 	}
@@ -241,7 +241,10 @@ func (s *Service) Generate(ctx context.Context, reader Reader, req GenerateReque
 	}
 	number := formatNumber(f.typ.NumberPrefix, year, n)
 	f.values["document.number"] = number
-	docHash, err := documentCanon{f.typ.Key, f.tpl.ID, f.ver.Number, f.ver.BodySHA256, number, f.today, f.values}.hash()
+	docHash, err := documentCanon{
+		Type: f.typ.Key, Template: f.tpl.ID, Version: f.ver.Number, Body: f.ver.BodySHA256,
+		Number: number, Date: f.today, Values: f.values,
+	}.hash()
 	if err != nil {
 		return Generated{}, err
 	}

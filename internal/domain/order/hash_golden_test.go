@@ -20,4 +20,10 @@ func TestDocumentHashIsStable(t *testing.T) {
 	if got := DocumentHash(r); got != "5d916af1f70c51b25cb4403ab62fa2bd85b16f80f8b3bd04b76fdbe563b68c58" {
 		t.Errorf("DocumentHash = %s", got)
 	}
+
+	size := "L"
+	r.Lines = []ReceiptLine{{LineNo: 1, ItemName: "Jacket", ItemDetails: "Hi-vis", Size: &size, Quantity: 2, UnitPriceCents: 4250, TotalCents: 8500, Currency: "EUR", ServicePeriodMonths: 12}}
+	if got := DocumentHash(r); got != "5c51d56eb8bf6c944ac6b8eb72b6bfebc31a7b1c3aac0a8c03cd4327e5809059" {
+		t.Errorf("DocumentHash with a line = %s", got)
+	}
 }
