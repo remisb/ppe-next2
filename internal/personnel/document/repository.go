@@ -101,9 +101,6 @@ type Repository interface {
 	UpdateSubject(ctx context.Context, employeeID uuid.UUID, mutate func(cur Retention) (Retention, []audit.Event, error)) error
 	// Retention is the employee's personnel file's retention; false when they have no file.
 	Retention(ctx context.Context, employeeID uuid.UUID) (Retention, bool, error)
-	// Due are the subjects whose retention has ended by today: their
-	// employment (or, without that, the employee's deletion) ended at least
-	// months before, and no Legal Hold runs past today.
 	// Retained lists the files retention may shred: those whose employment
 	// ended (or whose employee was deleted, from that day), with their holds.
 	Retained(ctx context.Context) ([]Retained, error)
@@ -129,8 +126,6 @@ type DocumentChange struct {
 	Removed          bool
 }
 
-// Retention is a personnel file's retention: when employment ended, and a
-// Legal Hold. Dates are ISO.
 // Retained is a person's file as retention reads it: the day its period
 // counts from (the employment's end, else the employee's deletion, UTC) and
 // any Legal Hold.
@@ -140,6 +135,8 @@ type Retained struct {
 	HoldUntil  *string
 }
 
+// Retention is a personnel file's retention: when employment ended, and a
+// Legal Hold. Dates are ISO.
 type Retention struct {
 	EmploymentEndedOn *string `json:"employment_ended_on"`
 	HoldUntil         *string `json:"hold_until"`

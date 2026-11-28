@@ -168,7 +168,7 @@ Outside this policy, with their own settings (CLAUDE.md, the specs):
 
 | Date | Change |
 | --- | --- |
-| 2026-11-28 | One retention rule (`internal/platform/retention`) for the Vault and Personnel files; no record's due day changes (checked against the former Go and SQL rules for every day of 2026-2028). |
+| 2026-11-28 | One retention rule (`internal/platform/retention`) for the Vault and Personnel files; no record's due day changes (the Vault's former formula checked for every type and every day of 2026-2028; the month arithmetic checked against Postgres's for six periods over the same days; Personnel files' former query, its end-day and hold conditions, carried over unchanged). |
 | 2026-11-25 | First version: VAD minimums for every type (contracts, annexes and NDAs from 10 to 50 years); retention and shredding for types that are not sealed; counting from 1 January after; Legal Hold for every type with a period. |
 
 ## 7. How the sources were read
