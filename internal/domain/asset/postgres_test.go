@@ -16,6 +16,7 @@ import (
 
 	"github.com/remisb/ppe-next2/internal/audit"
 	"github.com/remisb/ppe-next2/internal/db/dbtest"
+	"github.com/remisb/ppe-next2/internal/sealbox"
 )
 
 // newTestPool connects to the package's database, dbtest.DSN (skipping when unset), empties the
@@ -674,9 +675,9 @@ func TestPostgresResealSIMCodes(t *testing.T) {
 	before := NewService(NewPostgresRepository(app), WithLocation(vilnius), WithSealer(testKeyring(t, 1, 3)))
 	// More cards than ResealSIMCodes reads at a time, added in batches of at most MaxScannedSIMs.
 	var added []AddedSIM
-	for n := 0; n < resealPage+5; n += MaxScannedSIMs {
+	for n := 0; n < sealbox.RewrapPage+5; n += MaxScannedSIMs {
 		p := AddSIMsParams{Provider: sp("Bitė")}
-		for i := n; i < min(n+MaxScannedSIMs, resealPage+5); i++ {
+		for i := n; i < min(n+MaxScannedSIMs, sealbox.RewrapPage+5); i++ {
 			p.Cards = append(p.Cards, ScannedSIM{SimNo: iccid(i), PIN: "0306", PUK: "93691381"})
 		}
 		batch, err := before.AddSIMs(ctx, p, actor)

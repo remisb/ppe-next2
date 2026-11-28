@@ -203,8 +203,8 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 	if cfg.PruneApps {
 		return pruneApps(ctx, svc, cfg, os.Stdout)
 	}
-	if cfg.ResealSIMCodes {
-		return resealSIMCodes(ctx, svc.assets, os.Stdout)
+	if cfg.Rewrap != "" {
+		return rewrapKeys(ctx, cfg, pool, svc.assets, os.Stdout)
 	}
 	if cfg.SeedAdmin {
 		return seedAdmin(ctx, pool, svc.users, cfg, logger)
@@ -547,20 +547,61 @@ func seedAdmin(ctx context.Context, pool *pgxpool.Pool, users *user.Service, cfg
 // API_SIM_CODES_PREVIOUS_KEYS too; validate has checked them.
 func simCodesKeyring(cfg config) (*sealbox.Keyring, error) { return cfg.simCodesKey().keyring() }
 
-// resealSIMCodes is -reseal-sim-codes: every card's PIN and PUK under a
-// previous key sealed again under the current one (docs/backups.md
-// "Changing the SIM codes key"). It prints the counts as JSON, never a code, and fails
-// when some did not open, naming their keys.
-func resealSIMCodes(ctx context.Context, assets *asset.Service, out io.Writer) error {
-	res, err := assets.ResealSIMCodes(ctx)
-	if err != nil {
+// rewrapKeys is -rewrap <purpose>: every value the purpose's sealing key
+// keeps under a previous key, sealed again under the current one (the
+// second half of changing the key, docs/backups.md "Changing a sealing
+// key"). It prints what it did per table as JSON and fails, naming the
+// previous keys to give, when some did not open.
+func rewrapKeys(ctx context.Context, cfg config, pool *pgxpool.Pool, assets *asset.Service, out io.Writer) error {
+	type table struct {
+		name    string
+		rows    sealbox.Rewrapper
+		context func(id string) []byte
+	}
+	var tables []table
+	switch cfg.Rewrap {
+	case "personnel":
+		tables = []table{
+			{"personnel.subject_keys", document.NewPostgresRepository(pool).SubjectKeys(), document.SubjectKeyContext},
+			{"personnel.scans", scan.NewPostgresRepository(pool).ScanKeys(), scan.KeyContext},
+		}
+	case "vault":
+		tables = []table{{"vault.document_keys", vaultdoc.NewPostgresRepository(pool).DocumentKeys(), vaultdoc.DocumentKeyContext}}
+	case "secrets":
+		tables = []table{{"ai_settings", aiusage.NewPostgresStore(pool).SecretKeys(), aiusage.SecretKeyContext}}
+	}
+	results := map[string]sealbox.RewrapResult{}
+	notOpened := 0
+	if cfg.Rewrap == "sim_codes" {
+		res, err := assets.ResealSIMCodes(ctx)
+		if err != nil {
+			return err
+		}
+		results["asset_sim_codes"], notOpened = res, sum(res.NotOpened)
+	} else {
+		k, _ := cfg.rewrapKey()
+		ring, err := k.keyring()
+		if err != nil {
+			return err
+		}
+		if ring == nil {
+			return fmt.Errorf("-rewrap %s needs %s", cfg.Rewrap, k.name)
+		}
+		for _, t := range tables {
+			res, err := sealbox.Rewrap(ctx, ring, t.rows, t.context)
+			if err != nil {
+				return fmt.Errorf("%s: %w", t.name, err)
+			}
+			results[t.name] = res
+			notOpened += sum(res.NotOpened)
+		}
+	}
+	if err := json.NewEncoder(out).Encode(results); err != nil {
 		return err
 	}
-	if err := json.NewEncoder(out).Encode(res); err != nil {
-		return err
-	}
-	if len(res.NotOpened) > 0 {
-		return fmt.Errorf("the PIN and PUK of %d card(s) did not open: give the API their key in API_SIM_CODES_PREVIOUS_KEYS (by the ids in not_opened) and run it again", sum(res.NotOpened))
+	if notOpened > 0 {
+		k, _ := cfg.rewrapKey()
+		return fmt.Errorf("%d value(s) did not open: give the API their key in %s (by the ids in not_opened) and run it again", notOpened, k.previousName())
 	}
 	return nil
 }

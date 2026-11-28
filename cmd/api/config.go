@@ -188,9 +188,11 @@ type config struct {
 	// app's newest launcher.KeepVersions, files and all, and exits.
 	PruneApps bool
 
-	// ResealSIMCodes seals every SIM card's PIN and PUK kept under a
-	// previous key again under API_SIM_CODES_KEY, prints what it did and
-	// exits; non-zero when some did not open.
+	// Rewrap seals again, under its key's current key, every value a sealing
+	// key keeps under a previous one (rewrapPurposes: sim_codes, personnel,
+	// vault, secrets), prints what it did and exits; non-zero when some did
+	// not open. -reseal-sim-codes is -rewrap sim_codes.
+	Rewrap         string
 	ResealSIMCodes bool
 }
 
@@ -308,9 +310,13 @@ func loadConfig(args []string) (config, error) {
 	fs.StringVar(&c.PublishChannel, "channel", "", "with -publish-app: the channel to point at it (stable, beta or preview)")
 	fs.StringVar(&c.PublishCommit, "from-commit", "", "with -publish-app: the commit it was built from")
 	fs.BoolVar(&c.PruneApps, "prune-apps", false, "remove published versions no channel points at, beyond each app's newest, and exit")
-	fs.BoolVar(&c.ResealSIMCodes, "reseal-sim-codes", false, "seal every SIM card's PIN and PUK kept under a previous key again under API_SIM_CODES_KEY, print the counts and exit")
+	fs.BoolVar(&c.ResealSIMCodes, "reseal-sim-codes", false, "the same as -rewrap sim_codes")
+	fs.StringVar(&c.Rewrap, "rewrap", "", "seal again under the current key every value a sealing key keeps under a previous one (sim_codes, personnel, vault or secrets), print the counts and exit")
 	if err := fs.Parse(args); err != nil {
 		return c, err
+	}
+	if c.ResealSIMCodes && c.Rewrap == "" {
+		c.Rewrap = "sim_codes"
 	}
 	return c, nil
 }
@@ -340,8 +346,18 @@ func (c config) validate() error {
 	if c.VerifyAudit || c.Upkeep || c.VaultReindex || c.VaultBackfill {
 		return errors.Join(errs...)
 	}
-	if c.ResealSIMCodes {
-		errs = append(errs, c.simCodesKey().errors()...)
+	if c.ResealSIMCodes && c.Rewrap == "" {
+		c.Rewrap = "sim_codes"
+	}
+	if c.Rewrap != "" {
+		k, ok := c.rewrapKey()
+		if !ok {
+			return fmt.Errorf("-rewrap must be one of %s", strings.Join(rewrapPurposes, ", "))
+		}
+		if k.value == "" {
+			errs = append(errs, fmt.Errorf("-rewrap %s needs %s", c.Rewrap, k.name))
+		}
+		errs = append(errs, k.errors()...)
 		errs = append(errs, c.keyReuseErrors()...)
 		return errors.Join(errs...)
 	}

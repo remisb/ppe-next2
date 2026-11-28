@@ -156,3 +156,27 @@ func (c config) keyReuseErrors() []error {
 	}
 	return errs
 }
+
+// rewrapPurposes are what -rewrap takes, one per sealing key.
+var rewrapPurposes = []string{"sim_codes", "personnel", "vault", "secrets"}
+
+// rewrapKey is the sealing key -rewrap names; false for another word.
+func (c config) rewrapKey() (sealingKey, bool) {
+	switch c.Rewrap {
+	case "sim_codes":
+		return c.simCodesKey(), true
+	case "personnel":
+		k := c.personnelKey()
+		k.required = true
+		return k, true
+	case "vault":
+		k := c.vaultKey()
+		k.required = true
+		return k, true
+	case "secrets":
+		k := c.secretsKey()
+		k.required = true
+		return k, true
+	}
+	return sealingKey{}, false
+}
