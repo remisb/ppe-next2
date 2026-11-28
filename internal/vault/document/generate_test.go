@@ -105,9 +105,13 @@ func TestGenerateAfterPreview(t *testing.T) {
 	if stored.Data != nil || len(stored.DataSealed) == 0 || f.repo.docs[d.ID].Title != "" {
 		t.Errorf("stored in the clear")
 	}
-	raw, _ := json.Marshal(f.repo.events)
-	if strings.Contains(string(raw), "2400") || strings.Contains(string(raw), "Žukauskaitė") {
-		t.Errorf("an event holds a value: %s", raw)
+	// The whole event, but with its random ids blanked: a UUID may hold "2400".
+	for _, ev := range f.repo.events {
+		ev.ID, ev.ActorUserID, ev.EntityID = uuid.Nil, nil, uuid.Nil
+		raw, _ := json.Marshal(ev)
+		if s := string(raw); strings.Contains(s, "2400") || strings.Contains(s, "2 400") || strings.Contains(s, "Žukauskaitė") {
+			t.Errorf("an event holds a value: %s", s)
+		}
 	}
 	// The next one takes the next number.
 	p, _ = f.svc.Preview(ctx, clerk, req)

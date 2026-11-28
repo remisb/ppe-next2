@@ -1,11 +1,10 @@
 package order
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
 	"strconv"
 	"time"
+
+	"github.com/remisb/ppe-next2/internal/platform/canon"
 )
 
 // ReceiptTextVersion names the confirmation wording new orders are placed
@@ -109,13 +108,11 @@ func ReceiptOf(o Order) Receipt {
 	return r
 }
 
-// DocumentHash is the hex SHA-256 of the receipt's canonical JSON. Go encodes
-// struct fields in declaration order, so the encoding is deterministic.
+// DocumentHash is the receipt's canonical hash (internal/platform/canon).
 func DocumentHash(r Receipt) string {
-	b, err := json.Marshal(r)
+	h, err := canon.Hash(r)
 	if err != nil {
 		panic("order: receipt is not marshalable: " + err.Error()) // fixed struct of plain fields
 	}
-	sum := sha256.Sum256(b)
-	return hex.EncodeToString(sum[:])
+	return h
 }

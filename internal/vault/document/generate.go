@@ -15,6 +15,7 @@ import (
 	"github.com/remisb/ppe-next2/internal/apperr"
 	"github.com/remisb/ppe-next2/internal/docpdf"
 	"github.com/remisb/ppe-next2/internal/files"
+	"github.com/remisb/ppe-next2/internal/platform/canon"
 	"github.com/remisb/ppe-next2/internal/vault"
 	"github.com/remisb/ppe-next2/internal/vault/docx"
 	"github.com/remisb/ppe-next2/internal/vault/template"
@@ -133,17 +134,11 @@ func (s *Service) fill(ctx context.Context, reader Reader, req GenerateRequest) 
 	for k, v := range inputs {
 		values[k] = v
 	}
-	raw, err := json.Marshal(struct {
-		Template uuid.UUID         `json:"template_id"`
-		Version  int               `json:"version"`
-		Body     string            `json:"body_sha256"`
-		Values   map[string]string `json:"values"`
-	}{tpl.ID, ver.Number, ver.BodySHA256, values})
+	hash, err := valuesCanon{Template: tpl.ID, Version: ver.Number, Body: ver.BodySHA256, Values: values}.hash()
 	if err != nil {
 		return filled{}, err
 	}
-	sum := sha256.Sum256(raw)
-	return filled{tpl: tpl, ver: ver, typ: t, values: values, hash: hex.EncodeToString(sum[:]), facts: facts, today: today}, nil
+	return filled{tpl: tpl, ver: ver, typ: t, values: values, hash: hash, facts: facts, today: today}, nil
 }
 
 // value is a field's value as it prints, a missing one its label in brackets.
@@ -246,20 +241,13 @@ func (s *Service) Generate(ctx context.Context, reader Reader, req GenerateReque
 	}
 	number := formatNumber(f.typ.NumberPrefix, year, n)
 	f.values["document.number"] = number
-	canonical, err := json.Marshal(struct {
-		Type     string            `json:"type"`
-		Template uuid.UUID         `json:"template_id"`
-		Version  int               `json:"template_version"`
-		Body     string            `json:"body_sha256"`
-		Number   string            `json:"number"`
-		Date     string            `json:"date"`
-		Values   map[string]string `json:"values"`
-	}{f.typ.Key, f.tpl.ID, f.ver.Number, f.ver.BodySHA256, number, f.today, f.values})
+	docHash, err := documentCanon{
+		Type: f.typ.Key, Template: f.tpl.ID, Version: f.ver.Number, Body: f.ver.BodySHA256,
+		Number: number, Date: f.today, Values: f.values,
+	}.hash()
 	if err != nil {
 		return Generated{}, err
 	}
-	sum := sha256.Sum256(canonical)
-	docHash := hex.EncodeToString(sum[:])
 	// The hash prints where a template asks for it (a DOCX's footer); it is
 	// of the values without it.
 	f.values["document.hash"] = docHash
@@ -354,3 +342,29 @@ func (s *Service) Generate(ctx context.Context, reader Reader, req GenerateReque
 	}
 	return Generated{Document: &out}, s.unseal(&out)
 }
+
+// valuesCanon is what a filled template's values hash covers. Its fields'
+// order and names are part of every stored hash: never change them.
+type valuesCanon struct {
+	Template uuid.UUID         `json:"template_id"`
+	Version  int               `json:"version"`
+	Body     string            `json:"body_sha256"`
+	Values   map[string]string `json:"values"`
+}
+
+// documentCanon is what a generated document's hash covers (vault.versions.
+// document_hash). Its fields' order and names are part of every stored hash:
+// never change them.
+type documentCanon struct {
+	Type     string            `json:"type"`
+	Template uuid.UUID         `json:"template_id"`
+	Version  int               `json:"template_version"`
+	Body     string            `json:"body_sha256"`
+	Number   string            `json:"number"`
+	Date     string            `json:"date"`
+	Values   map[string]string `json:"values"`
+}
+
+func (v valuesCanon) hash() (string, error) { return canon.Hash(v) }
+
+func (d documentCanon) hash() (string, error) { return canon.Hash(d) }
