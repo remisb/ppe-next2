@@ -545,18 +545,7 @@ func seedAdmin(ctx context.Context, pool *pgxpool.Pool, users *user.Service, cfg
 // simCodesKeyring seals SIM cards' PIN and PUK under API_SIM_CODES_KEY, as
 // key API_SIM_CODES_KEY_ID, and opens those sealed under any of
 // API_SIM_CODES_PREVIOUS_KEYS too; validate has checked them.
-func simCodesKeyring(cfg config) (*sealbox.Keyring, error) {
-	key, err := sealbox.ParseKey(cfg.SIMCodesKey)
-	if err != nil {
-		return nil, fmt.Errorf("API_SIM_CODES_KEY %w", err)
-	}
-	keys, err := sealbox.ParseKeys(cfg.SIMCodesPreviousKeys)
-	if err != nil {
-		return nil, fmt.Errorf("API_SIM_CODES_PREVIOUS_KEYS %w", err)
-	}
-	keys[int16(cfg.SIMCodesKeyID)] = key
-	return sealbox.NewKeyring(int16(cfg.SIMCodesKeyID), keys)
-}
+func simCodesKeyring(cfg config) (*sealbox.Keyring, error) { return cfg.simCodesKey().keyring() }
 
 // resealSIMCodes is -reseal-sim-codes: every card's PIN and PUK under a
 // previous key sealed again under the current one (docs/backups.md

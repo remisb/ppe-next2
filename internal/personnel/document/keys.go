@@ -3,7 +3,6 @@ package document
 import (
 	"bytes"
 	"crypto/hmac"
-	"crypto/rand"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -74,31 +73,20 @@ func (k Keys) openDataKey(employee uuid.UUID, sealed []byte, keyID int16) (*seal
 }
 
 // NewDataKey is a fresh data key and it sealed by the master, bound to
-// context (what the key is for: a person, a kept scan), so it opens nowhere else.
+// context (what the key is for: a person, a kept scan), so it opens nowhere
+// else. It is sealbox's data key, in its format.
 func (k Keys) NewDataKey(context []byte) (*sealbox.Box, []byte, int16, error) {
-	raw := make([]byte, sealbox.KeySize)
-	if _, err := rand.Read(raw); err != nil {
-		return nil, nil, 0, err
-	}
-	sealed, keyID, err := k.Master.Seal(raw, context)
-	if err != nil {
-		return nil, nil, 0, err
-	}
-	box, err := sealbox.New(raw)
-	return box, sealed, keyID, err
+	return sealbox.NewDataKey(k.Master, context)
 }
 
 // OpenDataKey opens a data key NewDataKey sealed under context;
 // ErrUnopenable when it does not open (another key, another context, a changed byte).
 func (k Keys) OpenDataKey(sealed []byte, keyID int16, context []byte) (*sealbox.Box, error) {
-	raw, err := k.Master.Open(sealed, keyID, context)
-	if err != nil {
-		if errors.Is(err, sealbox.ErrOpen) {
-			return nil, ErrUnopenable
-		}
-		return nil, err
+	box, err := sealbox.OpenDataKey(k.Master, sealed, keyID, context)
+	if errors.Is(err, sealbox.ErrOpen) {
+		return nil, ErrUnopenable
 	}
-	return sealbox.New(raw)
+	return box, err
 }
 
 // CheckJPEG is checkJPEG, for the images other parts of Personnel files keep

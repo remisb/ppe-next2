@@ -244,12 +244,12 @@ func TestAISettingsKeyAndColouring(t *testing.T) {
 
 func TestSecretsKeyErrors(t *testing.T) {
 	ok := config{JWTSecret: strings.Repeat("s", 32), SIMCodesKey: strings.Repeat("ab", 32), SecretsKeyID: 1}
-	if errs := ok.secretsKeyErrors(); len(errs) != 0 {
+	if errs := keyErrors(ok, ok.secretsKey()); len(errs) != 0 {
 		t.Errorf("none set = %v", errs)
 	}
 	on := ok
 	on.SecretsKey = strings.Repeat("cd", 32)
-	if errs := on.secretsKeyErrors(); len(errs) != 0 {
+	if errs := keyErrors(on, on.secretsKey()); len(errs) != 0 {
 		t.Errorf("a key = %v", errs)
 	}
 	for name, change := range map[string]func(c *config){
@@ -259,7 +259,7 @@ func TestSecretsKeyErrors(t *testing.T) {
 	} {
 		c := on
 		change(&c)
-		if errs := c.secretsKeyErrors(); len(errs) == 0 {
+		if errs := keyErrors(c, c.secretsKey()); len(errs) == 0 {
 			t.Errorf("%s: no error", name)
 		}
 	}

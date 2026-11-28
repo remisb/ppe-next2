@@ -1,11 +1,9 @@
 package main
 
 import (
-	"bytes"
 	"errors"
 	"flag"
 	"fmt"
-	"math"
 	"net/netip"
 	"net/url"
 	"os"
@@ -343,7 +341,8 @@ func (c config) validate() error {
 		return errors.Join(errs...)
 	}
 	if c.ResealSIMCodes {
-		errs = append(errs, c.simCodesKeyErrors()...)
+		errs = append(errs, c.simCodesKey().errors()...)
+		errs = append(errs, c.keyReuseErrors()...)
 		return errors.Join(errs...)
 	}
 	if c.PruneApps {
@@ -396,10 +395,11 @@ func (c config) validate() error {
 		errs = append(errs, errors.New("API_JWT_SECRET must be at least 32 bytes"))
 	}
 	errs = append(errs, c.authKeyErrors()...)
-	errs = append(errs, c.simCodesKeyErrors()...)
+	errs = append(errs, c.simCodesKey().errors()...)
 	errs = append(errs, c.personnelKeyErrors()...)
-	errs = append(errs, c.secretsKeyErrors()...)
-	errs = append(errs, c.vaultKeyErrors()...)
+	errs = append(errs, c.secretsKey().errors()...)
+	errs = append(errs, c.vaultKey().errors()...)
+	errs = append(errs, c.keyReuseErrors()...)
 	if u, err := url.Parse(c.OpenAIBaseURL); c.OpenAIBaseURL != "" && (err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "") {
 		errs = append(errs, errors.New("API_OPENAI_BASE_URL must be an http(s) address"))
 	}
@@ -505,28 +505,15 @@ func splitList(s string) []string {
 }
 
 // personnelKeyErrors checks Personnel files' keys (ADR 0007): none, or the
-// master key with its id and previous keys and the index key, each its own.
+// master key (personnelKey, with its id and previous keys) and the index key.
 func (c config) personnelKeyErrors() []error {
-	if c.PersonnelKey == "" && c.PersonnelIndexKey == "" && c.PersonnelPreviousKeys == "" {
+	k := c.personnelKey()
+	if k.off() {
 		return nil
 	}
-	var errs []error
-	key, err := sealbox.ParseKey(c.PersonnelKey)
-	if err != nil {
-		errs = append(errs, fmt.Errorf("API_PERSONNEL_KEY %w", err))
-	}
-	index, err := sealbox.ParseKey(c.PersonnelIndexKey)
-	if err != nil {
+	errs := k.errors()
+	if _, err := sealbox.ParseKey(c.PersonnelIndexKey); err != nil {
 		errs = append(errs, fmt.Errorf("API_PERSONNEL_INDEX_KEY %w", err))
-	}
-	others := map[string]string{"API_JWT_SECRET": c.JWTSecret, "API_SIM_CODES_KEY": c.SIMCodesKey}
-	for name, v := range others {
-		if v != "" && (v == c.PersonnelKey || v == c.PersonnelIndexKey) {
-			errs = append(errs, fmt.Errorf("Personnel files' keys must not be %s", name))
-		}
-	}
-	if key != nil && index != nil && bytes.Equal(key, index) {
-		errs = append(errs, errors.New("API_PERSONNEL_INDEX_KEY must not be API_PERSONNEL_KEY"))
 	}
 	if c.PersonnelRetentionMonths < 12 || c.PersonnelRetentionMonths > 1200 {
 		errs = append(errs, errors.New("API_PERSONNEL_RETENTION_MONTHS must be from 12 to 1200"))
@@ -534,126 +521,14 @@ func (c config) personnelKeyErrors() []error {
 	if c.PersonnelScanDays < scan.MinDays || c.PersonnelScanDays > scan.MaxDays {
 		errs = append(errs, fmt.Errorf("API_PERSONNEL_SCAN_DAYS must be from %d to %d", scan.MinDays, scan.MaxDays))
 	}
-	if c.PersonnelKeyID < 1 || c.PersonnelKeyID > math.MaxInt16 {
-		errs = append(errs, fmt.Errorf("API_PERSONNEL_KEY_ID must be from 1 to %d", math.MaxInt16))
-	}
-	previous, err := sealbox.ParseKeys(c.PersonnelPreviousKeys)
-	if err != nil {
-		return append(errs, fmt.Errorf("API_PERSONNEL_PREVIOUS_KEYS %w", err))
-	}
-	for id, k := range previous {
-		if int(id) == c.PersonnelKeyID {
-			errs = append(errs, fmt.Errorf("API_PERSONNEL_PREVIOUS_KEYS has key %d, which is API_PERSONNEL_KEY_ID: a previous key needs an id of its own", id))
-		}
-		if key != nil && bytes.Equal(k, key) {
-			errs = append(errs, fmt.Errorf("API_PERSONNEL_PREVIOUS_KEYS key %d is API_PERSONNEL_KEY", id))
-		}
-	}
-	return errs
-}
-
-// vaultKeyErrors checks the Document Vault's keyring (ADR 0008): none, or
-// the key with its id and previous keys, none of them another key here.
-func (c config) vaultKeyErrors() []error {
-	if c.VaultKey == "" && c.VaultPreviousKeys == "" {
-		return nil
-	}
-	var errs []error
-	key, err := sealbox.ParseKey(c.VaultKey)
-	if err != nil {
-		errs = append(errs, fmt.Errorf("API_VAULT_KEY %w", err))
-	}
-	for name, v := range map[string]string{"API_JWT_SECRET": c.JWTSecret, "API_SIM_CODES_KEY": c.SIMCodesKey, "API_PERSONNEL_KEY": c.PersonnelKey,
-		"API_PERSONNEL_INDEX_KEY": c.PersonnelIndexKey, "API_SECRETS_KEY": c.SecretsKey} {
-		if v != "" && v == c.VaultKey {
-			errs = append(errs, fmt.Errorf("API_VAULT_KEY must not be %s", name))
-		}
-	}
-	if c.VaultKeyID < 1 || c.VaultKeyID > math.MaxInt16 {
-		errs = append(errs, fmt.Errorf("API_VAULT_KEY_ID must be from 1 to %d", math.MaxInt16))
-	}
-	previous, err := sealbox.ParseKeys(c.VaultPreviousKeys)
-	if err != nil {
-		return append(errs, fmt.Errorf("API_VAULT_PREVIOUS_KEYS %w", err))
-	}
-	for id, k := range previous {
-		if int(id) == c.VaultKeyID {
-			errs = append(errs, fmt.Errorf("API_VAULT_PREVIOUS_KEYS has key %d, which is API_VAULT_KEY_ID: a previous key needs an id of its own", id))
-		}
-		if key != nil && bytes.Equal(k, key) {
-			errs = append(errs, fmt.Errorf("API_VAULT_PREVIOUS_KEYS key %d is API_VAULT_KEY", id))
-		}
-	}
 	return errs
 }
 
 // vaultKeyring is the Document Vault's master keyring; nil without API_VAULT_KEY.
-func vaultKeyring(cfg config) (*sealbox.Keyring, error) {
-	if cfg.VaultKey == "" {
-		return nil, nil
-	}
-	key, err := sealbox.ParseKey(cfg.VaultKey)
-	if err != nil {
-		return nil, fmt.Errorf("API_VAULT_KEY %w", err)
-	}
-	keys, err := sealbox.ParseKeys(cfg.VaultPreviousKeys)
-	if err != nil {
-		return nil, fmt.Errorf("API_VAULT_PREVIOUS_KEYS %w", err)
-	}
-	keys[int16(cfg.VaultKeyID)] = key
-	return sealbox.NewKeyring(int16(cfg.VaultKeyID), keys)
-}
-
-// secretsKeyErrors checks the Settings secrets' keyring: none, or the key
-// with its id and previous keys, none of them another key here.
-func (c config) secretsKeyErrors() []error {
-	if c.SecretsKey == "" && c.SecretsPreviousKeys == "" {
-		return nil
-	}
-	var errs []error
-	key, err := sealbox.ParseKey(c.SecretsKey)
-	if err != nil {
-		errs = append(errs, fmt.Errorf("API_SECRETS_KEY %w", err))
-	}
-	for name, v := range map[string]string{"API_JWT_SECRET": c.JWTSecret, "API_SIM_CODES_KEY": c.SIMCodesKey, "API_PERSONNEL_KEY": c.PersonnelKey, "API_PERSONNEL_INDEX_KEY": c.PersonnelIndexKey} {
-		if v != "" && v == c.SecretsKey {
-			errs = append(errs, fmt.Errorf("API_SECRETS_KEY must not be %s", name))
-		}
-	}
-	if c.SecretsKeyID < 1 || c.SecretsKeyID > math.MaxInt16 {
-		errs = append(errs, fmt.Errorf("API_SECRETS_KEY_ID must be from 1 to %d", math.MaxInt16))
-	}
-	previous, err := sealbox.ParseKeys(c.SecretsPreviousKeys)
-	if err != nil {
-		return append(errs, fmt.Errorf("API_SECRETS_PREVIOUS_KEYS %w", err))
-	}
-	for id, k := range previous {
-		if int(id) == c.SecretsKeyID {
-			errs = append(errs, fmt.Errorf("API_SECRETS_PREVIOUS_KEYS has key %d, which is API_SECRETS_KEY_ID", id))
-		}
-		if key != nil && bytes.Equal(k, key) {
-			errs = append(errs, fmt.Errorf("API_SECRETS_PREVIOUS_KEYS key %d is API_SECRETS_KEY", id))
-		}
-	}
-	return errs
-}
+func vaultKeyring(cfg config) (*sealbox.Keyring, error) { return cfg.vaultKey().keyring() }
 
 // secretsKeyring is the Settings secrets' keyring, or nil without API_SECRETS_KEY.
-func secretsKeyring(cfg config) (*sealbox.Keyring, error) {
-	if cfg.SecretsKey == "" {
-		return nil, nil
-	}
-	key, err := sealbox.ParseKey(cfg.SecretsKey)
-	if err != nil {
-		return nil, fmt.Errorf("API_SECRETS_KEY %w", err)
-	}
-	keys, err := sealbox.ParseKeys(cfg.SecretsPreviousKeys)
-	if err != nil {
-		return nil, fmt.Errorf("API_SECRETS_PREVIOUS_KEYS %w", err)
-	}
-	keys[int16(cfg.SecretsKeyID)] = key
-	return sealbox.NewKeyring(int16(cfg.SecretsKeyID), keys)
-}
+func secretsKeyring(cfg config) (*sealbox.Keyring, error) { return cfg.secretsKey().keyring() }
 
 // personnelKeys are Personnel files' keys, validate having checked them; the
 // zero Keys (Personnel files off) when none is set.
@@ -661,16 +536,7 @@ func personnelKeys(cfg config) (document.Keys, error) {
 	if cfg.PersonnelKey == "" {
 		return document.Keys{}, nil
 	}
-	key, err := sealbox.ParseKey(cfg.PersonnelKey)
-	if err != nil {
-		return document.Keys{}, fmt.Errorf("API_PERSONNEL_KEY %w", err)
-	}
-	keys, err := sealbox.ParseKeys(cfg.PersonnelPreviousKeys)
-	if err != nil {
-		return document.Keys{}, fmt.Errorf("API_PERSONNEL_PREVIOUS_KEYS %w", err)
-	}
-	keys[int16(cfg.PersonnelKeyID)] = key
-	master, err := sealbox.NewKeyring(int16(cfg.PersonnelKeyID), keys)
+	master, err := cfg.personnelKey().keyring()
 	if err != nil {
 		return document.Keys{}, err
 	}
@@ -686,51 +552,11 @@ func (c config) location() (*time.Location, error) {
 	return time.LoadLocation(c.OrgTimezone)
 }
 
-// authKeyErrors checks API_AUTH_KEY: optional, but when set long enough and
-// no other secret, so each can leak or change without the other.
+// authKeyErrors checks API_AUTH_KEY: optional, but when set long enough.
+// That it is no other secret is keyReuseErrors'.
 func (c config) authKeyErrors() []error {
-	if c.AuthKey == "" {
-		return nil
+	if c.AuthKey != "" && len(c.AuthKey) < 32 {
+		return []error{errors.New("API_AUTH_KEY must be at least 32 bytes")}
 	}
-	var errs []error
-	if len(c.AuthKey) < 32 {
-		errs = append(errs, errors.New("API_AUTH_KEY must be at least 32 bytes"))
-	}
-	for _, o := range []struct{ name, v string }{
-		{"API_JWT_SECRET", c.JWTSecret}, {"API_SIM_CODES_KEY", c.SIMCodesKey}, {"API_PERSONNEL_KEY", c.PersonnelKey},
-		{"API_PERSONNEL_INDEX_KEY", c.PersonnelIndexKey}, {"API_VAULT_KEY", c.VaultKey}, {"API_SECRETS_KEY", c.SecretsKey},
-	} {
-		if o.v != "" && o.v == c.AuthKey {
-			errs = append(errs, fmt.Errorf("API_AUTH_KEY must not be %s", o.name))
-		}
-	}
-	return errs
-}
-
-// simCodesKeyErrors checks the SIM codes keys: the current one, its id and
-// the previous ones (ADR 0005, docs/backups.md "Changing the SIM codes key").
-func (c config) simCodesKeyErrors() []error {
-	var errs []error
-	if _, err := sealbox.ParseKey(c.SIMCodesKey); err != nil {
-		errs = append(errs, fmt.Errorf("API_SIM_CODES_KEY %w", err))
-	} else if c.SIMCodesKey == c.JWTSecret {
-		errs = append(errs, errors.New("API_SIM_CODES_KEY must not be API_JWT_SECRET"))
-	}
-	if c.SIMCodesKeyID < 1 || c.SIMCodesKeyID > math.MaxInt16 {
-		errs = append(errs, fmt.Errorf("API_SIM_CODES_KEY_ID must be from 1 to %d", math.MaxInt16))
-	}
-	previous, err := sealbox.ParseKeys(c.SIMCodesPreviousKeys)
-	if err != nil {
-		return append(errs, fmt.Errorf("API_SIM_CODES_PREVIOUS_KEYS %w", err))
-	}
-	current, _ := sealbox.ParseKey(c.SIMCodesKey)
-	for id, key := range previous {
-		if int(id) == c.SIMCodesKeyID {
-			errs = append(errs, fmt.Errorf("API_SIM_CODES_PREVIOUS_KEYS has key %d, which is API_SIM_CODES_KEY_ID: a previous key needs an id of its own", id))
-		}
-		if current != nil && bytes.Equal(key, current) {
-			errs = append(errs, fmt.Errorf("API_SIM_CODES_PREVIOUS_KEYS key %d is API_SIM_CODES_KEY", id))
-		}
-	}
-	return errs
+	return nil
 }

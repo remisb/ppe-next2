@@ -89,12 +89,12 @@ func testPersonnelKeys(t *testing.T) document.Keys {
 func TestPersonnelKeyErrors(t *testing.T) {
 	ok := config{JWTSecret: strings.Repeat("s", 32), SIMCodesKey: strings.Repeat("ab", 32), PersonnelKeyID: 1, PersonnelRetentionMonths: 36,
 		PersonnelScanDays: 3}
-	if errs := ok.personnelKeyErrors(); len(errs) != 0 {
+	if errs := append(ok.personnelKeyErrors(), ok.keyReuseErrors()...); len(errs) != 0 {
 		t.Errorf("no personnel keys (off) = %v", errs)
 	}
 	on := ok
 	on.PersonnelKey, on.PersonnelIndexKey = testPersonnelKey, testPersonnelIndexKey
-	if errs := on.personnelKeyErrors(); len(errs) != 0 {
+	if errs := append(on.personnelKeyErrors(), on.keyReuseErrors()...); len(errs) != 0 {
 		t.Errorf("both keys = %v", errs)
 	}
 	for name, change := range map[string]func(c *config){
@@ -113,7 +113,7 @@ func TestPersonnelKeyErrors(t *testing.T) {
 	} {
 		c := on
 		change(&c)
-		if errs := c.personnelKeyErrors(); len(errs) == 0 {
+		if errs := append(c.personnelKeyErrors(), c.keyReuseErrors()...); len(errs) == 0 {
 			t.Errorf("%s: no error", name)
 		}
 	}
