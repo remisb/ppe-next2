@@ -124,7 +124,8 @@ reuse detection, "Keep me signed in" (30 days, 14 idle; else 12h and the browser
 signed-in devices on Account, sessions ended on password change or reset, deactivation and
 deletion, and a recent sign-in (password within `API_RECENT_SIGN_IN`) for managing users. An access token works only
 while its session is live (`liveTokens`, checked at most every 5 s); refresh tokens and the email hash use keys derived from
-the optional `API_AUTH_KEY` (else from `API_JWT_SECRET`), the old refresh key kept as a previous one (`authKeys`).
+the optional `API_AUTH_KEY` (else from `API_JWT_SECRET`), the old refresh key kept as a previous one until
+`API_AUTH_LEGACY_REFRESH=off` (`authKeys`).
 Access is by **permission** (ADR 0002): a fixed catalogue in `internal/domain/role`
 (`permission.go`), bundled into **roles** that are rows (migration 0022: `roles`,
 `role_permissions`, `user_roles`; spec `docs/specs/role-service.md`). The built-in

@@ -283,6 +283,36 @@ func TestAuthKeys(t *testing.T) {
 	if len(own.previous) != 1 || !bytes.Equal(own.previous[0], legacy.refresh) {
 		t.Errorf("previous refresh keys = %x, want the legacy one", own.previous)
 	}
+	// API_AUTH_LEGACY_REFRESH=off retires it: only API_AUTH_KEY's refresh
+	// key, and the same new keys as before.
+	cfg.AuthLegacyRefreshOff = true
+	retired := authKeys(cfg)
+	if len(retired.previous) != 0 || !bytes.Equal(retired.refresh, own.refresh) || !bytes.Equal(retired.email, own.email) {
+		t.Errorf("with the legacy key retired: %+v", retired)
+	}
+}
+
+// API_AUTH_LEGACY_REFRESH is on unless set off; off needs API_AUTH_KEY;
+// any other word is refused.
+func TestAuthLegacyRefreshSetting(t *testing.T) {
+	t.Setenv("API_AUTH_LEGACY_REFRESH", "")
+	if c, err := loadConfig(nil); err != nil || c.AuthLegacyRefreshOff {
+		t.Errorf("default = off %v, %v; want on", c.AuthLegacyRefreshOff, err)
+	}
+	t.Setenv("API_AUTH_LEGACY_REFRESH", "off")
+	if c, err := loadConfig(nil); err != nil || !c.AuthLegacyRefreshOff {
+		t.Errorf("off = %v, %v", c.AuthLegacyRefreshOff, err)
+	}
+	t.Setenv("API_AUTH_LEGACY_REFRESH", "no")
+	if _, err := loadConfig(nil); err == nil {
+		t.Error("API_AUTH_LEGACY_REFRESH=no should be refused")
+	}
+	if errs := (config{AuthLegacyRefreshOff: true}).authKeyErrors(); len(errs) == 0 {
+		t.Error("off without API_AUTH_KEY should be refused")
+	}
+	if errs := (config{AuthLegacyRefreshOff: true, AuthKey: strings.Repeat("a", 64)}).authKeyErrors(); len(errs) != 0 {
+		t.Errorf("off with API_AUTH_KEY: %v", errs)
+	}
 }
 
 func hmacHex(secret, label string) string {

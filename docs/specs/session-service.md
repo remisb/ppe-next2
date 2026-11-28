@@ -44,8 +44,8 @@ The refresh key is derived from `API_AUTH_KEY` when it is set, else from `API_JW
 before it existed (`sessionKey`). With `API_AUTH_KEY` the JWT-derived key stays a **previous
 key** (`session.WithPreviousKeys`): a token made under it still refreshes, and the one it is
 replaced by is made under the new key, so setting `API_AUTH_KEY` signs no one out and every
-live session moves to it at its next refresh. The previous key can go once the longest session
-has passed (`API_SESSION_KEEP_MAX_AGE`, 30 days). A new `API_JWT_SECRET` now signs everyone out
+live session moves to it at its next refresh. It goes with `API_AUTH_LEGACY_REFRESH=off` (on by default; off needs
+`API_AUTH_KEY`) once the longest session has passed (`API_SESSION_KEEP_MAX_AGE`, 30 days). A new `API_JWT_SECRET` now signs everyone out
 only without `API_AUTH_KEY`.
 
 Each refresh moves the generation on and the browser gets the next token (rotation). The
