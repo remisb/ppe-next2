@@ -323,3 +323,8 @@ are missing) and publishes nothing from a checkout with local changes or from a 
 another commit (`/srv/build/.commit`); a
 publish writes a recorded version's files again when they are missing (a restore, a lost volume).
 
+
+**Platform packages** (foundation review P2, `remisb/foundation` `docs/review/11-ppe-migration.md`): `internal/platform/<pkg>`
+holds the one implementation of a feature several domains use. It knows no domain and speaks no HTTP (depguard
+`platform-is-generic`), so it can move into `remisb/foundation` as it is. `links`: public link tokens (an order's
+confirmation link, a Share Link) and the hash stored in their place.

@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/remisb/ppe-next2/internal/audit"
+	"github.com/remisb/ppe-next2/internal/platform/links"
 )
 
 const (
@@ -72,13 +73,13 @@ func (s *Service) CreateConfirmationLink(ctx context.Context, orderID, actor uui
 	if actor == uuid.Nil {
 		return "", time.Time{}, fieldError("actor", "is required")
 	}
-	token, err := newToken()
+	token, err := links.NewToken()
 	if err != nil {
 		return "", time.Time{}, err
 	}
 	now := s.now()
 	expires := now.Add(s.confirmTTL)
-	hash := HashToken(token)
+	hash := links.HashToken(token)
 	err = s.repo.CreateLink(ctx, orderID, func(o Order) (Confirmation, audit.Event, error) {
 		if o.Status != StatusOrdered {
 			return Confirmation{}, audit.Event{}, ErrNotOrdered
@@ -101,7 +102,7 @@ func (s *Service) CreateConfirmationLink(ctx context.Context, orderID, actor uui
 // or revoked link for an ORDERED order is ErrLinkExpired; once the order is
 // GIVEN its links show the final record.
 func (s *Service) RecordByToken(ctx context.Context, token string) (Record, error) {
-	link, err := s.repo.LinkByHash(ctx, HashToken(token))
+	link, err := s.repo.LinkByHash(ctx, links.HashToken(token))
 	if err != nil {
 		return Record{}, err
 	}
@@ -133,7 +134,7 @@ func (s *Service) ConfirmByToken(ctx context.Context, token string, confirmed bo
 	if !confirmed {
 		return Record{}, fieldError("confirmed", "must be checked")
 	}
-	link, err := s.repo.LinkByHash(ctx, HashToken(token))
+	link, err := s.repo.LinkByHash(ctx, links.HashToken(token))
 	if err != nil {
 		return Record{}, err
 	}

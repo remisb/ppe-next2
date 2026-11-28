@@ -2,16 +2,13 @@ package share
 
 import (
 	"context"
-	"crypto/rand"
-	"crypto/sha256"
-	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/remisb/ppe-next2/internal/audit"
+	"github.com/remisb/ppe-next2/internal/platform/links"
 )
 
 // The shared links' audit events (docs/specs/share-service.md, "Audit").
@@ -45,27 +42,12 @@ func NewService(repo Repository, opts ...Option) *Service {
 		repo:     repo,
 		now:      func() time.Time { return time.Now().UTC().Truncate(time.Microsecond) },
 		newID:    uuid.New,
-		newToken: newToken,
+		newToken: links.NewToken,
 	}
 	for _, o := range opts {
 		o(s)
 	}
 	return s
-}
-
-// newToken is a link's token: 32 random bytes, base64url without padding.
-func newToken() (string, error) {
-	b := make([]byte, 32)
-	if _, err := rand.Read(b); err != nil {
-		return "", err
-	}
-	return base64.RawURLEncoding.EncodeToString(b), nil
-}
-
-// HashToken is the hex SHA-256 kept in shares.token_hash.
-func HashToken(token string) string {
-	sum := sha256.Sum256([]byte(token))
-	return hex.EncodeToString(sum[:])
 }
 
 // Create is Share Link: it keeps p's rows behind a new token, open for
@@ -90,7 +72,7 @@ func (s *Service) Create(ctx context.Context, p CreateParams, actor uuid.UUID) (
 	sh := Share{
 		ID: s.newID(), Kind: p.Kind, Name: p.Name, Columns: p.Columns, SubjectIDs: p.SubjectIDs,
 		Rows: p.Rows, RowCount: len(p.SubjectIDs), ExpiresAt: now.AddDate(0, 0, p.Days),
-		CreatedAt: now, CreatedByUserID: actor, TokenHash: HashToken(token),
+		CreatedAt: now, CreatedByUserID: actor, TokenHash: links.HashToken(token),
 	}
 	ev, err := audit.New(s.newID(), &actor, EventCreated, Entity, sh.ID, now, nil, map[string]any{
 		"kind": sh.Kind, "name": sh.Name, "columns": sh.Columns, "rows": sh.RowCount,
@@ -141,7 +123,7 @@ func (s *Service) Open(ctx context.Context, token string) (Share, error) {
 	if token == "" {
 		return Share{}, ErrNotFound
 	}
-	sh, err := s.repo.ByTokenHash(ctx, HashToken(token))
+	sh, err := s.repo.ByTokenHash(ctx, links.HashToken(token))
 	if err != nil {
 		return Share{}, err
 	}

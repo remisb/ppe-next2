@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/remisb/ppe-next2/internal/audit"
+	"github.com/remisb/ppe-next2/internal/platform/links"
 )
 
 // memRepo is an in-memory Repository keeping the contract's rules.
@@ -138,7 +139,7 @@ func TestShareLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if token == "" || sh.TokenHash != HashToken(token) || sh.TokenHash == token {
+	if token == "" || sh.TokenHash != links.HashToken(token) || sh.TokenHash == token {
 		t.Errorf("token %q, hash %q", token, sh.TokenHash)
 	}
 	if sh.Name != "Jonas and Petras" || sh.RowCount != 2 || !sh.ExpiresAt.Equal(c.at.AddDate(0, 0, 7)) {

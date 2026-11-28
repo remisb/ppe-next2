@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/remisb/ppe-next2/internal/db/dbtest"
+	"github.com/remisb/ppe-next2/internal/platform/links"
 )
 
 func newTestPool(t *testing.T) (*pgxpool.Pool, uuid.UUID, uuid.UUID) {
@@ -51,7 +52,7 @@ func TestPostgresShares(t *testing.T) {
 		t.Errorf("created = %+v", sh)
 	}
 	var stored string
-	if err := pool.QueryRow(ctx, `SELECT token_hash FROM shares WHERE id = $1`, sh.ID).Scan(&stored); err != nil || stored == token || stored != HashToken(token) {
+	if err := pool.QueryRow(ctx, `SELECT token_hash FROM shares WHERE id = $1`, sh.ID).Scan(&stored); err != nil || stored == token || stored != links.HashToken(token) {
 		t.Errorf("stored hash %q (%v)", stored, err)
 	}
 	opened, err := svc.Open(ctx, token)

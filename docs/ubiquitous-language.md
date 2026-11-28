@@ -535,7 +535,7 @@ Rules for using it:
 - **Detail:** valid for 7 days and shown once. Making another revokes earlier unused ones.
   Only the token's SHA-256 hash is stored, and the token travels in request bodies, not URLs
   sent to the API.
-- **Code:** `CreateConfirmationLink`, `token.go`. **UI:** Confirmation link,
+- **Code:** `CreateConfirmationLink`, `internal/platform/links`. **UI:** Confirmation link,
   **Share link via WhatsApp**, **Copy link**, **Open Employee Confirmation**, **Send link**.
 
 ### Confirmation page
