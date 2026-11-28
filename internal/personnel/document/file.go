@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/remisb/ppe-next2/internal/audit"
+	"github.com/remisb/ppe-next2/internal/platform/retention"
 	"github.com/remisb/ppe-next2/internal/sealbox"
 )
 
@@ -267,11 +268,22 @@ func (s *Service) ShredDue(ctx context.Context, months int, logger *slog.Logger)
 	if months < 1 {
 		return res, errors.New("document: the retention period must be at least a month")
 	}
-	due, err := s.repo.Due(ctx, s.today(), months)
+	retained, err := s.repo.Retained(ctx)
 	if err != nil {
 		return res, err
 	}
-	for _, employeeID := range due {
+	today, class := s.today(), retention.Class{Months: months, Count: retention.ExactDay}
+	for _, r := range retained {
+		employeeID := r.EmployeeID
+		due, err := class.DueDay(r.EndedOn)
+		if err != nil {
+			res.Failed++
+			logger.Error("personnel file retention failed", slog.String("employee", employeeID.String()), slog.Any("error", err))
+			continue
+		}
+		if !retention.IsDue(&due, today) || retention.Held(r.HoldUntil, today) {
+			continue
+		}
 		keys, err := s.repo.Shred(ctx, employeeID, func(documents int) []audit.Event {
 			ev, err := audit.New(s.newID(), nil, EventFileShredded, auditEntity, employeeID, s.now(), nil,
 				map[string]any{"documents": documents, "retention_months": months})

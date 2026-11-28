@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/remisb/ppe-next2/internal/platform/retention"
 	"github.com/remisb/ppe-next2/internal/vault"
 )
 
@@ -39,12 +40,21 @@ func TestRetentionPeriods(t *testing.T) {
 	}
 }
 
-// Periods count from 1 January of the year after the rule's day.
-func TestRetainFrom(t *testing.T) {
-	for day, want := range map[string]string{"2026-01-31": "2027-01-01", "2026-12-31": "2027-01-01", "2027-01-01": "2028-01-01"} {
-		got, err := retainFrom(day)
-		if err != nil || got.Format(time.DateOnly) != want {
-			t.Errorf("retainFrom(%s) = %v %v, want %s", day, got, err, want)
+// Periods count from 1 January of the year after the rule's day. The shared
+// rule gives every type's due day as the vault's own formula did (1 January
+// after, plus the months by time.AddDate), for every day of three years.
+func TestRetentionDueDaysAsBefore(t *testing.T) {
+	for _, typ := range vault.Types() {
+		if !typ.Retention.Timed() {
+			continue
+		}
+		class := retention.Class{Months: typ.Retention.Months, Count: retention.NextJanuary1}
+		for d := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC); d.Year() < 2029; d = d.AddDate(0, 0, 1) {
+			before := time.Date(d.Year()+1, time.January, 1, 0, 0, 0, 0, time.UTC).AddDate(0, typ.Retention.Months, 0).Format(time.DateOnly)
+			got, err := class.DueDay(d.Format(time.DateOnly))
+			if err != nil || got != before {
+				t.Fatalf("%s from %s: %s, %v; before %s", typ.Key, d.Format(time.DateOnly), got, err, before)
+			}
 		}
 	}
 }

@@ -5,12 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/remisb/ppe-next2/internal/audit"
 	"github.com/remisb/ppe-next2/internal/files"
+	"github.com/remisb/ppe-next2/internal/platform/retention"
 	"github.com/remisb/ppe-next2/internal/vault"
 )
 
@@ -31,16 +31,6 @@ func timedTypes() []string {
 	return out
 }
 
-// retainFrom is the day retention counts from for a rule's day: 1 January of
-// the next year.
-func retainFrom(day string) (time.Time, error) {
-	at, err := time.Parse(time.DateOnly, day)
-	if err != nil {
-		return time.Time{}, err
-	}
-	return time.Date(at.Year()+1, time.January, 1, 0, 0, 0, 0, time.UTC), nil
-}
-
 // dueDay is when the retention rule of c's type shreds it, or nil when it
 // cannot be known yet (still employed, no date, the source's record still
 // open) or never.
@@ -49,12 +39,12 @@ func (s *Service) dueDay(ctx context.Context, c Candidate) (*string, error) {
 	if !ok || !t.Retention.Timed() {
 		return nil, nil
 	}
+	class := retention.Class{Months: t.Retention.Months, Count: retention.NextJanuary1}
 	add := func(day string) (*string, error) {
-		from, err := retainFrom(day)
+		due, err := class.DueDay(day)
 		if err != nil {
 			return nil, err
 		}
-		due := from.AddDate(0, t.Retention.Months, 0).Format(time.DateOnly)
 		return &due, nil
 	}
 	switch t.Retention.Rule {
@@ -124,10 +114,10 @@ func (s *Service) ShredDue(ctx context.Context, logger *slog.Logger) (Shredded, 
 			}
 		}
 		removedSealed := c.Removed && c.Sealed
-		if !removedSealed && (due == nil || *due > today) {
+		if !removedSealed && !retention.IsDue(due, today) {
 			continue
 		}
-		if c.HoldUntil != nil && *c.HoldUntil >= today {
+		if retention.Held(c.HoldUntil, today) {
 			continue
 		}
 		ev, err := audit.New(s.newID(), nil, EventShredded, Entity, c.ID, s.now(), nil, map[string]any{

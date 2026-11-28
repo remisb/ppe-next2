@@ -16,6 +16,7 @@ import (
 
 	"github.com/remisb/ppe-next2/internal/audit"
 	"github.com/remisb/ppe-next2/internal/files"
+	"github.com/remisb/ppe-next2/internal/platform/retention"
 	"github.com/remisb/ppe-next2/internal/sealbox"
 	"github.com/remisb/ppe-next2/internal/vault"
 )
@@ -520,7 +521,7 @@ func (s *Service) Remove(ctx context.Context, reader Reader, id uuid.UUID) error
 	if d.Locked {
 		return ErrLocked
 	}
-	if d.HoldUntil != nil && *d.HoldUntil >= s.today() {
+	if retention.Held(d.HoldUntil, s.today()) {
 		return ErrHeld
 	}
 	_, err = s.repo.Update(ctx, id, func(cur Document) (Change, error) {

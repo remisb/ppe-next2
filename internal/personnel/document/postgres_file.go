@@ -143,18 +143,24 @@ func (r *PostgresRepository) Retention(ctx context.Context, employeeID uuid.UUID
 	return ret, err == nil, err
 }
 
-// Due reads the subjects due for shredding by today. A deleted employee
-// without an end date counts as ended on the day of their deletion (the UTC
-// date), so the employee service needs no call into Personnel files.
-func (r *PostgresRepository) Due(ctx context.Context, today string, months int) ([]uuid.UUID, error) {
-	rows, err := r.pool.Query(ctx, `SELECT s.employee_id FROM personnel.subjects s JOIN employees e ON e.id = s.employee_id
-		WHERE coalesce(s.employment_ended_on, (e.deleted_at AT TIME ZONE 'UTC')::date) + make_interval(months => $2) <= $1::text::date
-		  AND (s.hold_until IS NULL OR s.hold_until < $1::text::date)
-		ORDER BY s.employee_id`, today, months)
+// Retained lists the subjects whose period has started: their employment
+// ended, or, without an end date, their employee was deleted (the UTC date
+// of the deletion), so the employee service needs no call into Personnel
+// files. Whether one is due is the retention rule's (ShredDue).
+func (r *PostgresRepository) Retained(ctx context.Context) ([]Retained, error) {
+	rows, err := r.pool.Query(ctx, `SELECT s.employee_id,
+			coalesce(s.employment_ended_on, (e.deleted_at AT TIME ZONE 'UTC')::date)::text, s.hold_until::text
+		FROM personnel.subjects s JOIN employees e ON e.id = s.employee_id
+		WHERE coalesce(s.employment_ended_on, (e.deleted_at AT TIME ZONE 'UTC')::date) IS NOT NULL
+		ORDER BY s.employee_id`)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (Retained, error) {
+		var r Retained
+		err := row.Scan(&r.EmployeeID, &r.EndedOn, &r.HoldUntil)
+		return r, err
+	})
 }
 
 // Shred locks the subject, deletes the copies', documents', data key's and

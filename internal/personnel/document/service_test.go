@@ -199,18 +199,13 @@ func (r *fakeRepo) Retention(_ context.Context, id uuid.UUID) (Retention, bool, 
 	return r.retention[id], ok, nil
 }
 
-func (r *fakeRepo) Due(_ context.Context, today string, months int) ([]uuid.UUID, error) {
+func (r *fakeRepo) Retained(context.Context) ([]Retained, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	var out []uuid.UUID
+	var out []Retained
 	for id := range r.subjects {
-		ret := r.retention[id]
-		if ret.EmploymentEndedOn == nil || (ret.HoldUntil != nil && *ret.HoldUntil >= today) {
-			continue
-		}
-		ended, _ := time.Parse(time.DateOnly, *ret.EmploymentEndedOn)
-		if ended.AddDate(0, months, 0).Format(time.DateOnly) <= today {
-			out = append(out, id)
+		if ret := r.retention[id]; ret.EmploymentEndedOn != nil {
+			out = append(out, Retained{EmployeeID: id, EndedOn: *ret.EmploymentEndedOn, HoldUntil: ret.HoldUntil})
 		}
 	}
 	return out, nil

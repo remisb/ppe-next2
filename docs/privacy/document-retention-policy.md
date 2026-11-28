@@ -149,13 +149,18 @@ Outside this policy, with their own settings (CLAUDE.md, the specs):
 
 - `internal/vault/types.go`: each type's `Retention` (rules `AfterDocDate`, `AfterEmploymentEnd`,
   `AfterSourceEnds`, `Keep`, `Forever`) with its VAD item.
-- `internal/vault/document/retention.go`: `ShredDue` (the upkeep), `dueDay`, `retainFrom` (R2),
-  `holdable` (R7).
+- `internal/platform/retention`: the one rule both the Vault and Personnel files decide by: a
+  class's period from its day (`NextJanuary1`, R2, for the Vault's types; `ExactDay` for Personnel
+  files), months added as Postgres adds them (a day the month lacks is its last day), a Legal Hold
+  keeping a record through its last day (`Held`).
+- `internal/vault/document/retention.go`: `ShredDue` (the upkeep), `dueDay` (the rule's day for a
+  type), `holdable` (R7). Personnel files' `ShredDue` (`internal/personnel/document/file.go`) uses
+  the same rule with `API_PERSONNEL_RETENTION_MONTHS`.
 - `cmd/api/wire_vault.go`: `vaultEmployments` (employment ended), `vaultRecords.Ended` (the asset's
   return; the order's longest service period).
 - `internal/db/migrations/0066_vault_retention.up.sql`: `vault.shred_document` for every document,
   the tombstone's empty title.
-- Tests: `TestRetentionPeriods`, `TestRetainFrom`, `TestRetentionOfTypesNotSealed`,
+- Tests: `retention.TestDueDay`, `retention.TestPostgresAddMonthsMatchesSQL`, `TestRetentionPeriods`, `TestRetentionDueDaysAsBefore`, `TestRetentionOfTypesNotSealed`,
   `TestHoldNeedsATimedType`, `TestRetentionShredsWhatIsDue`, `TestPostgresRetentionNotSealed`,
   `TestPostgresSealedDocuments` (docs/testing.md, "Document Vault").
 
@@ -163,6 +168,7 @@ Outside this policy, with their own settings (CLAUDE.md, the specs):
 
 | Date | Change |
 | --- | --- |
+| 2026-11-28 | One retention rule (`internal/platform/retention`) for the Vault and Personnel files; no record's due day changes (the Vault's former formula checked for every type and every day of 2026-2028; the month arithmetic checked against Postgres's for six periods over the same days; Personnel files' former query, its end-day and hold conditions, carried over unchanged). |
 | 2026-11-25 | First version: VAD minimums for every type (contracts, annexes and NDAs from 10 to 50 years); retention and shredding for types that are not sealed; counting from 1 January after; Legal Hold for every type with a period. |
 
 ## 7. How the sources were read

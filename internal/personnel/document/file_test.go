@@ -177,3 +177,32 @@ func TestRemoveErasesTheScanSavedAsTheDocument(t *testing.T) {
 		t.Error("the scan saved as the removed document kept its object")
 	}
 }
+
+// The rule's edges as ShredDue applies them (today is 2026-11-05): a file is
+// due on its day, not the day before, and a Legal Hold keeps it through its
+// last day.
+func TestRetentionEdges(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		ended     string
+		holdUntil *string
+		shredded  int
+	}{
+		{"due today", "2023-11-05", nil, 1},
+		{"due tomorrow", "2023-11-06", nil, 0},
+		{"held through today", "2023-11-05", ptr("2026-11-05"), 0},
+		{"a hold that ended yesterday", "2023-11-05", ptr("2026-11-04"), 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			svc, repo, _ := newTestService(t)
+			emp := savedPassport(t, svc).EmployeeID
+			repo.mu.Lock()
+			repo.retention[emp] = Retention{EmploymentEndedOn: ptr(tc.ended), HoldUntil: tc.holdUntil}
+			repo.mu.Unlock()
+			res, err := svc.ShredDue(context.Background(), 36, quiet)
+			if err != nil || res.Files != tc.shredded {
+				t.Errorf("shredded %d (%v), want %d", res.Files, err, tc.shredded)
+			}
+		})
+	}
+}
