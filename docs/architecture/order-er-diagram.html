@@ -78,7 +78,7 @@ td:first-child{white-space:nowrap}
     <tr><td><code>order_confirmations</code></td><td><code>ELECTRONIC</code> has <code>token_hash</code> and <code>expires_at</code>; <code>PAPER</code> and <code>IN_PERSON</code> have neither</td><td>CHECK <code>order_confirmations_token_shape</code></td></tr>
     <tr><td><code>order_confirmations</code></td><td><code>confirmed_at</code>, <code>confirmed_name</code> and <code>document_hash</code> are set together</td><td>CHECK <code>order_confirmations_evidence</code></td></tr>
     <tr><td><code>order_confirmations</code></td><td>at most one confirmation per order carries evidence</td><td>partial UNIQUE index <code>order_confirmations_one_confirmed_idx</code></td></tr>
-    <tr><td><code>order_confirmations</code></td><td>only the SHA-256 of a link's token is stored</td><td>service (<code>HashToken</code>)</td></tr>
+    <tr><td><code>order_confirmations</code></td><td>only the SHA-256 of a link's token is stored</td><td>service (<code>links.HashToken</code>, <code>internal/platform/links</code>)</td></tr>
   </tbody>
 </table>
 </div>

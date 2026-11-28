@@ -40,6 +40,21 @@ linters:
           deny:
             - pkg: net/http
               desc: "domains never import net/http; cmd/api adapts them"
+        # Foundation review P2: internal/platform holds one implementation of a
+        # feature every domain uses, shaped to move into remisb/foundation, so
+        # it knows no domain and speaks no HTTP.
+        platform-is-generic:
+          files:
+            - "**/internal/platform/**"
+          deny:
+            - pkg: github.com/remisb/ppe-next2/internal/domain
+              desc: "internal/platform knows no domain; the domain calls it"
+            - pkg: github.com/remisb/ppe-next2/internal/vault
+              desc: "internal/platform knows no domain; the domain calls it"
+            - pkg: github.com/remisb/ppe-next2/internal/personnel
+              desc: "internal/platform knows no domain; the domain calls it"
+            - pkg: net/http
+              desc: "internal/platform speaks no HTTP; cmd/api adapts it"
         # ADR 0008: the vault imports no domain (adapters live in cmd/api/wire_vault.go).
         vault-no-domains:
           files:

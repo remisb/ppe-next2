@@ -102,7 +102,7 @@ erDiagram
 | `order_confirmations` | `ELECTRONIC` has `token_hash` and `expires_at`; `PAPER` and `IN_PERSON` have neither | CHECK `order_confirmations_token_shape` |
 | `order_confirmations` | `confirmed_at`, `confirmed_name` and `document_hash` are set together | CHECK `order_confirmations_evidence` |
 | `order_confirmations` | at most one confirmation per order carries evidence | partial UNIQUE index `order_confirmations_one_confirmed_idx` |
-| `order_confirmations` | only the SHA-256 of a link's token is stored | service (`HashToken`) |
+| `order_confirmations` | only the SHA-256 of a link's token is stored | service (`links.HashToken`, `internal/platform/links`) |
 
 Indexes for reading: `orders_activity_idx` on `coalesce(given_at, ordered_at) DESC, id`
 (newest activity first), `orders_employee_idx` on `employee_id`, and
