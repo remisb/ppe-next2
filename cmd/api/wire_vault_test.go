@@ -57,7 +57,7 @@ func testVaultKeys(t *testing.T) *sealbox.Keyring {
 
 func TestVaultKeyErrors(t *testing.T) {
 	ok := config{JWTSecret: strings.Repeat("s", 32), SIMCodesKey: strings.Repeat("ab", 32), VaultKeyID: 1}
-	if errs := ok.vaultKeyErrors(); len(errs) != 0 {
+	if errs := keyErrors(ok, ok.vaultKey()); len(errs) != 0 {
 		t.Fatalf("no key: %v", errs)
 	}
 	for name, c := range map[string]config{
@@ -67,7 +67,7 @@ func TestVaultKeyErrors(t *testing.T) {
 		"previous same": {VaultKey: testVaultKey, VaultKeyID: 1, VaultPreviousKeys: "2:" + testVaultKey},
 		"previous id":   {VaultKey: testVaultKey, VaultKeyID: 1, VaultPreviousKeys: "1:" + strings.Repeat("cd", 32)},
 	} {
-		if errs := c.vaultKeyErrors(); len(errs) == 0 {
+		if errs := keyErrors(c, c.vaultKey()); len(errs) == 0 {
 			t.Errorf("%s: no error", name)
 		}
 	}
