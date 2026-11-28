@@ -28,6 +28,8 @@ x-api-environment: &api-environment
   # An empty value is the API's own default (cmd/api/config.go).
   API_DB_MAX_CONNS: ${API_DB_MAX_CONNS:-}
   API_JWT_SECRET: ${API_JWT_SECRET:?set API_JWT_SECRET in .env.prod (at least 32 bytes)}
+  # Optional: refresh tokens' and the sign-in email hash's key (docs/monitoring.md).
+  API_AUTH_KEY: ${API_AUTH_KEY:-}
   API_SIM_CODES_KEY: ${API_SIM_CODES_KEY:?set API_SIM_CODES_KEY in .env.prod (openssl rand -hex 32)}
   # Only while the key is changed (docs/backups.md "Changing the SIM codes key").
   API_SIM_CODES_KEY_ID: ${API_SIM_CODES_KEY_ID:-1}

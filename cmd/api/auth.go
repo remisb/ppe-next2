@@ -3,9 +3,11 @@ package main
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -13,6 +15,7 @@ import (
 	"github.com/remisb/muxstack/middleware"
 
 	"github.com/remisb/ppe-next2/internal/domain/role"
+	"github.com/remisb/ppe-next2/internal/domain/session"
 	"github.com/remisb/ppe-next2/internal/domain/user"
 )
 
@@ -82,6 +85,103 @@ func (t *tokens) verify(_ context.Context, raw string) (*middleware.Claims, erro
 		return nil, err
 	}
 	return &middleware.Claims{Subject: claims.Subject, Roles: role.Strings(claims.permissions())}, nil
+}
+
+// liveCheckEvery is how long a session found live is trusted without asking
+// the database again: an ended sign-in stops its access tokens within this.
+const liveCheckEvery = 5 * time.Second
+
+// liveSessions is what liveTokens needs of the session service.
+type liveSessions interface {
+	Live(ctx context.Context, id uuid.UUID) (session.Session, error)
+}
+
+// liveTokens is the verifier routes use: tokens.verify, and the sign-in the
+// token was issued for must still be live and the token's user's. So signing
+// out, being signed out elsewhere or by an administrator, deactivation, a
+// password reset or deletion stops the access token within liveCheckEvery,
+// not when it expires. Permissions still come from the token: a role change
+// takes effect at the next refresh, as before.
+type liveTokens struct {
+	tok      *tokens
+	sessions liveSessions
+
+	mu   sync.Mutex
+	seen map[uuid.UUID]liveSeen
+}
+
+// liveSeen is a session found live for user at at.
+type liveSeen struct {
+	user uuid.UUID
+	at   time.Time
+}
+
+func newLiveTokens(tok *tokens, sessions liveSessions) *liveTokens {
+	return &liveTokens{tok: tok, sessions: sessions, seen: map[uuid.UUID]liveSeen{}}
+}
+
+// verify is the muxstack TokenVerifier (see tokens.verify), with the sign-in
+// checked. A database error other than "no such live session" lets the token
+// through, logged: its signature is proven, the handler needs the database
+// anyway, and a 401 would make every open app refresh and sign people out in
+// a database blip.
+func (l *liveTokens) verify(ctx context.Context, raw string) (*middleware.Claims, error) {
+	claims, err := l.tok.parse(raw)
+	if err != nil {
+		return nil, err
+	}
+	sid := claims.sessionID()
+	if sid == uuid.Nil {
+		return nil, errInvalidToken
+	}
+	user, _ := uuid.Parse(claims.Subject) // parse has checked it
+	if !l.recently(sid, user) {
+		cur, err := l.sessions.Live(ctx, sid)
+		switch {
+		case errors.Is(err, session.ErrNotFound):
+			l.forget(sid)
+			return nil, errInvalidToken
+		case err != nil:
+			if !errors.Is(err, context.Canceled) {
+				slog.WarnContext(ctx, "access token accepted without its session checked", slog.Any("error", err))
+			}
+		case cur.UserID != user:
+			return nil, errInvalidToken
+		default:
+			l.remember(sid, user)
+		}
+	}
+	return &middleware.Claims{Subject: claims.Subject, Roles: role.Strings(claims.permissions())}, nil
+}
+
+// recently reports whether sid was found live for user within liveCheckEvery.
+func (l *liveTokens) recently(sid, user uuid.UUID) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	s, ok := l.seen[sid]
+	return ok && s.user == user && l.tok.now().Sub(s.at) < liveCheckEvery
+}
+
+// remember notes sid live for user now, first dropping what is stale once the
+// map has grown, so it holds about the sessions used in the last few seconds.
+func (l *liveTokens) remember(sid, user uuid.UUID) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now := l.tok.now()
+	if len(l.seen) >= 1024 {
+		for id, s := range l.seen {
+			if now.Sub(s.at) >= liveCheckEvery {
+				delete(l.seen, id)
+			}
+		}
+	}
+	l.seen[sid] = liveSeen{user: user, at: now}
+}
+
+func (l *liveTokens) forget(sid uuid.UUID) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	delete(l.seen, sid)
 }
 
 // permissions are the token's known permissions.

@@ -22,7 +22,7 @@ Table `auth_events` (migration `0024`):
 | `kind` | `sign_in`, `sign_in_failed`, `reauth`, `reauth_failed`, `signed_out`, `session_ended`, `refresh_reused` |
 | `user_id` | The account. NULL for an attempt at an email nobody has. FK to `users`, so `TRUNCATE users CASCADE` empties the table |
 | `actor_user_id` | The signed-in user who made it happen, from the request's token: an administrator ending a session, or the user ending their other devices |
-| `email_hash` | HMAC-SHA256 of the email typed (trimmed, lower-cased) under a key derived from `API_JWT_SECRET` (`securityConfig`). Never the email itself |
+| `email_hash` | HMAC-SHA256 of the email typed (trimmed, lower-cased) under the email-hash key (`authKeys`: from `API_AUTH_KEY` when set, else from `API_JWT_SECRET`). Never the email itself. Only `Blocked` reads it, so a new key forgets, once, the per-email failures of the last `API_LOGIN_EMAIL_INTERVAL` |
 | `session_id` | The session concerned. No FK: ended sessions are deleted after 30 days |
 | `reason` | Failures: `unknown_email`, `bad_password`, `inactive`, `too_many_attempts`. `session_ended`: the session's end reason (`ended_elsewhere`, `ended_by_administrator`, `password_changed`, `password_reset`, `deactivated`, `deleted`) |
 | `ip`, `user_agent`, `request_id`, `source` | The request's (`audit.Request`, set by `requestContext`). NULL for work without a request (seeding, tests) |

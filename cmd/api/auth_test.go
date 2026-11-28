@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"testing"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/remisb/ppe-next2/internal/domain/role"
+	"github.com/remisb/ppe-next2/internal/domain/session"
 	"github.com/remisb/ppe-next2/internal/domain/user"
 	"github.com/remisb/ppe-next2/internal/sealbox"
 )
@@ -158,4 +160,99 @@ func TestTokenWithOnlyRolesGrantsNothing(t *testing.T) {
 	if len(c.Roles) != 0 {
 		t.Errorf("permissions = %v, want none", c.Roles)
 	}
+}
+
+// fakeLive is a session store for liveTokens: the sessions it holds live, or
+// err for every call; calls counts the lookups.
+type fakeLive struct {
+	live  map[uuid.UUID]uuid.UUID // session → user
+	err   error
+	calls int
+}
+
+func (f *fakeLive) Live(_ context.Context, id uuid.UUID) (session.Session, error) {
+	f.calls++
+	if f.err != nil {
+		return session.Session{}, f.err
+	}
+	u, ok := f.live[id]
+	if !ok {
+		return session.Session{}, session.ErrNotFound
+	}
+	return session.Session{ID: id, UserID: u}, nil
+}
+
+func TestLiveTokens(t *testing.T) {
+	now := time.Now()
+	u := user.User{ID: uuid.New()}
+	other := uuid.New()
+	live, ended, theirs := uuid.New(), uuid.New(), uuid.New()
+	issue := func(tok *tokens, sid uuid.UUID) string {
+		raw, _, err := tok.issue(u, []role.Permission{role.UsersRead}, sid, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
+	for _, tc := range []struct {
+		name string
+		sid  uuid.UUID
+		err  error
+		ok   bool
+	}{
+		{"live session", live, nil, true},
+		{"ended, expired or unknown session", ended, nil, false},
+		{"another user's session", theirs, nil, false},
+		{"no session id", uuid.Nil, nil, false},
+		{"database error lets a signed token through", live, errors.New("connection refused"), true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tok := testTokens(now)
+			store := &fakeLive{live: map[uuid.UUID]uuid.UUID{live: u.ID, theirs: other}, err: tc.err}
+			claims, err := newLiveTokens(tok, store).verify(context.Background(), issue(tok, tc.sid))
+			if tc.ok != (err == nil) {
+				t.Fatalf("verify = %v, want ok %v", err, tc.ok)
+			}
+			if err != nil && !errors.Is(err, errInvalidToken) {
+				t.Errorf("error %v, want errInvalidToken (muxstack echoes it in the 401)", err)
+			}
+			if tc.ok && (claims.Subject != u.ID.String() || !slices.Contains(claims.Roles, string(role.UsersRead))) {
+				t.Errorf("claims = %+v", claims)
+			}
+		})
+	}
+
+	t.Run("a live session is asked again only after liveCheckEvery", func(t *testing.T) {
+		at := now
+		tok := testTokens(now)
+		tok.now = func() time.Time { return at }
+		store := &fakeLive{live: map[uuid.UUID]uuid.UUID{live: u.ID}}
+		l := newLiveTokens(tok, store)
+		raw := issue(tok, live)
+		for range 3 {
+			if _, err := l.verify(context.Background(), raw); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if store.calls != 1 {
+			t.Fatalf("lookups = %d within the window, want 1", store.calls)
+		}
+		delete(store.live, live) // signed out
+		at = now.Add(liveCheckEvery)
+		if _, err := l.verify(context.Background(), raw); !errors.Is(err, errInvalidToken) {
+			t.Fatalf("after the window, an ended session: %v, want errInvalidToken", err)
+		}
+		if store.calls != 2 {
+			t.Errorf("lookups = %d, want 2", store.calls)
+		}
+	})
+
+	t.Run("a bad signature is refused before any lookup", func(t *testing.T) {
+		tok := testTokens(now)
+		store := &fakeLive{live: map[uuid.UUID]uuid.UUID{live: u.ID}}
+		raw := issue(tok, live)
+		if _, err := newLiveTokens(tok, store).verify(context.Background(), raw[:len(raw)-2]+"xx"); !errors.Is(err, errInvalidToken) || store.calls != 0 {
+			t.Errorf("verify = %v after %d lookups", err, store.calls)
+		}
+	})
 }

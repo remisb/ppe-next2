@@ -8,7 +8,8 @@ sign-in lasts and how it ends.
 
 ## Why
 
-The access token is a 15-minute JWT that cannot be revoked. Before sessions it lived in the
+The access token is a 15-minute JWT, and each one names its session (`sid`); since 2026-11
+it works only while that session is live ("Access tokens need a live session" below). Before sessions it lived in the
 tab's sessionStorage and was renewed only while the tab was open, so closing the tab or
 letting the device sleep for a quarter of an hour meant signing in again, and a password
 reset left existing sign-ins running. A session is revocable, so it can last weeks; the
@@ -36,9 +37,16 @@ stay 30 days for tracing and are deleted at the same user's next sign-in.
 ## Refresh tokens
 
 `<session id>.<generation>.<mac>`, the mac an HMAC-SHA256 of the id, the seed and the
-generation under a key derived from `API_JWT_SECRET` (`sessionKey`, `cmd/api/main.go`). The
-server recomputes the mac to check a token and can send the current one again; a copy of the
-table cannot make one. A new `API_JWT_SECRET` signs everyone out.
+generation under the refresh key (`authKeys`, `cmd/api/main.go`). The server recomputes the
+mac to check a token and can send the current one again; a copy of the table cannot make one.
+
+The refresh key is derived from `API_AUTH_KEY` when it is set, else from `API_JWT_SECRET` as
+before it existed (`sessionKey`). With `API_AUTH_KEY` the JWT-derived key stays a **previous
+key** (`session.WithPreviousKeys`): a token made under it still refreshes, and the one it is
+replaced by is made under the new key, so setting `API_AUTH_KEY` signs no one out and every
+live session moves to it at its next refresh. The previous key can go once the longest session
+has passed (`API_SESSION_KEEP_MAX_AGE`, 30 days). A new `API_JWT_SECRET` now signs everyone out
+only without `API_AUTH_KEY`.
 
 Each refresh moves the generation on and the browser gets the next token (rotation). The
 token just replaced is accepted for `RotationGrace` (2 minutes) and answered with the
@@ -101,9 +109,24 @@ per session it ends (`docs/specs/security-service.md`). A refresh that only rota
 nothing; a reused token writes `refresh_reused`.
 
 The user service calls `user.Sessions.EndAll` (answered by the session
-service itself, `cmd/api/main.go`) after the change is written. An access token already issued stays
-valid until it expires (at most `API_JWT_TTL`); the next refresh is refused. A role change
-needs no ending: it reaches the user at their next refresh.
+service itself, `cmd/api/main.go`) after the change is written. An access token already issued
+stops within seconds (below); the next refresh is refused. A role change needs no ending: it
+reaches the user at their next refresh.
+
+## Access tokens need a live session
+
+Every authenticated route's verifier (`liveTokens`, `cmd/api/auth.go`) checks, besides the
+signature and expiry, that the token's `sid` names a live session of the token's user
+(`Service.Live`). A session found live is trusted for `liveCheckEvery` (5 s) per API process,
+so Sign out, a device signed out elsewhere or by an administrator, deactivation, a password
+reset or change, and deletion stop the access token within 5 seconds instead of at its expiry
+(up to `API_JWT_TTL`). A token without `sid`, or whose session is ended, expired, unknown or
+another user's, is a 401, which the apps answer by refreshing, which is refused, so the person
+signs in again. A database error other than "not found" lets the signed token through, logged
+("access token accepted without its session checked"): the handler needs the database anyway,
+and a 401 would sign everyone out in a database blip. Permissions still come from the token: a
+role change takes effect at the next refresh (immediately only once server sessions replace the
+JWT, foundation step P6).
 
 ## Recent sign-in
 

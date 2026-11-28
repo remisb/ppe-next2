@@ -1,6 +1,10 @@
 package main
 
 import (
+	"bytes"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"strings"
 	"testing"
 	"time"
@@ -23,32 +27,40 @@ func TestConfigValidate(t *testing.T) {
 	if err := changing.validate(); err != nil {
 		t.Fatalf("a key change: %v", err)
 	}
+	withAuthKey := ok
+	withAuthKey.AuthKey = strings.Repeat("a", 64)
+	if err := withAuthKey.validate(); err != nil {
+		t.Fatalf("with API_AUTH_KEY: %v", err)
+	}
 	for name, mutate := range map[string]func(*config){
-		"no dsn":                       func(c *config) { c.DBDSN = "" },
-		"short secret":                 func(c *config) { c.JWTSecret = "short" },
-		"no SIM codes key":             func(c *config) { c.SIMCodesKey = "" },
-		"SIM codes key not hex":        func(c *config) { c.SIMCodesKey = strings.Repeat("s", 64) },
-		"SIM codes key is the secret":  func(c *config) { c.SIMCodesKey, c.JWTSecret = strings.Repeat("ab", 32), strings.Repeat("ab", 32) },
-		"ttl too long":                 func(c *config) { c.JWTTTL = 48 * time.Hour },
-		"session shorter than a token": func(c *config) { c.SessionMaxAge = 5 * time.Minute },
-		"session too long":             func(c *config) { c.SessionMaxAge = 31 * 24 * time.Hour },
-		"kept shorter than not":        func(c *config) { c.SessionKeepMaxAge = 6 * time.Hour },
-		"kept too long":                func(c *config) { c.SessionKeepMaxAge = 91 * 24 * time.Hour },
-		"idle longer than kept":        func(c *config) { c.SessionKeepIdle = 31 * 24 * time.Hour },
-		"idle shorter than a token":    func(c *config) { c.SessionKeepIdle = time.Minute },
-		"recent sign-in too short":     func(c *config) { c.RecentSignIn = time.Minute },
-		"no rate":                      func(c *config) { c.LoginRateLimit = 0 },
-		"no email limit":               func(c *config) { c.LoginEmailFailures = 0 },
-		"email interval too long":      func(c *config) { c.LoginEmailInterval = 25 * time.Hour },
-		"auth events kept too short":   func(c *config) { c.AuthEventsRetention = 7 * 24 * time.Hour },
-		"auth events kept too long":    func(c *config) { c.AuthEventsRetention = 4 * 365 * 24 * time.Hour },
-		"metrics on the API's address": func(c *config) { c.Addr, c.MetricsAddr = ":8090", ":8090" },
-		"audit kept under a year":      func(c *config) { c.AuditRetention = 300 * 24 * time.Hour },
-		"bad timezone":                 func(c *config) { c.OrgTimezone = "Mars/Olympus" },
-		"relative url":                 func(c *config) { c.PublicBaseURL = "/confirm" },
-		"tsa not a url":                func(c *config) { c.AuditTSAURL = "timestamp.digicert.com" },
-		"zero ttl":                     func(c *config) { c.ConfirmTTL = 0 },
-		"worker without concurrency":   func(c *config) { c.Worker, c.WorkerJobTimeout, c.WorkerMaxPages = true, time.Minute, 50 },
+		"no dsn":                        func(c *config) { c.DBDSN = "" },
+		"short secret":                  func(c *config) { c.JWTSecret = "short" },
+		"no SIM codes key":              func(c *config) { c.SIMCodesKey = "" },
+		"SIM codes key not hex":         func(c *config) { c.SIMCodesKey = strings.Repeat("s", 64) },
+		"SIM codes key is the secret":   func(c *config) { c.SIMCodesKey, c.JWTSecret = strings.Repeat("ab", 32), strings.Repeat("ab", 32) },
+		"short auth key":                func(c *config) { c.AuthKey = "short" },
+		"auth key is the secret":        func(c *config) { c.AuthKey = c.JWTSecret },
+		"auth key is the SIM codes key": func(c *config) { c.AuthKey = c.SIMCodesKey },
+		"ttl too long":                  func(c *config) { c.JWTTTL = 48 * time.Hour },
+		"session shorter than a token":  func(c *config) { c.SessionMaxAge = 5 * time.Minute },
+		"session too long":              func(c *config) { c.SessionMaxAge = 31 * 24 * time.Hour },
+		"kept shorter than not":         func(c *config) { c.SessionKeepMaxAge = 6 * time.Hour },
+		"kept too long":                 func(c *config) { c.SessionKeepMaxAge = 91 * 24 * time.Hour },
+		"idle longer than kept":         func(c *config) { c.SessionKeepIdle = 31 * 24 * time.Hour },
+		"idle shorter than a token":     func(c *config) { c.SessionKeepIdle = time.Minute },
+		"recent sign-in too short":      func(c *config) { c.RecentSignIn = time.Minute },
+		"no rate":                       func(c *config) { c.LoginRateLimit = 0 },
+		"no email limit":                func(c *config) { c.LoginEmailFailures = 0 },
+		"email interval too long":       func(c *config) { c.LoginEmailInterval = 25 * time.Hour },
+		"auth events kept too short":    func(c *config) { c.AuthEventsRetention = 7 * 24 * time.Hour },
+		"auth events kept too long":     func(c *config) { c.AuthEventsRetention = 4 * 365 * 24 * time.Hour },
+		"metrics on the API's address":  func(c *config) { c.Addr, c.MetricsAddr = ":8090", ":8090" },
+		"audit kept under a year":       func(c *config) { c.AuditRetention = 300 * 24 * time.Hour },
+		"bad timezone":                  func(c *config) { c.OrgTimezone = "Mars/Olympus" },
+		"relative url":                  func(c *config) { c.PublicBaseURL = "/confirm" },
+		"tsa not a url":                 func(c *config) { c.AuditTSAURL = "timestamp.digicert.com" },
+		"zero ttl":                      func(c *config) { c.ConfirmTTL = 0 },
+		"worker without concurrency":    func(c *config) { c.Worker, c.WorkerJobTimeout, c.WorkerMaxPages = true, time.Minute, 50 },
 		"job timeout too short": func(c *config) {
 			c.Worker, c.WorkerConcurrency, c.WorkerJobTimeout, c.WorkerMaxPages = true, 1, time.Second, 50
 		},
@@ -204,4 +216,34 @@ func TestLoadConfigDefaults(t *testing.T) {
 	if c.PublicBaseURL != "https://work.example.com" || c.OrgTimezone != "Europe/Riga" {
 		t.Errorf("overrides = %q %q", c.PublicBaseURL, c.OrgTimezone)
 	}
+}
+
+// Without API_AUTH_KEY the sign-in keys are exactly those derived from the JWT
+// secret before it existed, so deploying it changes nothing; with it they are
+// its own, and the old refresh key stays as a previous one so no one is
+// signed out.
+func TestAuthKeys(t *testing.T) {
+	cfg := config{JWTSecret: testSecret}
+	legacy := authKeys(cfg)
+	if !bytes.Equal(legacy.refresh, sessionKey(testSecret)) || !bytes.Equal(legacy.email, derive(testSecret, "ppe-next2 sign-in emails v1")) || len(legacy.previous) != 0 {
+		t.Fatalf("without API_AUTH_KEY: %+v", legacy)
+	}
+	// The values the API used before API_AUTH_KEY, pinned.
+	if got := hex.EncodeToString(legacy.refresh); got != hmacHex(testSecret, "ppe-next2 refresh tokens v1") {
+		t.Errorf("legacy refresh key %s", got)
+	}
+	cfg.AuthKey = strings.Repeat("a", 64)
+	own := authKeys(cfg)
+	if bytes.Equal(own.refresh, legacy.refresh) || bytes.Equal(own.email, legacy.email) || bytes.Equal(own.refresh, own.email) {
+		t.Errorf("with API_AUTH_KEY the keys must be new and apart: %+v", own)
+	}
+	if len(own.previous) != 1 || !bytes.Equal(own.previous[0], legacy.refresh) {
+		t.Errorf("previous refresh keys = %x, want the legacy one", own.previous)
+	}
+}
+
+func hmacHex(secret, label string) string {
+	h := hmac.New(sha256.New, []byte(secret))
+	h.Write([]byte(label))
+	return hex.EncodeToString(h.Sum(nil))
 }

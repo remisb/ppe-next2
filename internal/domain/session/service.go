@@ -24,11 +24,12 @@ const keepEnded = 30 * 24 * time.Hour
 
 // Service owns session policy: limits, rotation and reuse detection.
 type Service struct {
-	repo   Repository
-	key    []byte
-	limits Limits
-	now    func() time.Time
-	newID  func() uuid.UUID
+	repo     Repository
+	key      []byte
+	previous [][]byte
+	limits   Limits
+	now      func() time.Time
+	newID    func() uuid.UUID
 }
 
 // Option configures a Service.
@@ -36,6 +37,20 @@ type Option func(*Service)
 
 // WithClock replaces the clock (UTC, microseconds, as Postgres stores them).
 func WithClock(now func() time.Time) Option { return func(s *Service) { s.now = now } }
+
+// WithPreviousKeys lets refresh tokens made under a former key still refresh,
+// so changing the key signs no one out. New tokens always use the
+// current key; keep a previous key at least as long as the longest session
+// (Limits.KeepMaxAge), then drop it.
+func WithPreviousKeys(keys ...[]byte) Option {
+	return func(s *Service) {
+		for _, k := range keys {
+			if len(k) > 0 {
+				s.previous = append(s.previous, k)
+			}
+		}
+	}
+}
 
 // NewService keeps sessions in repo, signing their tokens with key (at least
 // 32 bytes, kept secret like the JWT secret).

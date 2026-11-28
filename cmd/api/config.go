@@ -30,6 +30,10 @@ type config struct {
 
 	JWTSecret string
 	JWTIssuer string
+	// AuthKey (API_AUTH_KEY, optional, at least 32 bytes) is where the
+	// refresh tokens' and the security log's email-hash keys are derived from
+	// (authKeys). Without it they are derived from JWTSecret, as before 2026-11.
+	AuthKey string
 	// SIMCodesKey seals SIM cards' PIN and PUK (internal/sealbox): 64 hex
 	// characters, kept apart from the database and its backups (ADR 0005).
 	// SIMCodesKeyID names it on each row it seals; SIMCodesPreviousKeys
@@ -200,6 +204,7 @@ func loadConfig(args []string) (config, error) {
 		DBDSN:            env("API_DB_DSN", ""),
 		JWTSecret:        env("API_JWT_SECRET", ""),
 		JWTIssuer:        env("API_JWT_ISSUER", "ppe-next2"),
+		AuthKey:          env("API_AUTH_KEY", ""),
 		SIMCodesKey:      env("API_SIM_CODES_KEY", ""),
 		SeedUserEmail:    env("API_SEED_USER_EMAIL", ""),
 		SeedUserPassword: env("API_SEED_USER_PASSWORD", ""),
@@ -390,6 +395,7 @@ func (c config) validate() error {
 	if len(c.JWTSecret) < 32 {
 		errs = append(errs, errors.New("API_JWT_SECRET must be at least 32 bytes"))
 	}
+	errs = append(errs, c.authKeyErrors()...)
 	errs = append(errs, c.simCodesKeyErrors()...)
 	errs = append(errs, c.personnelKeyErrors()...)
 	errs = append(errs, c.secretsKeyErrors()...)
@@ -678,6 +684,27 @@ func personnelKeys(cfg config) (document.Keys, error) {
 // location loads OrgTimezone; validate has already checked it loads.
 func (c config) location() (*time.Location, error) {
 	return time.LoadLocation(c.OrgTimezone)
+}
+
+// authKeyErrors checks API_AUTH_KEY: optional, but when set long enough and
+// no other secret, so each can leak or change without the other.
+func (c config) authKeyErrors() []error {
+	if c.AuthKey == "" {
+		return nil
+	}
+	var errs []error
+	if len(c.AuthKey) < 32 {
+		errs = append(errs, errors.New("API_AUTH_KEY must be at least 32 bytes"))
+	}
+	for _, o := range []struct{ name, v string }{
+		{"API_JWT_SECRET", c.JWTSecret}, {"API_SIM_CODES_KEY", c.SIMCodesKey}, {"API_PERSONNEL_KEY", c.PersonnelKey},
+		{"API_PERSONNEL_INDEX_KEY", c.PersonnelIndexKey}, {"API_VAULT_KEY", c.VaultKey}, {"API_SECRETS_KEY", c.SecretsKey},
+	} {
+		if o.v != "" && o.v == c.AuthKey {
+			errs = append(errs, fmt.Errorf("API_AUTH_KEY must not be %s", o.name))
+		}
+	}
+	return errs
 }
 
 // simCodesKeyErrors checks the SIM codes keys: the current one, its id and

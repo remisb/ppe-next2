@@ -464,3 +464,38 @@ func tamper(token string) string {
 	}
 	return token[:i] + string(c) + token[i+1:]
 }
+
+// A new key signs no one out: a token made under the previous key refreshes,
+// and the token it is replaced by is made under the new key, which a service
+// without the previous key also accepts. A key the service has never had is
+// refused.
+func TestPreviousKeysRefresh(t *testing.T) {
+	c := newClock()
+	ctx := context.Background()
+	oldKey, newKey := []byte(strings.Repeat("o", 32)), []byte(strings.Repeat("n", 32))
+	repo := newFakeRepo()
+	before := NewService(repo, oldKey, testLimits, WithClock(c.now))
+	_, t1, err := before.Start(ctx, StartParams{UserID: uuid.New(), KeepSignedIn: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	after := NewService(repo, newKey, testLimits, WithClock(c.now), WithPreviousKeys(oldKey, nil))
+	c.advance(time.Minute)
+	_, t2, err := after.Refresh(ctx, t1, Seen{})
+	if err != nil {
+		t.Fatalf("token under the previous key: %v", err)
+	}
+	if _, _, err := before.Refresh(ctx, t2, Seen{}); !errors.Is(err, ErrInvalidToken) {
+		t.Errorf("the replacement under the old key alone: %v, want ErrInvalidToken (it is made under the new key)", err)
+	}
+	if _, _, err := NewService(repo, newKey, testLimits, WithClock(c.now)).Refresh(ctx, t2, Seen{}); err != nil {
+		t.Errorf("the replacement under the new key alone: %v", err)
+	}
+
+	stranger := NewService(repo, []byte(strings.Repeat("s", 32)), testLimits, WithClock(c.now), WithPreviousKeys([]byte(strings.Repeat("x", 32))))
+	_, t3, _ := before.Start(ctx, StartParams{UserID: uuid.New()})
+	if _, _, err := stranger.Refresh(ctx, t3, Seen{}); !errors.Is(err, ErrInvalidToken) {
+		t.Errorf("a key the service never had: %v, want ErrInvalidToken", err)
+	}
+}
