@@ -53,7 +53,7 @@ func (stubDocuments) UpdateSubject(context.Context, uuid.UUID, func(document.Ret
 func (stubDocuments) Retention(context.Context, uuid.UUID) (document.Retention, bool, error) {
 	return document.Retention{}, false, nil
 }
-func (stubDocuments) Due(context.Context, string, int) ([]uuid.UUID, error) { return nil, nil }
+func (stubDocuments) Retained(context.Context) ([]document.Retained, error) { return nil, nil }
 func (stubDocuments) Shred(context.Context, uuid.UUID, func(int) []audit.Event) ([]string, error) {
 	return nil, nil
 }

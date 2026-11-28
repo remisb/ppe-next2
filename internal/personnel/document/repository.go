@@ -104,7 +104,9 @@ type Repository interface {
 	// Due are the subjects whose retention has ended by today: their
 	// employment (or, without that, the employee's deletion) ended at least
 	// months before, and no Legal Hold runs past today.
-	Due(ctx context.Context, today string, months int) ([]uuid.UUID, error)
+	// Retained lists the files retention may shred: those whose employment
+	// ended (or whose employee was deleted, from that day), with their holds.
+	Retained(ctx context.Context) ([]Retained, error)
 	// Shred deletes the subject, their data key, documents and copies' rows
 	// and the kept scans saved as their documents, writes the events, and
 	// returns the copies' and scans' object keys, so their objects can go too. Idempotent: an employee with no file is no error.
@@ -129,6 +131,15 @@ type DocumentChange struct {
 
 // Retention is a personnel file's retention: when employment ended, and a
 // Legal Hold. Dates are ISO.
+// Retained is a person's file as retention reads it: the day its period
+// counts from (the employment's end, else the employee's deletion, UTC) and
+// any Legal Hold.
+type Retained struct {
+	EmployeeID uuid.UUID
+	EndedOn    string
+	HoldUntil  *string
+}
+
 type Retention struct {
 	EmploymentEndedOn *string `json:"employment_ended_on"`
 	HoldUntil         *string `json:"hold_until"`

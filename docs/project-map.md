@@ -329,4 +329,5 @@ holds the one implementation of a feature several domains use. It knows no domai
 `platform-is-generic`), so it can move into `remisb/foundation` as it is. `links`: public link tokens (an order's
 confirmation link, a Share Link) and the hash stored in their place. `canon`: the one canonical-JSON SHA-256 every kept record
 is hashed with (Items Given Record, assignment form, template body, generated document); its encoding is part of stored data. `sealedtable`: a
-table of sealed values keyed by a UUID as `api -rewrap` (`sealbox.Rewrap`) reads and writes it.
+table of sealed values keyed by a UUID as `api -rewrap` (`sealbox.Rewrap`) reads and writes it. `retention`: the one
+rule for when the Vault's documents and Personnel files are due (`docs/privacy/document-retention-policy.md`).
