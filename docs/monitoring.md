@@ -201,6 +201,11 @@ three. To give sign-in a key of its own:
    refresh and are replaced under the new one (`docs/specs/session-service.md`). The per-email
    sign-in limit forgets, once, the failures of the last 15 minutes.
 
+3. **30 days later** (`API_SESSION_KEEP_MAX_AGE`), every session has refreshed under the new key
+   or ended. Retire the old one: add `API_AUTH_LEGACY_REFRESH=off` to `.env.prod` and run
+   `make prod-up`. From then on a leaked `API_JWT_SECRET` verifies no refresh token. Turning it off
+   earlier signs out whoever has not opened the app since step 2.
+
 A restore needs neither this key nor `API_JWT_SECRET`: losing either only signs everyone out.
 
 If the log shows *access token accepted without its session checked*, the API could not read

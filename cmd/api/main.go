@@ -481,16 +481,21 @@ type authKeySet struct {
 
 // authKeys derives the sign-in keys from API_AUTH_KEY, so it and the JWT
 // secret can leak or change apart. Without it they are derived from the JWT
-// secret, exactly as before, and the refresh key has no previous one.
+// secret, exactly as before, and the refresh key has no previous one. With
+// it, the JWT secret's refresh key stays a previous key while
+// API_AUTH_LEGACY_REFRESH is on (the default), and goes once it is off.
 func authKeys(cfg config) authKeySet {
 	if cfg.AuthKey == "" {
 		return authKeySet{refresh: sessionKey(cfg.JWTSecret), email: derive(cfg.JWTSecret, "ppe-next2 sign-in emails v1")}
 	}
-	return authKeySet{
-		refresh:  derive(cfg.AuthKey, "ppe-next2 refresh tokens v2"),
-		previous: [][]byte{sessionKey(cfg.JWTSecret)},
-		email:    derive(cfg.AuthKey, "ppe-next2 sign-in emails v2"),
+	keys := authKeySet{
+		refresh: derive(cfg.AuthKey, "ppe-next2 refresh tokens v2"),
+		email:   derive(cfg.AuthKey, "ppe-next2 sign-in emails v2"),
 	}
+	if !cfg.AuthLegacyRefreshOff {
+		keys.previous = [][]byte{sessionKey(cfg.JWTSecret)}
+	}
+	return keys
 }
 
 // derive is the HMAC-SHA256 of label under secret: a key of its own per label.
