@@ -184,6 +184,28 @@ the audit trail. To switch it on:
 
 To go back, remove the two lines and run `make prod-up`.
 
+## The sign-in key (`API_AUTH_KEY`)
+
+Without `API_AUTH_KEY` the API logs at start-up *no API_AUTH_KEY: refresh tokens and the
+sign-in email hash use keys derived from API_JWT_SECRET*, and one secret then stands for all
+three. To give sign-in a key of its own:
+
+1. Add it to `.env.prod` on the droplet without showing it:
+
+   ```bash
+   printf 'API_AUTH_KEY=%s\n' "$(openssl rand -hex 32)" >> /opt/ppe-next2/.env.prod
+   ```
+
+2. Run `make prod-up`. Nobody is signed out: refresh tokens made under the old key still
+   refresh and are replaced under the new one (`docs/specs/session-service.md`). The per-email
+   sign-in limit forgets, once, the failures of the last 15 minutes.
+
+A restore needs neither this key nor `API_JWT_SECRET`: losing either only signs everyone out.
+
+If the log shows *access token accepted without its session checked*, the API could not read
+the session table while verifying a token and let the signed token through: look at the
+database first (System → Status).
+
 ## Later phases
 
 These come later and are described in [the proposal](admin/audit-analytics-monitoring.md):

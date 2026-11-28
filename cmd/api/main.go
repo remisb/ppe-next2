@@ -94,7 +94,10 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	sessions := session.NewService(session.NewPostgresRepository(pool), sessionKey(cfg.JWTSecret), sessionLimits(cfg))
+	sessions := newSessions(session.NewPostgresRepository(pool), cfg)
+	if cfg.AuthKey == "" {
+		logger.Warn("no API_AUTH_KEY: refresh tokens and the sign-in email hash use keys derived from API_JWT_SECRET (docs/monitoring.md)")
+	}
 	roles := role.NewService(role.NewPostgresRepository(pool))
 	store, err := files.Open(cfg.FilesTarget, cfg.FilesAccessKey, cfg.FilesSecretKey)
 	if err != nil {
@@ -372,7 +375,7 @@ func newServices(loc *time.Location, confirmTTL, auditRetention time.Duration, s
 
 // buildRouter is the single composition point: every route is mounted here.
 func buildRouter(cfg config, svc services, tok *tokens) *router {
-	rt := newRouter(tok.verify)
+	rt := newRouter(newLiveTokens(tok, svc.sessions).verify)
 	rt.public("GET /health", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	}))
@@ -444,23 +447,55 @@ func routes(cfg config, svc services, tok *tokens, logger *slog.Logger) http.Han
 	return middleware.Chain(mux, global...)
 }
 
-// sessionKey derives the key that signs refresh tokens from the JWT secret, so
-// one secret signs both while neither key can stand in for the other. A new
-// API_JWT_SECRET signs everyone out.
-func sessionKey(secret string) []byte {
+// sessionKey is the refresh tokens' key derived from the JWT secret, as it was
+// before API_AUTH_KEY: one secret for both, neither key standing in for the
+// other. It is the key without API_AUTH_KEY, and a previous key with it.
+func sessionKey(secret string) []byte { return derive(secret, "ppe-next2 refresh tokens v1") }
+
+// authKeySet is the keys sign-in uses besides the JWT secret.
+type authKeySet struct {
+	// refresh signs refresh tokens; previous only checks them, so changing
+	// the key signs no one out (session.WithPreviousKeys).
+	refresh  []byte
+	previous [][]byte
+	// email is the security log's email-hash key. A new one forgets, once,
+	// the per-email failures of the last API_LOGIN_EMAIL_INTERVAL: the hash
+	// is read by nothing else (security.Service.Blocked).
+	email []byte
+}
+
+// authKeys derives the sign-in keys from API_AUTH_KEY, so it and the JWT
+// secret can leak or change apart. Without it they are derived from the JWT
+// secret, exactly as before, and the refresh key has no previous one.
+func authKeys(cfg config) authKeySet {
+	if cfg.AuthKey == "" {
+		return authKeySet{refresh: sessionKey(cfg.JWTSecret), email: derive(cfg.JWTSecret, "ppe-next2 sign-in emails v1")}
+	}
+	return authKeySet{
+		refresh:  derive(cfg.AuthKey, "ppe-next2 refresh tokens v2"),
+		previous: [][]byte{sessionKey(cfg.JWTSecret)},
+		email:    derive(cfg.AuthKey, "ppe-next2 sign-in emails v2"),
+	}
+}
+
+// derive is the HMAC-SHA256 of label under secret: a key of its own per label.
+func derive(secret, label string) []byte {
 	h := hmac.New(sha256.New, []byte(secret))
-	h.Write([]byte("ppe-next2 refresh tokens v1"))
+	h.Write([]byte(label))
 	return h.Sum(nil)
 }
 
+// newSessions is the session service with cfg's keys and limits.
+func newSessions(repo session.Repository, cfg config) *session.Service {
+	keys := authKeys(cfg)
+	return session.NewService(repo, keys.refresh, sessionLimits(cfg), session.WithPreviousKeys(keys.previous...))
+}
+
 // securityConfig is the security log's policy: the per-email sign-in limit,
-// the retention, and the key of the email hash, derived from the JWT secret as
-// sessionKey is, under a label of its own.
+// the retention, and the key of the email hash (authKeys).
 func securityConfig(cfg config) security.Config {
-	h := hmac.New(sha256.New, []byte(cfg.JWTSecret))
-	h.Write([]byte("ppe-next2 sign-in emails v1"))
 	return security.Config{
-		Key: h.Sum(nil), Failures: cfg.LoginEmailFailures, Interval: cfg.LoginEmailInterval,
+		Key: authKeys(cfg).email, Failures: cfg.LoginEmailFailures, Interval: cfg.LoginEmailInterval,
 		Retention: cfg.AuthEventsRetention,
 	}
 }

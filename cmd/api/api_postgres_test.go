@@ -1864,7 +1864,10 @@ func TestPostgresSessionsHTTP(t *testing.T) {
 	api, pool := newPostgresAPI(t)
 	ctx := context.Background()
 	u, _ := api.userWith(t, role.KeyEmployee)
-	_, _, c := api.login(t, u.Email, "password123", true)
+	_, access, c := api.login(t, u.Email, "password123", true)
+	if rec := api.do(t, "GET", "/api/v1/auth/sessions", access, nil); rec.Code != http.StatusOK {
+		t.Fatalf("sessions with a fresh token = %d %s", rec.Code, rec.Body)
+	}
 	rec := api.send(t, "POST", "/api/v1/auth/refresh", browserRequest{cookie: c.Value, origin: appOrigin})
 	next := refreshCookieOf(rec)
 	if rec.Code != http.StatusOK || next == nil || next.Value == c.Value {
@@ -1883,6 +1886,13 @@ func TestPostgresSessionsHTTP(t *testing.T) {
 	}
 	if rec := api.send(t, "POST", "/api/v1/auth/refresh", browserRequest{cookie: next.Value}); rec.Code != http.StatusUnauthorized {
 		t.Errorf("refresh after deactivation = %d, want 401", rec.Code)
+	}
+	// The access token issued before is not yet expired, but its sign-in
+	// ended: once the live check's window has passed it is refused too.
+	at := api.tokens.now()
+	api.tokens.now = func() time.Time { return at.Add(liveCheckEvery) }
+	if rec := api.do(t, "GET", "/api/v1/auth/sessions", access, nil); rec.Code != http.StatusUnauthorized {
+		t.Errorf("access token after deactivation = %d, want 401", rec.Code)
 	}
 }
 

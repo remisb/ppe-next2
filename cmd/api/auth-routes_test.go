@@ -354,3 +354,40 @@ func TestPasswordChangesEndSessions(t *testing.T) {
 		t.Error("still signed in after the account was deleted")
 	}
 }
+
+// An access token works only while its sign-in is live: after Sign out, or
+// after that device is signed out from another sign-in, it is refused once the
+// live check's window has passed, though it has not expired.
+func TestEndedSignInStopsItsAccessToken(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		end  func(t *testing.T, api *testAPI, u user.User, sid uuid.UUID, cookie *http.Cookie)
+	}{
+		{"sign out", func(t *testing.T, api *testAPI, _ user.User, _ uuid.UUID, cookie *http.Cookie) {
+			if rec := api.send(t, "POST", "/api/v1/auth/logout", browserRequest{cookie: cookie.Value, origin: appOrigin}); rec.Code != http.StatusNoContent {
+				t.Fatalf("logout = %d %s", rec.Code, rec.Body)
+			}
+		}},
+		{"signed out from another device", func(t *testing.T, api *testAPI, u user.User, sid uuid.UUID, _ *http.Cookie) {
+			_, other, _ := api.login(t, u.Email, "password123", false)
+			if rec := api.do(t, "DELETE", "/api/v1/auth/sessions/"+sid.String(), other, nil); rec.Code != http.StatusNoContent {
+				t.Fatalf("end the first device = %d %s", rec.Code, rec.Body)
+			}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			api := newTestAPI(t)
+			u, _ := api.userWith(t, role.KeyEmployee)
+			claims, access, cookie := api.login(t, u.Email, "password123", true)
+			if rec := api.do(t, "GET", "/api/v1/auth/sessions", access, nil); rec.Code != http.StatusOK {
+				t.Fatalf("sessions = %d %s", rec.Code, rec.Body)
+			}
+			tc.end(t, api, u, claims.sessionID(), cookie)
+			at := api.tokens.now()
+			api.tokens.now = func() time.Time { return at.Add(liveCheckEvery) }
+			if rec := api.do(t, "GET", "/api/v1/auth/sessions", access, nil); rec.Code != http.StatusUnauthorized {
+				t.Errorf("after the sign-in ended = %d, want 401", rec.Code)
+			}
+		})
+	}
+}

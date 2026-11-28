@@ -19,7 +19,12 @@ import (
 
 // mac is the HMAC of id, seed and generation under the service's key.
 func (s *Service) mac(id uuid.UUID, seed []byte, generation int) []byte {
-	h := hmac.New(sha256.New, s.key)
+	return macWith(s.key, id, seed, generation)
+}
+
+// macWith is the HMAC of id, seed and generation under key.
+func macWith(key []byte, id uuid.UUID, seed []byte, generation int) []byte {
+	h := hmac.New(sha256.New, key)
 	h.Write(id[:])
 	h.Write(seed)
 	_ = binary.Write(h, binary.BigEndian, uint64(generation))
@@ -50,7 +55,15 @@ func parseToken(raw string) (id uuid.UUID, generation int, mac []byte, err error
 	return id, generation, mac, nil
 }
 
-// matches reports whether mac is cur's for generation, in constant time.
+// matches reports whether mac is cur's for generation, in constant time, under
+// the service's key or one of its previous keys (WithPreviousKeys). A token
+// made under a previous key still refreshes; the token it is replaced by is
+// made under the current key (token), so a live session moves to the new key
+// at its next refresh.
 func (s *Service) matches(cur Session, generation int, mac []byte) bool {
-	return hmac.Equal(mac, s.mac(cur.ID, cur.Seed, generation))
+	ok := hmac.Equal(mac, s.mac(cur.ID, cur.Seed, generation))
+	for _, k := range s.previous {
+		ok = hmac.Equal(mac, macWith(k, cur.ID, cur.Seed, generation)) || ok
+	}
+	return ok
 }
