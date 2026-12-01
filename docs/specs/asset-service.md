@@ -115,8 +115,10 @@ Each kind has its own permissions (migration 0049 split SIM cards' off): **SIM c
 seen with `asset.sim.read` (**See SIM Cards**) and changed with `asset.sim.write` (**Manage
 SIMs**, which needs it); **Equipment & Furniture** is seen with `asset.equipment.read` and changed
 with `asset.equipment.write` (**Manage Equipment & Furniture**; the key is older than the split).
-`cmd/api` decides `asset.Sight` (what the user sees) and `asset.Rights` (what they change)
-from the token. A route that serves both kinds is open to any signed-in user to read, or to
+The asset service asks the Authorizer (A11-2, `internal/domain/asset/access.go`) what the user
+sees (`asset.<kind>.read`) and changes (`asset.<kind>.write`), from the token's permissions. There
+is no "write implies read": a change checks read first (`Changeable`: 404, then 403), so holding
+`asset.equipment.write` alone, as Administrator and Manager do, changes no item. A route that serves both kinds is open to any signed-in user to read, or to
 either manage permission to write (`router.restrictedAny`), and checks the asset's kind:
 a write on one asset the user sees but may not change is 403 (`asset.ErrMayNotChange`,
 `Service.Changeable`, checked first), as Add SIM, Add Asset and Next number are for a kind
@@ -133,8 +135,8 @@ tile in App Launcher. Scan SIMs' Scan needs `asset.sim.write`.
 
 **Equipment & Furniture needs `asset.equipment.read`** (migration 0032), which only the built-in
 role **Equipment Assignments** grants: not Administrator or Manager. Who holds which
-computer or phone is for the people given that role. Without it (`asset.Sight`, decided in
-`cmd/api` from the token):
+computer or phone is for the people given that role. Without it (the Authorizer, from the
+token's permissions):
 
 - the register and its tiles for `EQUIPMENT` (`?kind=EQUIPMENT`, `summary/EQUIPMENT`) and
   Add Asset are 403 (`asset.ErrNotPermitted`);

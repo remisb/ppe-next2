@@ -135,10 +135,10 @@ roles allow. The keys are actions, `<module>.<resource>.<verb>`, since A11-1 (mi
 0071; the keys before it are `legacy.go`'s, stored and carried beside the new ones for one
 release: `docs/specs/role-service.md`). A fourth built-in, **Equipment Assignments** (migration 0032), alone grants
 `asset.equipment.read`: Equipment & Furniture and who holds each item are hidden from everyone
-else, administrators included (`asset.Sight`; the API answers 404 for such an item). Migration 0038 split two
+else, administrators included (the Authorizer; the API answers 404 for such an item). Migration 0038 split two
 permissions off wider access, granting them to every role that had it: **See Item Sets**
 (`catalogue.item_set.read`; the active sets stay open for Create Order) and **Change Item prices**
-(`catalogue.item_price.write`, needs `catalogue.item.write`; `catalogue.Rights` refuses a price change
+(`catalogue.item_price.write`, needs `catalogue.item.write`; the Authorizer refuses a price change
 without it). **Administration** is a second web app at `/admin/` (`web/apps/admin`:
 Overview, Users, Roles & permissions, Audit log, Security, System, Usage, Settings, Mail Templates, Suppliers, Companies, Manage apps) on the staff app's origin, sharing its sign-in and
 the packages `@ppe/ui`, `@ppe/app-shell`, `@ppe/i18n`, `@ppe/backups` and `@ppe/audit`; the
@@ -174,10 +174,10 @@ the API is built (`internal/domain/asset`, migration 0029, `cmd/api/asset-routes
 `docs/specs/asset-service.md`): assets, assignments with one open per asset, the
 assignment form as a hashed snapshot; SIM cards seen with `asset.sim.read` and changed with
 `asset.sim.write`, Equipment & Furniture changed with `asset.equipment.write` (migration 0049 split SIM cards'
-off, `asset.Rights`; a route serving both kinds is `rt.restrictedAny`, its kind checked by the handler);
+off; the asset service asks the Authorizer; a route serving both kinds is `rt.restrictedAny`, its kind checked by the handler);
 Employees' names are everyone's; their profile (code, notes, language, photos, identity details) and
 size defaults are `employee.profile.read`/`.manage` and `employee.size.read`/`.manage` (migration 0050,
-`employee.Sight` blanks the API's answers and the employee's Changes, `employee.Rights`: Edit keeps the
+the Authorizer's field mask blanks the API's answers and the employee's Changes, its write actions: Edit keeps the
 sizes without manage; Create Order still resolves from them). Delete employee refuses an
 employee who holds assets. **Export** (WARE-43, `docs/ux/list-export.html`): Employees' rows, ticked or all shown, with chosen columns as
 Excel or CSV, built in the browser by `@ppe/ui`'s `table-export.ts` (no dependency: its own stored zip), `ExportSheet` and
@@ -191,7 +191,7 @@ checkboxes while browsing; Export (`ExportMode`) and SIM Cards' Change Status…
 above the list from md, pinned above the tab bar on a phone) in which a row click ticks it (`selectRowProps`); Cancel, Esc or the
 finished action end it. **Share** (WARE-51, migration 0060, spec `docs/specs/share-service.md`, `internal/domain/share`,
 `cmd/api/share-routes.go`): Employees' Export sheet (`ExportSheet`'s `share`, `ShareOptions`) also offers, to everyone and up to
-10 rows, **Copy as Text** (`exportText`, nothing stored) and **Share Link**: the rows as the sharer sees them (`employee.Sight`,
+10 rows, **Copy as Text** (`exportText`, nothing stored) and **Share Link**: the rows as the sharer sees them (their field mask,
 the chosen columns' fields alone, `employeeShareFields`) kept 1, 7 or 30 days behind a hashed token, opened by anyone at
 `/shared/<token>` (`routes/shared.tsx`, before the sign-in gate; `POST /api/v1/shares/view`, public, rate limited, 410 once
 gone); **Shared Links** (`/shared-links`, Employees' ⋯) lists the user's own open links to Revoke; revoking, or the upkeep once
@@ -337,6 +337,10 @@ encoding is part of stored data. `retention`: the one rule for when the Vault's 
 (`docs/privacy/document-retention-policy.md`). `jobs`: the hourly upkeep's runner (named tasks in order, one process at a
 time by an advisory lock), its runs recorded in `upkeep_runs` and run in the API or the worker (`API_UPKEEP`). One stays
 in `internal/platform/sealedtable`, which knows no domain and speaks no HTTP (depguard `platform-is-generic`): a table of
-sealed values keyed by a UUID as `api -rewrap` (`sealbox.Rewrap`) reads and writes it. The foundation's `identity`
+sealed values keyed by a UUID as `api -rewrap` (`sealbox.Rewrap`) reads and writes it. `internal/platform/authz`
+(A11-2) is PPE's `kit.Authorizer`: it answers the domains' access questions (an asset kind's read and write, the
+employee's field groups `profile` and `size`, prices) from the token's permissions, every grant on the tenant root,
+until the foundation's `access` answers from server sessions (A11-3); `cmd/api/authz.go` configures it and builds
+each request's `kit.Principal` (`principalOf`). The foundation's `identity`
 (sessions), `kit/apperr`, `kit.Auditor` and `launcher` are not used yet: they come with A11, when server sessions
 replace the browser's JWT (`remisb/foundation` `docs/review/decisions/D-15-ppe-identity.md`).

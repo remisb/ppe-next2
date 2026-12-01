@@ -12,6 +12,7 @@ import (
 
 	"github.com/remisb/applauncher/launcher"
 	"github.com/remisb/ppe-next2/internal/audit"
+	"github.com/remisb/ppe-next2/internal/domain/employee"
 	"github.com/remisb/ppe-next2/internal/domain/role"
 )
 
@@ -147,7 +148,7 @@ func registerAuditRoutes(rt *router, svc services) {
 			writeError(w, r, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, employeeSight(r).Changes(events))
+		writeJSON(w, http.StatusOK, employee.Changes(events, employeeMask(r)))
 	})
 	rt.authenticated("GET /api/v1/audit-events/catalogue/{id}", history("catalogue_item", func(ctx context.Context, id uuid.UUID) error {
 		_, err := svc.catalogue.Get(ctx, id)
@@ -165,7 +166,7 @@ func registerAuditRoutes(rt *router, svc services) {
 	// An asset's Changes name who held it: an equipment item's need equipment.read.
 	rt.authenticated("GET /api/v1/audit-events/assets/{id}", func(w http.ResponseWriter, r *http.Request) {
 		history("asset", func(ctx context.Context, id uuid.UUID) error {
-			return svc.assets.Seen(ctx, id, sight(r))
+			return svc.assets.Seen(ctx, id, principalOf(r))
 		})(w, r)
 	})
 	rt.restricted("GET /api/v1/audit-events/users/{id}", history("user", func(ctx context.Context, id uuid.UUID) error {

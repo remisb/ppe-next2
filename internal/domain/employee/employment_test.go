@@ -90,7 +90,7 @@ func employer(repo *fakeRepo, name string) uuid.UUID {
 
 func lastEvent(repo *fakeRepo) string { return repo.events[len(repo.events)-1].Event }
 
-var manage = Rights{Profile: true}
+var manage = writer(ActionProfileWrite)
 
 func TestCreateCandidateOrEmployee(t *testing.T) {
 	svc, repo := newTestService()
@@ -126,7 +126,7 @@ func TestEmployMoveEndRemove(t *testing.T) {
 	a, b := employer(repo, "A"), employer(repo, "B")
 	e, _ := svc.Create(ctx, Params{FirstName: "Ona", LastName: "K"}, manage, testActor)
 
-	if _, err := svc.Employ(ctx, e.ID, EmployParams{CompanyID: a, StartedOn: sp2("2026-01-10")}, Rights{}, testActor); !errors.Is(err, ErrNotPermitted) {
+	if _, err := svc.Employ(ctx, e.ID, EmployParams{CompanyID: a, StartedOn: sp2("2026-01-10")}, writer(), testActor); !errors.Is(err, ErrNotPermitted) {
 		t.Fatalf("without manage: err = %v", err)
 	}
 	got, err := svc.Employ(ctx, e.ID, EmployParams{CompanyID: a, StartedOn: sp2("2026-01-10")}, manage, testActor)

@@ -320,4 +320,4 @@ func TestDetailChangesAudited(t *testing.T) {
 }
 
 // everything is a writer allowed every change (Administrator, Manager, Employee).
-var everything = Rights{Sizes: true, Profile: true}
+var everything = writer(ActionSizesWrite, ActionProfileWrite)

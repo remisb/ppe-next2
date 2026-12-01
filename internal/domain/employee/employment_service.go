@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/remisb/foundation/kit"
 
 	"github.com/remisb/ppe-next2/internal/audit"
 )
@@ -104,7 +105,7 @@ func find(jobs []Employment, id uuid.UUID) (Employment, error) {
 }
 
 // guard is what every employment change checks first.
-func guard(may Rights, actor uuid.UUID) error {
+func guard(may rights, actor uuid.UUID) error {
 	if actor == uuid.Nil {
 		return fieldError("actor", "is required")
 	}
@@ -119,7 +120,8 @@ func guard(may Rights, actor uuid.UUID) error {
 // (ErrEmployed) unless p.EndCurrent (Move to Another Company), which ends the
 // open period on p.StartedOn first (employee.employment_ended). The new period
 // must not overlap another. It needs may.Profile.
-func (s *Service) Employ(ctx context.Context, id uuid.UUID, p EmployParams, may Rights, actor uuid.UUID) (Employee, error) {
+func (s *Service) Employ(ctx context.Context, id uuid.UUID, p EmployParams, who kit.Principal, actor uuid.UUID) (Employee, error) {
+	may := s.rightsOf(ctx, who)
 	if err := guard(may, actor); err != nil {
 		return Employee{}, err
 	}
@@ -181,7 +183,8 @@ func (s *Service) end(employeeID uuid.UUID, m Employment, day string, actor uuid
 // EndEmployment ends the open period jobID on endedOn (the day the employee
 // left), recording employee.employment_ended; the employee becomes a former
 // employee. An ended period is ErrEnded. It needs may.Profile.
-func (s *Service) EndEmployment(ctx context.Context, id, jobID uuid.UUID, endedOn string, may Rights, actor uuid.UUID) (Employee, error) {
+func (s *Service) EndEmployment(ctx context.Context, id, jobID uuid.UUID, endedOn string, who kit.Principal, actor uuid.UUID) (Employee, error) {
+	may := s.rightsOf(ctx, who)
 	if err := guard(may, actor); err != nil {
 		return Employee{}, err
 	}
@@ -216,7 +219,8 @@ func (s *Service) EndEmployment(ctx context.Context, id, jobID uuid.UUID, endedO
 // mistake), recording employee.employment_changed with what changed. Opening
 // an ended period while another is open is ErrEmployed; the period must not
 // overlap another. It needs may.Profile.
-func (s *Service) UpdateEmployment(ctx context.Context, id, jobID uuid.UUID, p EmploymentParams, may Rights, actor uuid.UUID) (Employee, error) {
+func (s *Service) UpdateEmployment(ctx context.Context, id, jobID uuid.UUID, p EmploymentParams, who kit.Principal, actor uuid.UUID) (Employee, error) {
+	may := s.rightsOf(ctx, who)
 	if err := guard(may, actor); err != nil {
 		return Employee{}, err
 	}
@@ -278,7 +282,8 @@ func (s *Service) UpdateEmployment(ctx context.Context, id, jobID uuid.UUID, p E
 // RemoveEmployment removes period jobID, entered by mistake (a soft delete),
 // recording employee.employment_removed. Removing the only period makes the
 // person a candidate again. It needs may.Profile.
-func (s *Service) RemoveEmployment(ctx context.Context, id, jobID uuid.UUID, may Rights, actor uuid.UUID) (Employee, error) {
+func (s *Service) RemoveEmployment(ctx context.Context, id, jobID uuid.UUID, who kit.Principal, actor uuid.UUID) (Employee, error) {
+	may := s.rightsOf(ctx, who)
 	if err := guard(may, actor); err != nil {
 		return Employee{}, err
 	}

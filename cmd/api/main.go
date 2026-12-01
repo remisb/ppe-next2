@@ -359,7 +359,7 @@ func newServices(loc *time.Location, confirmTTL, auditRetention time.Duration, s
 		security:  sec,
 		roles:     roles,
 		users:     users,
-		assets:    asset.NewService(assets, asset.WithLocation(loc), asset.WithSealer(codes)),
+		assets:    asset.NewService(assets, asset.WithLocation(loc), asset.WithSealer(codes), asset.WithAuthorizer(authorizer)),
 		suppliers: supplier.NewService(suppliers),
 		companies: company.NewService(companies),
 		dashboard: dashboard.NewService(board, dashboard.WithLocation(loc)),
@@ -376,9 +376,9 @@ func newServices(loc *time.Location, confirmTTL, auditRetention time.Duration, s
 		usage:     usage.NewService(use, usage.WithLocation(loc)),
 	}
 	asset.WithMailer(assetMailer{templates: s.templates, settings: s.settings, companies: s.companies, users: s.users})(s.assets)
-	s.employees = employee.NewService(employees, employee.WithHoldings(s.assets), employee.WithCompanies(employeeCompanies{s.companies}))
+	s.employees = employee.NewService(employees, employee.WithHoldings(s.assets), employee.WithCompanies(employeeCompanies{s.companies}), employee.WithAuthorizer(authorizer))
 	s.photos = employeephoto.NewService(photos, employeephoto.WithFiles(store))
-	s.catalogue = catalogue.NewService(items, catalogue.WithSuppliers(catalogueSuppliers{s.suppliers}))
+	s.catalogue = catalogue.NewService(items, catalogue.WithSuppliers(catalogueSuppliers{s.suppliers}), catalogue.WithAuthorizer(authorizer))
 	s.itemSets = itemset.NewService(sets, catalogueChecker{s.catalogue})
 	s.orders = order.NewService(orders, order.Readers{
 		Employees: orderEmployees{s.employees},

@@ -894,6 +894,23 @@ func TestPostgresEmployeeDataNeedsItsPermissions(t *testing.T) {
 			}
 		}
 	}
+	// Create Order's resolution shows its employee the same way.
+	resolve := func(tok string) string {
+		rec := api.do(t, "POST", "/api/v1/orders/resolve", tok, map[string]any{"employee_id": id, "lines": []any{}})
+		if rec.Code != http.StatusOK {
+			t.Fatalf("resolve = %d %s", rec.Code, rec.Body)
+		}
+		return rec.Body.String()
+	}
+	if body := resolve(namesOnly); !strings.Contains(body, "Jonaitė") || strings.Contains(body, "E-7") || strings.Contains(body, `"height_cm":170`) || strings.Contains(body, `"shoe_size":"39"`) {
+		t.Errorf("resolve without the read permissions = %s", body)
+	}
+	if body := resolve(sizer); !strings.Contains(body, `"height_cm":170`) || strings.Contains(body, "E-7") {
+		t.Errorf("resolve, sizes only = %s", body)
+	}
+	if body := resolve(profileClerk); strings.Contains(body, `"height_cm":170`) || !strings.Contains(body, "E-7") {
+		t.Errorf("resolve, profile only = %s", body)
+	}
 	if body := api.do(t, "GET", "/api/v1/employees/"+id, sizer, nil).Body.String(); !strings.Contains(body, `"height_cm":170`) || strings.Contains(body, "E-7") {
 		t.Errorf("sizes only = %s", body)
 	}

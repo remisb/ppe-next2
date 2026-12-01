@@ -74,12 +74,6 @@ func (req catalogueRequest) params() (catalogue.Params, error) {
 	}, nil
 }
 
-// rights is what the request's user may change on an item beyond what
-// catalogue.manage allows: its prices only with item_prices.manage.
-func rights(r *http.Request) catalogue.Rights {
-	return catalogue.Rights{Prices: holds(r, role.ItemPricesManage)}
-}
-
 func (h *catalogueHandler) list(w http.ResponseWriter, r *http.Request) {
 	items, err := h.items.List(r.Context())
 	if err != nil {
@@ -173,7 +167,7 @@ func (h *catalogueHandler) create(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	item, err := h.items.Create(r.Context(), p, rights(r), actor)
+	item, err := h.items.Create(r.Context(), p, principalOf(r), actor)
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -197,7 +191,7 @@ func (h *catalogueHandler) update(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	item, err := h.items.Update(r.Context(), id, p, rights(r), actor)
+	item, err := h.items.Update(r.Context(), id, p, principalOf(r), actor)
 	if err != nil {
 		writeError(w, r, err)
 		return

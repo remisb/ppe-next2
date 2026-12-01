@@ -3,7 +3,7 @@
 // from their employments at companies, migration 0058), and their reusable
 // size defaults. Changing a size affects future order resolution only: orders
 // snapshot the sizes they used. Who may see and change an employee's profile
-// and sizes is Sight and Rights (migration 0050); alike names, Not the Same
+// and sizes is the Authorizer's, by field groups and write actions (access.go; migration 0050); alike names, Not the Same
 // Person and Merge Employees are Duplicates and merging (migration 0052). The
 // rules are docs/specs/employee-service.md.
 package employee

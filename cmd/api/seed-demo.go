@@ -185,7 +185,7 @@ func seedDemo(ctx context.Context, pool *pgxpool.Pool, users *user.Service, cfg 
 	former := s.employee("Inga", "Buvusi", "W-007", 168, 44, "39", "", "")
 	if s.err == nil && len(former.Employments) > 0 {
 		_, err := employees.EndEmployment(ctx, former.ID, former.Employments[0].ID, clock.now().In(loc).AddDate(0, 0, 30).Format(time.DateOnly),
-			employee.Rights{Profile: true}, admin.ID)
+			systemPrincipal, admin.ID)
 		s.fail("former employee", err)
 	}
 	if s.err != nil {
@@ -416,7 +416,7 @@ func (s *seeder) itemWith(p catalogue.Params) uuid.UUID {
 	if p.SupplierID == nil {
 		p.SupplierID = s.supplier
 	}
-	it, err := s.items.Create(s.ctx, p, catalogue.Rights{Prices: true}, s.actor)
+	it, err := s.items.Create(s.ctx, p, systemPrincipal, s.actor)
 	s.fail("catalogue item "+p.Name, err)
 	return it.ID
 }
@@ -459,7 +459,7 @@ func (s *seeder) employee(first, last, code string, heightCm, clothing int, shoe
 	if s.employer != nil {
 		p.Employment = &employee.EmployParams{CompanyID: *s.employer, StartedOn: optional(s.today())}
 	}
-	e, err := s.employees.Create(s.ctx, p, employee.Rights{Sizes: true, Profile: true}, s.actor)
+	e, err := s.employees.Create(s.ctx, p, systemPrincipal, s.actor)
 	s.fail("employee "+first+" "+last, err)
 	return e
 }

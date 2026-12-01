@@ -75,18 +75,6 @@ func registerAssetRoutes(rt *router, assets *asset.Service, users *user.Service)
 	rt.authenticated("GET /api/v1/assets/{id}/assignments/{assignmentID}/signed-copies/{copyID}", h.seen(h.signedCopy))
 }
 
-// sight is which assets the request's user may see: SIM cards with
-// sim_cards.read, Equipment & Furniture with equipment.read.
-func sight(r *http.Request) asset.Sight {
-	return asset.Sight{SIM: holds(r, role.SIMCardsRead), Equipment: holds(r, role.EquipmentRead)}
-}
-
-// assetRights is which assets the request's user may change: SIM cards with
-// sim_cards.manage, Equipment & Furniture with assets.manage.
-func assetRights(r *http.Request) asset.Rights {
-	return asset.Rights{SIM: holds(r, role.SIMCardsManage), Equipment: holds(r, role.AssetsManage)}
-}
-
 // assetFunc is a handler of one asset's route, given the asset's id once seen
 // or changes has checked it: a route on one asset cannot skip the check.
 type assetFunc func(w http.ResponseWriter, r *http.Request, id uuid.UUID)
@@ -100,7 +88,7 @@ func (h *assetHandler) changes(next assetFunc) http.HandlerFunc {
 			writeError(w, r, err)
 			return
 		}
-		if err := h.assets.Changeable(r.Context(), id, sight(r), assetRights(r)); err != nil {
+		if err := h.assets.Changeable(r.Context(), id, principalOf(r)); err != nil {
 			writeError(w, r, err)
 			return
 		}
@@ -116,7 +104,7 @@ func (h *assetHandler) seen(next assetFunc) http.HandlerFunc {
 			writeError(w, r, err)
 			return
 		}
-		if err := h.assets.Seen(r.Context(), id, sight(r)); err != nil {
+		if err := h.assets.Seen(r.Context(), id, principalOf(r)); err != nil {
 			writeError(w, r, err)
 			return
 		}
@@ -212,7 +200,7 @@ func (h *assetHandler) list(w http.ResponseWriter, r *http.Request) {
 		}
 		p.EmployeeID = &id
 	}
-	res, err := h.assets.List(r.Context(), p, sight(r))
+	res, err := h.assets.List(r.Context(), p, principalOf(r))
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -252,7 +240,7 @@ func (h *assetHandler) simCardsPDF(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	report, err := h.assets.Report(r.Context(), p, sight(r))
+	report, err := h.assets.Report(r.Context(), p, principalOf(r))
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -269,7 +257,7 @@ func (h *assetHandler) simCardsPDF(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *assetHandler) summary(w http.ResponseWriter, r *http.Request) {
-	s, err := h.assets.Summary(r.Context(), r.PathValue("kind"), sight(r))
+	s, err := h.assets.Summary(r.Context(), r.PathValue("kind"), principalOf(r))
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -279,7 +267,7 @@ func (h *assetHandler) summary(w http.ResponseWriter, r *http.Request) {
 
 // byNumber is ⌘K Search's filter: no match is 200 [].
 func (h *assetHandler) byNumber(w http.ResponseWriter, r *http.Request) {
-	vs, err := h.assets.ByNumber(r.Context(), r.PathValue("q"), sight(r))
+	vs, err := h.assets.ByNumber(r.Context(), r.PathValue("q"), principalOf(r))
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -294,7 +282,7 @@ func (h *assetHandler) byEmployee(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	hs, err := h.assets.ByEmployee(r.Context(), id, sight(r))
+	hs, err := h.assets.ByEmployee(r.Context(), id, principalOf(r))
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -310,7 +298,7 @@ func (h *assetHandler) nextNumber(w http.ResponseWriter, r *http.Request) {
 	if prefix == asset.PrefixSIM {
 		kind = asset.KindSIM
 	}
-	if err := assetRights(r).Check(kind); asset.IsPrefix(prefix) && err != nil {
+	if err := h.assets.MayChange(r.Context(), principalOf(r), kind); asset.IsPrefix(prefix) && err != nil {
 		writeError(w, r, err)
 		return
 	}
@@ -343,11 +331,11 @@ func (h *assetHandler) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Add Asset makes an item its maker could not then open, or change.
-	if err := sight(r).Check(req.Kind); err != nil {
+	if err := h.assets.MaySee(r.Context(), principalOf(r), req.Kind); err != nil {
 		writeError(w, r, err)
 		return
 	}
-	if err := assetRights(r).Check(req.Kind); err != nil {
+	if err := h.assets.MayChange(r.Context(), principalOf(r), req.Kind); err != nil {
 		writeError(w, r, err)
 		return
 	}

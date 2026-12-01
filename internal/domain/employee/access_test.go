@@ -9,9 +9,35 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/remisb/foundation/kit"
 
 	"github.com/remisb/ppe-next2/internal/audit"
 )
+
+// seeing is a reader's field mask: the size defaults readable when sizes, the
+// profile when profile, as the Authorizer gives it.
+func seeing(sizes, profile bool) kit.FieldMask {
+	return testMask{FieldSizes: sizes, FieldProfile: profile}
+}
+
+type testMask map[string]bool
+
+func (m testMask) Readable(group string) bool { return m[group] }
+func (m testMask) Redacted() []string {
+	var out []string
+	for g, ok := range m {
+		if !ok {
+			out = append(out, g)
+		}
+	}
+	return out
+}
+
+// writer is a user holding actions, as the access token carries them.
+func writer(actions ...kit.Action) kit.Principal {
+	id := uuid.New()
+	return kit.Principal{Kind: kit.PrincipalUser, ID: id, UserID: id, Tenant: kit.DefaultTenant, Caps: kit.CapsFull, Actions: actions}
+}
 
 // The name is everyone's; sizes need Sizes and the rest of the profile Profile.
 func TestSightShow(t *testing.T) {
@@ -19,10 +45,10 @@ func TestSightShow(t *testing.T) {
 	e := Employee{FirstName: "Ona", LastName: "Jonaitė", Code: sp2("E-7"), HeightCm: ip(170), ClothingSize: ip(48), ShoeSize: sp2("39"),
 		Notes: "left-handed", PreferredLanguage: sp2("lt"), DefaultPhotoID: &photo, BirthDate: sp2("1990-01-02"), Nationality: sp2("LTU"), Sex: sp2("F")}
 
-	if got := (Sight{Sizes: true, Profile: true}).Show(e); got.Code == nil || got.HeightCm == nil || got.Notes == "" || got.BirthDate == nil {
+	if got := Show(e, seeing(true, true)); got.Code == nil || got.HeightCm == nil || got.Notes == "" || got.BirthDate == nil {
 		t.Errorf("everything = %+v", got)
 	}
-	names := Sight{}.Show(e)
+	names := Show(e, seeing(false, false))
 	if names.FirstName != "Ona" || names.LastName != "Jonaitė" {
 		t.Errorf("the name is everyone's: %+v", names)
 	}
@@ -30,11 +56,11 @@ func TestSightShow(t *testing.T) {
 		names.PreferredLanguage != nil || names.DefaultPhotoID != nil || names.BirthDate != nil || names.Nationality != nil || names.Sex != nil {
 		t.Errorf("nothing but the name = %+v", names)
 	}
-	sizes := Sight{Sizes: true}.Show(e)
+	sizes := Show(e, seeing(true, false))
 	if sizes.HeightCm == nil || sizes.ShoeSize == nil || sizes.Code != nil || sizes.Notes != "" {
 		t.Errorf("sizes only = %+v", sizes)
 	}
-	profile := Sight{Profile: true}.Show(e)
+	profile := Show(e, seeing(false, true))
 	if profile.HeightCm != nil || profile.Code == nil || profile.Notes == "" || profile.DefaultPhotoID == nil {
 		t.Errorf("profile only = %+v", profile)
 	}
@@ -72,10 +98,10 @@ func TestSightChanges(t *testing.T) {
 		return out
 	}
 
-	if got := (Sight{Sizes: true, Profile: true}).Changes(all); len(got) != len(all) {
+	if got := Changes(all, seeing(true, true)); len(got) != len(all) {
 		t.Errorf("everything = %v", events(got))
 	}
-	got := Sight{}.Changes(all)
+	got := Changes(all, seeing(false, false))
 	if want := []string{EventCreated, EventUpdated, "personnel.document_recorded", EventDeleted}; !slices.Equal(events(got), want) {
 		t.Fatalf("names only = %v, want %v", events(got), want)
 	}
@@ -85,10 +111,10 @@ func TestSightChanges(t *testing.T) {
 	if string(got[1].Before) != `{"last_name":"B"}` || string(got[1].After) != `{"last_name":"Jonaitė"}` {
 		t.Errorf("updated = %s → %s, want the name alone", got[1].Before, got[1].After)
 	}
-	if got := (Sight{Profile: true}).Changes(all); slices.Contains(events(got), EventSizesChanged) || got[0].After != nil {
+	if got := Changes(all, seeing(false, true)); slices.Contains(events(got), EventSizesChanged) || got[0].After != nil {
 		t.Errorf("profile only = %v", events(got))
 	}
-	if got := (Sight{Sizes: true}).Changes(all); !slices.Contains(events(got), EventSizesChanged) || slices.Contains(events(got), "employee.photo_added") {
+	if got := Changes(all, seeing(true, false)); !slices.Contains(events(got), EventSizesChanged) || slices.Contains(events(got), "employee.photo_added") {
 		t.Errorf("sizes only = %v", events(got))
 	}
 }
@@ -97,20 +123,20 @@ func TestSightChanges(t *testing.T) {
 func TestRights(t *testing.T) {
 	svc, _ := newTestService()
 	ctx := context.Background()
-	if _, err := svc.Create(ctx, Params{FirstName: "A", LastName: "B"}, Rights{Sizes: true}, testActor); !errors.Is(err, ErrNotPermitted) {
+	if _, err := svc.Create(ctx, Params{FirstName: "A", LastName: "B"}, writer(ActionSizesWrite), testActor); !errors.Is(err, ErrNotPermitted) {
 		t.Errorf("create without Profile: %v, want ErrNotPermitted", err)
 	}
-	e, err := svc.Create(ctx, Params{FirstName: "A", LastName: "B", HeightCm: ip(180)}, Rights{Profile: true}, testActor)
+	e, err := svc.Create(ctx, Params{FirstName: "A", LastName: "B", HeightCm: ip(180)}, writer(ActionProfileWrite), testActor)
 	if err != nil || e.HeightCm != nil {
 		t.Fatalf("create without Sizes = %+v, %v; want no sizes", e, err)
 	}
 	if _, err := svc.UpdateSizes(ctx, e.ID, SizesParams{HeightCm: ip(176), ShoeSize: sp2("42")}, testActor); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.Update(ctx, e.ID, Params{FirstName: "A", LastName: "C"}, Rights{Sizes: true}, testActor); !errors.Is(err, ErrNotPermitted) {
+	if _, err := svc.Update(ctx, e.ID, Params{FirstName: "A", LastName: "C"}, writer(ActionSizesWrite), testActor); !errors.Is(err, ErrNotPermitted) {
 		t.Errorf("update without Profile: %v, want ErrNotPermitted", err)
 	}
-	got, err := svc.Update(ctx, e.ID, Params{FirstName: "A", LastName: "C"}, Rights{Profile: true}, testActor)
+	got, err := svc.Update(ctx, e.ID, Params{FirstName: "A", LastName: "C"}, writer(ActionProfileWrite), testActor)
 	if err != nil || got.LastName != "C" || got.HeightCm == nil || *got.HeightCm != 176 || got.ShoeSize == nil {
 		t.Errorf("update without Sizes = %+v, %v; want the name changed and the sizes kept", got, err)
 	}
@@ -124,7 +150,7 @@ func TestChangesHideMergedDetails(t *testing.T) {
 	merged := audit.Entry{Event: EventMerged,
 		Before: json.RawMessage(`{"code":null,"height_cm":160,"first_name":"PALANJIL"}`),
 		After:  json.RawMessage(`{"code":"192","height_cm":173,"first_name":"Abhijith","photos":[],"orders":[]}`)}
-	got := Sight{}.Changes([]audit.Entry{merged})
+	got := Changes([]audit.Entry{merged}, seeing(false, false))
 	if len(got) != 1 {
 		t.Fatalf("got %d entries", len(got))
 	}

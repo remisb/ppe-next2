@@ -37,7 +37,7 @@ var (
 	// one printed (its hash), so the employee signed another.
 	ErrFormChanged = apperr.New(apperr.Conflict, "asset.form_changed", "the form changed after it was printed")
 	// ErrNotPermitted refuses Equipment & Furniture to a reader without
-	// equipment.read (Sight.Check).
+	// equipment.read (MaySee).
 	ErrNotPermitted = apperr.New(apperr.Forbidden, "asset.not_permitted", "Equipment & Furniture needs the Equipment Assignments role")
 	// ErrSIMsNotPermitted refuses SIM cards to a reader without sim_cards.read.
 	ErrSIMsNotPermitted = apperr.New(apperr.Forbidden, "asset.sims_not_permitted", "SIM cards need the permission See SIM Cards")
