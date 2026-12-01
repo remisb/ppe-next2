@@ -5,7 +5,9 @@ import (
 	"strconv"
 
 	"github.com/google/uuid"
+	"github.com/remisb/foundation/kit"
 
+	"github.com/remisb/ppe-next2/internal/domain/employee"
 	"github.com/remisb/ppe-next2/internal/domain/order"
 	"github.com/remisb/ppe-next2/internal/domain/role"
 	"github.com/remisb/ppe-next2/internal/domain/size"
@@ -129,13 +131,21 @@ type resolutionJSON struct {
 	Orderable bool                 `json:"orderable"`
 }
 
-func toResolutionJSON(r order.Resolution) resolutionJSON {
+// toResolutionJSON is r with its employee as a reader with mask m may see
+// them, as every employee answer is (employee.Show): the code with the
+// profile, the size defaults with the sizes. The lines' resolved sizes are
+// the order's: Create Order resolves them on the server whoever orders.
+func toResolutionJSON(r order.Resolution, m kit.FieldMask) resolutionJSON {
 	e := r.Employee
+	je := resolvedEmployeeJSON{ID: e.ID, FirstName: e.FirstName, LastName: e.LastName, FullName: e.FirstName + " " + e.LastName}
+	if m.Readable(employee.FieldProfile) {
+		je.Code = e.Code
+	}
+	if m.Readable(employee.FieldSizes) {
+		je.HeightCm, je.ClothingSize, je.ShoeSize = e.Sizes.HeightCm, e.Sizes.ClothingSize, e.Sizes.ShoeSize
+	}
 	return resolutionJSON{
-		Employee: resolvedEmployeeJSON{
-			ID: e.ID, FirstName: e.FirstName, LastName: e.LastName, FullName: e.FirstName + " " + e.LastName,
-			Code: e.Code, HeightCm: e.Sizes.HeightCm, ClothingSize: e.Sizes.ClothingSize, ShoeSize: e.Sizes.ShoeSize,
-		},
+		Employee:  je,
 		Lines:     r.Lines,
 		Orderable: r.Orderable(),
 	}
@@ -163,7 +173,7 @@ func (h *orderHandler) resolve(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, toResolutionJSON(res))
+	writeJSON(w, http.StatusOK, toResolutionJSON(res, employeeMask(r)))
 }
 
 // applyItemSet is Apply Item Set: the set's lines resolved for the employee.
@@ -183,7 +193,7 @@ func (h *orderHandler) applyItemSet(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, toResolutionJSON(res))
+	writeJSON(w, http.StatusOK, toResolutionJSON(res, employeeMask(r)))
 }
 
 type listedOrderJSON struct {

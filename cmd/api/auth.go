@@ -5,13 +5,13 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
+	"github.com/remisb/foundation/kit"
 	"github.com/remisb/muxstack/middleware"
 
 	"github.com/remisb/ppe-next2/internal/domain/role"
@@ -254,11 +254,11 @@ func (t *tokens) bearer(r *http.Request) (accessClaims, error) {
 	return claims, nil
 }
 
-// holds reports whether the request's token grants p. Routes need one
-// permission each (router); this is for what a route shows depending on more.
+// holds reports whether the request's token grants p, as the Authorizer
+// answers it. Routes need one permission each (router); this is for what a
+// route shows depending on more.
 func holds(r *http.Request, p role.Permission) bool {
-	c, ok := middleware.ClaimsFromContext(r.Context())
-	return ok && slices.Contains(c.Roles, string(p))
+	return authorizer.Anywhere(r.Context(), principalOf(r), kit.Action(p))
 }
 
 // actorID returns the authenticated user's ID. Routes calling it sit behind

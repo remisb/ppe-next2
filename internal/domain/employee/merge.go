@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/remisb/foundation/kit"
 
 	"github.com/remisb/ppe-next2/internal/apperr"
 	"github.com/remisb/ppe-next2/internal/audit"
@@ -219,7 +220,8 @@ func (s *Service) MergePreview(ctx context.Context, keepID, removeID uuid.UUID) 
 // employees.merge needs employee_profiles.manage and employee_sizes.manage
 // (role catalogue), so may is normally both; should may.Sizes be false, the
 // record kept keeps its own sizes.
-func (s *Service) Merge(ctx context.Context, keepID, removeID uuid.UUID, p Params, may Rights, actor uuid.UUID) (Employee, error) {
+func (s *Service) Merge(ctx context.Context, keepID, removeID uuid.UUID, p Params, who kit.Principal, actor uuid.UUID) (Employee, error) {
+	may := s.rightsOf(ctx, who)
 	if actor == uuid.Nil {
 		return Employee{}, fieldError("actor", "is required")
 	}

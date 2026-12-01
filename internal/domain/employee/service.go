@@ -8,8 +8,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/remisb/foundation/kit"
 
 	"github.com/remisb/ppe-next2/internal/audit"
+	"github.com/remisb/ppe-next2/internal/platform/authz"
 )
 
 // Audit event names and entity type written by this service.
@@ -24,7 +26,7 @@ const (
 )
 
 // Service owns the employee rules: validation, IDs, timestamps, the audit
-// events of each change, the profile and size rights (Rights), the asset
+// events of each change, the profile and size rights (the Authorizer, access.go), the asset
 // check before Delete and, in merge.go, duplicates and merging. It is built
 // with NewService and stores through a Repository.
 type Service struct {
@@ -33,6 +35,8 @@ type Service struct {
 	newID     func() uuid.UUID
 	holdings  Holdings
 	companies Companies
+	// authz answers who may change which of an employee's data (access.go).
+	authz kit.Authorizer
 }
 
 // Holdings answers which company assets an employee holds now, by inventory
@@ -51,6 +55,10 @@ func WithClock(now func() time.Time) Option { return func(s *Service) { s.now = 
 // company is ErrCompanyNotFound.
 func WithCompanies(c Companies) Option { return func(s *Service) { s.companies = c } }
 
+// WithAuthorizer sets what answers who may change an employee's data; by
+// default one answering from the principal's actions alone.
+func WithAuthorizer(a kit.Authorizer) Option { return func(s *Service) { s.authz = a } }
+
 // WithHoldings lets Delete refuse an employee who still holds company assets.
 func WithHoldings(h Holdings) Option { return func(s *Service) { s.holdings = h } }
 
@@ -58,7 +66,7 @@ func WithHoldings(h Holdings) Option { return func(s *Service) { s.holdings = h 
 // Postgres keeps it), IDs are random UUIDs, and without WithHoldings Delete
 // checks no company assets.
 func NewService(repo Repository, opts ...Option) *Service {
-	s := &Service{repo: repo, now: func() time.Time { return time.Now().UTC().Truncate(time.Microsecond) }, newID: uuid.New}
+	s := &Service{repo: repo, now: func() time.Time { return time.Now().UTC().Truncate(time.Microsecond) }, newID: uuid.New, authz: authz.New(authz.Config{})}
 	for _, o := range opts {
 		o(s)
 	}
@@ -121,7 +129,8 @@ func detailsChange(cur, next Employee) (before, after map[string]any) {
 // (employee.employed besides employee.created); without, a candidate. It needs
 // may.Profile; without may.Sizes the employee starts with no size defaults,
 // whatever p says.
-func (s *Service) Create(ctx context.Context, p Params, may Rights, actor uuid.UUID) (Employee, error) {
+func (s *Service) Create(ctx context.Context, p Params, who kit.Principal, actor uuid.UUID) (Employee, error) {
+	may := s.rightsOf(ctx, who)
 	if actor == uuid.Nil {
 		return Employee{}, fieldError("actor", "is required")
 	}
@@ -187,7 +196,7 @@ func (s *Service) codeErr(ctx context.Context, err error, code *string, self uui
 }
 
 // List is every live employee in name order (last, then first name). The
-// caller shows each as the reader may see it (Sight).
+// caller shows each as the reader may see it (Show, with the reader's mask).
 func (s *Service) List(ctx context.Context) ([]Employee, error) {
 	return s.repo.List(ctx)
 }
@@ -208,7 +217,8 @@ func (s *Service) Search(ctx context.Context, q string) ([]Employee, error) {
 // employee.sizes_changed; it never touches existing orders, which hold snapshots.
 // It needs may.Profile; without may.Sizes the size defaults stay as they are,
 // whatever p says (the writer may not even see them).
-func (s *Service) Update(ctx context.Context, id uuid.UUID, p Params, may Rights, actor uuid.UUID) (Employee, error) {
+func (s *Service) Update(ctx context.Context, id uuid.UUID, p Params, who kit.Principal, actor uuid.UUID) (Employee, error) {
+	may := s.rightsOf(ctx, who)
 	if actor == uuid.Nil {
 		return Employee{}, fieldError("actor", "is required")
 	}
@@ -238,7 +248,7 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, p Params, may Rights
 
 // UpdateSizes is Edit Sizes and Save as Employee Default: it replaces only the
 // three size defaults, recording employee.sizes_changed when one changes. The
-// route requires employee_sizes.manage, so it takes no Rights.
+// route requires employee.size.write, so it asks no rights.
 func (s *Service) UpdateSizes(ctx context.Context, id uuid.UUID, p SizesParams, actor uuid.UUID) (Employee, error) {
 	if actor == uuid.Nil {
 		return Employee{}, fieldError("actor", "is required")

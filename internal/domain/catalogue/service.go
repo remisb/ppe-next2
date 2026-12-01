@@ -7,9 +7,11 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/remisb/foundation/kit"
 
 	"github.com/remisb/ppe-next2/internal/audit"
 	"github.com/remisb/ppe-next2/internal/domain/size"
+	"github.com/remisb/ppe-next2/internal/platform/authz"
 )
 
 // The catalogue's audit events (docs/specs/catalogue-service.md, "Audit").
@@ -51,6 +53,8 @@ type Service struct {
 	suppliers Suppliers
 	now       func() time.Time
 	newID     func() uuid.UUID
+	// authz answers who may change prices (checkPrices).
+	authz kit.Authorizer
 }
 
 // Option configures a Service.
@@ -64,9 +68,13 @@ func WithClock(now func() time.Time) Option { return func(s *Service) { s.now = 
 // an unknown supplier, and events record no supplier's name.
 func WithSuppliers(sup Suppliers) Option { return func(s *Service) { s.suppliers = sup } }
 
+// WithAuthorizer sets what answers who may change prices; by default one
+// answering from the principal's actions alone.
+func WithAuthorizer(a kit.Authorizer) Option { return func(s *Service) { s.authz = a } }
+
 // NewService is the catalogue service over repo.
 func NewService(repo Repository, opts ...Option) *Service {
-	s := &Service{repo: repo, now: func() time.Time { return time.Now().UTC().Truncate(time.Microsecond) }, newID: uuid.New}
+	s := &Service{repo: repo, now: func() time.Time { return time.Now().UTC().Truncate(time.Microsecond) }, newID: uuid.New, authz: authz.New(authz.Config{})}
 	for _, o := range opts {
 		o(s)
 	}
@@ -114,34 +122,35 @@ func (s *Service) eventOn(entity string, actor uuid.UUID, name string, id uuid.U
 	return &ev, nil
 }
 
-// Rights is what the actor may change beyond the item itself. The caller
-// decides it from the actor's permissions (item_prices.manage); the service
-// applies it to every write.
-type Rights struct {
-	// Prices: the price and the purchase price. Without it they stay as they
-	// are, and a new item has none.
-	Prices bool
-}
+// ActionPricesWrite changes an item's price and purchase price (the
+// catalogue's in internal/domain/role; TestDomainActionsAreTheCatalogues in
+// cmd/api keeps them equal). Without it they stay as they are, and a new item
+// has none.
+const ActionPricesWrite kit.Action = "catalogue.item_price.write"
 
-// checkPrices is ErrNotPermitted when next's prices differ from cur's and the
-// actor may not change them.
-func (r Rights) checkPrices(cur, next Item) error {
-	if r.Prices || (eqPtr(cur.PurchasePriceCents, next.PurchasePriceCents) && eqPtr(cur.AccountingPriceCents, next.AccountingPriceCents)) {
+// checkPrices is ErrNotPermitted when next's prices differ from cur's and
+// who may not change them, as the Authorizer answers it. Any denial is 403:
+// who sees the item may see its prices, there is no price read to fall back on.
+func (s *Service) checkPrices(ctx context.Context, who kit.Principal, cur, next Item) error {
+	if eqPtr(cur.PurchasePriceCents, next.PurchasePriceCents) && eqPtr(cur.AccountingPriceCents, next.AccountingPriceCents) {
+		return nil
+	}
+	if s.authz.Can(ctx, who, ActionPricesWrite, kit.Resource{Type: "catalogue.item_price"}) {
 		return nil
 	}
 	return ErrNotPermitted
 }
 
 // Create is Add Item: a new item, always in EUR, with catalogue.created. A
-// price or purchase price needs may.Prices (ErrNotPermitted).
-func (s *Service) Create(ctx context.Context, p Params, may Rights, actor uuid.UUID) (Item, error) {
+// price or purchase price needs catalogue.item_price.write (ErrNotPermitted).
+func (s *Service) Create(ctx context.Context, p Params, who kit.Principal, actor uuid.UUID) (Item, error) {
 	if actor == uuid.Nil {
 		return Item{}, fieldError("actor", "is required")
 	}
 	if err := p.Validate(); err != nil {
 		return Item{}, err
 	}
-	if err := may.checkPrices(Item{}, Item{PurchasePriceCents: p.PurchasePriceCents, AccountingPriceCents: p.AccountingPriceCents}); err != nil {
+	if err := s.checkPrices(ctx, who, Item{}, Item{PurchasePriceCents: p.PurchasePriceCents, AccountingPriceCents: p.AccountingPriceCents}); err != nil {
 		return Item{}, err
 	}
 	supplierName, err := s.supplierName(ctx, p.SupplierID)
@@ -179,8 +188,8 @@ func (s *Service) ListActive(ctx context.Context) ([]Item, error) { return s.rep
 // period records catalogue.price_changed with the before and after values; an
 // active-flag change records activated/deactivated; a change to the name,
 // details, picture or order records catalogue.updated, a new picture with the
-// size group it brings. A price change needs may.Prices.
-func (s *Service) Update(ctx context.Context, id uuid.UUID, p Params, may Rights, actor uuid.UUID) (Item, error) {
+// size group it brings. A price change needs catalogue.item_price.write.
+func (s *Service) Update(ctx context.Context, id uuid.UUID, p Params, who kit.Principal, actor uuid.UUID) (Item, error) {
 	if actor == uuid.Nil {
 		return Item{}, fieldError("actor", "is required")
 	}
@@ -207,7 +216,7 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, p Params, may Rights
 		next.PurchasePriceCents, next.AccountingPriceCents = p.PurchasePriceCents, p.AccountingPriceCents
 		next.ServicePeriodMonths = p.ServicePeriodMonths
 		next.Active, next.DisplayRank, next.Icon = p.Active, *p.DisplayRank, p.Icon
-		if err := may.checkPrices(cur, next); err != nil {
+		if err := s.checkPrices(ctx, who, cur, next); err != nil {
 			return Item{}, nil, err
 		}
 		return s.touch(cur, next, actor)

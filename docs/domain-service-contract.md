@@ -113,6 +113,17 @@ transport layer parses the JWT subject claim into a UUID and rejects a token who
 is not one; that is a 401, not a domain validation error. Verification lives in
 `cmd/api/auth.go` — see [app scaffold](app-scaffold.md#auth).
 
+**Access beyond the route's permission** (which rows of a kind, which fields, which change)
+is asked of a `kit.Authorizer` (`github.com/remisb/foundation/kit`), given to the service
+with `WithAuthorizer`, about a `kit.Principal` the transport layer passes in as data, like
+the actor (`principalOf(r)` in `cmd/api`). The service names its actions as constants (it
+may not import `role`; `TestDomainActionsAreTheCatalogues` keeps them the catalogue's),
+asks with `Can`, `Filter` or `Mask`, and answers with its own errors, so a denial reads as
+before. There is no "write implies read": a change to something the reader must see first
+checks its read action first (`asset.Changeable`). Since A11-2 the Authorizer is
+`internal/platform/authz`, answering from the token's permissions; the foundation's
+`access` takes over with server sessions (A11-3).
+
 `CreatedByUserID` and `UpdatedByUserID` are `uuid.UUID`; `DeletedByUserID` is
 `*uuid.UUID` — nil on live rows, for the same reason `DeletedAt` is a pointer. The two
 deletion fields are set together and are either both nil or both populated.

@@ -9,8 +9,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/remisb/foundation/kit"
 
 	"github.com/remisb/ppe-next2/internal/audit"
+	"github.com/remisb/ppe-next2/internal/platform/authz"
 )
 
 // Audit event names and entity type written by this service.
@@ -38,7 +40,7 @@ const (
 // signed copies, the provider emails, the SIM import and Scan SIMs' batches
 // with their sealed PIN and PUK, and the audit events of each. It is built
 // with NewService and stores through a Repository; who may see and change
-// which kind is the caller's Sight and Rights, checked through Seen and
+// which kind the Authorizer answers (access.go), checked through Seen and
 // Changeable.
 type Service struct {
 	repo  Repository
@@ -50,10 +52,16 @@ type Service struct {
 	now      func() time.Time
 	newID    func() uuid.UUID
 	loc      *time.Location
+	// authz answers who may see and change which kind (access.go).
+	authz kit.Authorizer
 }
 
 // Option configures a Service built by NewService.
 type Option func(*Service)
+
+// WithAuthorizer sets what answers who may see and change which kind; by
+// default one answering from the principal's actions alone.
+func WithAuthorizer(a kit.Authorizer) Option { return func(s *Service) { s.authz = a } }
 
 // WithClock replaces the clock that stamps changes and events (tests).
 func WithClock(now func() time.Time) Option { return func(s *Service) { s.now = now } }
@@ -67,7 +75,8 @@ func WithLocation(loc *time.Location) Option { return func(s *Service) { s.loc =
 // Without WithSignedForms, WithMailer or WithSealer, signed copies, the provider
 // emails or PIN and PUK are unavailable.
 func NewService(repo Repository, opts ...Option) *Service {
-	s := &Service{repo: repo, now: func() time.Time { return time.Now().UTC().Truncate(time.Microsecond) }, newID: uuid.New, loc: time.UTC}
+	s := &Service{repo: repo, now: func() time.Time { return time.Now().UTC().Truncate(time.Microsecond) }, newID: uuid.New, loc: time.UTC,
+		authz: authz.New(authz.Config{})}
 	for _, o := range opts {
 		o(s)
 	}
@@ -290,12 +299,12 @@ func (s *Service) Get(ctx context.Context, id uuid.UUID) (Detail, error) {
 }
 
 // List is the register: one page of one kind's assets, a kind see allows.
-func (s *Service) List(ctx context.Context, p ListParams, see Sight) (ListResult, error) {
+func (s *Service) List(ctx context.Context, p ListParams, who kit.Principal) (ListResult, error) {
 	f, page, size, err := p.filter()
 	if err != nil {
 		return ListResult{}, err
 	}
-	if err := see.Check(f.Kind); err != nil {
+	if err := s.MaySee(ctx, who, f.Kind); err != nil {
 		return ListResult{}, err
 	}
 	held, err := s.withHolding(ctx, &f)
@@ -316,13 +325,13 @@ func (s *Service) List(ctx context.Context, p ListParams, see Sight) (ListResult
 // Report is the register to print: every one of the kind's assets matching p
 // (its page and page size are ignored), a kind see allows, at most
 // maxReportRows of them.
-func (s *Service) Report(ctx context.Context, p ListParams, see Sight) (Report, error) {
+func (s *Service) Report(ctx context.Context, p ListParams, who kit.Principal) (Report, error) {
 	p.Page, p.PageSize = "", ""
 	f, _, _, err := p.filter()
 	if err != nil {
 		return Report{}, err
 	}
-	if err := see.Check(f.Kind); err != nil {
+	if err := s.MaySee(ctx, who, f.Kind); err != nil {
 		return Report{}, err
 	}
 	f.Limit, f.Offset = maxReportRows, 0
@@ -345,11 +354,11 @@ func (s *Service) Report(ctx context.Context, p ListParams, see Sight) (Report, 
 }
 
 // Summary is the register's tiles for kind, a kind see allows.
-func (s *Service) Summary(ctx context.Context, kind string, see Sight) (Summary, error) {
+func (s *Service) Summary(ctx context.Context, kind string, who kit.Principal) (Summary, error) {
 	if !Kind(kind).valid() {
 		return Summary{}, fieldError("kind", "must be SIM or EQUIPMENT")
 	}
-	if err := see.Check(Kind(kind)); err != nil {
+	if err := s.MaySee(ctx, who, Kind(kind)); err != nil {
 		return Summary{}, err
 	}
 	return s.repo.Summary(ctx, Kind(kind))
@@ -357,12 +366,12 @@ func (s *Service) Summary(ctx context.Context, kind string, see Sight) (Summary,
 
 // ByNumber is ⌘K Search's filter: SIM, phone or inventory numbers containing
 // q, spaces ignored, among the assets see allows. A blank query matches nothing.
-func (s *Service) ByNumber(ctx context.Context, q string, see Sight) ([]View, error) {
+func (s *Service) ByNumber(ctx context.Context, q string, who kit.Principal) ([]View, error) {
 	q = compactSIM(strings.TrimSpace(q))
 	if q == "" {
 		return make([]View, 0), nil
 	}
-	rs, err := s.repo.ByNumber(ctx, q, see.Kinds(), numberLimit)
+	rs, err := s.repo.ByNumber(ctx, q, s.seenKinds(ctx, who), numberLimit)
 	if err != nil {
 		return nil, err
 	}
@@ -379,7 +388,7 @@ func (s *Service) ByNumber(ctx context.Context, q string, see Sight) ([]View, er
 
 // ByEmployee is what an employee holds and held, open first (§18), of the
 // assets see allows.
-func (s *Service) ByEmployee(ctx context.Context, employeeID uuid.UUID, see Sight) ([]HeldView, error) {
+func (s *Service) ByEmployee(ctx context.Context, employeeID uuid.UUID, who kit.Principal) ([]HeldView, error) {
 	hs, err := s.repo.ByEmployee(ctx, employeeID)
 	if err != nil {
 		return nil, err
@@ -390,7 +399,7 @@ func (s *Service) ByEmployee(ctx context.Context, employeeID uuid.UUID, see Sigh
 	}
 	out := make([]HeldView, 0, len(hs))
 	for _, h := range hs {
-		if see.Sees(h.Asset.Kind) {
+		if s.sees(ctx, who, h.Asset.Kind) {
 			h.Assignment.SignedCopyUploaded = held[h.Assignment.ID]
 			out = append(out, HeldView{AssignmentView: s.assignmentView(h.Assignment), Asset: h.Asset})
 		}

@@ -291,7 +291,7 @@ func TestMergeWithoutSizeRightsKeepsSizes(t *testing.T) {
 	svc, _ := newTestService()
 	keep, remove := productionPair(t, svc)
 	got, err := svc.Merge(context.Background(), keep.ID, remove.ID,
-		Params{FirstName: "Abhijith", LastName: "Palanil Sajeevan", HeightCm: ip(173)}, Rights{Profile: true}, testActor)
+		Params{FirstName: "Abhijith", LastName: "Palanil Sajeevan", HeightCm: ip(173)}, writer(ActionProfileWrite), testActor)
 	if err != nil {
 		t.Fatal(err)
 	}

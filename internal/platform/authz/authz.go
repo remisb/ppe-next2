@@ -1,0 +1,125 @@
+// Package authz is PPE's kit.Authorizer until the foundation's access takes
+// over (A11-3, with server sessions). It answers from the actions a
+// principal carries, Principal.Actions: the permissions of the user's roles
+// as the access token holds them, every grant on the tenant root. It knows no
+// domain: the field groups it masks are configured (Config).
+//
+// Its rules are the foundation's access.Service's, so the domains ask the
+// same questions of it as they will of that one:
+//   - Check is nil when the action is held; otherwise Forbidden when the
+//     resource's <module>.<resource>.read is held (the principal may see what
+//     they may not do), else NotFound.
+//   - Filter is the whole tenant or nothing.
+//   - Mask hides each field group whose read action is not held.
+//   - The system principal (jobs, the demo seed) may do everything.
+//
+// Labels (the vault's, A11-2b) are not answered yet: a resource with labels
+// is refused, never let through.
+package authz
+
+import (
+	"context"
+	"slices"
+
+	"github.com/google/uuid"
+
+	"github.com/remisb/foundation/kit"
+	"github.com/remisb/foundation/kit/apperr"
+)
+
+// Config is what the Authorizer knows of the host.
+type Config struct {
+	// Fields are each resource type's field groups, each with the action
+	// that reads it ("employee": {"profile": "employee.profile.read"}).
+	Fields map[string]map[string]kit.Action
+}
+
+// Authorizer answers from the principal's actions.
+type Authorizer struct {
+	fields map[string]map[string]kit.Action
+}
+
+var _ kit.Authorizer = (*Authorizer)(nil)
+
+// New is an Authorizer with cfg.
+func New(cfg Config) *Authorizer {
+	return &Authorizer{fields: cfg.Fields}
+}
+
+func holds(p kit.Principal, a kit.Action) bool {
+	return p.Kind == kit.PrincipalSystem || slices.Contains(p.Actions, a)
+}
+
+// Anywhere reports whether p holds a.
+func (z *Authorizer) Anywhere(_ context.Context, p kit.Principal, a kit.Action) bool {
+	return holds(p, a)
+}
+
+// Check is nil when p may do a to r; Forbidden when p may read r's kind but
+// not do a; NotFound otherwise.
+func (z *Authorizer) Check(_ context.Context, p kit.Principal, a kit.Action, r kit.Resource) error {
+	if len(r.Labels) > 0 && p.Kind != kit.PrincipalSystem {
+		return apperr.New(apperr.NotFound, r.Type+".not_found", "not found")
+	}
+	if holds(p, a) {
+		return nil
+	}
+	if read, ok := readOf(a); ok && holds(p, read) {
+		return apperr.New(apperr.Forbidden, string(a)+"_denied", "not permitted")
+	}
+	return apperr.New(apperr.NotFound, r.Type+".not_found", "not found")
+}
+
+// Can reports whether Check allows.
+func (z *Authorizer) Can(ctx context.Context, p kit.Principal, a kit.Action, r kit.Resource) bool {
+	return z.Check(ctx, p, a, r) == nil
+}
+
+// readOf is a's resource's read action.
+func readOf(a kit.Action) (kit.Action, bool) {
+	if _, err := kit.ParseAction(string(a)); err != nil {
+		return "", false
+	}
+	return kit.Action(a.Module() + "." + a.Resource() + ".read"), true
+}
+
+// Filter is every row (the tenant) when p holds a, else none.
+func (z *Authorizer) Filter(_ context.Context, p kit.Principal, a kit.Action, _ string) (kit.Within, error) {
+	return within(holds(p, a)), nil
+}
+
+type within bool
+
+func (w within) All() bool              { return bool(w) }
+func (w within) IDs(string) []uuid.UUID { return nil }
+func (w within) Self() bool             { return false }
+func (z *Authorizer) groups(t string) []string {
+	out := make([]string, 0, len(z.fields[t]))
+	for g := range z.fields[t] {
+		out = append(out, g)
+	}
+	slices.Sort(out)
+	return out
+}
+
+// Mask hides the field groups of resourceType whose read action p does not
+// hold. A group the configuration does not name is not readable.
+func (z *Authorizer) Mask(_ context.Context, p kit.Principal, resourceType string) (kit.FieldMask, error) {
+	m := mask{readable: map[string]bool{}}
+	for _, g := range z.groups(resourceType) {
+		if holds(p, z.fields[resourceType][g]) {
+			m.readable[g] = true
+		} else {
+			m.redacted = append(m.redacted, g)
+		}
+	}
+	return m, nil
+}
+
+type mask struct {
+	readable map[string]bool
+	redacted []string
+}
+
+func (m mask) Readable(group string) bool { return m.readable[group] }
+func (m mask) Redacted() []string         { return slices.Clone(m.redacted) }

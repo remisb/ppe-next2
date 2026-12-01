@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/remisb/foundation/kit"
 
 	"github.com/remisb/ppe-next2/internal/audit"
 	"github.com/remisb/ppe-next2/internal/domain/size"
@@ -197,7 +198,14 @@ func (f *fakeRepo) UpdatePicture(_ context.Context, icon Icon, m PictureMutation
 var testActor = uuid.New()
 
 // all may change everything, prices included.
-var all = Rights{Prices: true}
+// all may change prices, as a writer with catalogue.item_price.write.
+var all = writer(ActionPricesWrite)
+
+// writer is a user holding actions, as the access token carries them.
+func writer(actions ...kit.Action) kit.Principal {
+	id := uuid.New()
+	return kit.Principal{Kind: kit.PrincipalUser, ID: id, UserID: id, Tenant: kit.DefaultTenant, Caps: kit.CapsFull, Actions: actions}
+}
 
 func newTestService() (*Service, *fakeRepo) {
 	repo := newFakeRepo()
@@ -290,10 +298,10 @@ func TestPriceChangeAudited(t *testing.T) {
 func TestPricesNeedRights(t *testing.T) {
 	svc, repo := newTestService()
 	ctx := context.Background()
-	if _, err := svc.Create(ctx, Params{Name: "Gloves", AccountingPriceCents: i64(500)}, Rights{}, testActor); !errors.Is(err, ErrNotPermitted) {
+	if _, err := svc.Create(ctx, Params{Name: "Gloves", AccountingPriceCents: i64(500)}, writer(), testActor); !errors.Is(err, ErrNotPermitted) {
 		t.Errorf("create with a price: err = %v, want ErrNotPermitted", err)
 	}
-	if _, err := svc.Create(ctx, Params{Name: "Gloves", PurchasePriceCents: i64(300)}, Rights{}, testActor); !errors.Is(err, ErrNotPermitted) {
+	if _, err := svc.Create(ctx, Params{Name: "Gloves", PurchasePriceCents: i64(300)}, writer(), testActor); !errors.Is(err, ErrNotPermitted) {
 		t.Errorf("create with a purchase price: err = %v, want ErrNotPermitted", err)
 	}
 	p := Params{Name: "Gloves", AccountingPriceCents: i64(500), ServicePeriodMonths: ip(6), Active: true}
@@ -303,7 +311,7 @@ func TestPricesNeedRights(t *testing.T) {
 	}
 
 	p.Details, p.ServicePeriodMonths = "Nitrile", ip(12)
-	if _, err := svc.Update(ctx, i.ID, p, Rights{}, testActor); err != nil {
+	if _, err := svc.Update(ctx, i.ID, p, writer(), testActor); err != nil {
 		t.Errorf("edit keeping the prices: %v", err)
 	}
 	for name, change := range map[string]func(*Params){
@@ -314,7 +322,7 @@ func TestPricesNeedRights(t *testing.T) {
 		q := p
 		change(&q)
 		repo.events = nil
-		if _, err := svc.Update(ctx, i.ID, q, Rights{}, testActor); !errors.Is(err, ErrNotPermitted) || len(repo.events) != 0 {
+		if _, err := svc.Update(ctx, i.ID, q, writer(), testActor); !errors.Is(err, ErrNotPermitted) || len(repo.events) != 0 {
 			t.Errorf("%s changed without the right: err = %v, events %d", name, err, len(repo.events))
 		}
 	}
@@ -646,7 +654,7 @@ func TestSupplier(t *testing.T) {
 		t.Errorf("unchanged: %v, %d events", err, len(repo.events)-n)
 	}
 	// Choosing the supplier needs no price rights.
-	if _, err := svc.Update(ctx, i.ID, Params{Name: "Boots", Active: true, SupplierID: &a}, Rights{}, testActor); err != nil {
+	if _, err := svc.Update(ctx, i.ID, Params{Name: "Boots", Active: true, SupplierID: &a}, writer(), testActor); err != nil {
 		t.Errorf("supplier without price rights: %v", err)
 	}
 }

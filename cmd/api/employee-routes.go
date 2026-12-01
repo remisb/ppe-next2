@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/google/uuid"
+	"github.com/remisb/foundation/kit"
 
 	"github.com/remisb/ppe-next2/internal/domain/employee"
 	"github.com/remisb/ppe-next2/internal/domain/role"
@@ -47,15 +48,21 @@ func registerEmployeeRoutes(rt *router, employees *employee.Service) {
 	rt.restricted("POST /api/v1/employees/{id}/merge/{remove}", h.merge, role.EmployeesMerge)
 }
 
-// employeeSight is which of an employee's data the request's user may see.
-func employeeSight(r *http.Request) employee.Sight {
-	return employee.Sight{Sizes: holds(r, role.EmployeeSizesRead), Profile: holds(r, role.EmployeeProfilesRead)}
+// employeeMask is which of an employee's field groups the request's user may
+// see, as the Authorizer masks them. Should it fail, every group is hidden.
+func employeeMask(r *http.Request) kit.FieldMask {
+	m, err := authorizer.Mask(r.Context(), principalOf(r), employee.ResourceType)
+	if err != nil {
+		return hideAll{}
+	}
+	return m
 }
 
-// employeeRights is which of an employee's data the request's user may change.
-func employeeRights(r *http.Request) employee.Rights {
-	return employee.Rights{Sizes: holds(r, role.EmployeeSizesManage), Profile: holds(r, role.EmployeeProfilesManage)}
-}
+// hideAll is a field mask that hides every group.
+type hideAll struct{}
+
+func (hideAll) Readable(string) bool { return false }
+func (hideAll) Redacted() []string   { return []string{employee.FieldProfile, employee.FieldSizes} }
 
 // employeeJSON adds derived fields to the response; they are never accepted.
 type employeeJSON struct {
@@ -65,7 +72,7 @@ type employeeJSON struct {
 
 // toEmployeeJSON is e as the request's user may see it.
 func toEmployeeJSON(r *http.Request, e employee.Employee) employeeJSON {
-	return employeeJSON{Employee: employeeSight(r).Show(e), FullName: e.FullName()}
+	return employeeJSON{Employee: employee.Show(e, employeeMask(r)), FullName: e.FullName()}
 }
 
 func toEmployeesJSON(r *http.Request, es []employee.Employee) []employeeJSON {
@@ -205,7 +212,7 @@ func (h *employeeHandler) create(w http.ResponseWriter, r *http.Request) {
 		job := req.Employment.params()
 		p.Employment = &job
 	}
-	e, err := h.employees.Create(r.Context(), p, employeeRights(r), actor)
+	e, err := h.employees.Create(r.Context(), p, principalOf(r), actor)
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -224,7 +231,7 @@ func (h *employeeHandler) update(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	e, err := h.employees.Update(r.Context(), id, req.params(), employeeRights(r), actor)
+	e, err := h.employees.Update(r.Context(), id, req.params(), principalOf(r), actor)
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -291,7 +298,7 @@ func (h *employeeHandler) employ(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	e, err := h.employees.Employ(r.Context(), id, req.params(), employeeRights(r), actor)
+	e, err := h.employees.Employ(r.Context(), id, req.params(), principalOf(r), actor)
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -311,7 +318,7 @@ func (h *employeeHandler) updateEmployment(w http.ResponseWriter, r *http.Reques
 	}
 	e, err := h.employees.UpdateEmployment(r.Context(), id, eid, employee.EmploymentParams{
 		CompanyID: req.CompanyID, StartedOn: req.StartedOn, EndedOn: req.EndedOn,
-	}, employeeRights(r), actor)
+	}, principalOf(r), actor)
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -329,7 +336,7 @@ func (h *employeeHandler) endEmployment(w http.ResponseWriter, r *http.Request) 
 		writeError(w, r, err)
 		return
 	}
-	e, err := h.employees.EndEmployment(r.Context(), id, eid, req.EndedOn, employeeRights(r), actor)
+	e, err := h.employees.EndEmployment(r.Context(), id, eid, req.EndedOn, principalOf(r), actor)
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -344,7 +351,7 @@ func (h *employeeHandler) removeEmployment(w http.ResponseWriter, r *http.Reques
 	if !ok {
 		return
 	}
-	e, err := h.employees.RemoveEmployment(r.Context(), id, eid, employeeRights(r), actor)
+	e, err := h.employees.RemoveEmployment(r.Context(), id, eid, principalOf(r), actor)
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -478,7 +485,7 @@ func (h *employeeHandler) merge(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	e, err := h.employees.Merge(r.Context(), keep, remove, req.params(), employeeRights(r), actor)
+	e, err := h.employees.Merge(r.Context(), keep, remove, req.params(), principalOf(r), actor)
 	if err != nil {
 		writeError(w, r, err)
 		return

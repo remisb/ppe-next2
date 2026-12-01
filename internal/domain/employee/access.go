@@ -1,25 +1,46 @@
 package employee
 
 import (
+	"context"
 	"encoding/json"
 	"strings"
+
+	"github.com/remisb/foundation/kit"
 
 	"github.com/remisb/ppe-next2/internal/audit"
 )
 
-// Sight is which of an employee's data a reader may see: the size defaults
-// with employee_sizes.read, the profile (code, notes, preferred language,
-// photos, and the birth date, nationality and sex from an identity document)
-// with employee_profiles.read. The name is everyone's: Create Order, Orders
-// and search need it. The caller decides it from the reader's permissions.
-type Sight struct {
+// An employee's data is two field groups (ResourceType's, as the Authorizer
+// masks them): the size defaults (FieldSizes, read with employee.size.read)
+// and the profile (FieldProfile: code, notes, preferred language, photos, and
+// the birth date, nationality and sex from an identity document; read with
+// employee.profile.read). The name is everyone's: Create Order, Orders and
+// search need it. Changing either takes its write action. cmd/api configures
+// the Authorizer's groups and TestDomainActionsAreTheCatalogues keeps these
+// names the catalogue's.
+const (
+	ResourceType = "employee"
+	FieldProfile = "profile"
+	FieldSizes   = "size"
+
+	ActionProfileWrite kit.Action = "employee.profile.write"
+	ActionSizesWrite   kit.Action = "employee.size.write"
+)
+
+// sight is what of an employee's data a reader's mask lets them see.
+type sight struct {
 	Sizes   bool
 	Profile bool
 }
 
-// Show is e as the reader may see it: what they may not see is blank, as if
-// never recorded.
-func (s Sight) Show(e Employee) Employee {
+func sightOf(m kit.FieldMask) sight {
+	return sight{Sizes: m.Readable(FieldSizes), Profile: m.Readable(FieldProfile)}
+}
+
+// Show is e as a reader with mask m may see it: what they may not see is
+// blank, as if never recorded.
+func Show(e Employee, m kit.FieldMask) Employee {
+	s := sightOf(m)
 	if !s.Sizes {
 		e.HeightCm, e.ClothingSize, e.ShoeSize = nil, nil, nil
 	}
@@ -44,7 +65,8 @@ var sizeDetails = []string{"height_cm", "clothing_size", "shoe_size"}
 // what the reader may see of the fields it changed, and the moved photos' ids
 // only with Profile. Personnel files' events
 // (personnel.*) are theirs to decide (ADR 0007) and pass as they are.
-func (s Sight) Changes(es []audit.Entry) []audit.Entry {
+func Changes(es []audit.Entry, m kit.FieldMask) []audit.Entry {
+	s := sightOf(m)
 	out := make([]audit.Entry, 0, len(es))
 	for _, e := range es {
 		switch {
@@ -98,10 +120,16 @@ func isEmptyObject(raw json.RawMessage) bool {
 	return len(raw) == 0 || (json.Unmarshal(raw, &m) == nil && len(m) == 0)
 }
 
-// Rights is which of an employee's data a writer may change: the size
-// defaults with employee_sizes.manage, the profile and name with
-// employee_profiles.manage (Add New Employee, Edit Employee, photos).
-type Rights struct {
+// rights is which of an employee's data a writer may change: the size
+// defaults with employee.size.write, the profile and name with
+// employee.profile.write (Add New Employee, Edit Employee, photos).
+type rights struct {
 	Sizes   bool
 	Profile bool
+}
+
+// rightsOf is what who may change, as the Authorizer answers it.
+func (s *Service) rightsOf(ctx context.Context, who kit.Principal) rights {
+	r := kit.Resource{Type: ResourceType}
+	return rights{Sizes: s.authz.Can(ctx, who, ActionSizesWrite, r), Profile: s.authz.Can(ctx, who, ActionProfileWrite, r)}
 }

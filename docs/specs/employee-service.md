@@ -51,14 +51,14 @@ dashboards need it. The rest has two pairs of permissions (migration 0050):
   take `employee.size.write` (**Manage employee sizes**, which needs it).
 
 Without a read permission its fields are blank (`null`, notes `""`) in every employee the API
-answers, as if never recorded (`employee.Sight`, decided in `cmd/api` from the token), and
+answers, as if never recorded (`employee.Show` and `employee.Changes` with the Authorizer's field mask for `employee`: groups `profile` and `size`, A11-2), and
 the employee's Changes leave them out: no `employee.sizes_changed` and no sizes on
 `employee.created` without Sizes; without Profile no code, language or notes in
 `employee.updated` (an event left with nothing is left out) and no `employee.photo_*`.
 Personnel files' own events (`personnel.*`) are theirs to decide. Create Order still resolves
 lines from the size defaults on the server; the lines' sizes are the order's. Without
 `employee.size.write`, Add New Employee starts with no sizes and Edit keeps the sizes as they
-are, whatever the body says (`employee.Rights`; the writer may not even see them). The
+are, whatever the body says (the Authorizer's `employee.size.write`; the writer may not even see them). The
 Assigned to search still matches a code. The migration kept every role's access: all four for
 every role but the add-on roles Equipment Assignments, Testers and Personnel Documents.
 
@@ -126,7 +126,7 @@ changed only through the employee, under the employee's row lock.
   the open period. **Edit** corrects a period's company and days; **Remove** is for one entered
   by mistake (a soft delete), and removing the only one makes a candidate again.
 - Everyone who sees employees sees their employment; changing it takes **Manage employee
-  profiles** (`employee.Rights.Profile`). No permission of its own.
+  profiles** (`employee.profile.write`, asked of the Authorizer). No permission of its own.
 - **Candidates may receive orders and company assets** like employees; the pickers say Candidate.
 - **A person Personnel files adds** (Import Documents, Scan Documents' Add New:
   `document/postgres.go`) is employed by the default company from a day not recorded, in the
@@ -211,7 +211,7 @@ A record with identity documents (`personnel.subjects`) cannot be the one remove
 is sealed to its id (ADR 0007), so it is kept (the review chooses it and says why), and when both
 have documents the merge is refused (409, `employee.ErrMergePersonnel`). The kept employee's
 Changes include the removed record's (`audit.Query.MergedIDs`); `employee.merged` shows only the
-fields the reader may see (`employee.Sight`). A merge is not undone in the app.
+fields the reader may see (`employee.Changes` with their mask). A merge is not undone in the app.
 
 ## Photos
 

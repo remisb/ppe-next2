@@ -68,7 +68,7 @@ name may be used again.
 
 `catalogue.item.write` is held by the built-in Administrator and Manager roles, and so is
 `catalogue.item_price.write` (**Change Item prices**, migration 0038, which needs `catalogue.item.write`).
-The handler passes `catalogue.Rights{Prices}` from it; without it `Create` refuses an item
+The service asks the Authorizer (`catalogue.ActionPricesWrite`, A11-2); without it `Create` refuses an item
 with a price or purchase price and `Update` refuses changing either
 (`catalogue.ErrNotPermitted`, under the row lock), so someone who only manages the catalogue
 adds items without prices and edits them with their prices as they are. The service period
