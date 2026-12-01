@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/remisb/ppe-next2/internal/platform/canon"
+	"github.com/remisb/foundation/kit"
 )
 
 // Assignment is one giving of an asset to one employee, open until the asset
@@ -111,9 +111,9 @@ type FormResult struct {
 	DocumentHash string          `json:"document_hash"`
 }
 
-// encode is the form's canonical JSON and its hash (internal/platform/canon).
+// encode is the form's canonical JSON and its hash (the foundation's kit.Hash).
 func (f Form) encode() (json.RawMessage, string) {
-	b, h, err := canon.Encode(f)
+	b, h, err := kit.Encode(f)
 	if err != nil {
 		panic("asset: form is not marshalable: " + err.Error()) // fixed struct of plain fields
 	}

@@ -8,8 +8,8 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/remisb/foundation/jobs"
 	"github.com/remisb/ppe-next2/internal/audit"
-	"github.com/remisb/ppe-next2/internal/platform/jobs"
 	"github.com/remisb/ppe-next2/internal/system"
 	"github.com/remisb/ppe-next2/internal/usage"
 )

@@ -4,7 +4,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/remisb/ppe-next2/internal/platform/canon"
+	"github.com/remisb/foundation/kit"
 )
 
 // ReceiptTextVersion names the confirmation wording new orders are placed
@@ -108,9 +108,9 @@ func ReceiptOf(o Order) Receipt {
 	return r
 }
 
-// DocumentHash is the receipt's canonical hash (internal/platform/canon).
+// DocumentHash is the receipt's canonical hash (the foundation's kit.Hash).
 func DocumentHash(r Receipt) string {
-	h, err := canon.Hash(r)
+	h, err := kit.Hash(r)
 	if err != nil {
 		panic("order: receipt is not marshalable: " + err.Error()) // fixed struct of plain fields
 	}

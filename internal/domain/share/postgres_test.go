@@ -9,8 +9,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/remisb/foundation/links"
 	"github.com/remisb/ppe-next2/internal/db/dbtest"
-	"github.com/remisb/ppe-next2/internal/platform/links"
 )
 
 func newTestPool(t *testing.T) (*pgxpool.Pool, uuid.UUID, uuid.UUID) {

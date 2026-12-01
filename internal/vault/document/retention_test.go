@@ -11,7 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/remisb/ppe-next2/internal/platform/retention"
+	"github.com/remisb/foundation/retention"
 	"github.com/remisb/ppe-next2/internal/vault"
 )
 

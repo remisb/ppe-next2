@@ -10,8 +10,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/remisb/foundation/links"
 	"github.com/remisb/ppe-next2/internal/audit"
-	"github.com/remisb/ppe-next2/internal/platform/links"
 )
 
 // memRepo is an in-memory Repository keeping the contract's rules.

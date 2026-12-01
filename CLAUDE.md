@@ -130,6 +130,9 @@ the Caddy mode and the published apps: `.claude/rules/e2e.md`.
   module, `github.com/remisb/applauncher`, private, required at a tag, and its npm packages
   `@remisb/launcher-core`/`-react` installed from it at a tag; all five steps built, step 5 as the
   reference host `remisb/launcher-demo`).
+- `github.com/remisb/foundation` (private, required at a tag, read as applauncher is): PPE uses its
+  `links`, `kit.Hash`, `retention` and `jobs` (`docs/project-map.md`, "Platform packages"); its
+  `identity`, `apperr`, `Auditor` and `launcher` come with A11 (its `docs/review/11-ppe-migration.md`).
 - `docs/domain-service-contract.md` — binding rules for every Go domain service. Read it
   before touching `internal/domain/` or `cmd/api/`.
 - `docs/specs/<name>-service.md` — per-service requirements (`user-service.md` and

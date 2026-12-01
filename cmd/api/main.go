@@ -22,6 +22,7 @@ import (
 	"github.com/remisb/muxstack/middleware"
 
 	"github.com/remisb/applauncher/launcher"
+	"github.com/remisb/foundation/jobs"
 	"github.com/remisb/ppe-next2/internal/aiusage"
 	"github.com/remisb/ppe-next2/internal/audit"
 	"github.com/remisb/ppe-next2/internal/db"
@@ -47,7 +48,6 @@ import (
 	"github.com/remisb/ppe-next2/internal/personnel/colour"
 	"github.com/remisb/ppe-next2/internal/personnel/document"
 	"github.com/remisb/ppe-next2/internal/personnel/scan"
-	"github.com/remisb/ppe-next2/internal/platform/jobs"
 	"github.com/remisb/ppe-next2/internal/sealbox"
 	"github.com/remisb/ppe-next2/internal/security"
 	"github.com/remisb/ppe-next2/internal/system"

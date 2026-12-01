@@ -7,8 +7,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/remisb/foundation/links"
 	"github.com/remisb/ppe-next2/internal/audit"
-	"github.com/remisb/ppe-next2/internal/platform/links"
 )
 
 // The shared links' audit events (docs/specs/share-service.md, "Audit").
