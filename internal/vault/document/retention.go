@@ -165,7 +165,7 @@ func (s *Service) holdable(ctx context.Context, reader Reader, id uuid.UUID) err
 	if perm == "" {
 		perm = vault.PermManage
 	}
-	if !reader.holds(perm) {
+	if !s.holds(ctx, reader, perm) {
 		return ErrForbidden
 	}
 	if !t.Retention.Timed() {

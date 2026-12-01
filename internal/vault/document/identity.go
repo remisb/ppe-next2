@@ -102,7 +102,7 @@ func (s *Service) identityRows(ctx context.Context, reader Reader, q Query, hits
 			}
 		}
 	}
-	full := reader.holds(vault.PermPersonnelRead)
+	full := s.holds(ctx, reader, vault.PermPersonnelRead)
 	for _, p := range people {
 		docs, err := s.identity.Of(ctx, p.id, full)
 		if err != nil {

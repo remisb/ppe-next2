@@ -63,12 +63,12 @@ func TestPostgresDocuments(t *testing.T) {
 	laptop := uuid.New()
 	subs := stubSubjects{
 		ana: {Label: "Ana Žukauskaitė"}, jonas: {Label: "Jonas Petraitis"},
-		laptop: {Label: "EQ-0001 Laptop", Requires: []string{"equipment.read"}},
+		laptop: {Label: "EQ-0001 Laptop", Labels: []string{vault.LabelEquipment}},
 	}
 	store := &memStore{files: map[string][]byte{}}
 	svc := NewService(NewPostgresRepository(app), subs, WithFiles(store))
-	boss := Reader{ID: actor, Perms: []string{vault.PermRead, vault.PermManage, "equipment.read"}}
-	plain := Reader{ID: actor, Perms: []string{vault.PermRead, vault.PermManage}}
+	boss := readerOf(actor, vault.PermRead, vault.PermManage, "asset.equipment.read")
+	plain := readerOf(actor, vault.PermRead, vault.PermManage)
 
 	cert, err := svc.Upload(ctx, boss, "employee.certificate", Details{
 		Title: "Darbas aukštyje", DocumentDate: ptr("2026-03-01"), ValidUntil: ptr("2028-03-01"),
@@ -173,7 +173,7 @@ func TestPostgresDocumentEvents(t *testing.T) {
 	app, owner, actor := newTestPool(t)
 	ctx := context.Background()
 	svc := NewService(NewPostgresRepository(app), stubSubjects{}, WithFiles(&memStore{files: map[string][]byte{}}))
-	boss := Reader{ID: actor, Perms: []string{vault.PermRead, vault.PermManage}}
+	boss := readerOf(actor, vault.PermRead, vault.PermManage)
 	d, err := svc.Upload(ctx, boss, "invoice", Details{Title: "Sąskaita 15"}, Upload{FileName: "s.pdf", Data: pdf})
 	if err != nil {
 		t.Fatal(err)
@@ -214,7 +214,7 @@ func TestPostgresSealedDocuments(t *testing.T) {
 	day := time.Date(2026, 11, 24, 9, 0, 0, 0, time.UTC)
 	svc := NewService(NewPostgresRepository(app), stubSubjects{ana: {Label: "Ana Žukauskaitė"}}, WithFiles(store), WithKeys(master),
 		WithEmployments(ended), WithClock(func() time.Time { return day }))
-	clerk := Reader{ID: actor, Perms: []string{vault.PermEmploymentRead, vault.PermEmploymentManage}}
+	clerk := readerOf(actor, vault.PermEmploymentRead, vault.PermEmploymentManage)
 
 	d, err := svc.Upload(ctx, clerk, "employment.contract", Details{Title: "Darbo sutartis Nr. 7", Links: []LinkRef{{vault.Employee, ana}}},
 		Upload{FileName: "sutartis.pdf", Data: pdf, Note: "2400 EUR"})
@@ -302,7 +302,7 @@ func TestPostgresReadText(t *testing.T) {
 	text := &stubText{}
 	svc := NewService(NewPostgresRepository(app), stubSubjects{ana: {Label: "Ana Žukauskaitė"}}, WithFiles(store), WithKeys(master),
 		WithEmployments(stubEmployments{}), WithTextReader(text))
-	boss := Reader{ID: actor, Perms: []string{vault.PermRead, vault.PermManage, vault.PermEmploymentRead, vault.PermEmploymentManage}}
+	boss := readerOf(actor, vault.PermRead, vault.PermManage, vault.PermEmploymentRead, vault.PermEmploymentManage)
 	find := func(words string) int {
 		t.Helper()
 		p, err := svc.Search(ctx, boss, Query{Words: words})
@@ -403,7 +403,7 @@ func TestPostgresRetentionNotSealed(t *testing.T) {
 	store := &memStore{files: map[string][]byte{}}
 	day := time.Date(2026, 11, 24, 9, 0, 0, 0, time.UTC)
 	svc := NewService(NewPostgresRepository(app), stubSubjects{}, WithFiles(store), WithClock(func() time.Time { return day }))
-	mgr := Reader{ID: actor, Perms: []string{vault.PermRead, vault.PermManage}}
+	mgr := readerOf(actor, vault.PermRead, vault.PermManage)
 	upload := func(title, date string) Document {
 		t.Helper()
 		d, err := svc.Upload(ctx, mgr, "invoice", Details{Title: title, DocumentDate: &date}, Upload{FileName: "s.pdf", Data: pdf})

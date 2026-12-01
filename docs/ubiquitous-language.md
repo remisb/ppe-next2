@@ -1440,6 +1440,16 @@ Documents sections); sealed types, templates, the worker and moving the records 
   **subject**.
 - **Code:** `vault.links`, `subject_kind`, `subject_id`. **UI:** Linked to.
 
+### Access label (vault)
+- **Brief:** a document's classification for access, never shown: who may see it.
+- **Detail:** a document carries its type's access label (`vault`, or `employment` for the
+  employment documents) and each linked asset's (`asset.sim`, `asset.equipment`). A reader sees it
+  holding every access label's read permission (`vault.document.read`, `vault.employment.read`,
+  `asset.sim.read`, `asset.equipment.read`; A11-2b). Not a link's **label**, which is the linked
+  subject's name (`vault.links.label`, `Link.Label`).
+- **Code:** `labels` (`vault.documents`, `vault.links`), `Document.Labels`, `Link.Labels`,
+  `internal/vault/labels.go`. **UI:** none.
+
 ### Employment documents
 - **Brief:** contracts, their annexes, NDAs and other employment papers: the sealed types.
 - **Detail:** seen and changed only by the add-on role **Employment Documents**

@@ -46,8 +46,8 @@ type Repository interface {
 	// AddVersion locks the live document, applies m and writes the version,
 	// its file and the events.
 	AddVersion(ctx context.Context, id uuid.UUID, m VersionMutation) (Document, error)
-	// Search is a page of live documents whose requires the reader holds.
-	Search(ctx context.Context, q Query, perms []string) (Page, error)
+	// Search is a page of live documents whose labels are all among readable.
+	Search(ctx context.Context, q Query, readable []string) (Page, error)
 	// Subjects are every subject some live document is linked to.
 	Subjects(ctx context.Context) ([]Subject, error)
 	// Relabel sets the label of every link to subject, and rebuilds the search

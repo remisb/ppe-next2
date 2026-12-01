@@ -10,6 +10,7 @@ import (
 	"github.com/remisb/ppe-next2/internal/domain/employee"
 	"github.com/remisb/ppe-next2/internal/domain/role"
 	"github.com/remisb/ppe-next2/internal/platform/authz"
+	vaultdoc "github.com/remisb/ppe-next2/internal/vault/document"
 )
 
 // authorizer answers every access question the domains ask (A11-2, the
@@ -22,6 +23,8 @@ var authorizer = authz.New(authz.Config{
 			employee.FieldSizes:   kit.Action(role.EmployeeSizesRead),
 		},
 	},
+	// The Document Vault's labels, each with the action it requires (A11-2b).
+	Labels: vaultdoc.LabelActions(),
 })
 
 // principalOf is who the request acts for: the token's user, with the

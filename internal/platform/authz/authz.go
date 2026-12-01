@@ -13,8 +13,9 @@
 //   - Mask hides each field group whose read action is not held.
 //   - The system principal (jobs, the demo seed) may do everything.
 //
-// Labels (the vault's, A11-2b) are not answered yet: a resource with labels
-// is refused, never let through.
+// A resource's labels (the vault's classifications, A11-2b) each require the
+// action Config.Labels maps them to: all must be held, and a label not
+// mapped denies.
 package authz
 
 import (
@@ -32,18 +33,22 @@ type Config struct {
 	// Fields are each resource type's field groups, each with the action
 	// that reads it ("employee": {"profile": "employee.profile.read"}).
 	Fields map[string]map[string]kit.Action
+	// Labels are each resource label with the action it requires
+	// ("employment": "vault.employment.read").
+	Labels map[string]kit.Action
 }
 
 // Authorizer answers from the principal's actions.
 type Authorizer struct {
 	fields map[string]map[string]kit.Action
+	labels map[string]kit.Action
 }
 
 var _ kit.Authorizer = (*Authorizer)(nil)
 
 // New is an Authorizer with cfg.
 func New(cfg Config) *Authorizer {
-	return &Authorizer{fields: cfg.Fields}
+	return &Authorizer{fields: cfg.Fields, labels: cfg.Labels}
 }
 
 func holds(p kit.Principal, a kit.Action) bool {
@@ -58,8 +63,14 @@ func (z *Authorizer) Anywhere(_ context.Context, p kit.Principal, a kit.Action) 
 // Check is nil when p may do a to r; Forbidden when p may read r's kind but
 // not do a; NotFound otherwise.
 func (z *Authorizer) Check(_ context.Context, p kit.Principal, a kit.Action, r kit.Resource) error {
-	if len(r.Labels) > 0 && p.Kind != kit.PrincipalSystem {
-		return apperr.New(apperr.NotFound, r.Type+".not_found", "not found")
+	if p.Kind == kit.PrincipalSystem {
+		return nil
+	}
+	for _, l := range r.Labels {
+		need, ok := z.labels[l]
+		if !ok || !holds(p, need) {
+			return apperr.New(apperr.NotFound, r.Type+".not_found", "not found")
+		}
 	}
 	if holds(p, a) {
 		return nil

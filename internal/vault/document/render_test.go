@@ -77,7 +77,7 @@ func TestGenerateFromDocx(t *testing.T) {
 		!bytes.Contains(r.PDF, []byte("alga 2\u00a0400,00 EUR")) {
 		t.Fatalf("preview's PDF = %+v %q, %v", r.State, r.PDF, err)
 	}
-	if _, err := f.svc.GetRender(ctx, Reader{ID: uuid.New(), Perms: clerk.Perms}, *p.Render); !errors.Is(err, ErrNotFound) {
+	if _, err := f.svc.GetRender(ctx, withID(clerk, uuid.New()), *p.Render); !errors.Is(err, ErrNotFound) {
 		t.Errorf("another's render: %v", err)
 	}
 	// The render's files are sealed in the store.

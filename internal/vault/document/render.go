@@ -18,6 +18,7 @@ import (
 	"github.com/remisb/ppe-next2/internal/audit"
 	"github.com/remisb/ppe-next2/internal/files"
 	"github.com/remisb/ppe-next2/internal/sealbox"
+	"github.com/remisb/ppe-next2/internal/vault"
 )
 
 // Renders (phase 8; docs/specs/document-template-service.md, "DOCX
@@ -90,6 +91,30 @@ type pendingDocument struct {
 	Event    audit.Event
 }
 
+// withLegacyKeys fills the pending document's and its links' Requires from
+// their labels (vault.LegacyKeys) before it is sealed: an API from before
+// A11-2b, brought back by a rollback while the render is pending, completes
+// it from Requires as it always did. A11-5 drops it.
+func withLegacyKeys(p *pendingDocument) {
+	p.Document.Requires = vault.LegacyKeys(p.Document.Labels)
+	for i := range p.Links {
+		p.Links[i].Requires = vault.LegacyKeys(p.Links[i].Labels)
+	}
+}
+
+// relabel sets the pending document's labels from its type and its links,
+// never from the blob: one sealed by an API from before A11-2b has none. A
+// generated document is linked to an employee and maybe a company, whose
+// labels are none, so its labels are its type's.
+func relabel(p *pendingDocument) error {
+	t, ok := vault.TypeOf(p.Document.Type)
+	if !ok {
+		return fmt.Errorf("%w: a render's document has no type %q", ErrDamaged, p.Document.Type)
+	}
+	p.Document.Labels = labelsOf(t, p.Links)
+	return nil
+}
+
 // startRender keeps filled, a DOCX, as a new render of purpose for reader
 // (its data, a document's, sealed with it), and queues its conversion.
 func (s *Service) startRender(ctx context.Context, reader Reader, purpose string, filled []byte, valuesHash *string, pending *pendingDocument) (uuid.UUID, error) {
@@ -107,6 +132,7 @@ func (s *Service) startRender(ctx context.Context, reader Reader, purpose string
 	r := Render{ID: id, Purpose: purpose, State: RenderPending, SealedKey: key, KeyID: keyID, ValuesHash: valuesHash,
 		CreatedAt: s.now(), CreatedBy: reader.ID}
 	if pending != nil {
+		withLegacyKeys(pending)
 		var raw bytes.Buffer
 		// gob, not JSON: it keeps the fields the API's answers leave out (a
 		// sealed document's key, the objects' keys, the values).
@@ -256,6 +282,9 @@ func (s *Service) GetRender(ctx context.Context, reader Reader, id uuid.UUID) (R
 	}
 	var p pendingDocument
 	if err := gob.NewDecoder(bytes.NewReader(raw)).Decode(&p); err != nil {
+		return Rendered{}, err
+	}
+	if err := relabel(&p); err != nil {
 		return Rendered{}, err
 	}
 	if err := s.storeRendered(ctx, &p.Document, pdf, filled); err != nil {

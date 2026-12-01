@@ -19,7 +19,7 @@ import (
 )
 
 // clerk holds the employment documents' permissions.
-var clerk = Reader{ID: uuid.New(), Perms: []string{vault.PermEmploymentRead, vault.PermEmploymentManage}}
+var clerk = readerOf(uuid.New(), vault.PermEmploymentRead, vault.PermEmploymentManage)
 
 // stubEmployments says who has stopped working, and when.
 type stubEmployments map[uuid.UUID]string
@@ -80,8 +80,8 @@ func TestSealedUploadSealsWhatNamesIt(t *testing.T) {
 			t.Errorf("the event holds %q", secret)
 		}
 	}
-	if !slices.Equal(stored.Requires, []string{vault.PermEmploymentRead}) {
-		t.Errorf("requires = %v", stored.Requires)
+	if !slices.Equal(stored.Labels, []string{vault.LabelEmployment}) {
+		t.Errorf("labels = %v", stored.Labels)
 	}
 	// Someone with vault.read alone does not see it.
 	if _, err := f.svc.Get(context.Background(), manager, d.ID); !errors.Is(err, ErrNotFound) {
@@ -205,7 +205,7 @@ func TestHoldRules(t *testing.T) {
 			t.Errorf("%v %q: %v", *c.until, c.reason, err)
 		}
 	}
-	if _, err := f.svc.SetHold(ctx, Reader{ID: uuid.New(), Perms: []string{vault.PermEmploymentRead}}, d.ID, ptr("2027-01-01"), "x"); !errors.Is(err, ErrForbidden) {
+	if _, err := f.svc.SetHold(ctx, readerOf(uuid.New(), vault.PermEmploymentRead), d.ID, ptr("2027-01-01"), "x"); !errors.Is(err, ErrForbidden) {
 		t.Errorf("a reader: %v", err)
 	}
 	held, err := f.svc.SetHold(ctx, clerk, d.ID, ptr("2027-01-01"), "Audit")

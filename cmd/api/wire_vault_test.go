@@ -9,28 +9,54 @@ import (
 	"github.com/remisb/ppe-next2/internal/domain/role"
 	"github.com/remisb/ppe-next2/internal/sealbox"
 	"github.com/remisb/ppe-next2/internal/vault"
+	vaultdoc "github.com/remisb/ppe-next2/internal/vault/document"
 )
 
-// TestVaultPermissionsAreTheCatalogues keeps the permission keys the vault's
-// types name (it may not import role) in the catalogue. The vault stores them
-// in requires, so until A11-2 makes them labels they are the keys before
-// A11-1 (storedKey), which code built before the rename matches too.
+// TestVaultPermissionsAreTheCatalogues keeps the permission keys the vault
+// names (it may not import role) the catalogue's: its types' read and manage,
+// and each label's action (A11-2b). Each label's old key, written beside the
+// labels in requires for an API from before (migration 0072), is its action's
+// key before A11-1: a typo would let that API deny or allow silently.
 func TestVaultPermissionsAreTheCatalogues(t *testing.T) {
-	for stored, p := range map[string]role.Permission{
+	for key, p := range map[string]role.Permission{
 		vault.PermPersonnelRead:    role.PersonnelDocumentsRead,
 		vault.PermRead:             role.VaultRead,
 		vault.PermManage:           role.VaultManage,
 		vault.PermEmploymentRead:   role.VaultEmploymentRead,
 		vault.PermEmploymentManage: role.VaultEmploymentManage,
 	} {
-		if stored != storedKey(p) {
-			t.Errorf("vault's %s, the catalogue's %s stored as %s", stored, p, storedKey(p))
+		if key != string(p) {
+			t.Errorf("vault's %s, the catalogue's %s", key, p)
 		}
 	}
 	for _, p := range vault.Permissions() {
-		if !role.IsKnown(p) {
-			t.Errorf("a type names %q, which is no permission", p)
+		if ps := role.Known([]string{p}); len(ps) != 1 || string(ps[0]) != p {
+			t.Errorf("a type names %q, which is no permission's key", p)
 		}
+	}
+	for label, action := range map[string]role.Permission{
+		vault.LabelVault:      role.VaultRead,
+		vault.LabelEmployment: role.VaultEmploymentRead,
+		vault.LabelSIM:        role.SIMCardsRead,
+		vault.LabelEquipment:  role.EquipmentRead,
+	} {
+		if got, _ := vault.LabelAction(label); got != string(action) {
+			t.Errorf("label %s requires %s, want %s", label, got, action)
+		}
+		old := string(role.Legacy(action))
+		if old == "" {
+			old = string(action) // kept its name
+		}
+		if vault.LegacyKey(label) != old {
+			t.Errorf("label %s's old key %s, want %s", label, vault.LegacyKey(label), old)
+		}
+	}
+	if len(vault.Labels()) != 4 {
+		t.Errorf("%d labels, the test knows 4", len(vault.Labels()))
+	}
+	// The Authorizer answers each label by the vault's own table.
+	if got := vaultdoc.LabelActions(); len(got) != len(vault.Labels()) {
+		t.Errorf("the Authorizer has %d labels", len(got))
 	}
 }
 

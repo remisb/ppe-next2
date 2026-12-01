@@ -119,7 +119,7 @@ func (s *Service) addSourced(ctx context.Context, t vault.Type, k Sourced, p Det
 	source := t.Source
 	d := Document{
 		ID: id, Type: t.Key, Title: p.Title, DocumentDate: p.DocumentDate, Origin: vault.Uploaded,
-		SourceKind: &source, SourceID: &k.SourceID, Requires: requires(t, links), Links: links,
+		SourceKind: &source, SourceID: &k.SourceID, Labels: labelsOf(t, links), Links: links,
 		CreatedAt: now, CreatedByUserID: k.Actor, UpdatedAt: now, UpdatedByUserID: k.Actor,
 	}
 	f.ObjectKey = "vault/" + id.String() + "/" + f.ID.String() + files.Ext(f.ContentType)

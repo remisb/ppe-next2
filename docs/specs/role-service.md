@@ -32,7 +32,7 @@ Every role keeps exactly its access, pinned by four tests:
 - `TestPostgresActionKeysMigration` and `TestPostgresEditedRoleKeepsLegacyKeys`.
 
 A11-5 deletes the old keys from `role_permissions`, the token and `Known`. It waits until
-three things are done: the vault's `requires` are labels (A11-2), the launcher is the
+three things are done: the vault's `requires` are labels (A11-2b, done: `requires` is only written beside them, and A11-5 drops it), the launcher is the
 foundation's (A11-4), and no published app's channel points at a build from before A11-1. A permission may require others (`identity.user.write` and `access.role.write` need
 `identity.user.read`); a role holding one without its requirements is refused (400, naming them).
 

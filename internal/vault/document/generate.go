@@ -101,7 +101,7 @@ func (s *Service) fill(ctx context.Context, reader Reader, req GenerateRequest) 
 	if err != nil {
 		return filled{}, err
 	}
-	t, err := typeFor(tpl.Type, reader)
+	t, err := s.typeFor(ctx, tpl.Type, reader)
 	if err != nil {
 		return filled{}, err
 	}
@@ -262,7 +262,7 @@ func (s *Service) Generate(ctx context.Context, reader Reader, req GenerateReque
 	if f.facts.CompanyID != nil && f.typ.MayLink(vault.Company) {
 		links = append(links, Link{Kind: vault.Company, ID: *f.facts.CompanyID, Label: f.facts.CompanyLabel, Locked: true})
 	}
-	d.Requires, d.Links = requires(f.typ, links), links
+	d.Labels, d.Links = labelsOf(f.typ, links), links
 	values, err := json.Marshal(f.values)
 	if err != nil {
 		return Generated{}, err

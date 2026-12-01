@@ -38,7 +38,7 @@ type querier interface {
 
 // docColumns are a document's own columns (d).
 const docColumns = `d.id, d.type, d.title, d.number, d.document_date::text, d.valid_from::text, d.valid_until::text,
-	d.origin, d.sealed, d.source_kind IS NOT NULL, d.requires, d.created_at, d.created_by_user_id, d.updated_at,
+	d.origin, d.sealed, d.source_kind IS NOT NULL, d.labels, d.created_at, d.created_by_user_id, d.updated_at,
 	d.updated_by_user_id, d.deleted_at, d.deleted_by_user_id, d.retain_until::text, d.hold_until::text, d.hold_reason,
 	d.title_sealed, k.sealed_key, coalesce(k.key_id, 0), d.template_id, d.template_version, d.source_kind, d.source_id`
 
@@ -55,7 +55,7 @@ func read(ctx context.Context, q querier, id uuid.UUID, live, lock bool) (Docume
 	}
 	var d Document
 	err := q.QueryRow(ctx, sql, id).Scan(&d.ID, &d.Type, &d.Title, &d.Number, &d.DocumentDate, &d.ValidFrom, &d.ValidUntil,
-		&d.Origin, &d.Sealed, &d.Locked, &d.Requires, &d.CreatedAt, &d.CreatedByUserID, &d.UpdatedAt,
+		&d.Origin, &d.Sealed, &d.Locked, &d.Labels, &d.CreatedAt, &d.CreatedByUserID, &d.UpdatedAt,
 		&d.UpdatedByUserID, &d.DeletedAt, &d.DeletedByUserID, &d.RetainUntil, &d.HoldUntil, &d.HoldReason,
 		&d.TitleSealed, &d.Key, &d.KeyID, &d.TemplateID, &d.TemplateVersion, &d.SourceKind, &d.SourceID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -108,7 +108,7 @@ func versionsOf(ctx context.Context, q querier, id uuid.UUID) ([]Version, error)
 
 // linksOf reads a document's links by kind and name.
 func linksOf(ctx context.Context, q querier, id uuid.UUID) ([]Link, error) {
-	rows, err := q.Query(ctx, `SELECT subject_kind, subject_id, label, locked, requires FROM vault.links
+	rows, err := q.Query(ctx, `SELECT subject_kind, subject_id, label, locked, labels FROM vault.links
 		WHERE document_id = $1 ORDER BY array_position($2::text[], subject_kind), lower(label), subject_id`, id, kindOrder())
 	if err != nil {
 		return nil, err
@@ -117,7 +117,7 @@ func linksOf(ctx context.Context, q querier, id uuid.UUID) ([]Link, error) {
 	out := make([]Link, 0)
 	for rows.Next() {
 		var l Link
-		if err := rows.Scan(&l.Kind, &l.ID, &l.Label, &l.Locked, &l.Requires); err != nil {
+		if err := rows.Scan(&l.Kind, &l.ID, &l.Label, &l.Locked, &l.Labels); err != nil {
 			return nil, err
 		}
 		out = append(out, l)
@@ -141,14 +141,15 @@ func insertLinks(ctx context.Context, tx pgx.Tx, id uuid.UUID, links []Link, at 
 		if l.Kind == vault.Employee {
 			employee = &l.ID
 		}
-		reqs := l.Requires
-		if reqs == nil {
-			reqs = []string{}
+		labels := l.Labels
+		if labels == nil {
+			labels = []string{}
 		}
+		// requires is the labels as stored before A11-2b, for an API from before.
 		if _, err := tx.Exec(ctx, `
-			INSERT INTO vault.links (document_id, subject_kind, subject_id, employee_id, label, requires, locked, created_at, created_by_user_id)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-			id, l.Kind, l.ID, employee, l.Label, reqs, l.Locked, at, actor); err != nil {
+			INSERT INTO vault.links (document_id, subject_kind, subject_id, employee_id, label, labels, requires, locked, created_at, created_by_user_id)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+			id, l.Kind, l.ID, employee, l.Label, labels, vault.LegacyKeys(labels), l.Locked, at, actor); err != nil {
 			return err
 		}
 	}
@@ -226,11 +227,11 @@ func createDocument(ctx context.Context, tx pgx.Tx, d Document, links []Link, ev
 	{
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO vault.documents (id, type, type_words, title, number, document_date, valid_from, valid_until, origin,
-				sealed, requires, created_at, created_by_user_id, updated_at, updated_by_user_id, title_sealed, template_id, template_version)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
+				sealed, labels, requires, created_at, created_by_user_id, updated_at, updated_by_user_id, title_sealed, template_id, template_version)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $19, $12, $13, $14, $15, $16, $17, $18)`,
 			d.ID, d.Type, t.Words, d.Title, d.Number, d.DocumentDate, d.ValidFrom, d.ValidUntil, d.Origin,
-			d.Sealed, d.Requires, d.CreatedAt, d.CreatedByUserID, d.UpdatedAt, d.UpdatedByUserID, d.TitleSealed,
-			d.TemplateID, d.TemplateVersion); err != nil {
+			d.Sealed, d.Labels, d.CreatedAt, d.CreatedByUserID, d.UpdatedAt, d.UpdatedByUserID, d.TitleSealed,
+			d.TemplateID, d.TemplateVersion, vault.LegacyKeys(d.Labels)); err != nil {
 			return err
 		}
 		if d.Sealed {
@@ -278,12 +279,12 @@ func (r *PostgresRepository) Update(ctx context.Context, id uuid.UUID, m Mutatio
 		}
 		n := c.Document
 		if _, err := tx.Exec(ctx, `
-			UPDATE vault.documents SET title = $2, document_date = $3, valid_from = $4, valid_until = $5, requires = $6,
+			UPDATE vault.documents SET title = $2, document_date = $3, valid_from = $4, valid_until = $5, labels = $6,
 				updated_at = $7, updated_by_user_id = $8, deleted_at = $9, deleted_by_user_id = $10, title_sealed = $11,
-				hold_until = $12, hold_reason = $13
+				hold_until = $12, hold_reason = $13, requires = $14
 			WHERE id = $1`,
-			id, n.Title, n.DocumentDate, n.ValidFrom, n.ValidUntil, n.Requires, n.UpdatedAt, n.UpdatedByUserID,
-			n.DeletedAt, n.DeletedByUserID, n.TitleSealed, n.HoldUntil, n.HoldReason); err != nil {
+			id, n.Title, n.DocumentDate, n.ValidFrom, n.ValidUntil, n.Labels, n.UpdatedAt, n.UpdatedByUserID,
+			n.DeletedAt, n.DeletedByUserID, n.TitleSealed, n.HoldUntil, n.HoldReason, vault.LegacyKeys(n.Labels)); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `DELETE FROM vault.links WHERE document_id = $1`, id); err != nil {
@@ -368,15 +369,15 @@ const hitColumns = `d.id, d.type, d.title, d.number, d.document_date::text, d.va
 // Žukauskaitė), high enough that a short word matches little.
 const nearThreshold = 0.45
 
-// Search reads a page of live documents whose requires perms hold, matching
+// Search reads a page of live documents whose labels are all among readable, matching
 // q's words as prefixes ranked by weight; when the words match nothing, near
 // spellings of the title and links' names (trigrams) instead.
-func (r *PostgresRepository) Search(ctx context.Context, q Query, perms []string) (Page, error) {
-	if perms == nil {
-		perms = []string{}
+func (r *PostgresRepository) Search(ctx context.Context, q Query, readable []string) (Page, error) {
+	if readable == nil {
+		readable = []string{}
 	}
-	args := []any{kindOrder(), perms}
-	where := []string{"d.deleted_at IS NULL", "d.shredded_at IS NULL", "d.requires <@ $2::text[]"}
+	args := []any{kindOrder(), readable}
+	where := []string{"d.deleted_at IS NULL", "d.shredded_at IS NULL", "d.labels <@ $2::text[]"}
 	arg := func(v any) string { args = append(args, v); return fmt.Sprintf("$%d", len(args)) }
 	if len(q.Types) > 0 {
 		where = append(where, "d.type = ANY("+arg(q.Types)+"::text[])")
@@ -686,11 +687,11 @@ func (r *PostgresRepository) AddSourced(ctx context.Context, d Document, m Versi
 	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `
 			INSERT INTO vault.documents (id, type, type_words, title, document_date, origin, source_kind, source_id, sealed,
-				requires, created_at, created_by_user_id, updated_at, updated_by_user_id, number)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, false, $9, $10, $11, $10, $11, $12)
+				labels, requires, created_at, created_by_user_id, updated_at, updated_by_user_id, number)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, false, $9, $13, $10, $11, $10, $11, $12)
 			ON CONFLICT (source_kind, source_id) DO NOTHING`,
-			d.ID, d.Type, t.Words, d.Title, d.DocumentDate, d.Origin, d.SourceKind, d.SourceID, d.Requires, d.CreatedAt, d.CreatedByUserID,
-			d.Number)
+			d.ID, d.Type, t.Words, d.Title, d.DocumentDate, d.Origin, d.SourceKind, d.SourceID, d.Labels, d.CreatedAt, d.CreatedByUserID,
+			d.Number, vault.LegacyKeys(d.Labels))
 		if err != nil {
 			return err
 		}

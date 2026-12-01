@@ -17,16 +17,16 @@ import (
 // The vault's permissions, the same keys as role.VaultRead and role.VaultManage
 // (cmd/api's tests keep them equal: the vault may not import role).
 const (
-	PermRead   = "vault.read"
-	PermManage = "vault.manage"
+	PermRead   = "vault.document.read"
+	PermManage = "vault.document.write"
 	// PermEmploymentRead and PermEmploymentManage are the employment
 	// documents' (role.VaultEmploymentRead, role.VaultEmploymentManage).
 	PermEmploymentRead   = "vault.employment.read"
-	PermEmploymentManage = "vault.employment.manage"
+	PermEmploymentManage = "vault.employment.write"
 	// PermPersonnelRead is Personnel files' read permission
 	// (role.PersonnelDocumentsRead): with it, identity documents are listed
 	// in full (phase 7).
-	PermPersonnelRead = "personnel.documents.read"
+	PermPersonnelRead = "personnel.document.read"
 )
 
 // Rule is how long a type's documents are kept.
@@ -115,7 +115,8 @@ type Type struct {
 	Words string `json:"-"`
 	// Sealed types' files and values are sealed with a key per document (phase 2).
 	Sealed bool `json:"sealed"`
-	// Read and Manage are the permissions to see and to change a document of the type.
+	// Read and Manage are the permissions to see and to change a document of
+	// the type; its documents carry its label (Label), which requires Read.
 	Read   string `json:"read"`
 	Manage string `json:"manage"`
 	// Links are the subject kinds a document may be linked to; Must those it
@@ -290,4 +291,13 @@ func Permissions() []string {
 		}
 	}
 	return out
+}
+
+// Label is the label every document of the type carries: employment for the
+// employment documents, vault for the rest (labels.go).
+func (t Type) Label() string {
+	if t.Read == PermEmploymentRead {
+		return LabelEmployment
+	}
+	return LabelVault
 }

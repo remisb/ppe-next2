@@ -18,7 +18,7 @@ func signedForm(assignment uuid.UUID, data []byte, events *[]string) Sourced {
 	return Sourced{
 		Type: vault.SignedFormType, SourceID: assignment, Title: "EQ-0001 · 2026-11-20", DocumentDate: ptr("2026-11-20"),
 		Links: []Link{
-			{Kind: vault.Asset, ID: equipment, Label: "EQ-0001 Laptop", Requires: []string{"equipment.read"}},
+			{Kind: vault.Asset, ID: equipment, Label: "EQ-0001 Laptop", Labels: []string{vault.LabelEquipment}},
 			{Kind: vault.Employee, ID: ana, Label: "Ana Žukauskaitė"},
 		},
 		FileID: uuid.New(), Upload: Upload{FileName: "scan.pdf", Data: data}, Actor: manager.ID,
@@ -59,8 +59,8 @@ func TestAddSourcedKeepsOneDocumentPerSource(t *testing.T) {
 	if !strings.HasPrefix(d.Versions[0].File.ObjectKey, "vault/"+d.ID.String()+"/") {
 		t.Errorf("object key = %q", d.Versions[0].File.ObjectKey)
 	}
-	if strings.Join(d.Requires, ",") != "equipment.read,vault.read" {
-		t.Errorf("requires = %v", d.Requires)
+	if strings.Join(d.Labels, ",") != "asset.equipment,vault" {
+		t.Errorf("labels = %v", d.Labels)
 	}
 	for _, l := range d.Links {
 		if !l.Locked {
@@ -88,7 +88,7 @@ func TestAddSourcedKeepsOneDocumentPerSource(t *testing.T) {
 	}
 
 	// No one manages it in the vault: not added to, removed or uploaded as.
-	all := Reader{ID: manager.ID, Perms: []string{vault.PermRead, vault.PermManage, "equipment.read"}}
+	all := readerOf(manager.ID, vault.PermRead, vault.PermManage, "asset.equipment.read")
 	if _, err := f.svc.AddVersion(ctx, all, d.ID, Upload{FileName: "x.pdf", Data: pdf}); !errors.Is(err, ErrForbidden) {
 		t.Errorf("add version: %v", err)
 	}

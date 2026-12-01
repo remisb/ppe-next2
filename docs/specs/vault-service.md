@@ -94,7 +94,8 @@ vault's routes show them to readers who also have `vault.document.read`.
 | `parent_id` | an annex's contract |
 | `template_id`, `template_version` | for generated documents (phase 3) |
 | `sealed` | copied from the type when created |
-| `requires` | `text[]`, the permissions a reader needs (all of them); GIN-indexed; set from the type and the links (an asset document of an equipment item requires `equipment.read`). Stored by the permissions' keys before A11-1 (`storedKey`; the types' `PermRead` …), which a reader's token carries beside the new ones; A11-2 turns them into labels |
+| `labels` | `text[]`, the document's classification for access (A11-2b, migration 0072): its type's label (`vault`, or `employment`) and each link's (`asset.sim`, `asset.equipment`); GIN-indexed. A reader sees it holding every label's action, as the Authorizer answers it (`vault.Labels`: `vault` needs `vault.document.read`, `employment` `vault.employment.read`, `asset.sim` `asset.sim.read`, `asset.equipment` `asset.equipment.read`); a label not mapped denies |
+| `requires` | `text[]`, the labels as stored before A11-2b (`vault.read`, `vault.employment.read`, `sim_cards.read`, `equipment.read`), written beside them for one release so an API from before reads documents as it did; a trigger labels a row an API from before writes with `requires` alone, and a CHECK refuses a document with neither. A11-5 drops it |
 | `type_words` | the type's names in English, Lithuanian and Russian (`vault.Type.Words`), for search |
 | `search` | `tsvector`, weighted (Search below) |
 | `retain_until` | computed from the type's rule (phase 2); null while it cannot be (employment not ended) or for `Keep`/`Forever` |
@@ -138,7 +139,7 @@ What a document is about. `subject_kind` is one of `employee`, `company`, `emplo
 made. `employee_id` is also set (a foreign key to `employees`, the shared kernel) for an employee
 link, so a merge can move it. `label` is the subject's name (an employee's full name, a company's
 or supplier's name, an asset's inventory number and name or phone number), for the list and
-search; `requires` the permissions its kind needs (an equipment item's `equipment.read`). `locked`
+search; `labels` the labels its kind needs (an equipment item's `asset.equipment`), with `requires` beside them as on documents. `locked`
 links are set by generation, archiving or the migration and cannot be removed by a user. Primary
 key (`document_id`, `subject_kind`, `subject_id`).
 
@@ -208,7 +209,7 @@ had stayed (`other` never: the bucket's versioning decides).
 ### Get, Open, By subject (phase 1)
 
 - `GET /api/v1/vault/documents/{id}`: the document, versions (newest first, with uploader
-  names), files, links and read-text state. 404 when the reader lacks any of `requires`.
+  names), files, links and read-text state. 404 when the reader lacks any label's action.
 - `GET /api/v1/vault/documents/{id}/versions/{n}/file`: the main file as an attachment
   (`Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, `Cache-Control: private,
   no-store`; `writeAttachment`), read whole and checked against its SHA-256 before it is sent
@@ -248,7 +249,7 @@ name searched for is never in a URL or the request log. `vault.document.read` or
   `ts_rank_cd`, then the newest. When it finds nothing, a trigram fallback (`pg_trgm`,
   `word_similarity` of the words to the title and link labels, at least 0.45: *Zukauskiate* is
   0.58 of *Žukauskaitė*) finds near spellings, and the answer says `near`.
-- **Filtering** in SQL: `requires <@ $reader_permissions`, `deleted_at IS NULL`,
+- **Filtering** in SQL: `labels <@ $readable_labels` (the labels whose action the reader holds), `deleted_at IS NULL`,
   `shredded_at IS NULL`. Never filtered after the query, so counts and pages are right.
 - **Answer:** pages of 50, each hit with type, title (or for a sealed type its type's name and
   number), links, dates, and a highlight from read text only for types that are not sealed
@@ -306,8 +307,8 @@ Built (migration 0062, `internal/vault/document/sealed.go`).
   shredded (the SQL function refuses too) nor removed (409 `ErrHeld`).
 - **Who sees them:** the built-in add-on role **Employment Documents** (`role.EmploymentID`
   `a0e1d000-0000-4000-8000-000000000007`, key `employment`) holds `vault.employment.read` and
-  `.manage`; no other built-in role, Administrator included. A document's `requires` is
-  `vault.employment.read`, so `vault.document.read` alone never shows one.
+  `.manage`; no other built-in role, Administrator included. A document's label is
+  `employment`, which needs `vault.employment.read`, so `vault.document.read` alone never shows one.
 - **To come:** the Overview item for documents that go within 30 days.
 
 ## Identity documents (phase 7)
@@ -486,10 +487,10 @@ Worker settings are in [outbox-service.md](outbox-service.md).
 ## Tests
 
 - Service tests against a fake repository and store: required links, type and size refusals,
-  `requires` from links, locked links and archived documents refuse changes, a sealed type's
+  `labels` from links, locked links and archived documents refuse changes, a sealed type's
   events hold no title or value.
 - Postgres tests: triggers refuse UPDATE/DELETE on versions and files; the unique source;
-  unaccented prefix search and the trigram fallback; `requires` filtering (an equipment document
+  unaccented prefix search and the trigram fallback; `labels` filtering (an equipment document
   invisible without `asset.equipment.read`); merge moves links; seal round trip; shredding leaves
   nothing that opens and running it again changes nothing; a hold stops it; the signed-copy
   migration keeps ids, keys and hashes (`TestPostgresSignedCopiesMove`), and uploads through

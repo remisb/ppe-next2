@@ -100,12 +100,25 @@ func TestSystemMayDoEverything(t *testing.T) {
 	}
 }
 
-// A resource with labels is refused until the labels are answered (A11-2b),
-// whatever the principal holds.
-func TestLabelsAreRefused(t *testing.T) {
-	z := newTest()
-	err := z.Check(ctx, user("vault.document.read"), "vault.document.read", kit.Resource{Type: "vault.document", Labels: []string{"employment"}})
-	if apperr.KindOf(err) != apperr.NotFound {
-		t.Errorf("labelled = %v, want NotFound", err)
+// A resource's labels each require their action: all held, allowed; one
+// missing or a label not mapped, NotFound; the system principal passes.
+func TestLabels(t *testing.T) {
+	z := New(Config{Labels: map[string]kit.Action{"vault": "vault.document.read", "asset.sim": "asset.sim.read"}})
+	doc := func(labels ...string) kit.Resource { return kit.Resource{Type: "vault.document", Labels: labels} }
+	reader := user("vault.document.read", "asset.sim.read")
+	if !z.Can(ctx, reader, "vault.document.read", doc("vault", "asset.sim")) {
+		t.Error("every label held: denied")
+	}
+	if err := z.Check(ctx, user("vault.document.read"), "vault.document.read", doc("vault", "asset.sim")); apperr.KindOf(err) != apperr.NotFound {
+		t.Errorf("a label's action missing = %v, want NotFound", err)
+	}
+	if err := z.Check(ctx, reader, "vault.document.read", doc("vault", "unknown")); apperr.KindOf(err) != apperr.NotFound {
+		t.Errorf("a label not mapped = %v, want NotFound", err)
+	}
+	if !z.Can(ctx, kit.Principal{Kind: kit.PrincipalSystem}, "vault.document.read", doc("vault", "unknown")) {
+		t.Error("the system principal denied")
+	}
+	if z.Can(ctx, user("asset.sim.read"), "vault.document.read", doc("asset.sim")) {
+		t.Error("the action itself is still required")
 	}
 }
