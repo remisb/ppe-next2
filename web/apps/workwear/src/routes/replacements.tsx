@@ -35,8 +35,8 @@ export function Replacements({ navigate, onBack }: { navigate: (to: Route) => vo
   const [show, setShow] = useState<Show>('all')
   const [exporting, setExporting] = useState(false)
   const session = useSession()
-  const seesProfile = session.can('employee_profiles.read')
-  const canExport = session.can('data.export')
+  const seesProfile = session.can('employee.profile.read')
+  const canExport = session.can('workwear.data.export')
   const tz = settings.data?.timezone ?? 'UTC'
   const r = list.data
   const rows = (r?.next ?? []).filter((x) => show === 'all' || (show === 'overdue') === x.overdue)

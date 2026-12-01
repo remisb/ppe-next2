@@ -45,8 +45,8 @@ const columns = (): SortColumn<CompanySort>[] => [
 export function CompaniesPage({ navigate }: { navigate: (to: Route) => void }) {
   const { client } = useApi()
   const session = useSession()
-  const canExport = session.can('data.export')
-  const allowed = session.can('companies.manage')
+  const canExport = session.can('workwear.data.export')
+  const allowed = session.can('workwear.company.write')
   const list = useLoad(() => (allowed ? client.companies.list() : Promise.resolve([])))
   const [filter, setFilter] = useState('')
   const [editing, setEditing] = useState<Company | 'new' | null>(null)
@@ -171,7 +171,7 @@ export function CompaniesPage({ navigate }: { navigate: (to: Route) => void }) {
                         </Button>{' '}
                         <MoreActions label={t.common.moreActions(c.name)}>
                           {c.is_default ? null : <DropdownMenuItem onClick={() => void makeDefault(c)}>{t.companies.makeDefault}</DropdownMenuItem>}
-                          {session.can('audit.read') ? (
+                          {session.can('audit.event.read') ? (
                             <DropdownMenuItem onClick={() => navigate({ name: 'audit', filter: { entity_type: 'company', entity_id: c.id } })}>
                               {t.companies.changes}
                             </DropdownMenuItem>

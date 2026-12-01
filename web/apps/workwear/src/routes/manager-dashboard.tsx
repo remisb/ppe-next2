@@ -316,7 +316,7 @@ function PriceChangesCard({ d }: { d: Data }) {
 function ReadinessCard({ d, navigate }: { d: Data; navigate: Navigate }) {
   const c = d.catalogue
   // Item sets are listed only for those who may open them (See Item Sets).
-  const canSeeSets = useSession().can('item_sets.read')
+  const canSeeSets = useSession().can('catalogue.item_set.read')
   const ready = c.unpriced.length === 0 && (!canSeeSets || d.item_sets.length === 0)
   return (
     <Panel

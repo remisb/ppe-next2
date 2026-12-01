@@ -12,13 +12,20 @@ import (
 )
 
 // TestVaultPermissionsAreTheCatalogues keeps the permission keys the vault's
-// types name (it may not import role) in the catalogue.
+// types name (it may not import role) in the catalogue. The vault stores them
+// in requires, so until A11-2 makes them labels they are the keys before
+// A11-1 (storedKey), which code built before the rename matches too.
 func TestVaultPermissionsAreTheCatalogues(t *testing.T) {
-	if vault.PermPersonnelRead != string(role.PersonnelDocumentsRead) {
-		t.Fatalf("vault's %s, role's %s", vault.PermPersonnelRead, role.PersonnelDocumentsRead)
-	}
-	if vault.PermRead != string(role.VaultRead) || vault.PermManage != string(role.VaultManage) {
-		t.Fatalf("vault's %s/%s, role's %s/%s", vault.PermRead, vault.PermManage, role.VaultRead, role.VaultManage)
+	for stored, p := range map[string]role.Permission{
+		vault.PermPersonnelRead:    role.PersonnelDocumentsRead,
+		vault.PermRead:             role.VaultRead,
+		vault.PermManage:           role.VaultManage,
+		vault.PermEmploymentRead:   role.VaultEmploymentRead,
+		vault.PermEmploymentManage: role.VaultEmploymentManage,
+	} {
+		if stored != storedKey(p) {
+			t.Errorf("vault's %s, the catalogue's %s stored as %s", stored, p, storedKey(p))
+		}
 	}
 	for _, p := range vault.Permissions() {
 		if !role.IsKnown(p) {

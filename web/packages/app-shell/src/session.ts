@@ -42,19 +42,19 @@ export function sessionFromToken(token: string, name: string, language: Lang = '
 
 /** The permissions that open a screen in Administration (the admin app). */
 export const ADMINISTRATION_PERMISSIONS: readonly Permission[] = [
-  'users.manage',
-  'roles.manage',
-  'settings.manage',
-  'mail_templates.manage',
-  'document_templates.manage',
-  'suppliers.manage',
-  'companies.manage',
-  'backups.read',
-  'audit.read',
-  'security.read',
-  'system.read',
-  'usage.read',
-  'apps.manage',
+  'identity.user.write',
+  'access.role.write',
+  'settings.setting.write',
+  'template.email.write',
+  'vault.template.write',
+  'catalogue.supplier.write',
+  'workwear.company.write',
+  'workwear.backup.read',
+  'audit.event.read',
+  'workwear.security_log.read',
+  'ops.system.read',
+  'workwear.usage.read',
+  'launcher.app.admin',
 ]
 
 /** Whether the user may open any of Administration's screens, so the staff app links there. */

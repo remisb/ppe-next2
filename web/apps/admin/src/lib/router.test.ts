@@ -67,27 +67,27 @@ describe('router', () => {
 
   it('opens the first screen the user may open, and only screens they may', () => {
     const holding = (...perms: string[]) => (p: string) => perms.includes(p)
-    const admin = holding('users.read', 'users.manage', 'roles.manage', 'settings.manage', 'backups.read')
-    const backupsOnly = holding('backups.read')
+    const admin = holding('identity.user.read', 'identity.user.write', 'access.role.write', 'settings.setting.write', 'workwear.backup.read')
+    const backupsOnly = holding('workwear.backup.read')
     // Every Administration permission opens the Overview, the first screen.
     expect(startRoute({ name: 'home' }, admin)).toEqual({ name: 'overview' })
     expect(startRoute({ name: 'home' }, backupsOnly)).toEqual({ name: 'overview' })
     expect(startRoute({ name: 'roles' }, admin)).toEqual({ name: 'roles' })
-    expect(startRoute({ name: 'roles' }, holding('users.manage'))).toEqual({ name: 'overview' })
+    expect(startRoute({ name: 'roles' }, holding('identity.user.write'))).toEqual({ name: 'overview' })
     expect(startRoute({ name: 'users' }, backupsOnly)).toEqual({ name: 'overview' })
     expect(startRoute({ name: 'security', tab: 'review', filter: {} }, admin)).toEqual({ name: 'overview' })
     expect(startRoute({ name: 'audit', filter: {} }, admin)).toEqual({ name: 'overview' })
     // System opens on the first tab the user may see; Backups alone opens it at Backups.
     expect(startRoute({ name: 'system', tab: 'status' }, backupsOnly)).toEqual({ name: 'system', tab: 'backups' })
     expect(startRoute({ name: 'system', tab: 'backups' }, admin)).toEqual({ name: 'system', tab: 'backups' })
-    expect(startRoute({ name: 'system', tab: 'errors' }, holding('system.read'))).toEqual({ name: 'system', tab: 'errors' })
-    expect(startRoute({ name: 'system', tab: 'backups' }, holding('system.read'))).toEqual({ name: 'system', tab: 'status' })
-    expect(startRoute({ name: 'system', tab: 'status' }, holding('audit.read'))).toEqual({ name: 'overview' })
+    expect(startRoute({ name: 'system', tab: 'errors' }, holding('ops.system.read'))).toEqual({ name: 'system', tab: 'errors' })
+    expect(startRoute({ name: 'system', tab: 'backups' }, holding('ops.system.read'))).toEqual({ name: 'system', tab: 'status' })
+    expect(startRoute({ name: 'system', tab: 'status' }, holding('audit.event.read'))).toEqual({ name: 'overview' })
     // Document Templates is for whoever manages them, the template open kept.
-    const templates = holding('document_templates.manage')
+    const templates = holding('vault.template.write')
     expect(startRoute({ name: 'documentTemplates', id: 't1' }, templates)).toEqual({ name: 'documentTemplates', id: 't1' })
     expect(startRoute({ name: 'documentTemplates' }, admin)).toEqual({ name: 'overview' })
     // users.read alone (a manager) opens nothing here.
-    expect(startRoute({ name: 'home' }, holding('users.read', 'catalogue.manage'))).toBeNull()
+    expect(startRoute({ name: 'home' }, holding('identity.user.read', 'catalogue.item.write'))).toBeNull()
   })
 })

@@ -4,7 +4,7 @@
 from the Employees export sheet: **Copy as Text** (built in the browser, nothing stored) or
 **Share Link**, a link that anyone who has it may open without signing in, until it
 **expires** or its sharer **revokes** it on **Shared Links**. Unlike Export (Excel, CSV),
-which needs **Export data** (`data.export`), sharing is everyone's: it holds at most
+which needs **Export data** (`workwear.data.export`), sharing is everyone's: it holds at most
 **10 rows** (`share.MaxRows`), and only what the sharer may see.
 
 Package `internal/domain/share`, routes `cmd/api/share-routes.go`, migration 0060

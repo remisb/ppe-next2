@@ -1,4 +1,5 @@
 import type { Permission, PermissionInfo, Role } from '@ppe/api-client'
+import { permissionOf } from '@ppe/api-client'
 
 import { t } from '@/i18n'
 
@@ -78,4 +79,10 @@ export function grouped(catalogue: readonly PermissionInfo[]): { group: Permissi
 
 export function permissionLabel(p: Permission): string {
   return t.roles.permission[p].label
+}
+
+/** A key as an app's audience stores it, a key before A11-1 read as its permission; else the key itself. */
+export function audienceLabel(key: string): string {
+  const p = permissionOf(key)
+  return p ? permissionLabel(p) : key
 }

@@ -115,7 +115,7 @@ state, expiry) through a port over Personnel files' service, never storing or op
 | Personnel files | Files | customer–supplier | Document Copies and portraits, sealed with per-person keys Personnel files can destroy |
 | Personnel files | AI usage | customer–supplier | the colour photo's call to OpenAI goes through its client, which records it |
 | Personnel files | People | customer–supplier | creates and updates employees from a document; writes birth date, nationality and sex when a scan adds the document to the employee record |
-| staff app's employee page | Personnel files | read through its API | the validity line ("valid until") for everyone; the documents added to the employee record for holders of `personnel.documents.read` |
+| staff app's employee page | Personnel files | read through its API | the validity line ("valid until") for everyone; the documents added to the employee record for holders of `personnel.document.read` |
 | Projects & crew | Competence | customer–supplier | "valid certificates of type T for person P over period D", for eligibility |
 | Projects & crew | Workwear | customer–supplier | "item set S given to person P and within its service period on date D", for readiness |
 | Timesheets | Projects & crew | customer–supplier | assignments a person may book hours on; project and client names snapshotted on approval |

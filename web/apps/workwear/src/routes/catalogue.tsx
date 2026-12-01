@@ -112,8 +112,8 @@ export function Catalogue({
 }) {
   const { client } = useApi()
   const session = useSession()
-  const canManageItems = session.can('catalogue.manage')
-  const canExport = session.can('data.export')
+  const canManageItems = session.can('catalogue.item.write')
+  const canExport = session.can('workwear.data.export')
   const items = useLoad(() => client.catalogue.list())
   const [editing, setEditing] = useState<CatalogueItem | 'new' | null>(null)
   const [picturesOpen, setPicturesOpen] = useState(false)
@@ -435,7 +435,7 @@ export function Catalogue({
 export function ItemForm({ item, onClose, onSaved }: { item: CatalogueItem | 'new' | null; onClose: () => void; onSaved: () => void }) {
   const { client } = useApi()
   // Prices take Change Item prices: without it they are shown, not changed, and a new item has none.
-  const canPrice = useSession().can('item_prices.manage')
+  const canPrice = useSession().can('catalogue.item_price.write')
   const existing = item !== 'new' && item !== null ? item : undefined
   const [name, setName] = useState('')
   const [details, setDetails] = useState('')

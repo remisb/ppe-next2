@@ -60,14 +60,14 @@ const tabs = (can: (p: Permission) => boolean): Tab[] => [
   { route: { name: 'employees' }, label: t.shell.employees, short: t.shell.shortEmployees, icon: Users },
   // Company Assets lists the registers its user may see: SIM Cards with See SIM Cards (sim_cards.read),
   // Equipment with the Equipment Assignments role (equipment.read); with one, the section is that one, with no list.
-  ...(can('sim_cards.read') || can('equipment.read')
+  ...(can('asset.sim.read') || can('asset.equipment.read')
     ? [
         {
-          route: { name: can('sim_cards.read') ? 'simCards' : 'equipment' },
+          route: { name: can('asset.sim.read') ? 'simCards' : 'equipment' },
           label: t.shell.companyAssets,
           short: t.shell.shortAssets,
           icon: Boxes,
-          ...(can('sim_cards.read') && can('equipment.read')
+          ...(can('asset.sim.read') && can('asset.equipment.read')
             ? {
                 screens: [
                   { route: { name: 'simCards' }, label: t.assets.simCards },
@@ -79,10 +79,10 @@ const tabs = (can: (p: Permission) => boolean): Tab[] => [
       ]
     : []),
   // Document Vault (ADR 0008) takes See documents (vault.read) or See employment documents.
-  ...(can('vault.read') || can('vault.employment.read') ? [{ route: { name: 'vault' }, label: t.shell.vault, short: t.shell.shortVault, icon: FileText } satisfies Tab] : []),
+  ...(can('vault.document.read') || can('vault.employment.read') ? [{ route: { name: 'vault' }, label: t.shell.vault, short: t.shell.shortVault, icon: FileText } satisfies Tab] : []),
   { route: { name: 'catalogue' }, label: t.shell.catalogue, short: t.shell.shortCatalogue, icon: Shirt },
   // Item Sets take See Item Sets (item_sets.read); Create Order offers the active ones to everyone.
-  ...(can('item_sets.read') ? [{ route: { name: 'itemSets' }, label: t.shell.itemSets, short: t.shell.shortItemSets, icon: Package } satisfies Tab] : []),
+  ...(can('catalogue.item_set.read') ? [{ route: { name: 'itemSets' }, label: t.shell.itemSets, short: t.shell.shortItemSets, icon: Package } satisfies Tab] : []),
 ]
 /**
  * The sections the desktop sidebar lists under Workwear, which shows or hides them;
@@ -168,7 +168,7 @@ export function App() {
       },
       newOrder: () => navigate({ name: 'createOrder' }),
       go: (k) => {
-        if ((k !== 'u' || session?.can('users.manage')) && (k !== 's' || session?.can('item_sets.read'))) navigate(goTo[k])
+        if ((k !== 'u' || session?.can('identity.user.write')) && (k !== 's' || session?.can('catalogue.item_set.read'))) navigate(goTo[k])
       },
       help: () => setHelpOpen(true),
     },

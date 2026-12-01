@@ -130,7 +130,7 @@ erDiagram
 | `assets` | `deleted_at` and `deleted_by_user_id` are set together, as are `written_off_at` and `written_off_by_user_id`; reads leave both out. No route deletes or writes off an asset yet | CHECKs `assets_deleted`, `assets_written_off`, queries |
 | `assets` | `currency` is `EUR`; `non_return_value_cents` is not negative | CHECKs |
 | `assets` | Computer, Phone and External Drive need a form, and so a value, to be given; Furniture and Other do not | service (`Asset.NeedsForm`, `Give`) |
-| `assets` | only a user whose roles grant `equipment.read` sees an item: the register and Add Asset are 403 by kind, a single item 404, and search and the employee's assets leave it out | `cmd/api` (`asset.Sight`, `Service.Seen`) |
+| `assets` | only a user whose roles grant `asset.equipment.read` sees an item: the register and Add Asset are 403 by kind, a single item 404, and search and the employee's assets leave it out | `cmd/api` (`asset.Sight`, `Service.Seen`) |
 | `asset_numbers` | a number used once is never used again, even after a correction | UNIQUE index `asset_numbers_number_idx`; `ppe_app` has no UPDATE or DELETE |
 | `asset_number_counters` | one counter per category's prefix: `PC` Computer, `PH` Phone, `DRV` External Drive, `FUR` Furniture, `AST` Other; taking `PREFIX-NNNNNN` by hand raises `last` to it | CHECK, service (`Create`) |
 | `asset_assignments` | at most one open assignment per item | partial UNIQUE index `asset_assignments_open_idx` (`WHERE returned_date IS NULL`) |
@@ -144,7 +144,7 @@ erDiagram
 | `asset_signed_copies` | only an assignment with a form takes one (furniture's is `ErrNoForm`) | service |
 | `asset_signed_copies` | never changed or deleted: uploading again adds a row, the newest shown | trigger `asset_signed_copies_guard`; `ppe_app` has no UPDATE or DELETE |
 | `asset_signed_copies` | a PDF, JPEG or PNG of 1 byte to 10 MB, with a 64-hex SHA-256 | CHECKs; the type read from the file's first bytes by the service |
-| `roles` | Equipment Assignments is built in (fixed id, key `equipment`) and the only role granting `equipment.read`, which Administrator does not have | migration 0032, `role.builtinRoles` |
+| `roles` | Equipment Assignments is built in (fixed id, key `equipment`) and the only role granting `asset.equipment.read`, which Administrator does not have | migration 0032, `role.builtinRoles` |
 | `employees` | an employee holding an item cannot be deleted | service (`employee.ErrHoldsAssets`) |
 
 Indexes for reading: `assets_kind_idx` on `kind, upper(inventory_no)` for live assets,

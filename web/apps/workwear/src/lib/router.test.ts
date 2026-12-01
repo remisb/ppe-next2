@@ -118,12 +118,12 @@ describe('router', () => {
   })
   it('starts each role on its own dashboard, and keeps each dashboard to its permission', () => {
     const holding = (...perms: string[]) => (p: string) => perms.includes(p)
-    const admin = holding('users.manage', 'settings.manage', 'backups.read', 'dashboard.overview')
-    const manager = holding('orders.delete', 'dashboard.manager')
-    const employee = holding('dashboard.employee')
-    const both = holding('dashboard.overview', 'settings.manage', 'backups.read', 'dashboard.manager')
-    const managerEmployee = holding('dashboard.manager', 'dashboard.employee')
-    const none = holding('catalogue.manage')
+    const admin = holding('identity.user.write', 'settings.setting.write', 'workwear.backup.read', 'dashboard.overview.read')
+    const manager = holding('order.order.delete', 'dashboard.manager.read')
+    const employee = holding('dashboard.employee.read')
+    const both = holding('dashboard.overview.read', 'settings.setting.write', 'workwear.backup.read', 'dashboard.manager.read')
+    const managerEmployee = holding('dashboard.manager.read', 'dashboard.employee.read')
+    const none = holding('catalogue.item.write')
     expect(startRoute({ name: 'home' }, admin)).toEqual({ name: 'dashboard' })
     expect(startRoute({ name: 'home' }, manager)).toEqual({ name: 'managerDashboard' })
     expect(startRoute({ name: 'home' }, employee)).toEqual({ name: 'employeeDashboard' })
@@ -143,24 +143,24 @@ describe('router', () => {
   })
   it('keeps Item Sets to See Item Sets: anyone else gets their start screen', () => {
     const holding = (...perms: string[]) => (p: string) => perms.includes(p)
-    expect(startRoute({ name: 'itemSets' }, holding('item_sets.read', 'dashboard.employee'))).toEqual({ name: 'itemSets' })
-    expect(startRoute({ name: 'itemSets' }, holding('dashboard.employee'))).toEqual({ name: 'employeeDashboard' })
+    expect(startRoute({ name: 'itemSets' }, holding('catalogue.item_set.read', 'dashboard.employee.read'))).toEqual({ name: 'itemSets' })
+    expect(startRoute({ name: 'itemSets' }, holding('dashboard.employee.read'))).toEqual({ name: 'employeeDashboard' })
     expect(startRoute({ name: 'itemSets' }, holding())).toEqual({ name: 'createOrder' })
-    expect(startRoute({ name: 'vault' }, holding('vault.read'))).toEqual({ name: 'vault' })
-    expect(startRoute({ name: 'vault', document: 'd1' }, holding('dashboard.manager'))).toEqual({ name: 'managerDashboard' })
+    expect(startRoute({ name: 'vault' }, holding('vault.document.read'))).toEqual({ name: 'vault' })
+    expect(startRoute({ name: 'vault', document: 'd1' }, holding('dashboard.manager.read'))).toEqual({ name: 'managerDashboard' })
   })
   it('keeps Equipment to the Equipment Assignments role: anyone else gets the SIM cards, on the same tile', () => {
-    const admin = (p: string) => p !== 'equipment.read'
-    const assignments = (p: string) => p === 'equipment.read'
+    const admin = (p: string) => p !== 'asset.equipment.read'
+    const assignments = (p: string) => p === 'asset.equipment.read'
     expect(startRoute({ name: 'equipment', tile: 'inOffice' }, admin)).toEqual({ name: 'simCards', tile: 'inOffice' })
     expect(startRoute({ name: 'equipment' }, admin)).toEqual({ name: 'simCards' })
     expect(startRoute({ name: 'equipment' }, assignments)).toEqual({ name: 'equipment' })
   })
   it('keeps SIM Cards to See SIM Cards: anyone else gets Equipment, on the same tile, or their start screen', () => {
     const holding = (...perms: string[]) => (p: string) => perms.includes(p)
-    expect(startRoute({ name: 'simCards' }, holding('sim_cards.read'))).toEqual({ name: 'simCards' })
-    expect(startRoute({ name: 'simCards', tile: 'inOffice' }, holding('equipment.read'))).toEqual({ name: 'equipment', tile: 'inOffice' })
-    expect(startRoute({ name: 'simCards' }, holding('dashboard.employee'))).toEqual({ name: 'employeeDashboard' })
-    expect(startRoute({ name: 'equipment' }, holding('dashboard.employee'))).toEqual({ name: 'employeeDashboard' })
+    expect(startRoute({ name: 'simCards' }, holding('asset.sim.read'))).toEqual({ name: 'simCards' })
+    expect(startRoute({ name: 'simCards', tile: 'inOffice' }, holding('asset.equipment.read'))).toEqual({ name: 'equipment', tile: 'inOffice' })
+    expect(startRoute({ name: 'simCards' }, holding('dashboard.employee.read'))).toEqual({ name: 'employeeDashboard' })
+    expect(startRoute({ name: 'equipment' }, holding('dashboard.employee.read'))).toEqual({ name: 'employeeDashboard' })
   })
 })

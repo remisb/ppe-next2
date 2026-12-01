@@ -23,7 +23,7 @@ export function ChannelStripe({ slug }: { slug: string }) {
       list={list}
       failed={failed}
       userId={session?.userId ?? null}
-      managesApps={session?.can('apps.manage') ?? false}
+      managesApps={session?.can('launcher.app.admin') ?? false}
       choose={(s, c) => client.launcher.chooseChannel(s, c)}
       words={launcherText()}
     />

@@ -109,7 +109,7 @@ A version with a live job keeps it.
 
 ## Monitoring
 
-- System gains a **Worker** card (`GET /api/v1/system/worker`, `system.read`): each worker's
+- System gains a **Worker** card (`GET /api/v1/system/worker`, `ops.system.read`): each worker's
   heartbeat, tools and kinds, jobs by kind and state, the oldest waiting, recent failures.
 - The Overview lists: no worker seen for 5 minutes while jobs wait; failed jobs in the last 7
   days. `docs/monitoring.md` says what to do for each.

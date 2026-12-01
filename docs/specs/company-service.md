@@ -53,12 +53,12 @@ Request bodies may send only `code` … `notes` (`DisallowUnknownFields`): `is_d
 | --- | --- |
 | `GET /api/v1/companies` | any authenticated (Add New Employee offers them): every live company, the default first, then by name |
 | `GET /api/v1/companies/{id}` | any authenticated; 404 for an unknown or deleted company |
-| `POST /api/v1/companies` | `companies.manage`; 201 with `Location`; 409 for a live company's code |
-| `PUT /api/v1/companies/{id}` | `companies.manage`; full replace of the fields above; 409 for another live company's code |
-| `PUT /api/v1/companies/{id}/default` | `companies.manage`: Make Default; returns the company |
-| `DELETE /api/v1/companies/{id}` | `companies.manage` (soft); 204; 409 for the default or a company employing anyone |
+| `POST /api/v1/companies` | `workwear.company.write`; 201 with `Location`; 409 for a live company's code |
+| `PUT /api/v1/companies/{id}` | `workwear.company.write`; full replace of the fields above; 409 for another live company's code |
+| `PUT /api/v1/companies/{id}/default` | `workwear.company.write`: Make Default; returns the company |
+| `DELETE /api/v1/companies/{id}` | `workwear.company.write` (soft); 204; 409 for the default or a company employing anyone |
 
-**Manage Companies** (`companies.manage`, group Administration, migration 0057) is the built-in
+**Manage Companies** (`workwear.company.write`, group Administration, migration 0057) is the built-in
 Administrator's; other roles get it on Roles & permissions. It opens Administration (it is in
 `ADMINISTRATION_PERMISSIONS`).
 

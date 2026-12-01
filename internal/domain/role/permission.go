@@ -5,77 +5,79 @@ package role
 
 import "slices"
 
-// Permission is the key of one thing a role may allow, "resource.action".
-// Keys name what they grant, never a role. They are stored in role_permissions
-// and carried in the access token's perms claim, so a key never changes: a
-// retired permission is removed by a migration and a new key added.
+// Permission is the key of one thing a role may allow, an action
+// "<module>.<resource>.<verb>" (the foundation's grammar, since A11-1; the
+// keys before it are legacy.go's). Keys name what they grant, never a role.
+// They are stored in role_permissions and carried in the access token's perms
+// claim, so a key never changes: a retired permission is removed by a
+// migration and a new key added.
 type Permission string
 
 const (
-	UsersRead   Permission = "users.read"
-	UsersManage Permission = "users.manage"
-	RolesManage Permission = "roles.manage"
+	UsersRead   Permission = "identity.user.read"
+	UsersManage Permission = "identity.user.write"
+	RolesManage Permission = "access.role.write"
 	// DataExport is Export on every list of both apps (WARE-43/44/45): the rows
 	// shown or ticked, as Excel or CSV, built in the browser (migration 0059).
 	// The Audit log's export is audit.export's.
-	DataExport Permission = "data.export"
+	DataExport Permission = "workwear.data.export"
 	// An employee's name is everyone's; their profile (code, notes, language,
 	// photos, identity document's details) and size defaults have a pair each
 	// since migration 0050.
-	EmployeeProfilesRead   Permission = "employee_profiles.read"
-	EmployeeProfilesManage Permission = "employee_profiles.manage"
-	EmployeeSizesRead      Permission = "employee_sizes.read"
-	EmployeeSizesManage    Permission = "employee_sizes.manage"
-	EmployeesDelete        Permission = "employees.delete"
+	EmployeeProfilesRead   Permission = "employee.profile.read"
+	EmployeeProfilesManage Permission = "employee.profile.write"
+	EmployeeSizesRead      Permission = "employee.size.read"
+	EmployeeSizesManage    Permission = "employee.size.write"
+	EmployeesDelete        Permission = "employee.employee.delete"
 	// EmployeesMerge is Merge Employees: one person's two records made one (migration 0052).
-	EmployeesMerge   Permission = "employees.merge"
-	CatalogueManage  Permission = "catalogue.manage"
-	ItemPricesManage Permission = "item_prices.manage"
-	ItemSetsRead     Permission = "item_sets.read"
-	ItemSetsManage   Permission = "item_sets.manage"
-	OrdersDelete     Permission = "orders.delete"
+	EmployeesMerge   Permission = "employee.employee.merge"
+	CatalogueManage  Permission = "catalogue.item.write"
+	ItemPricesManage Permission = "catalogue.item_price.write"
+	ItemSetsRead     Permission = "catalogue.item_set.read"
+	ItemSetsManage   Permission = "catalogue.item_set.write"
+	OrdersDelete     Permission = "order.order.delete"
 	// AssetsManage changes Equipment & Furniture; SIM cards have their own
 	// pair since migration 0049 (sim_cards.read, sim_cards.manage).
-	AssetsManage   Permission = "assets.manage"
-	SIMCardsRead   Permission = "sim_cards.read"
-	SIMCardsManage Permission = "sim_cards.manage"
-	EquipmentRead  Permission = "equipment.read"
+	AssetsManage   Permission = "asset.equipment.write"
+	SIMCardsRead   Permission = "asset.sim.read"
+	SIMCardsManage Permission = "asset.sim.write"
+	EquipmentRead  Permission = "asset.equipment.read"
 	// Personnel files (ADR 0007): see a person's identity documents and Show
 	// Document; scan and save them; colour a document's portrait with AI.
-	PersonnelDocumentsRead     Permission = "personnel.documents.read"
-	PersonnelDocumentsManage   Permission = "personnel.documents.manage"
-	PersonnelPortraitsColorize Permission = "personnel.portraits.colorize"
+	PersonnelDocumentsRead     Permission = "personnel.document.read"
+	PersonnelDocumentsManage   Permission = "personnel.document.write"
+	PersonnelPortraitsColorize Permission = "personnel.portrait.colorize"
 	// Document Vault (ADR 0008): see documents, and upload, change and remove
 	// them (migration 0061). Each type names its own pair; these are phase 1's.
-	VaultRead   Permission = "vault.read"
-	VaultManage Permission = "vault.manage"
+	VaultRead   Permission = "vault.document.read"
+	VaultManage Permission = "vault.document.write"
 	// Employment documents (migration 0062): sealed contracts, annexes, NDAs;
 	// only the add-on role Employment Documents holds them.
 	VaultEmploymentRead   Permission = "vault.employment.read"
-	VaultEmploymentManage Permission = "vault.employment.manage"
-	SettingsManage        Permission = "settings.manage"
-	MailTemplatesManage   Permission = "mail_templates.manage"
+	VaultEmploymentManage Permission = "vault.employment.write"
+	SettingsManage        Permission = "settings.setting.write"
+	MailTemplatesManage   Permission = "template.email.write"
 	// DocumentTemplatesManage is Administration's Document Templates (migration 0063, ADR 0008).
-	DocumentTemplatesManage Permission = "document_templates.manage"
+	DocumentTemplatesManage Permission = "vault.template.write"
 	// SuppliersManage is Administration's Suppliers: the companies catalogue
 	// items are bought from (migration 0054). Everyone sees them.
-	SuppliersManage Permission = "suppliers.manage"
+	SuppliersManage Permission = "catalogue.supplier.write"
 	// CompaniesManage is Administration's Companies: the companies employees
 	// are employed by, and which is the default (migration 0057). Everyone sees them.
-	CompaniesManage Permission = "companies.manage"
-	BackupsRead     Permission = "backups.read"
-	AuditRead       Permission = "audit.read"
-	AuditExport     Permission = "audit.export"
-	SecurityRead    Permission = "security.read"
-	SystemRead      Permission = "system.read"
-	UsageRead       Permission = "usage.read"
+	CompaniesManage Permission = "workwear.company.write"
+	BackupsRead     Permission = "workwear.backup.read"
+	AuditRead       Permission = "audit.event.read"
+	AuditExport     Permission = "audit.event.export"
+	SecurityRead    Permission = "workwear.security_log.read"
+	SystemRead      Permission = "ops.system.read"
+	UsageRead       Permission = "workwear.usage.read"
 	// AIUsageRead is the AI Usage screen (ADR 0007): every AI call, its tokens and cost.
-	AIUsageRead       Permission = "ai_usage.read"
-	AppsManage        Permission = "apps.manage"
-	AppsPreview       Permission = "apps.preview"
-	DashboardOverview Permission = "dashboard.overview"
-	DashboardManager  Permission = "dashboard.manager"
-	DashboardEmployee Permission = "dashboard.employee"
+	AIUsageRead       Permission = "workwear.ai_usage.read"
+	AppsManage        Permission = "launcher.app.admin"
+	AppsPreview       Permission = "launcher.app.preview"
+	DashboardOverview Permission = "dashboard.overview.read"
+	DashboardManager  Permission = "dashboard.manager.read"
+	DashboardEmployee Permission = "dashboard.employee.read"
 )
 
 // Group is the heading a permission is listed under on Roles & permissions.
@@ -164,21 +166,44 @@ func Catalogue() []Info {
 	return out
 }
 
-// IsKnown reports whether key is a permission in the catalogue.
+// IsKnown reports whether key is a permission in the catalogue, by its key or
+// its legacy key.
 func IsKnown(key string) bool {
-	return slices.ContainsFunc(catalogue, func(p Info) bool { return string(p.Key) == key })
+	return slices.ContainsFunc(catalogue, func(p Info) bool { return string(p.Key) == key || isLegacyOf(key, p.Key) })
 }
 
-// Known keeps the keys that are in the catalogue, in catalogue order and
-// without duplicates, so equal sets compare and store identically.
+// Known keeps the keys that are in the catalogue, a legacy key read as its
+// permission, in catalogue order and without duplicates, so equal sets compare
+// and store identically.
 func Known(keys []string) []Permission {
 	out := make([]Permission, 0, len(keys))
 	for _, p := range catalogue {
-		if slices.Contains(keys, string(p.Key)) {
+		if slices.ContainsFunc(keys, func(k string) bool { return k == string(p.Key) || isLegacyOf(k, p.Key) }) {
 			out = append(out, p.Key)
 		}
 	}
 	return out
+}
+
+// Legacy is p's key before A11-1, or "" when it kept its name.
+func Legacy(p Permission) Permission { return legacy[p] }
+
+// WithLegacy returns perms as strings followed by their legacy keys, as the
+// access token carries them and role_permissions stores them while the old
+// keys are accepted: code built before A11-1 finds its own keys there.
+func WithLegacy(perms []Permission) []string {
+	out := Strings(perms)
+	for _, p := range perms {
+		if old := legacy[p]; old != "" {
+			out = append(out, string(old))
+		}
+	}
+	return out
+}
+
+func isLegacyOf(key string, p Permission) bool {
+	old, ok := legacy[p]
+	return ok && string(old) == key
 }
 
 // Strings returns perms as strings, for the token and the database.

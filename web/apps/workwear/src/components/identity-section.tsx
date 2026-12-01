@@ -33,7 +33,7 @@ import { useOpenKey } from '@/lib/open-sections'
  */
 export function IdentitySection({ employeeId, timeZone }: { employeeId: string; timeZone: string | undefined }) {
   const session = useSession()
-  const canRead = session.can('personnel.documents.read')
+  const canRead = session.can('personnel.document.read')
   return canRead ? <PersonnelFile employeeId={employeeId} timeZone={timeZone} /> : <ValidityLine employeeId={employeeId} timeZone={timeZone} />
 }
 
@@ -76,7 +76,7 @@ function ValidityLine({ employeeId, timeZone }: { employeeId: string; timeZone: 
 /** The personnel file, for personnel.documents.read; its managing for personnel.documents.manage. */
 function PersonnelFile({ employeeId, timeZone }: { employeeId: string; timeZone: string | undefined }) {
   const { client } = useApi()
-  const canManage = useSession().can('personnel.documents.manage')
+  const canManage = useSession().can('personnel.document.write')
   const docs = useLoad(() => client.personnel.documents(employeeId), [employeeId])
   // No personnel file is no error: the employee has no document yet.
   const retention = useLoad(

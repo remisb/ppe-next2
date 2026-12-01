@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { vaultExportColumns } from './vault-export'
 import { canReadAgain, detailsOf, displayTitle, numberBesideTitle, draftProblems, holdProblems, seesVault, expiry, fileProblem, linkLabels, linkRoute, textLine, typeLabel, uploadRefusal, uploadTypes, verifyLine, withLink, canHold, identityLines } from './vault'
 
+// As the API sends a type: its permissions by the keys before A11-1.
 const type = (key: string, must: VaultType['must'], manage = 'vault.manage'): VaultType => ({
   key,
   group: 'other',
@@ -32,7 +33,7 @@ describe('sealed', () => {
   })
   it('opens the vault to either reader', () => {
     expect(seesVault((p) => p === 'vault.employment.read')).toBe(true)
-    expect(seesVault((p) => p === 'vault.read')).toBe(true)
+    expect(seesVault((p) => p === 'vault.document.read')).toBe(true)
     expect(seesVault(() => false)).toBe(false)
   })
   it('needs a day and a reason for a Legal Hold', () => {
@@ -74,7 +75,7 @@ describe('identityLines', () => {
 
 describe('canHold', () => {
   it('holds a type its retention shreds, by its manage permission or vault.manage when no one manages it', () => {
-    const manager = (p: string) => p === 'vault.manage'
+    const manager = (p: string) => p === 'vault.document.write'
     const invoice = { ...type('invoice', []), retention: { rule: 'after_document_date', months: 120 } } as VaultType
     const form = { ...type('order.record', ['order'], ''), retention: { rule: 'after_source_ends', months: 12 } } as VaultType
     expect(canHold(invoice, manager)).toBe(true)
@@ -150,7 +151,7 @@ describe('the draft', () => {
   it('offers the types the reader may add and whose links can be made here', () => {
     const signed = { ...type('asset.signed_form', ['asset', 'employee'], ''), source: 'asset_signed_form' }
     const types = [type('employee.certificate', ['employee']), type('asset.document', ['asset']), type('other', []), type('secret', [], 'x.manage'), signed]
-    const can = (p: string) => p === 'vault.manage' || p === ''
+    const can = (p: string) => p === 'vault.document.write' || p === ''
     expect(uploadTypes(types, can, []).map((t) => t.key)).toEqual(['employee.certificate', 'other'])
     // A signed form is added by Company Assets alone, never here.
     expect(uploadTypes(types, can, ['asset']).map((t) => t.key)).toEqual(['employee.certificate', 'asset.document', 'other'])

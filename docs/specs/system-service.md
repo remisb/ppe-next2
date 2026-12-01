@@ -7,8 +7,8 @@ uptime monitor) are in [monitoring.md](../monitoring.md).
 
 - **Overview** (the root of Administration, any Administration permission) shows what
   needs attention, then figures.
-- **System** (`system.read`) shows the API, its requests, the database and the error list.
-  Backups are its third tab (`backups.read`).
+- **System** (`ops.system.read`) shows the API, its requests, the database and the error list.
+  Backups are its third tab (`workwear.backup.read`).
 
 ## Request references
 
@@ -156,25 +156,25 @@ areas the token's permissions open, so the employee role gets an empty Overview.
 
 | Item | Severity | Rule | Needs |
 | --- | --- | --- | --- |
-| `backups_not_running` | critical | no recent successful backup, or the agent is offline | `backups.read` |
-| `last_backup_failed` | warning | the newest run failed (backups otherwise recent) | `backups.read` |
-| `copied_sign_in` | critical | any `refresh_reused` in 7 days | `security.read` |
-| `failed_sign_ins` | warning | over 20 failed sign-ins or confirmations in the last hour, or over 5 at one email | `security.read` |
-| `review_overdue` | warning | access never reviewed, or not for 90 days | `security.read` |
-| `error_rate` | warning | at least 1 % of the last hour's requests failed, with at least 50 requests | `system.read` |
-| `new_errors` | warning | an error fingerprint first seen in the last day | `system.read` |
-| `database_growth` | info | over 20 % growth since the comparison sample, at least 7 days old | `system.read` |
-| `audit_seal_mismatch` | critical | the latest Verify found a sealed day that does not match (audit-service.md) | `audit.read` |
-| `database_owner_rights` | warning | the API connects as the owner or a superuser, not `ppe_app` | `system.read` |
-| `audit_not_timestamped` | warning | a seal has waited for its trusted timestamp over a day (`audit.StampOverdue`; audit-service.md) | `audit.read` |
-| `stable_behind` | info | a published app's Preview has been newer than its Stable for 3 days, with Stable follows deploys off (app-launcher.md) | `apps.manage` |
+| `backups_not_running` | critical | no recent successful backup, or the agent is offline | `workwear.backup.read` |
+| `last_backup_failed` | warning | the newest run failed (backups otherwise recent) | `workwear.backup.read` |
+| `copied_sign_in` | critical | any `refresh_reused` in 7 days | `workwear.security_log.read` |
+| `failed_sign_ins` | warning | over 20 failed sign-ins or confirmations in the last hour, or over 5 at one email | `workwear.security_log.read` |
+| `review_overdue` | warning | access never reviewed, or not for 90 days | `workwear.security_log.read` |
+| `error_rate` | warning | at least 1 % of the last hour's requests failed, with at least 50 requests | `ops.system.read` |
+| `new_errors` | warning | an error fingerprint first seen in the last day | `ops.system.read` |
+| `database_growth` | info | over 20 % growth since the comparison sample, at least 7 days old | `ops.system.read` |
+| `audit_seal_mismatch` | critical | the latest Verify found a sealed day that does not match (audit-service.md) | `audit.event.read` |
+| `database_owner_rights` | warning | the API connects as the owner or a superuser, not `ppe_app` | `ops.system.read` |
+| `audit_not_timestamped` | warning | a seal has waited for its trusted timestamp over a day (`audit.StampOverdue`; audit-service.md) | `audit.event.read` |
+| `stable_behind` | info | a published app's Preview has been newer than its Stable for 3 days, with Stable follows deploys off (app-launcher.md) | `launcher.app.admin` |
 
 The figures cover the same areas:
-- active and inactive users (`users.read`);
+- active and inactive users (`identity.user.read`);
 - people and devices signed in now, and sign-ins and failures today in the organisation's
-  timezone (`security.read`);
-- the last 24 hours' requests and failures, and the database's size (`system.read`);
-- the last backup (`backups.read`).
+  timezone (`workwear.security_log.read`);
+- the last 24 hours' requests and failures, and the database's size (`ops.system.read`);
+- the last backup (`workwear.backup.read`).
 
 The keys are in `overview.Keys()` and `ATTENTION_KEYS` (`@ppe/api-client`), compared by
 `TestWebClientListsTheKeys`.
@@ -184,9 +184,9 @@ The keys are in `overview.Keys()` and `ATTENTION_KEYS` (`@ppe/api-client`), comp
 | Route | Permission | Notes |
 | --- | --- | --- |
 | `GET /api/v1/overview` | any signed-in user | areas by the token's permissions |
-| `GET /api/v1/system/status` | `system.read` | service (commit, Go, started, ready), the window, database and pool, retention and the last upkeep |
-| `GET /api/v1/system/errors?kind=&after=&page_size=` | `system.read` | last seen first, keyset pages with the Audit log's cursor; the first page (no `after`) also has `counts`, the rows by kind whatever `kind` is; unknown or repeated parameters are 400 |
-| `GET /api/v1/system/errors/{id}` | `system.read` | one row, 404 when there is none |
+| `GET /api/v1/system/status` | `ops.system.read` | service (commit, Go, started, ready), the window, database and pool, retention and the last upkeep |
+| `GET /api/v1/system/errors?kind=&after=&page_size=` | `ops.system.read` | last seen first, keyset pages with the Audit log's cursor; the first page (no `after`) also has `counts`, the rows by kind whatever `kind` is; unknown or repeated parameters are 400 |
+| `GET /api/v1/system/errors/{id}` | `ops.system.read` | one row, 404 when there is none |
 | `POST /api/v1/client-errors` | any signed-in user | `{message, stack, path}`, unknown fields 400; 204 |
 
 ## Screens

@@ -56,7 +56,7 @@ function Find({ scan }: { scan: Session }) {
   if (!m || bad) return null
   const pairs = (match.data?.pairs ?? []).filter((p) => !distinct.includes(`${p.a}|${p.b}`))
   const byId = (id: string) => candidates.find((c) => c.employee.id === id)
-  const mayMerge = session.can('employees.merge')
+  const mayMerge = session.can('employee.employee.merge')
 
   return (
     <div className="flex flex-col gap-4 pb-6">

@@ -52,8 +52,8 @@ export function UsersPage({
 }) {
   const { client } = useApi()
   const session = useSession()
-  const canExport = session.can('data.export')
-  const allowed = session.can('users.manage')
+  const canExport = session.can('workwear.data.export')
+  const allowed = session.can('identity.user.write')
   const users = useLoad(() => (allowed ? client.users.list() : Promise.resolve([])))
   const roleList = useLoad(() => (allowed ? client.roles.list() : Promise.resolve([])))
   const allRoles = roleList.data ?? []
@@ -216,7 +216,7 @@ export function UsersPage({
                         </Button>{' '}
                         <MoreActions label={t.common.moreActions(u.name)}>
                           <DropdownMenuItem onClick={() => setResetting(u)}>{t.users.resetPassword}</DropdownMenuItem>
-                          {session.can('audit.read') ? (
+                          {session.can('audit.event.read') ? (
                             <DropdownMenuItem onClick={() => navigate({ name: 'audit', filter: { entity_type: 'user', entity_id: u.id } })}>
                               {t.users.changes}
                             </DropdownMenuItem>

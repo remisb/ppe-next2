@@ -1727,8 +1727,11 @@ export interface LauncherApp {
   tier: AppTier
   stage: AppStage
   names: AppNames
-  /** Seen by holders of any of these; none: every signed-in user. */
-  any_of: Permission[]
+  /**
+   * Seen by holders of any of these; none: every signed-in user. An audience
+   * stored before A11-1 names the old keys (permissionOf reads them).
+   */
+  any_of: string[]
   position: number
   /** A published app: a deploy's publish to Preview moves Stable too. */
   stable_follows_deploys: boolean
@@ -1747,7 +1750,8 @@ export interface AppInput {
   tier: AppTier
   stage: AppStage
   names: AppNames
-  any_of: Permission[]
+  /** By the keys a tile's audience is stored by (storedKeyOf) while the keys before A11-1 are accepted. */
+  any_of: string[]
 }
 
 export interface NewAppInput extends AppInput {

@@ -166,9 +166,9 @@ export interface Shot {
  */
 export function helpAudiences(s: { can: (p: Permission) => boolean }): Role[] {
   const out: Role[] = []
-  if (s.can('users.manage') || s.can('dashboard.overview')) out.push('admin')
-  if (s.can('orders.delete') || s.can('dashboard.manager')) out.push('manager')
-  if (s.can('dashboard.employee')) out.push('employee')
+  if (s.can('identity.user.write') || s.can('dashboard.overview.read')) out.push('admin')
+  if (s.can('order.order.delete') || s.can('dashboard.manager.read')) out.push('manager')
+  if (s.can('dashboard.employee.read')) out.push('employee')
   return out
 }
 

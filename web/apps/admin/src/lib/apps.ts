@@ -1,5 +1,5 @@
 import type { AppGroup, AppIcon, AppInput, AppKind, AppStage, AppTier, LauncherApp, NewAppInput, Permission } from '@ppe/api-client'
-import { APP_SLUG_PATTERN, RESERVED_APP_SLUGS } from '@ppe/api-client'
+import { APP_SLUG_PATTERN, RESERVED_APP_SLUGS, permissionOf, storedKeyOf } from '@ppe/api-client'
 
 import { t } from '@/i18n'
 
@@ -38,7 +38,8 @@ export function draftOf(a: LauncherApp | undefined): AppDraft {
   }
   return {
     kind: a.kind, slug: a.slug, parent: a.parent, names: { ...a.names }, group: a.group, stage: a.stage, tier: a.tier, href: a.href,
-    icon: a.icon, color: a.color, everyone: a.any_of.length === 0, anyOf: [...a.any_of],
+    icon: a.icon, color: a.color, everyone: a.any_of.length === 0, // An audience stored before A11-1 names the old keys.
+    anyOf: [...new Set(a.any_of.flatMap((k) => permissionOf(k) ?? []))],
   }
 }
 
@@ -53,7 +54,9 @@ export function inputOf(d: AppDraft): AppInput {
     tier: d.kind === 'shortcut' ? 'here' : d.tier,
     stage: d.stage,
     names: { en: d.names.en.trim(), lt: d.names.lt.trim(), ru: d.names.ru.trim() },
-    any_of: d.everyone ? [] : d.anyOf,
+    // Stored by the keys before A11-1 while they are accepted, so an API rolled
+    // back to before the rename still reads the audience.
+    any_of: d.everyone ? [] : d.anyOf.map(storedKeyOf),
   }
 }
 

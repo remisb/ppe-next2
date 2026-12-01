@@ -52,8 +52,10 @@ func vaultReader(r *http.Request) (vaultdoc.Reader, error) {
 	if err != nil {
 		return vaultdoc.Reader{}, err
 	}
+	// The vault stores and matches the keys before A11-1 (its types' and
+	// links' requires), so the reader holds them beside the new ones.
 	c, _ := middleware.ClaimsFromContext(r.Context())
-	return vaultdoc.Reader{ID: id, Perms: c.Roles}, nil
+	return vaultdoc.Reader{ID: id, Perms: role.WithLegacy(role.Known(c.Roles))}, nil
 }
 
 func (h *vaultHandler) types(w http.ResponseWriter, r *http.Request) {

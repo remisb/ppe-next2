@@ -35,7 +35,7 @@ type Sheet = { kind: 'employ' } | { kind: 'move' } | { kind: 'end'; job: Employm
  */
 export function EmploymentSection({ employee, timeZone, onChanged }: { employee: Employee; timeZone?: string | undefined; onChanged: () => void }) {
   const { client } = useApi()
-  const manages = useSession().can('employee_profiles.manage')
+  const manages = useSession().can('employee.profile.write')
   const jobs = employee.employments ?? []
   const open = openEmployment(jobs)
   const earlier = jobs.filter((m) => m !== open)

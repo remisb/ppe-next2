@@ -20,7 +20,7 @@ migration 0067).
 - **Migration:** `0063_document_templates`: `vault.templates`, `vault.template_versions` (a trigger
   refuses changing or deleting a published one), `vault.document_number_counters` (references nothing,
   so test setup names it in its `TRUNCATE`), `documents.template_id`/`template_version`,
-  `versions.data` (a generated version's values), the permission `document_templates.manage`
+  `versions.data` (a generated version's values), the permission `vault.template.write`
   (Administrator).
 - **Apps:** Administration's **Document Templates** (`/admin/document-templates`,
   `routes/document-templates.tsx`, rules `lib/document-templates.ts`); the staff app's
@@ -181,18 +181,18 @@ locked PDF by LibreOffice in the worker (the API's image has none).
 
 | Route | Permission | Notes |
 | --- | --- | --- |
-| `GET /api/v1/document-templates` | `document_templates.manage` | Administration's list |
-| `POST /api/v1/document-templates` | `document_templates.manage` | |
-| `GET /api/v1/document-templates/{id}` | `document_templates.manage` | with versions |
-| `PUT /api/v1/document-templates/{id}/draft` | `document_templates.manage` | |
-| `POST /api/v1/document-templates/{id}/publish` | `document_templates.manage` | 400 with problems |
-| `POST /api/v1/document-templates/{id}/draft/docx` | `document_templates.manage` | multipart `file`, `asked`; 400, 413, 415, 503 |
-| `GET /api/v1/document-templates/{id}/versions/{n}/docx` | `document_templates.manage` | the DOCX, an attachment |
-| `POST /api/v1/document-templates/{id}/retire` | `document_templates.manage` | |
-| `GET /api/v1/document-templates/fields` | `document_templates.manage` | the app's fields and the types a template may be for |
-| `PUT /api/v1/document-templates/{id}` | `document_templates.manage` | name and language |
-| `POST /api/v1/document-templates/preview` | `document_templates.manage` | a body as edited, with the fields' samples: `{pdf}` (base64) |
-| `GET /api/v1/vault/templates` | `vault.manage` or `vault.employment.manage` | published, not retired templates of the types the user may change |
+| `GET /api/v1/document-templates` | `vault.template.write` | Administration's list |
+| `POST /api/v1/document-templates` | `vault.template.write` | |
+| `GET /api/v1/document-templates/{id}` | `vault.template.write` | with versions |
+| `PUT /api/v1/document-templates/{id}/draft` | `vault.template.write` | |
+| `POST /api/v1/document-templates/{id}/publish` | `vault.template.write` | 400 with problems |
+| `POST /api/v1/document-templates/{id}/draft/docx` | `vault.template.write` | multipart `file`, `asked`; 400, 413, 415, 503 |
+| `GET /api/v1/document-templates/{id}/versions/{n}/docx` | `vault.template.write` | the DOCX, an attachment |
+| `POST /api/v1/document-templates/{id}/retire` | `vault.template.write` | |
+| `GET /api/v1/document-templates/fields` | `vault.template.write` | the app's fields and the types a template may be for |
+| `PUT /api/v1/document-templates/{id}` | `vault.template.write` | name and language |
+| `POST /api/v1/document-templates/preview` | `vault.template.write` | a body as edited, with the fields' samples: `{pdf}` (base64) |
+| `GET /api/v1/vault/templates` | `vault.document.write` or `vault.employment.write` | published, not retired templates of the types the user may change |
 | `POST /api/v1/vault/generate/preview` | the same, the type's checked | `{pdf, values_hash}`; for a DOCX 202 `{render_id, state, values_hash}` |
 | `POST /api/v1/vault/generate` | the same | 409 when the values changed since the preview; 503 for a sealed type without keys, or a DOCX without `API_VAULT_KEY`; for a DOCX 202 `{render_id, state}` |
 | `GET /api/v1/vault/renders/{id}` | the same | the reader's render: 202 pending, 200 `{pdf, values_hash}`, 201 `{document}`, 422 failed |

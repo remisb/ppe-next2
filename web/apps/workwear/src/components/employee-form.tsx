@@ -70,7 +70,7 @@ function draftOf(e: Employee | undefined): Draft {
  */
 export function EmployeeForm({ open, employee, sizes, onClose, onSaved, submitLabel, onUseExisting }: Props) {
   const { client } = useApi()
-  const managesSizes = useSession().can('employee_sizes.manage')
+  const managesSizes = useSession().can('employee.size.write')
   // Its own id: the Employees list and an employee open beside it each hold a form, and a closed sheet keeps its form in the page.
   const formId = useId()
   const [d, setD] = useState<Draft>(() => draftOf(employee))

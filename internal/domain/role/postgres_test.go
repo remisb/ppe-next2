@@ -3,6 +3,7 @@ package role
 import (
 	"context"
 	"errors"
+	"os"
 	"slices"
 	"testing"
 	"time"
@@ -92,7 +93,7 @@ func TestPostgresMigrationBuiltins(t *testing.T) {
 	}
 	want := 0
 	for _, perms := range builtins {
-		want += len(perms)
+		want += len(WithLegacy(perms)) // each with its legacy key (A11-1)
 	}
 	if n != want {
 		t.Errorf("role_permissions rows = %d, want %d", n, want)
@@ -160,5 +161,122 @@ func TestPostgresRoles(t *testing.T) {
 	}
 	if err := svc.Delete(ctx, AdminID, admin); !errors.Is(err, ErrBuiltIn) {
 		t.Errorf("delete Administrator: %v", err)
+	}
+}
+
+// rolePermissions is every role's stored keys, sorted.
+func rolePermissions(t *testing.T, pool *pgxpool.Pool) map[uuid.UUID][]string {
+	t.Helper()
+	rows, err := pool.Query(context.Background(), `SELECT role_id, array_agg(permission ORDER BY permission) FROM role_permissions GROUP BY role_id`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	out := map[uuid.UUID][]string{}
+	for rows.Next() {
+		var id uuid.UUID
+		var keys []string
+		if err := rows.Scan(&id, &keys); err != nil {
+			t.Fatal(err)
+		}
+		out[id] = keys
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func sorted(keys []string) []string {
+	out := slices.Clone(keys)
+	slices.Sort(out)
+	return out
+}
+
+// Migration 0071 gives every role, built-in or not, each new key beside its
+// old one and deletes nothing; its down migration takes the new keys away
+// again, and both run twice.
+func TestPostgresActionKeysMigration(t *testing.T) {
+	pool := newTestPool(t)
+	ctx := context.Background()
+	admin := addUser(t, pool, AdminID)
+	svc := NewService(NewPostgresRepository(pool))
+	if _, err := svc.Create(ctx, Params{Name: "Storekeeper", Permissions: []string{"catalogue.item.write", "order.order.delete", "vault.employment.read"}}, admin); err != nil {
+		t.Fatal(err)
+	}
+	// A role holding every key before A11-1, so each of 0071's rows runs,
+	// those no built-in role holds (personnel.portraits.colorize) included.
+	every := []string{string(VaultEmploymentRead)}
+	for _, old := range legacy {
+		every = append(every, string(old))
+	}
+	if _, err := svc.Create(ctx, Params{Name: "Everything", Permissions: every}, admin); err != nil {
+		t.Fatal(err)
+	}
+	up, err := os.ReadFile("../../db/migrations/0071_action_keys.up.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	down, err := os.ReadFile("../../db/migrations/0071_action_keys.down.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	both := rolePermissions(t, pool) // as the new code writes them
+	for range 2 {
+		if _, err := pool.Exec(ctx, string(down)); err != nil {
+			t.Fatal(err)
+		}
+		before := rolePermissions(t, pool) // as a database before A11-1 holds them
+		for id, keys := range before {
+			for _, k := range keys {
+				if slices.ContainsFunc(catalogue, func(i Info) bool { return string(i.Key) == k && i.Key != VaultEmploymentRead }) {
+					t.Errorf("down left the new key %s on role %s", k, id)
+				}
+			}
+		}
+		if _, err := pool.Exec(ctx, string(up)); err != nil {
+			t.Fatal(err)
+		}
+		after := rolePermissions(t, pool)
+		if len(after) != len(before) {
+			t.Fatalf("%d roles after, %d before", len(after), len(before))
+		}
+		for id, keys := range before {
+			want := sorted(WithLegacy(Known(keys)))
+			if !slices.Equal(after[id], want) {
+				t.Errorf("role %s: after 0071 %v, want %v", id, after[id], want)
+			}
+			if !slices.Equal(after[id], both[id]) {
+				t.Errorf("role %s: after 0071 %v, the new code writes %v", id, after[id], both[id])
+			}
+		}
+	}
+}
+
+// A rollback in miniature: a role an administrator edits with the new code
+// still holds every key the code before A11-1 reads, so bringing that code
+// back needs no down migration.
+func TestPostgresEditedRoleKeepsLegacyKeys(t *testing.T) {
+	pool := newTestPool(t)
+	ctx := context.Background()
+	admin := addUser(t, pool, AdminID)
+	svc := NewService(NewPostgresRepository(pool))
+	r, err := svc.Create(ctx, Params{Name: "Store", Permissions: []string{"catalogue.item.write"}}, admin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Update(ctx, r.ID, Params{Name: "Store", Permissions: []string{"catalogue.item.write", "asset.sim.read"}}, admin); err != nil {
+		t.Fatal(err)
+	}
+	want := sorted([]string{"catalogue.item.write", "catalogue.manage", "asset.sim.read", "sim_cards.read"})
+	if got := rolePermissions(t, pool)[r.ID]; !slices.Equal(got, want) {
+		t.Errorf("stored %v, want %v", got, want)
+	}
+	if _, err := svc.Update(ctx, ManagerID, Params{Name: "Manager", Description: builtinRoles[1].description, Permissions: []string{"order.order.delete", "dashboard.manager.read"}}, admin); err != nil {
+		t.Fatal(err)
+	}
+	want = sorted([]string{"order.order.delete", "orders.delete", "dashboard.manager.read", "dashboard.manager"})
+	if got := rolePermissions(t, pool)[ManagerID]; !slices.Equal(got, want) {
+		t.Errorf("Manager stored %v, want %v", got, want)
 	}
 }

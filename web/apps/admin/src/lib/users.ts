@@ -108,7 +108,7 @@ export function validateNewPassword(password: string, confirm: string): Pick<Use
 }
 
 /** What no one may take from themselves: they could lock everyone out of managing users and roles. */
-const kept: readonly Permission[] = ['users.manage', 'roles.manage']
+const kept: readonly Permission[] = ['identity.user.write', 'access.role.write']
 
 /**
  * What a user may not change on their own account, because the API refuses

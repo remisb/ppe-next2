@@ -43,19 +43,19 @@ export function UsagePage({ navigate }: { navigate: (to: Route) => void }) {
         {(r) => (
           <div className="flex flex-col gap-4 md:gap-6">
             <p className="-mt-2 text-sm text-muted-foreground">{t.usage.timesIn(r.timezone)}</p>
-            <Figures r={r} onSignIns={session.can('security.read') ? (day) => navigate({ name: 'security', tab: 'sign-ins', filter: { from: day, to: day } }) : undefined} />
+            <Figures r={r} onSignIns={session.can('workwear.security_log.read') ? (day) => navigate({ name: 'security', tab: 'sign-ins', filter: { from: day, to: day } }) : undefined} />
             <Active r={r} />
             <div className="grid gap-4 md:gap-6 lg:grid-cols-2">
               <SignIns r={r} />
               <Funnel r={r} />
             </div>
-            <Changes r={r} navigate={session.can('audit.read') ? navigate : undefined} />
+            <Changes r={r} navigate={session.can('audit.event.read') ? navigate : undefined} />
             <div className="grid gap-4 md:gap-6 lg:grid-cols-3">
               <Devices r={r} />
               <Languages r={r} />
               <Quality r={r} />
             </div>
-            {session.can('ai_usage.read') ? <AIUsage timeZone={r.timezone} /> : null}
+            {session.can('workwear.ai_usage.read') ? <AIUsage timeZone={r.timezone} /> : null}
           </div>
         )}
       </Loaded>

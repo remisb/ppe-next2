@@ -43,12 +43,12 @@ An employee's **name** is every signed-in user's: Create Order, Orders, search a
 dashboards need it. The rest has two pairs of permissions (migration 0050):
 
 - **Profile**: the code, notes, preferred language, photos, and the birth date, nationality
-  and sex from an identity document. Seen with `employee_profiles.read` (**See employee
+  and sex from an identity document. Seen with `employee.profile.read` (**See employee
   profiles**); Add New Employee, Edit (name, code, notes, language) and the photos' changes
-  take `employee_profiles.manage` (**Manage employee profiles**, which needs it).
-- **Sizes**: height, clothing and shoe size. Seen with `employee_sizes.read` (**See employee
+  take `employee.profile.write` (**Manage employee profiles**, which needs it).
+- **Sizes**: height, clothing and shoe size. Seen with `employee.size.read` (**See employee
   sizes**); Edit Sizes, Create Order's Save as Employee Default and the sizes on Add and Edit
-  take `employee_sizes.manage` (**Manage employee sizes**, which needs it).
+  take `employee.size.write` (**Manage employee sizes**, which needs it).
 
 Without a read permission its fields are blank (`null`, notes `""`) in every employee the API
 answers, as if never recorded (`employee.Sight`, decided in `cmd/api` from the token), and
@@ -57,7 +57,7 @@ the employee's Changes leave them out: no `employee.sizes_changed` and no sizes 
 `employee.updated` (an event left with nothing is left out) and no `employee.photo_*`.
 Personnel files' own events (`personnel.*`) are theirs to decide. Create Order still resolves
 lines from the size defaults on the server; the lines' sizes are the order's. Without
-`employee_sizes.manage`, Add New Employee starts with no sizes and Edit keeps the sizes as they
+`employee.size.write`, Add New Employee starts with no sizes and Edit keeps the sizes as they
 are, whatever the body says (`employee.Rights`; the writer may not even see them). The
 Assigned to search still matches a code. The migration kept every role's access: all four for
 every role but the add-on roles Equipment Assignments, Testers and Personnel Documents.
@@ -69,19 +69,19 @@ every role but the add-on roles Equipment Assignments, Testers and Personnel Doc
 | `GET /api/v1/employees` | any authenticated | list, each as the reader may see it; `?status=employee\|candidate\|former` and `?company=<id>` (the open employment's) narrow it, an unknown status is 400 |
 | `GET /api/v1/employees/{id}` | any authenticated | 404 on miss; as the reader may see it |
 | `GET /api/v1/employees/by-name/{q}` | any authenticated | **filter** (the employee picker's search, ⌘K, Import Documents' person step): matches first, last, full name or code, case-insensitive substring, max 50; no match is `200 []` |
-| `POST /api/v1/employees` | `employee_profiles.manage` | body: all entity fields except derived; the sizes only with `employee_sizes.manage`; `employment: {company_id, started_on?}` adds an employee, without it a candidate |
-| `PUT /api/v1/employees/{id}` | `employee_profiles.manage` | full replace of the same body; the sizes kept without `employee_sizes.manage` |
-| `PUT /api/v1/employees/{id}/sizes` | `employee_sizes.manage` | Edit Sizes / the **Save** button of Create Order's size pop-up (`item-set-service.md`): `{height_cm, clothing_size, shoe_size}`, all three replaced |
-| `POST /api/v1/employees/{id}/employments` | `employee_profiles.manage` | Employ, and Move to Another Company with `end_current: true`: `{company_id, started_on?, end_current?}`; answers with the employee and their employments; 409 while employed (without `end_current`) or for an overlap, 400 for a company not live |
-| `PUT /api/v1/employees/{id}/employments/{eid}` | `employee_profiles.manage` | Edit Employment: `{company_id, started_on, ended_on}`, all replaced; 409 for an overlap or a second open period |
-| `POST /api/v1/employees/{id}/employments/{eid}/end` | `employee_profiles.manage` | End Employment: `{ended_on}`, the day they left; 409 when it has ended |
-| `DELETE /api/v1/employees/{id}/employments/{eid}` | `employee_profiles.manage` | removes a period entered by mistake (soft); answers with the employee |
-| `DELETE /api/v1/employees/{id}` | `employees.delete` | soft delete; 409 (`employee.ErrHoldsAssets`, naming them) while they hold company assets, checked under the employee's row lock, which giving an asset share-locks |
-| `POST /api/v1/employees/similar` | `employee_profiles.manage` | Add New Employee's check (and Merge with…'s, which passes the employee being merged as `except_id`), body `{first_name, last_name, except_id?}` (names in the body, out of the address and logs): `[{employee, kind}]`, at most 5, `same_name` first |
-| `GET /api/v1/employees/possible-duplicates` | `employees.merge` | `[{a, b, kind}]`, the older record as `a`; pairs marked Not the Same Person left out |
-| `POST /api/v1/employees/distinct-pairs` | `employees.merge` | Not the Same Person, `{employee_a, employee_b}`; 204, again changes nothing |
-| `GET /api/v1/employees/{id}/merge/{remove}` | `employees.merge` | Merge Employees' review: `{keep, remove, contents}` |
-| `POST /api/v1/employees/{id}/merge/{remove}` | `employees.merge` | Merge Employees: the record kept as chosen (the Edit body); answers with it |
+| `POST /api/v1/employees` | `employee.profile.write` | body: all entity fields except derived; the sizes only with `employee.size.write`; `employment: {company_id, started_on?}` adds an employee, without it a candidate |
+| `PUT /api/v1/employees/{id}` | `employee.profile.write` | full replace of the same body; the sizes kept without `employee.size.write` |
+| `PUT /api/v1/employees/{id}/sizes` | `employee.size.write` | Edit Sizes / the **Save** button of Create Order's size pop-up (`item-set-service.md`): `{height_cm, clothing_size, shoe_size}`, all three replaced |
+| `POST /api/v1/employees/{id}/employments` | `employee.profile.write` | Employ, and Move to Another Company with `end_current: true`: `{company_id, started_on?, end_current?}`; answers with the employee and their employments; 409 while employed (without `end_current`) or for an overlap, 400 for a company not live |
+| `PUT /api/v1/employees/{id}/employments/{eid}` | `employee.profile.write` | Edit Employment: `{company_id, started_on, ended_on}`, all replaced; 409 for an overlap or a second open period |
+| `POST /api/v1/employees/{id}/employments/{eid}/end` | `employee.profile.write` | End Employment: `{ended_on}`, the day they left; 409 when it has ended |
+| `DELETE /api/v1/employees/{id}/employments/{eid}` | `employee.profile.write` | removes a period entered by mistake (soft); answers with the employee |
+| `DELETE /api/v1/employees/{id}` | `employee.employee.delete` | soft delete; 409 (`employee.ErrHoldsAssets`, naming them) while they hold company assets, checked under the employee's row lock, which giving an asset share-locks |
+| `POST /api/v1/employees/similar` | `employee.profile.write` | Add New Employee's check (and Merge with…'s, which passes the employee being merged as `except_id`), body `{first_name, last_name, except_id?}` (names in the body, out of the address and logs): `[{employee, kind}]`, at most 5, `same_name` first |
+| `GET /api/v1/employees/possible-duplicates` | `employee.employee.merge` | `[{a, b, kind}]`, the older record as `a`; pairs marked Not the Same Person left out |
+| `POST /api/v1/employees/distinct-pairs` | `employee.employee.merge` | Not the Same Person, `{employee_a, employee_b}`; 204, again changes nothing |
+| `GET /api/v1/employees/{id}/merge/{remove}` | `employee.employee.merge` | Merge Employees' review: `{keep, remove, contents}` |
+| `POST /api/v1/employees/{id}/merge/{remove}` | `employee.employee.merge` | Merge Employees: the record kept as chosen (the Edit body); answers with it |
 
 A read of a record merged into another (`GET /employees/{id}`, its Changes) is a 404 whose
 `existing_id` is the record kept; the app opens that one. Adding or editing with a code a live
@@ -175,13 +175,13 @@ kind and facts, and **Use This Employee**: the Employees screen opens them, Crea
 them for the order. Save then reads **Add as New Employee**: a warning only, never a refusal. A
 code already in use answers 409 with the employee, shown the same way.
 
-**Possible duplicates.** Whoever holds `employees.merge` sees, above the Employees list, the
+**Possible duplicates.** Whoever holds `employee.employee.merge` sees, above the Employees list, the
 first pair that may be one person, how many more, **Review** (Merge Employees on the pair) and
 **Not the Same Person** (`employee_distinct_pairs`, the pair stored smaller id first, an
 `employee.marked_distinct` event on each; it is never offered again).
 
-**Merge Employees** (`employees.merge`, Administrator and Manager; it needs
-`employee_profiles.manage` and `employee_sizes.manage`), from Review or an employee's ⋯
+**Merge Employees** (`employee.employee.merge`, Administrator and Manager; it needs
+`employee.profile.write` and `employee.size.write`), from Review or an employee's ⋯
 **Merge with…** (the second record picked, names like this one's offered first). The review
 (`merge-employees-sheet.tsx`, rules in `lib/merge-employees.ts`) chooses the record kept (the
 older by default) and, row by row, whose name, code, height, clothing and shoe size and language
@@ -233,9 +233,9 @@ kept in the files store (`API_FILES_TARGET`) under `employee-photos/<employee>/<
   is required for such a photo and refused for any other; it may never serve as `id_badge`, on
   upload or later (400; also the table's CHECKs). The apps label it AI-coloured.
 - **Access.** The employee's profile: seen (the list and the picture) with
-  `employee_profiles.read`; added, their uses, the default and removal with
-  `employee_profiles.manage`. Import Documents adds a document's portrait as a photo, so adding
-  one also takes `personnel.documents.manage` (ADR 0007; `router.restrictedAny`).
+  `employee.profile.read`; added, their uses, the default and removal with
+  `employee.profile.write`. Import Documents adds a document's portrait as a photo, so adding
+  one also takes `personnel.document.write` (ADR 0007; `router.restrictedAny`).
 - **Routes**, under `/api/v1/employee-photos/{employee id}` (under `/employees/{id}/…` they would
   clash with `/employees/by-name/{q}`): `GET` lists (default first); `POST` multipart `file`,
   any number of `uses` and, for an AI-coloured photo, `ai_generated=true` and `consent`;

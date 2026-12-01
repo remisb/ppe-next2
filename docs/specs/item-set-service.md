@@ -24,11 +24,11 @@ live sets only (`item_sets_name_live_idx`), may be used again.
 
 | Route | Access |
 | --- | --- |
-| `GET /api/v1/item-sets`, `/{id}` | `item_sets.read` (**See Item Sets**, migration 0038): of the built-in roles Administrator, Manager and Employee |
+| `GET /api/v1/item-sets`, `/{id}` | `catalogue.item_set.read` (**See Item Sets**, migration 0038): of the built-in roles Administrator, Manager and Employee |
 | `GET /api/v1/item-sets/active` | any authenticated: Create Order offers the active sets to everyone |
-| `POST`, `PUT /{id}` (full replace incl. lines), `DELETE /{id}` (soft) | `item_sets.manage` (needs `item_sets.read`): Administrator, Manager |
+| `POST`, `PUT /{id}` (full replace incl. lines), `DELETE /{id}` (soft) | `catalogue.item_set.write` (needs `catalogue.item_set.read`): Administrator, Manager |
 
-Without `item_sets.read` the staff app has no Item Sets screen (its address opens the start
+Without `catalogue.item_set.read` the staff app has no Item Sets screen (its address opens the start
 screen, and G S does nothing), no Item Sets section on an item, and no Item Sets row on the
 Dashboard or check on the Manager Dashboard; Create Order still offers and applies sets.
 

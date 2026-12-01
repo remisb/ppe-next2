@@ -38,7 +38,7 @@ export function App() {
 function Screens({ session }: { session: UserSession }) {
   const { signOut } = useApi()
   const { route, navigate } = useRouter()
-  if (!session.can('personnel.documents.manage')) return <NotForYou text={{ title: t.shell.notForYouTitle, text: t.shell.notForYou, backToWorkwear: t.shell.backToWorkwear, signOut: t.shell.signOut }} onSignOut={() => void signOut()} />
+  if (!session.can('personnel.document.write')) return <NotForYou text={{ title: t.shell.notForYouTitle, text: t.shell.notForYou, backToWorkwear: t.shell.backToWorkwear, signOut: t.shell.signOut }} onSignOut={() => void signOut()} />
   return (
     <SessionsProvider>
       <AppFrame

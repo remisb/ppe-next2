@@ -33,8 +33,8 @@ import { formatEuro } from '@/lib/utils'
 export function ItemSets({ navigate }: { navigate: (to: Route) => void }) {
   const { client } = useApi()
   const session = useSession()
-  const canManageItems = session.can('item_sets.manage')
-  const canExport = session.can('data.export')
+  const canManageItems = session.can('catalogue.item_set.write')
+  const canExport = session.can('workwear.data.export')
   // Newest first, as every list of records opens (WARE-55); the cards and Export alike.
   const sets = useLoad(() => client.itemSets.list().then(newestFirst))
   const catalogue = useLoad(() => client.catalogue.list())

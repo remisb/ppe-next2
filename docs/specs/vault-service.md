@@ -54,18 +54,18 @@ Templates' use cases are. Administrators edit templates, never types. A type has
 
 | Key | Group | Sealed | Retention (Lithuania's minimum, VAD item) | Must link to | Read / manage | Origins | Phase |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `employee.certificate` | Employee | no | `AfterEmploymentEnd(36)` (VAD 2.2) | employee | `vault.read` / `vault.manage` | uploaded | 1 |
-| `employee.training` | Employee | no | `AfterEmploymentEnd(36)` (VAD 2.2, 2.14, 2.23) | employee | `vault.read` / `vault.manage` | uploaded | 1 |
-| `invoice` | Finance | no | `AfterDocDate(120)` (VAD 3.15; VAT Law art. 78) | | `vault.read` / `vault.manage` | uploaded | 1 |
-| `asset.document` | Company Assets | no | `AfterDocDate(120)` (VAD 11.6) | asset | `vault.read` / `vault.manage` | uploaded | 1 |
-| `other` | Other | no | `Keep` | | `vault.read` / `vault.manage` | uploaded | 1 |
-| `employment.contract` | Employment | yes | `AfterEmploymentEnd(600)` (VAD 2.3) | employee | `vault.employment.read` / `vault.employment.manage` | uploaded; generated from phase 3 | 2 |
+| `employee.certificate` | Employee | no | `AfterEmploymentEnd(36)` (VAD 2.2) | employee | `vault.document.read` / `vault.document.write` | uploaded | 1 |
+| `employee.training` | Employee | no | `AfterEmploymentEnd(36)` (VAD 2.2, 2.14, 2.23) | employee | `vault.document.read` / `vault.document.write` | uploaded | 1 |
+| `invoice` | Finance | no | `AfterDocDate(120)` (VAD 3.15; VAT Law art. 78) | | `vault.document.read` / `vault.document.write` | uploaded | 1 |
+| `asset.document` | Company Assets | no | `AfterDocDate(120)` (VAD 11.6) | asset | `vault.document.read` / `vault.document.write` | uploaded | 1 |
+| `other` | Other | no | `Keep` | | `vault.document.read` / `vault.document.write` | uploaded | 1 |
+| `employment.contract` | Employment | yes | `AfterEmploymentEnd(600)` (VAD 2.3) | employee | `vault.employment.read` / `vault.employment.write` | uploaded; generated from phase 3 | 2 |
 | `employment.annex` | Employment | yes | `AfterEmploymentEnd(600)` (VAD 2.3, as a contract) | employee (its contract as parent from phase 3) | the same | the same | 2 |
 | `employment.nda` | Employment | yes | `AfterEmploymentEnd(600)` (VAD 2.3: an agreement on extra terms) | employee | the same | the same | 2 |
 | `employment.other` | Employment | yes | `AfterEmploymentEnd(36)` (VAD 2.2) | employee | the same | the same | 2 |
-| `asset.signed_form` | Company Assets | no | `AfterSourceEnds(120)`: the asset's return (VAD 11.6) | asset, employee | `vault.read` and the asset kind's read / none here: added by Company Assets' Upload Signed Form alone, with its permissions (`sim_cards.manage`, `assets.manage`) | uploaded (source `asset_signed_form`) | 5 |
-| `asset.assignment_form` | Company Assets | no | `AfterSourceEnds(120)`: the asset's return (VAD 11.6) | asset, employee | `vault.read` and the asset kind's read / none (archived only) | archived | 6 |
-| `order.record` | Workwear | no | `AfterSourceEnds(12)`: the end of the order's longest service period (VAD 2.30) | order, employee | `vault.read` (orders are every signed-in user's) / none (archived only) | archived | 6 |
+| `asset.signed_form` | Company Assets | no | `AfterSourceEnds(120)`: the asset's return (VAD 11.6) | asset, employee | `vault.document.read` and the asset kind's read / none here: added by Company Assets' Upload Signed Form alone, with its permissions (`asset.sim.write`, `asset.equipment.write`) | uploaded (source `asset_signed_form`) | 5 |
+| `asset.assignment_form` | Company Assets | no | `AfterSourceEnds(120)`: the asset's return (VAD 11.6) | asset, employee | `vault.document.read` and the asset kind's read / none (archived only) | archived | 6 |
+| `order.record` | Workwear | no | `AfterSourceEnds(12)`: the end of the order's longest service period (VAD 2.30) | order, employee | `vault.document.read` (orders are every signed-in user's) / none (archived only) | archived | 6 |
 
 The periods are Lithuania's minimum retention periods, from the national index for internal records
 (*Vidaus administravimo dokumentų saugojimo terminų rodyklė*, "VAD", in force from 2024-10-01; it
@@ -73,10 +73,10 @@ replaced the general index), counted as the archives' rules count them, from 1 J
 after the rule's day; the DPO confirms them (ADR 0008, open question 1). The decisions and their
 sources are the [document retention policy](../privacy/document-retention-policy.md). They are in code
 (`vault.Types()`, `Type.Retention`), so a change is a release, and every type with a time rule is
-shredded when due (Retention below); `other` is kept until removed. A Company Assets document also needs the asset kind's read permission (`sim_cards.read`
-or `equipment.read`), so Equipment & Furniture's forms stay hidden as their assets are. Signed
+shredded when due (Retention below); `other` is kept until removed. A Company Assets document also needs the asset kind's read permission (`asset.sim.read`
+or `asset.equipment.read`), so Equipment & Furniture's forms stay hidden as their assets are. Signed
 copies are still uploaded and read through Company Assets' own routes with its permissions; the
-vault's routes show them to readers who also have `vault.read`.
+vault's routes show them to readers who also have `vault.document.read`.
 
 ## Entities
 
@@ -94,7 +94,7 @@ vault's routes show them to readers who also have `vault.read`.
 | `parent_id` | an annex's contract |
 | `template_id`, `template_version` | for generated documents (phase 3) |
 | `sealed` | copied from the type when created |
-| `requires` | `text[]`, the permissions a reader needs (all of them); GIN-indexed; set from the type and the links (an asset document of an equipment item requires `equipment.read`) |
+| `requires` | `text[]`, the permissions a reader needs (all of them); GIN-indexed; set from the type and the links (an asset document of an equipment item requires `equipment.read`). Stored by the permissions' keys before A11-1 (`storedKey`; the types' `PermRead` …), which a reader's token carries beside the new ones; A11-2 turns them into labels |
 | `type_words` | the type's names in English, Lithuanian and Russian (`vault.Type.Words`), for search |
 | `search` | `tsvector`, weighted (Search below) |
 | `retain_until` | computed from the type's rule (phase 2); null while it cannot be (employment not ended) or for `Keep`/`Forever` |
@@ -236,7 +236,7 @@ name. It stays in the upkeep, not the outbox: a rename is never urgent, and the 
 ## Search (phase 1, read text from phase 4)
 
 `POST /api/v1/vault/search` with `{query, types?, subject?, from?, to?, page}`. A POST so a
-name searched for is never in a URL or the request log. `vault.read` or
+name searched for is never in a URL or the request log. `vault.document.read` or
 `vault.employment.read`.
 
 - **Configuration** `vault.ppe`: a copy of `simple` with `unaccent` (the immutable wrapper
@@ -299,7 +299,7 @@ Built (migration 0062, `internal/vault/document/sealed.go`).
   again changes nothing; after a restore it shreds again. Removing a sealed document is a soft
   delete; the next upkeep shreds it unless it is held.
 - **Legal Hold.** `PUT /api/v1/vault/documents/{id}/hold` with `hold_until` (today or later) and
-  `hold_reason` (1–500), or `null` to clear it (the type's manage permission, or `vault.manage`
+  `hold_reason` (1–500), or `null` to clear it (the type's manage permission, or `vault.document.write`
   for a type no one manages here: archived and sourced ones; only a type whose rule shreds, else
   400); events
   `vault.hold_set`, `vault.hold_cleared`. Until the day after `hold_until` a document is neither
@@ -307,7 +307,7 @@ Built (migration 0062, `internal/vault/document/sealed.go`).
 - **Who sees them:** the built-in add-on role **Employment Documents** (`role.EmploymentID`
   `a0e1d000-0000-4000-8000-000000000007`, key `employment`) holds `vault.employment.read` and
   `.manage`; no other built-in role, Administrator included. A document's `requires` is
-  `vault.employment.read`, so `vault.read` alone never shows one.
+  `vault.employment.read`, so `vault.document.read` alone never shows one.
 - **To come:** the Overview item for documents that go within 30 days.
 
 ## Identity documents (phase 7)
@@ -318,7 +318,7 @@ Nothing of them is stored, opened or downloaded in the vault.
 
 - **Port.** `IdentityDocuments.Of(ctx, employeeID, full bool)` (`internal/vault/document/identity.go`),
   adapted by `vaultIdentity` in `cmd/api/wire_vault.go` over Personnel files' `Documents`: in full
-  (the reader holds `personnel.documents.read`, `vault.PermPersonnelRead`) every live document with
+  (the reader holds `personnel.document.read`, `vault.PermPersonnelRead`) every live document with
   its issue date and whether it is superseded; else the current ones' kind, issuing state and expiry
   only, what every signed-in user sees on the employee page (`Validity`). Never a number, name,
   personal code or copy.
@@ -339,9 +339,9 @@ Nothing of them is stored, opened or downloaded in the vault.
 
 | Route | Permission | Phase | Notes |
 | --- | --- | --- | --- |
-| `GET /api/v1/vault/types` | `vault.read` or `vault.employment.read` | 1 | the types the reader may see and add |
-| `POST /api/v1/vault/search` | `vault.read` or `vault.employment.read` | 1 | `no-store`; `identity` from phase 7 |
-| `GET /api/v1/vault/by-subject/{kind}/{id}` | `vault.read` or `vault.employment.read` | 1 | |
+| `GET /api/v1/vault/types` | `vault.document.read` or `vault.employment.read` | 1 | the types the reader may see and add |
+| `POST /api/v1/vault/search` | `vault.document.read` or `vault.employment.read` | 1 | `no-store`; `identity` from phase 7 |
+| `GET /api/v1/vault/by-subject/{kind}/{id}` | `vault.document.read` or `vault.employment.read` | 1 | |
 | `POST /api/v1/vault/documents` | the type's `manage` | 1 | multipart; 400, 413, 415 |
 | `GET /api/v1/vault/documents/{id}` | the type's `read` | 1 | |
 | `PUT /api/v1/vault/documents/{id}` | the type's `manage` | 1 | |
@@ -353,8 +353,8 @@ Nothing of them is stored, opened or downloaded in the vault.
 | `POST /api/v1/vault/documents/{id}/versions/{n}/read-again` | the type's `manage` | 4 | 202; enqueues `vault.extract_text`; 400 for a generated version |
 | `GET /api/v1/vault/documents/{id}/verify` | the type's `read` | 6 | recomputes an archived copy's hash from its source |
 
-The routes are `rt.restrictedAny` over `vault.read`/`vault.employment.read` (reads) or
-`vault.manage`/`vault.employment.manage` (changes), the service checking each document's type and
+The routes are `rt.restrictedAny` over `vault.document.read`/`vault.employment.read` (reads) or
+`vault.document.write`/`vault.employment.write` (changes), the service checking each document's type and
 links; opening a sealed file is `rt.restricted` to `vault.employment.read` behind `sensitive`. A
 document's Changes are `GET /api/v1/audit-events/vault/{id}`, for whoever may see it. Every route
 goes into `routes_test.go`'s policy table, the errors are `apperr` kinds (`ErrNotFound` 404,
@@ -365,15 +365,15 @@ goes into `routes_test.go`'s policy table, the errors are `apperr` kinds (`ErrNo
 
 | Permission | Requires | Built-in roles | Phase |
 | --- | --- | --- | --- |
-| `vault.read` | | Administrator, Manager | 1 |
-| `vault.manage` | `vault.read` | Administrator, Manager | 1 |
+| `vault.document.read` | | Administrator, Manager | 1 |
+| `vault.document.write` | `vault.document.read` | Administrator, Manager | 1 |
 | `vault.employment.read` | | Employment Documents | 2 |
-| `vault.employment.manage` | `vault.employment.read` | Employment Documents | 2 |
-| `document_templates.manage` | | Administrator | 3 |
+| `vault.employment.write` | `vault.employment.read` | Employment Documents | 2 |
+| `vault.template.write` | | Administrator | 3 |
 
 A new group, **Document Vault**, on Roles & permissions. `permission.go`, `builtin.go`,
 `permissions.ts`, Administration's `roles.ts` (EN/LT/RU) and `TestSeededRolesKeepPolicy` follow.
-Export of the list needs `data.export`, as every list's.
+Export of the list needs `workwear.data.export`, as every list's.
 
 ## Audit events
 
@@ -490,7 +490,7 @@ Worker settings are in [outbox-service.md](outbox-service.md).
   events hold no title or value.
 - Postgres tests: triggers refuse UPDATE/DELETE on versions and files; the unique source;
   unaccented prefix search and the trigram fallback; `requires` filtering (an equipment document
-  invisible without `equipment.read`); merge moves links; seal round trip; shredding leaves
+  invisible without `asset.equipment.read`); merge moves links; seal round trip; shredding leaves
   nothing that opens and running it again changes nothing; a hold stops it; the signed-copy
   migration keeps ids, keys and hashes (`TestPostgresSignedCopiesMove`), and uploads through
   Company Assets land in the vault (`TestPostgresAssetsSignedCopyHTTP`);

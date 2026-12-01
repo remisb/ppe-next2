@@ -89,7 +89,7 @@ const typeName = (key: string) => t.documentTemplates.types[key] ?? key
 export function DocumentTemplatesPage({ route, navigate }: { route: DocumentTemplatesRoute; navigate: (to: Route) => void }) {
   const { client } = useApi()
   const session = useSession()
-  const allowed = session.can('document_templates.manage')
+  const allowed = session.can('vault.template.write')
   const fields = useLoad(() => (allowed ? client.documentTemplates.fields() : Promise.resolve(noFields)))
   const list = useLoad(() => (allowed ? client.documentTemplates.list() : Promise.resolve([])))
 

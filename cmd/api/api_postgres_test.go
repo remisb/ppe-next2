@@ -1922,7 +1922,9 @@ func TestPostgresRolesHTTP(t *testing.T) {
 	}
 	login := api.do(t, "POST", "/api/v1/auth/login", "", map[string]any{"email": "k@example.com", "password": "password123"})
 	claims, err := api.tokens.parse(decode[tokenJSON](t, login.Body.Bytes()).AccessToken)
-	if err != nil || !slices.Equal(claims.Perms, []string{"data.export", "employee_profiles.read", "employee_profiles.manage", "employee_sizes.read", "employee_sizes.manage", "catalogue.manage", "item_sets.read", "sim_cards.read", "dashboard.employee"}) {
+	// Each with its key before A11-1 (role.WithLegacy).
+	want := role.WithLegacy([]role.Permission{role.DataExport, role.EmployeeProfilesRead, role.EmployeeProfilesManage, role.EmployeeSizesRead, role.EmployeeSizesManage, role.CatalogueManage, role.ItemSetsRead, role.SIMCardsRead, role.DashboardEmployee})
+	if err != nil || !slices.Equal(claims.Perms, want) {
 		t.Errorf("k's token perms %v, %v", claims.Perms, err)
 	}
 	if rec := api.do(t, "DELETE", "/api/v1/roles/"+store.ID.String(), adminTok, nil); rec.Code != http.StatusConflict {
@@ -2135,6 +2137,16 @@ func TestPostgresSecurityHTTP(t *testing.T) {
 	for _, u := range review.Users {
 		if u.ID == emp.ID && u.LastSignInAt == nil {
 			t.Error("the employee's sign-in is not on the review")
+		}
+		// role_permissions holds the keys before A11-1 too; the review lists
+		// each permission once, by its key now.
+		for _, k := range u.Permissions {
+			if ps := role.Known([]string{k}); len(ps) != 1 || string(ps[0]) != k {
+				t.Errorf("%s's review lists %s", u.Email, k)
+			}
+		}
+		if u.ID == emp.ID && len(u.Permissions) == 0 {
+			t.Error("the employee's review lists no permissions")
 		}
 	}
 	rec = api.do(t, "GET", "/api/v1/audit-events?area=security", admin, nil)

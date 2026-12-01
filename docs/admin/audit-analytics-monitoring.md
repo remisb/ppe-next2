@@ -38,8 +38,8 @@ in phases.
 >   addresses. The purge is the API's hourly job under an advisory lock. A trigger lets only
 >   that transaction delete, and never rows younger than 30 days. There is no
 >   `SECURITY DEFINER` function: the least-privilege role is still phase 4.
-> - Signing out someone's device takes `users.manage`, as managing that user, not
->   `security.read`. Mark as reviewed takes only `security.read`, since it changes no access.
+> - Signing out someone's device takes `identity.user.write`, as managing that user, not
+>   `workwear.security_log.read`. Mark as reviewed takes only `workwear.security_log.read`, since it changes no access.
 > - "No sign-in recorded" replaces "never signed in": migration 0024 fills
 >   `last_sign_in_at` from the sessions still kept, and older sign-ins are unknown.
 > - On a phone, Roles & permissions and Settings moved under More. Overview, System and
@@ -215,9 +215,9 @@ Manager Dashboard's eight latest price changes. There is no general query API an
 - There is no chart library. The staff Dashboard's `MonthChart` is hand-built bars with a
   hidden table, and lives in the workwear app, not in `@ppe/ui`.
 - Permission catalogue (`internal/domain/role/permission.go`), grouped administration /
-  workwear / dashboards: `users.read`, `users.manage`, `roles.manage`, `settings.manage`,
-  `backups.read`, `employees.delete`, `catalogue.manage`, `item_sets.manage`,
-  `orders.delete`, `dashboard.overview`, `dashboard.manager` and `dashboard.employee`.
+  workwear / dashboards: `identity.user.read`, `identity.user.write`, `access.role.write`, `settings.setting.write`,
+  `workwear.backup.read`, `employee.employee.delete`, `catalogue.item.write`, `catalogue.item_set.write`,
+  `order.order.delete`, `dashboard.overview.read`, `dashboard.manager.read` and `dashboard.employee.read`.
 
 ---
 
@@ -225,7 +225,7 @@ Manager Dashboard's eight latest price changes. There is no general query API an
 
 ### 3.1 The Audit log screen
 
-A new screen at `/admin/audit`, opened by a new permission **`audit.read`**.
+A new screen at `/admin/audit`, opened by a new permission **`audit.event.read`**.
 
 **List.** Newest first, one row per event:
 - when (relative date, with the exact time in the organisation's timezone)
@@ -254,12 +254,12 @@ with another administrator.
 **History panels on records.** The Employee, Catalogue item, Order and User pages get a
 History panel with the same rows, filtered to that record. The catalogue item's price
 history becomes one view of it. Managers see History on the records they can already open,
-without `audit.read`. This needs a per-entity read rule: one may read the history of a
+without `audit.event.read`. This needs a per-entity read rule: one may read the history of a
 record one may read.
 
 **API.**
 - `GET /api/v1/audit-events?area=&event=&actor=&entity_type=&entity_id=&from=&to=&after=`:
-  `audit.read`; keyset pagination on `(occurred_at, id)`; at most 100 rows a page.
+  `audit.event.read`; keyset pagination on `(occurred_at, id)`; at most 100 rows a page.
 - `GET /api/v1/audit-events/{id}`: one event with its context.
 - `GET /api/v1/{employees|catalogue|orders|users}/{id}/history`: the record's events, under
   the record's own read permission.
@@ -401,7 +401,7 @@ The trigger stops honest mistakes. It does not stop a credential that can drop i
   value is the business fact (a price, a size, a status). Never record passwords, notes text
   or ID numbers. Existing events stay as they are.
   - `order.given`'s `confirmed_name` is part of the receipt, which is the legal document.
-- **Export** (`audit.export`, separate from reading): CSV for spreadsheets or JSONL for
+- **Export** (`audit.event.export`, separate from reading): CSV for spreadsheets or JSONL for
   archives, of the current filter. The response is streamed, at most one year per export.
   Each export writes `audit.exported`.
 
@@ -413,7 +413,7 @@ Business analytics (orders, spend, replacements, confirmation methods) already l
 staff app's three Dashboards and stay there. Administration's analytics are about **the
 system and its people**: is it used, by whom, and is access right?
 
-### 4.1 Usage screen (`usage.read`)
+### 4.1 Usage screen (`workwear.usage.read`)
 
 | Figure | Source |
 | --- | --- |
@@ -514,7 +514,7 @@ Move `MonthChart` from `web/apps/workwear/src/components/dashboard.tsx` into
   5xx count and latency percentiles.
 - They reset on restart, which is acceptable for a status view; history belongs in Tier 2.
 
-**System screen (`system.read`):**
+**System screen (`ops.system.read`):**
 
 | Panel | Contents |
 | --- | --- |
@@ -570,22 +570,22 @@ The `/metrics` endpoint and JSON logs make that a configuration change, not a re
 | Screen | Permission | New? |
 | --- | --- | --- |
 | Overview | any Administration permission | new |
-| Users | `users.manage` | |
-| Roles & permissions | `roles.manage` | |
-| Audit log | `audit.read` | new |
-| Security | `security.read` | new |
-| System (with Backups as a tab) | `system.read`, Backups tab `backups.read` | new |
-| Usage | `usage.read` | new |
-| Settings | `settings.manage` | |
+| Users | `identity.user.write` | |
+| Roles & permissions | `access.role.write` | |
+| Audit log | `audit.event.read` | new |
+| Security | `workwear.security_log.read` | new |
+| System (with Backups as a tab) | `ops.system.read`, Backups tab `workwear.backup.read` | new |
+| Usage | `workwear.usage.read` | new |
+| Settings | `settings.setting.write` | |
 
 - On a phone: Overview, Users, Audit, Security and System are in the bar; Roles, Usage and
   Settings move into **More**.
 - **New permissions** (group *administration*):
-  - `audit.read`
-  - `audit.export` (requires `audit.read`)
-  - `security.read`
-  - `system.read`
-  - `usage.read`
+  - `audit.event.read`
+  - `audit.event.export` (requires `audit.event.read`)
+  - `workwear.security_log.read`
+  - `ops.system.read`
+  - `workwear.usage.read`
 - The built-in Administrator gets all of them through a migration inserting `role_permissions`
   rows. `TestBuiltinsGrantKnownPermissionsWithTheirRequirements` already expects
   Administrator to hold every permission except the three dashboard and order ones.
@@ -618,23 +618,23 @@ records the decisions in 3.4–3.6 before Phase 2.
   (`List`, `Get`, `ForEntity`) and an event registry.
 - Indexes; `request_id`, `session_id` and `source` columns.
 - The missing events from 3.2 (users, item sets, employee and catalogue details).
-- `audit.read`; the Audit log screen; History panels on Employee, Catalogue item, Order and
+- `audit.event.read`; the Audit log screen; History panels on Employee, Catalogue item, Order and
   User.
 
 ### Phase 2: Security · M · built
 - ADR 0003; `auth_events`; `users.last_sign_in_at`; the sign-in limiter in Postgres.
-- `security.read`; the Security screen: sign-in activity, active sessions across users (end
+- `workwear.security_log.read`; the Security screen: sign-in activity, active sessions across users (end
   one), and the access review.
 
 ### Phase 3: System and Overview · M · built
 - Request IDs and error references; `error_events` and the client error reporter.
 - `/metrics` on an internal port; the rolling 24-hour window.
-- `system.read`; the System screen with Backups as a tab; the Overview with attention items.
+- `ops.system.read`; the System screen with Backups as a tab; the Overview with attention items.
 
 ### Phase 4: integrity and retention · M–L · built
 - The `ppe_app` database role and grants; the TRUNCATE guard.
 - `audit_seals`, the seal job and Verify.
-- Retention settings, purge jobs; `audit.export` with CSV/JSONL.
+- Retention settings, purge jobs; `audit.event.export` with CSV/JSONL.
 
 ### Phase 5: Usage · M · built
 - Charts in `@ppe/ui/charts`; the Usage screen; `order.confirmation_link_opened` and the
@@ -661,8 +661,8 @@ All six phases are built, pass CI and run in production at https://workwear.gavo
 | 5 Usage | `609a0da` | the Usage screen, link openings, the daily data-quality sample, charts shared with the Dashboards |
 
 Administration has eight screens: Overview, Users, Roles & permissions, Audit log, Security,
-System (with Backups), Usage and Settings. The five new permissions (`audit.read`,
-`audit.export`, `security.read`, `system.read`, `usage.read`) are all held by the
+System (with Backups), Usage and Settings. The five new permissions (`audit.event.read`,
+`audit.event.export`, `workwear.security_log.read`, `ops.system.read`, `workwear.usage.read`) are all held by the
 Administrator.
 
 The follow-ups, done the same day:
@@ -739,7 +739,7 @@ How to undo or repeat each one is in [monitoring.md](../monitoring.md),
 12. **Import the data sync through the API** (3.2 A, ADR 0001). Synced changes are not on the
     Audit log yet.
 13. **A "Workwear auditor" role, or the Audit log for managers** (question 4). This is a role
-    on Roles & permissions holding `audit.read`, with no code needed.
+    on Roles & permissions holding `audit.event.read`, with no code needed.
 14. **When a second API instance arrives:**
     - move the per-address sign-in limit to Postgres;
     - add Grafana Cloud (EU) with Alloy reading the internal `/metrics` (5.3).
@@ -754,7 +754,7 @@ How to undo or repeat each one is in [monitoring.md](../monitoring.md),
    URL)? Grafana Cloud later (it would receive metrics)?
 3. **Alerts:** who should be alerted, and how: email, Telegram or WhatsApp?
 4. **Managers:** should managers see History on their records (proposed), and should a
-   "Workwear auditor" role with only `audit.read` exist?
+   "Workwear auditor" role with only `audit.event.read` exist?
 5. **Data sync:** can data-sync-ui move to importing through the API (3.2 option A)?
 
 ---

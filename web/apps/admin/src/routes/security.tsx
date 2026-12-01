@@ -98,7 +98,7 @@ const failures = new Set(['sign_in_failed', 'reauth_failed', 'refresh_reused'])
 function SignIns({ filter, timeZone, navigate }: { filter: SecurityFilter; timeZone: string | undefined; navigate: Navigate }) {
   const { client } = useApi()
   const session = useSession()
-  const seesUsers = session.can('users.read')
+  const seesUsers = session.can('identity.user.read')
   const people = useLoad(() => (seesUsers ? client.users.list() : Promise.resolve([])), [seesUsers])
   const [showFilters, setShowFilters] = useState(false)
 
@@ -302,10 +302,10 @@ function Devices({ timeZone }: { timeZone: string | undefined }) {
   const { client } = useApi()
   const session = useSession()
   const list = useLoad<LiveSession[]>(() => client.security.sessions())
-  const canExport = session.can('data.export')
+  const canExport = session.can('workwear.data.export')
   const [busy, setBusy] = useState<string | null>(null)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
-  const mayEnd = session.can('users.manage')
+  const mayEnd = session.can('identity.user.write')
   const current = decodeToken(session.token)?.sid
 
   const end = async (s: LiveSession) => {
@@ -514,7 +514,7 @@ function Review({ timeZone, navigate }: { timeZone: string | undefined; navigate
   const [marked, setMarked] = useState<AccessReview | null>(null)
   const [show, setShow] = useState<ReviewShow>('all')
   // Edit on a row: the user's account as Users edits it, for whoever manages users.
-  const canEdit = session.can('users.manage')
+  const canEdit = session.can('identity.user.write')
   const accounts = useLoad(() => (canEdit ? client.users.list() : Promise.resolve([])), [canEdit])
   const roleList = useLoad(() => (canEdit ? client.roles.list() : Promise.resolve([])), [canEdit])
   const [editing, setEditing] = useState<User>()
@@ -567,7 +567,7 @@ function Review({ timeZone, navigate }: { timeZone: string | undefined; navigate
           )}
         </p>
         <div className="flex flex-wrap gap-2">
-          {session.can('users.manage') ? (
+          {session.can('identity.user.write') ? (
             <a {...linkTo({ name: 'users' }, navigate)} className={cn(buttonVariants({ variant: 'outline' }))}>
               {t.security.manageUsers}
             </a>
@@ -751,7 +751,7 @@ function ReviewRow({
           ) : null}
           <MoreActions label={t.common.moreActions(u.name)}>
             <DropdownMenuItem onClick={() => navigate({ name: 'security', tab: 'sign-ins', filter: { user: u.id } })}>{t.security.signIns}</DropdownMenuItem>
-            {can('audit.read') ? (
+            {can('audit.event.read') ? (
               <DropdownMenuItem onClick={() => navigate({ name: 'audit', filter: { actor: u.id } })}>{t.security.changesMade}</DropdownMenuItem>
             ) : null}
           </MoreActions>

@@ -1,6 +1,6 @@
 # Usage service
 
-Administration's **Usage** screen (`usage.read`) shows:
+Administration's **Usage** screen (`workwear.usage.read`) shows:
 - who uses the apps, and from what;
 - how sign-ins and changes go over time;
 - how far confirmation links get;
@@ -49,7 +49,7 @@ link that was still waiting.
   order's Changes and the Audit log.
 - Later openings record nothing (`LinkOpened` updates only an empty column).
 
-## The report (`GET /api/v1/usage`, `usage.read`)
+## The report (`GET /api/v1/usage`, `workwear.usage.read`)
 
 One read-only `REPEATABLE READ` transaction gives:
 

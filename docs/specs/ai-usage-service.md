@@ -15,7 +15,7 @@ plan's FR-21 and section 5.8. The first and, for now, only operation is the colo
   `API_OPENAI_BASE_URL`, `https://api.openai.com` unless set; tests and e2e point it at a fake).
 - **Migration 0051** (`0051_ai_usage`): `ai_settings` (one row, its own table rather than a
   column set on Settings' row), `ai_usage` with its append-only grants,
-  `clear_ai_usage_employee`, `employee_photos.ai_generated` and `consent`, and `ai_usage.read`
+  `clear_ai_usage_employee`, `employee_photos.ai_generated` and `consent`, and `workwear.ai_usage.read`
   for the Administrator. Routes `cmd/api/ai-routes.go`.
 
 ## Operations
@@ -60,14 +60,14 @@ the audit trail, then purged by the same job (planned: nothing purges them yet).
   (recorded in `settings.ai_changed`). A model with no prices is refused (`refused`, `no_prices`).
 - **Budget**: a monthly amount in USD, or none. Before every call the month's cost so far (in
   the organisation's timezone) is summed; at or over the budget the call is refused (429,
-  `aiusage.ErrBudgetSpent`) and recorded as `refused`. The Overview is to tell `settings.manage`
+  `aiusage.ErrBudgetSpent`) and recorded as `refused`. The Overview is to tell `settings.setting.write`
   at 80 % and at 100 % (planned); AI Usage's figure turns red at 80 %.
 - **Rate limit**: per user, 20 colour photos an hour (`colour.RateLimit`, in the API's memory),
   then 429.
 
 ## Settings → AI
 
-On Administration's Settings, an **AI colour photos** card (`settings.manage`,
+On Administration's Settings, an **AI colour photos** card (`settings.setting.write`,
 `web/apps/admin/src/routes/settings-ai.tsx`); in `ai_settings`:
 
 | Setting | Notes |
@@ -88,24 +88,24 @@ keyring with `API_SECRETS_KEY_ID` and `API_SECRETS_PREVIOUS_KEYS`, as the SIM co
 
 | Route | Permission | Notes |
 | --- | --- | --- |
-| `GET /api/v1/settings/ai` | `settings.manage` | the settings, the key's state, never the key |
-| `PUT /api/v1/settings/ai` | `settings.manage` | model, quality, prices, budget, switch |
-| `PUT /api/v1/settings/ai/key` | `settings.manage`, recent sign-in | `{"key": "sk-…"}`; checked with Test before it is saved |
-| `DELETE /api/v1/settings/ai/key` | `settings.manage`, recent sign-in | |
-| `POST /api/v1/settings/ai/key/test` | `settings.manage` | the saved key against OpenAI's model list |
-| `GET /api/v1/ai-usage` | `ai_usage.read` | the last 12 months: by month, and by operation, user (with the name) and model; this month against the budget |
-| `GET /api/v1/ai-usage/calls` | `ai_usage.read` | the rows, newest first, filtered by period, operation, user, outcome; paged |
-| `GET /api/v1/ai-usage/calls.csv` | `ai_usage.read` | the same as CSV, the newest 1000 |
-| `GET /api/v1/personnel/portraits/colorize` | `personnel.portraits.colorize` | `{available}`: the switch on and a key saved, so Import Documents offers Make Colour Photo (AI) |
-| `POST /api/v1/personnel/portraits/colorize` | `personnel.portraits.colorize` | the colour photo ([personnel-service.md](personnel-service.md)) |
+| `GET /api/v1/settings/ai` | `settings.setting.write` | the settings, the key's state, never the key |
+| `PUT /api/v1/settings/ai` | `settings.setting.write` | model, quality, prices, budget, switch |
+| `PUT /api/v1/settings/ai/key` | `settings.setting.write`, recent sign-in | `{"key": "sk-…"}`; checked with Test before it is saved |
+| `DELETE /api/v1/settings/ai/key` | `settings.setting.write`, recent sign-in | |
+| `POST /api/v1/settings/ai/key/test` | `settings.setting.write` | the saved key against OpenAI's model list |
+| `GET /api/v1/ai-usage` | `workwear.ai_usage.read` | the last 12 months: by month, and by operation, user (with the name) and model; this month against the budget |
+| `GET /api/v1/ai-usage/calls` | `workwear.ai_usage.read` | the rows, newest first, filtered by period, operation, user, outcome; paged |
+| `GET /api/v1/ai-usage/calls.csv` | `workwear.ai_usage.read` | the same as CSV, the newest 1000 |
+| `GET /api/v1/personnel/portraits/colorize` | `personnel.portrait.colorize` | `{available}`: the switch on and a key saved, so Import Documents offers Make Colour Photo (AI) |
+| `POST /api/v1/personnel/portraits/colorize` | `personnel.portrait.colorize` | the colour photo ([personnel-service.md](personnel-service.md)) |
 
-`ai_usage.read` is in the Administration group, held by the built-in Administrator.
-`personnel.portraits.colorize` is in no built-in role: an administrator gives it through a role
+`workwear.ai_usage.read` is in the Administration group, held by the built-in Administrator.
+`personnel.portrait.colorize` is in no built-in role: an administrator gives it through a role
 of their own.
 
 ## AI Usage screen
 
-A section of Administration's Usage, for `ai_usage.read` (`web/apps/admin/src/routes/usage-ai.tsx`):
+A section of Administration's Usage, for `workwear.ai_usage.read` (`web/apps/admin/src/routes/usage-ai.tsx`):
 this month's cost against the budget and its calls, the cost of each of the last 12 months (the
 Usage screen's charts, `@ppe/ui/components/charts`), the split by operation, person and model,
 the latest 20 calls (when, what, model, outcome, who, from which app, tokens, cost) and

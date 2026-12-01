@@ -920,6 +920,22 @@ func (a *testAPI) tokenWith(t *testing.T, perms ...role.Permission) string {
 	return tok
 }
 
+// tokenWithKeys is tokenWith carrying exactly keys in its perms claim: a
+// token issued before A11-1 (the legacy keys only), or one with the new keys
+// alone.
+func (a *testAPI) tokenWithKeys(t *testing.T, keys ...string) string {
+	t.Helper()
+	s, _, err := a.svc.sessions.Start(context.Background(), session.StartParams{UserID: a.admin.ID, KeepSignedIn: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tok, _, err := a.tokens.sign(a.admin, keys, s.ID, s.AuthenticatedAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tok
+}
+
 func (a *testAPI) do(t *testing.T, method, path, token string, body any) *httptest.ResponseRecorder {
 	t.Helper()
 	var r io.Reader
@@ -1433,6 +1449,14 @@ func TestRoutePolicy(t *testing.T) {
 						only = api.tokenAs(t, employmentClerk, p)
 					}
 					check("only "+string(p), only, true)
+					// A11-1: a token from before the rename (its legacy key
+					// alone) and one with the new key alone both get in.
+					if rule.audience != "personnel" && rule.audience != "employment" {
+						if old := role.Legacy(p); old != "" {
+							check("only the legacy "+string(old), api.tokenWithKeys(t, string(old)), true)
+						}
+						check("only the new "+string(p), api.tokenWithKeys(t, string(p)), true)
+					}
 				}
 			} else {
 				check("no permissions", api.tokenWith(t), true)

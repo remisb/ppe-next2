@@ -44,8 +44,8 @@ const columns = (): SortColumn<SupplierSort>[] => [
 export function SuppliersPage({ navigate }: { navigate: (to: Route) => void }) {
   const { client } = useApi()
   const session = useSession()
-  const canExport = session.can('data.export')
-  const allowed = session.can('suppliers.manage')
+  const canExport = session.can('workwear.data.export')
+  const allowed = session.can('catalogue.supplier.write')
   const list = useLoad(() => (allowed ? client.suppliers.list() : Promise.resolve([])))
   const [filter, setFilter] = useState('')
   const [editing, setEditing] = useState<Supplier | 'new' | null>(null)
@@ -156,7 +156,7 @@ export function SuppliersPage({ navigate }: { navigate: (to: Route) => void }) {
                           {t.common.edit}
                         </Button>{' '}
                         <MoreActions label={t.common.moreActions(s.name)}>
-                          {session.can('audit.read') ? (
+                          {session.can('audit.event.read') ? (
                             <DropdownMenuItem onClick={() => navigate({ name: 'audit', filter: { entity_type: 'supplier', entity_id: s.id } })}>
                               {t.suppliers.changes}
                             </DropdownMenuItem>
