@@ -24,7 +24,7 @@ func TestPostgresRewrapDocumentKeys(t *testing.T) {
 		return NewService(NewPostgresRepository(app), stubSubjects{ana: {Label: "Ana Žukauskaitė"}}, WithFiles(store), WithKeys(keys),
 			WithEmployments(stubEmployments{}), WithClock(func() time.Time { return day }))
 	}
-	clerk := Reader{ID: actor, Perms: []string{vault.PermEmploymentRead, vault.PermEmploymentManage}}
+	clerk := readerOf(actor, vault.PermEmploymentRead, vault.PermEmploymentManage)
 	d, err := service(first).Upload(ctx, clerk, "employment.contract", Details{Title: "Darbo sutartis Nr. 7", Links: []LinkRef{{vault.Employee, ana}}},
 		Upload{FileName: "sutartis.pdf", Data: pdf})
 	if err != nil {

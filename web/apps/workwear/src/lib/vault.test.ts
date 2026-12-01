@@ -4,12 +4,12 @@ import { describe, expect, it } from 'vitest'
 import { vaultExportColumns } from './vault-export'
 import { canReadAgain, detailsOf, displayTitle, numberBesideTitle, draftProblems, holdProblems, seesVault, expiry, fileProblem, linkLabels, linkRoute, textLine, typeLabel, uploadRefusal, uploadTypes, verifyLine, withLink, canHold, identityLines } from './vault'
 
-// As the API sends a type: its permissions by the keys before A11-1.
-const type = (key: string, must: VaultType['must'], manage = 'vault.manage'): VaultType => ({
+// As the API sends a type: its permissions by their keys (since A11-2b).
+const type = (key: string, must: VaultType['must'], manage = 'vault.document.write'): VaultType => ({
   key,
   group: 'other',
   sealed: false,
-  read: 'vault.read',
+  read: 'vault.document.read',
   manage,
   links: ['employee', 'asset'],
   must,
@@ -83,6 +83,9 @@ describe('canHold', () => {
     expect(canHold(type('other', []), manager)).toBe(false)
     expect(canHold(invoice, () => false)).toBe(false)
     expect(canHold(undefined, manager)).toBe(false)
+    // A type sent by an API from before A11-2b names its keys before A11-1.
+    const old = { ...type('invoice', [], 'vault.manage'), retention: { rule: 'after_document_date', months: 120 } } as VaultType
+    expect(canHold(old, manager)).toBe(true)
   })
 })
 

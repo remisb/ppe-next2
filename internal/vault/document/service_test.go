@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/remisb/foundation/kit"
 
 	"github.com/remisb/ppe-next2/internal/audit"
 	"github.com/remisb/ppe-next2/internal/files"
@@ -102,7 +103,7 @@ func (m *memRepo) Search(_ context.Context, q Query, perms []string) (Page, erro
 	defer m.mu.Unlock()
 	p := Page{Documents: []Hit{}, Page: q.Page, PageSize: pageSize}
 	for _, d := range m.docs {
-		if d.DeletedAt != nil || !(Reader{Perms: perms}).holdsAll(d.Requires) {
+		if d.DeletedAt != nil || !labelsAmong(d.Labels, perms) {
 			continue
 		}
 		if q.Subject != nil && !slices.ContainsFunc(d.Links, func(l Link) bool { return l.Kind == q.Subject.Kind && l.ID == q.Subject.ID }) {
@@ -365,8 +366,8 @@ var (
 	pdf       = []byte("%PDF-1.7\n1 0 obj\n<<>>\nendobj\n%%EOF\n")
 	ana       = uuid.New()
 	equipment = uuid.New()
-	manager   = Reader{ID: uuid.New(), Perms: []string{vault.PermRead, vault.PermManage}}
-	reader    = Reader{ID: uuid.New(), Perms: []string{vault.PermRead}}
+	manager   = readerOf(uuid.New(), vault.PermRead, vault.PermManage)
+	reader    = readerOf(uuid.New(), vault.PermRead)
 )
 
 type fixture struct {
@@ -379,7 +380,7 @@ type fixture struct {
 func newFixture() fixture {
 	f := fixture{repo: newMemRepo(), store: &memStore{files: map[string][]byte{}}, subs: stubSubjects{
 		ana:       {Label: "Ana Žukauskaitė"},
-		equipment: {Label: "EQ-0001 Laptop", Requires: []string{"equipment.read"}},
+		equipment: {Label: "EQ-0001 Laptop", Labels: []string{vault.LabelEquipment}},
 	}}
 	at := time.Date(2026, 11, 24, 10, 0, 0, 0, time.UTC)
 	f.svc = NewService(f.repo, f.subs, WithFiles(f.store), WithClock(func() time.Time { return at }))
@@ -410,8 +411,8 @@ func TestUploadKeepsTheFileAndRecordsIt(t *testing.T) {
 	if len(d.Links) != 1 || d.Links[0].Label != "Ana Žukauskaitė" {
 		t.Fatalf("links = %+v", d.Links)
 	}
-	if !slices.Equal(d.Requires, []string{vault.PermRead}) {
-		t.Errorf("requires = %v", d.Requires)
+	if !slices.Equal(d.Labels, []string{vault.LabelVault}) {
+		t.Errorf("labels = %v", d.Labels)
 	}
 	if got := f.repo.eventNames(); !slices.Equal(got, []string{EventUploaded}) {
 		t.Fatalf("events = %v", got)
@@ -472,7 +473,7 @@ func TestUploadWithoutStorage(t *testing.T) {
 func ptr(s string) *string { return &s }
 
 // equipmentReader may see equipment too.
-var equipmentReader = Reader{ID: uuid.New(), Perms: []string{vault.PermRead, vault.PermManage, "equipment.read"}}
+var equipmentReader = readerOf(uuid.New(), vault.PermRead, vault.PermManage, "asset.equipment.read")
 
 func TestALinksRequirementsHideTheDocument(t *testing.T) {
 	f := newFixture()
@@ -481,8 +482,8 @@ func TestALinksRequirementsHideTheDocument(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(d.Requires, []string{"equipment.read", vault.PermRead}) {
-		t.Fatalf("requires = %v", d.Requires)
+	if !slices.Equal(d.Labels, []string{vault.LabelEquipment, vault.LabelVault}) {
+		t.Fatalf("labels = %v", d.Labels)
 	}
 	if _, err := f.svc.Get(context.Background(), manager, d.ID); !errors.Is(err, ErrNotFound) {
 		t.Errorf("a manager without equipment.read: %v", err)
@@ -634,13 +635,13 @@ func TestRefreshLabels(t *testing.T) {
 
 func TestTypesAreTheReadersOnly(t *testing.T) {
 	svc := NewService(newMemRepo(), stubSubjects{})
-	if got := svc.Types(Reader{Perms: []string{"equipment.read"}}); len(got) != 0 {
+	if got := svc.Types(context.Background(), readerOf(uuid.Nil, "asset.equipment.read")); len(got) != 0 {
 		t.Errorf("without vault.read: %v", got)
 	}
-	if got := svc.Types(reader); len(got) != 8 || slices.ContainsFunc(got, func(ty vault.Type) bool { return ty.Sealed }) {
+	if got := svc.Types(context.Background(), reader); len(got) != 8 || slices.ContainsFunc(got, func(ty vault.Type) bool { return ty.Sealed }) {
 		t.Errorf("with vault.read: %d types", len(got))
 	}
-	if got := svc.Types(Reader{Perms: []string{vault.PermRead, vault.PermEmploymentRead}}); len(got) != len(vault.Types()) {
+	if got := svc.Types(context.Background(), readerOf(uuid.Nil, vault.PermRead, vault.PermEmploymentRead)); len(got) != len(vault.Types()) {
 		t.Errorf("with both: %d types", len(got))
 	}
 }
@@ -723,4 +724,29 @@ func (m *memRepo) DeleteRender(_ context.Context, id uuid.UUID) error {
 	defer m.mu.Unlock()
 	delete(m.renders, id)
 	return nil
+}
+
+// readerOf is a user holding perms, as the access token carries them.
+func readerOf(id uuid.UUID, perms ...string) Reader {
+	actions := make([]kit.Action, len(perms))
+	for i, p := range perms {
+		actions[i] = kit.Action(p)
+	}
+	return Reader{Kind: kit.PrincipalUser, ID: id, UserID: id, Tenant: kit.DefaultTenant, Caps: kit.CapsFull, Actions: actions}
+}
+
+// withID is r acting as another user.
+func withID(r Reader, id uuid.UUID) Reader {
+	r.ID, r.UserID = id, id
+	return r
+}
+
+// labelsAmong reports whether every label is in readable, as Search's SQL asks.
+func labelsAmong(labels, readable []string) bool {
+	for _, l := range labels {
+		if !slices.Contains(readable, l) {
+			return false
+		}
+	}
+	return true
 }

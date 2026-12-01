@@ -177,7 +177,7 @@ func (s *Service) Archive(ctx context.Context, source string, id uuid.UUID) erro
 	src := source
 	d := Document{
 		ID: docID, Type: t.Key, Title: p.Title, Number: rec.Number, DocumentDate: p.DocumentDate, Origin: vault.Archived,
-		SourceKind: &src, SourceID: &id, Requires: requires(t, links), Links: links,
+		SourceKind: &src, SourceID: &id, Labels: labelsOf(t, links), Links: links,
 		CreatedAt: now, CreatedByUserID: rec.Actor, UpdatedAt: now, UpdatedByUserID: rec.Actor,
 	}
 	if err := s.store.Put(ctx, f.ObjectKey, bytes.NewReader(rec.PDF), f.SizeBytes, files.PDF); err != nil {

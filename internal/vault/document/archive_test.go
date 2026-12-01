@@ -78,7 +78,7 @@ func archiveFixture() (fixture, *stubRecords, uuid.UUID, uuid.UUID) {
 	recs := &stubRecords{records: map[uuid.UUID]Record{assignment: {
 		Title: "EQ-0001 · 2026-11-20", Number: &number, DocumentDate: &date,
 		Links: []Link{
-			{Kind: vault.Asset, ID: equipment, Label: "EQ-0001 Laptop", Requires: []string{"equipment.read"}},
+			{Kind: vault.Asset, ID: equipment, Label: "EQ-0001 Laptop", Labels: []string{vault.LabelEquipment}},
 			{Kind: vault.Employee, ID: ana, Label: "Ana Žukauskaitė"},
 		},
 		FileName: "assignment-form-EQ-0001-2026-11-20.pdf", PDF: pdf, DocumentHash: formHash, Actor: giver,
@@ -107,8 +107,8 @@ func TestArchiveKeepsTheRecordOnce(t *testing.T) {
 		*d.DocumentDate != "2026-11-20" || *d.SourceKind != vault.SourceAssignment || *d.SourceID != assignment || d.CreatedByUserID != giver {
 		t.Fatalf("document = %+v", d)
 	}
-	if !slices.Equal(d.Requires, []string{"equipment.read", vault.PermRead}) {
-		t.Errorf("requires = %v", d.Requires)
+	if !slices.Equal(d.Labels, []string{vault.LabelEquipment, vault.LabelVault}) {
+		t.Errorf("labels = %v", d.Labels)
 	}
 	if len(d.Links) != 2 || !d.Links[0].Locked || !d.Links[1].Locked {
 		t.Errorf("links = %+v", d.Links)
@@ -208,7 +208,7 @@ func TestVerify(t *testing.T) {
 	var d Document
 	for _, d = range f.repo.docs {
 	}
-	equipmentReader := Reader{ID: uuid.New(), Perms: []string{vault.PermRead, "equipment.read"}}
+	equipmentReader := readerOf(uuid.New(), vault.PermRead, "asset.equipment.read")
 	got, err := f.svc.Verify(ctx, equipmentReader, d.ID)
 	if err != nil || !got.Matches || !got.FileIntact || got.SourceGone || got.SourceHash != formHash || got.DocumentHash != formHash {
 		t.Fatalf("verify = %+v, %v", got, err)
@@ -257,7 +257,7 @@ func TestArchivedTypesAreReadOnly(t *testing.T) {
 	var d Document
 	for _, d = range f.repo.docs {
 	}
-	all := Reader{ID: uuid.New(), Perms: []string{vault.PermRead, vault.PermManage, "equipment.read"}}
+	all := readerOf(uuid.New(), vault.PermRead, vault.PermManage, "asset.equipment.read")
 	if _, err := f.svc.Upload(ctx, all, vault.AssignmentFormType, Details{Title: "x", Links: []LinkRef{{vault.Asset, equipment}, {vault.Employee, ana}}},
 		Upload{FileName: "x.pdf", Data: pdf}); err == nil {
 		t.Error("an archived type was uploaded")

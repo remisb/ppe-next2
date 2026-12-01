@@ -75,7 +75,7 @@ func TestSearchListsIdentityDocuments(t *testing.T) {
 		t.Fatalf("identity = %+v, total %d", p.Identity, p.Total)
 	}
 
-	personnel := Reader{ID: uuid.New(), Perms: []string{vault.PermRead, vault.PermPersonnelRead}}
+	personnel := readerOf(uuid.New(), vault.PermRead, vault.PermPersonnelRead)
 	p, _ = f.svc.Search(ctx, personnel, Query{Subject: &LinkRef{vault.Employee, ana}, Page: 1})
 	if len(p.Identity) != 2 || p.Identity[0].IssuedOn == nil || !p.Identity[1].Superseded {
 		t.Fatalf("in full = %+v", p.Identity)

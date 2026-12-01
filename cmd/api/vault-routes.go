@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
-	"github.com/remisb/muxstack/middleware"
 
 	"github.com/remisb/ppe-next2/internal/domain/role"
 	"github.com/remisb/ppe-next2/internal/vault"
@@ -46,16 +45,13 @@ func registerVaultRoutes(rt *router, documents *vaultdoc.Service, sensitive func
 		sensitive(role.VaultEmploymentRead, h.sealedFile), role.VaultEmploymentRead)
 }
 
-// vaultReader is the request's user and the permissions their token grants.
+// vaultReader is the request's principal: its user and what their token
+// grants, which the vault asks the Authorizer about (A11-2b).
 func vaultReader(r *http.Request) (vaultdoc.Reader, error) {
-	id, err := actorID(r)
-	if err != nil {
+	if _, err := actorID(r); err != nil {
 		return vaultdoc.Reader{}, err
 	}
-	// The vault stores and matches the keys before A11-1 (its types' and
-	// links' requires), so the reader holds them beside the new ones.
-	c, _ := middleware.ClaimsFromContext(r.Context())
-	return vaultdoc.Reader{ID: id, Perms: role.WithLegacy(role.Known(c.Roles))}, nil
+	return principalOf(r), nil
 }
 
 func (h *vaultHandler) types(w http.ResponseWriter, r *http.Request) {
@@ -64,7 +60,7 @@ func (h *vaultHandler) types(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, h.documents.Types(reader))
+	writeJSON(w, http.StatusOK, h.documents.Types(r.Context(), reader))
 }
 
 // searchRequest is a search's body: a POST, so the words (often a person's

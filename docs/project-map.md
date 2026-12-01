@@ -339,7 +339,7 @@ time by an advisory lock), its runs recorded in `upkeep_runs` and run in the API
 in `internal/platform/sealedtable`, which knows no domain and speaks no HTTP (depguard `platform-is-generic`): a table of
 sealed values keyed by a UUID as `api -rewrap` (`sealbox.Rewrap`) reads and writes it. `internal/platform/authz`
 (A11-2) is PPE's `kit.Authorizer`: it answers the domains' access questions (an asset kind's read and write, the
-employee's field groups `profile` and `size`, prices) from the token's permissions, every grant on the tenant root,
+employee's field groups `profile` and `size`, prices, and the Document Vault's labels, A11-2b) from the token's permissions, every grant on the tenant root,
 until the foundation's `access` answers from server sessions (A11-3); `cmd/api/authz.go` configures it and builds
 each request's `kit.Principal` (`principalOf`). The foundation's `identity`
 (sessions), `kit/apperr`, `kit.Auditor` and `launcher` are not used yet: they come with A11, when server sessions

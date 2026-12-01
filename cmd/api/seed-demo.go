@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/remisb/foundation/kit"
 
 	"github.com/remisb/ppe-next2/internal/domain/asset"
 	"github.com/remisb/ppe-next2/internal/domain/catalogue"
@@ -290,7 +291,8 @@ func seedDemo(ctx context.Context, pool *pgxpool.Pool, users *user.Service, cfg 
 		for _, id := range given {
 			s.fail("archive record", vaultDocs.Archive(ctx, vault.SourceOrder, id))
 		}
-		uploader := vaultdoc.Reader{ID: admin.ID, Perms: []string{vault.PermRead, vault.PermManage, storedKey(role.SIMCardsRead)}}
+		uploader := vaultdoc.Reader{Kind: kit.PrincipalUser, ID: admin.ID, UserID: admin.ID, Tenant: kit.DefaultTenant, Caps: kit.CapsFull,
+			Actions: []kit.Action{vault.PermRead, vault.PermManage, kit.Action(role.SIMCardsRead)}}
 		day := func(n int) *string { d := clock.now().In(loc).AddDate(0, 0, n).Format(time.DateOnly); return &d }
 		upload := func(typeKey, title, file string, date, until *string, links ...vaultdoc.LinkRef) {
 			if s.err != nil {

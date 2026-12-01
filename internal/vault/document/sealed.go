@@ -156,7 +156,7 @@ func (s *Service) OpenSealed(ctx context.Context, reader Reader, id uuid.UUID, n
 	if err != nil {
 		return File{}, nil, err
 	}
-	if !reader.holdsAll(d.Requires) {
+	if !s.labelsHeld(ctx, reader, d.Labels) {
 		return File{}, nil, ErrNotFound
 	}
 	if !d.Sealed {

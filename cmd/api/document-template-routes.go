@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/remisb/foundation/kit"
 
 	"github.com/remisb/ppe-next2/internal/docpdf"
 	"github.com/remisb/ppe-next2/internal/domain/role"
@@ -270,26 +271,12 @@ func (h *templateHandler) forGenerate(w http.ResponseWriter, r *http.Request) {
 	for _, t := range list {
 		ty, ok := vault.TypeOf(t.Type)
 		v, published := t.Published()
-		if !ok || !published || t.Retired || !holdsAll(reader.Perms, ty.Read, ty.Manage) {
+		if !ok || !published || t.Retired || !authorizer.Anywhere(r.Context(), reader, kit.Action(ty.Read)) || !authorizer.Anywhere(r.Context(), reader, kit.Action(ty.Manage)) {
 			continue
 		}
 		out = append(out, generatable{ID: t.ID, Type: t.Type, Name: t.Name, Language: t.Language, Version: v.Number, Asked: v.Asked})
 	}
 	writeJSON(w, http.StatusOK, out)
-}
-
-// holdsAll is whether perms has every one of want.
-func holdsAll(perms []string, want ...string) bool {
-	for _, p := range want {
-		found := false
-		for _, q := range perms {
-			found = found || q == p
-		}
-		if !found {
-			return false
-		}
-	}
-	return true
 }
 
 // generateRequest is Generate Document…'s choices; Generate also gives back

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/remisb/foundation/kit"
 
 	"github.com/remisb/foundation/retention"
 	"github.com/remisb/ppe-next2/internal/audit"
@@ -46,10 +47,10 @@ func Events() []string {
 }
 
 // SubjectInfo is what the vault learns of a subject: its name, and the
-// permissions a reader needs to see it (an equipment item's equipment.read).
+// labels a reader needs to see it (an equipment item's asset.equipment).
 type SubjectInfo struct {
-	Label    string
-	Requires []string
+	Label  string
+	Labels []string
 }
 
 // Subjects is the port to the contexts documents link to, adapted in
@@ -59,22 +60,9 @@ type Subjects interface {
 	Describe(ctx context.Context, kind vault.SubjectKind, id uuid.UUID) (SubjectInfo, error)
 }
 
-// Reader is who asks: the user and the permissions their token grants.
-type Reader struct {
-	ID    uuid.UUID
-	Perms []string
-}
-
-func (r Reader) holds(p string) bool { return slices.Contains(r.Perms, p) }
-
-func (r Reader) holdsAll(ps []string) bool {
-	for _, p := range ps {
-		if !r.holds(p) {
-			return false
-		}
-	}
-	return true
-}
+// Reader is who asks: the principal acting, its user ID; what they may do the
+// service's Authorizer answers (access.go).
+type Reader = kit.Principal
 
 // Upload is a file to keep: its name on the device and its bytes.
 type Upload struct {
@@ -85,6 +73,8 @@ type Upload struct {
 
 // Service holds the documents' use cases.
 type Service struct {
+	// authz answers what a reader may do (access.go).
+	authz       kit.Authorizer
 	repo        Repository
 	subjects    Subjects
 	store       files.Store
@@ -105,6 +95,10 @@ type Service struct {
 // Option configures a Service.
 type Option func(*Service)
 
+// WithAuthorizer sets what answers what a reader may do; by default one with
+// the vault's labels (DefaultAuthorizer).
+func WithAuthorizer(a kit.Authorizer) Option { return func(s *Service) { s.authz = a } }
+
 // WithClock replaces the clock (UTC, microseconds, as Postgres stores them).
 func WithClock(now func() time.Time) Option { return func(s *Service) { s.now = now } }
 
@@ -113,7 +107,8 @@ func WithFiles(store files.Store) Option { return func(s *Service) { s.store = s
 
 // NewService is the document service over repo, describing links through subjects.
 func NewService(repo Repository, subjects Subjects, opts ...Option) *Service {
-	s := &Service{repo: repo, subjects: subjects, loc: time.UTC, now: func() time.Time { return time.Now().UTC().Truncate(time.Microsecond) }, newID: uuid.New}
+	s := &Service{repo: repo, subjects: subjects, loc: time.UTC, now: func() time.Time { return time.Now().UTC().Truncate(time.Microsecond) }, newID: uuid.New,
+		authz: DefaultAuthorizer()}
 	for _, o := range opts {
 		o(s)
 	}
@@ -121,10 +116,10 @@ func NewService(repo Repository, subjects Subjects, opts ...Option) *Service {
 }
 
 // Types are the types reader may see, each saying whether they may add one.
-func (s *Service) Types(reader Reader) []vault.Type {
+func (s *Service) Types(ctx context.Context, reader Reader) []vault.Type {
 	out := make([]vault.Type, 0)
 	for _, t := range vault.Types() {
-		if reader.holds(t.Read) {
+		if s.holds(ctx, reader, t.Read) {
 			out = append(out, t)
 		}
 	}
@@ -137,12 +132,12 @@ func (s *Service) event(actor uuid.UUID, name string, id uuid.UUID, at time.Time
 }
 
 // typeFor is key's type when reader may change its documents.
-func typeFor(key string, reader Reader) (vault.Type, error) {
+func (s *Service) typeFor(ctx context.Context, key string, reader Reader) (vault.Type, error) {
 	t, ok := vault.TypeOf(key)
-	if !ok || !reader.holds(t.Read) {
+	if !ok || !s.holds(ctx, reader, t.Read) {
 		return vault.Type{}, fieldError("type", "is not a document type")
 	}
-	if !reader.holds(t.Manage) {
+	if !s.holds(ctx, reader, t.Manage) {
 		return vault.Type{}, ErrForbidden
 	}
 	return t, nil
@@ -205,20 +200,20 @@ func (s *Service) links(ctx context.Context, reader Reader, refs []LinkRef, keep
 		if err != nil {
 			return nil, err
 		}
-		if !reader.holdsAll(info.Requires) {
+		if !s.labelsHeld(ctx, reader, info.Labels) {
 			return nil, fmt.Errorf("%w: %s %s", ErrSubjectNotFound, ref.Kind, ref.ID)
 		}
-		out = append(out, Link{Kind: ref.Kind, ID: ref.ID, Label: info.Label, Requires: slices.Clone(info.Requires)})
+		out = append(out, Link{Kind: ref.Kind, ID: ref.ID, Label: info.Label, Labels: slices.Clone(info.Labels)})
 	}
 	return out, nil
 }
 
-// requires is what a reader of a document of t linked to links needs: the
-// type's read permission and every link's, sorted.
-func requires(t vault.Type, links []Link) []string {
-	out := []string{t.Read}
+// labelsOf is what a reader of a document of t linked to links needs: the
+// type's label and every link's, sorted.
+func labelsOf(t vault.Type, links []Link) []string {
+	out := []string{t.Label()}
 	for _, l := range links {
-		for _, p := range l.Requires {
+		for _, p := range l.Labels {
 			if !slices.Contains(out, p) {
 				out = append(out, p)
 			}
@@ -242,7 +237,7 @@ func (s *Service) Upload(ctx context.Context, reader Reader, typeKey string, p D
 	if s.store == nil {
 		return Document{}, ErrNoStorage
 	}
-	t, err := typeFor(typeKey, reader)
+	t, err := s.typeFor(ctx, typeKey, reader)
 	if err != nil {
 		return Document{}, err
 	}
@@ -270,7 +265,7 @@ func (s *Service) Upload(ctx context.Context, reader Reader, typeKey string, p D
 	now := s.now()
 	d := Document{
 		ID: s.newID(), Type: t.Key, Title: p.Title, DocumentDate: p.DocumentDate, ValidFrom: p.ValidFrom, ValidUntil: p.ValidUntil,
-		Origin: vault.Uploaded, Requires: requires(t, links), Links: links,
+		Origin: vault.Uploaded, Labels: labelsOf(t, links), Links: links,
 		CreatedAt: now, CreatedByUserID: reader.ID, UpdatedAt: now, UpdatedByUserID: reader.ID,
 	}
 	f.ID = s.newID()
@@ -327,7 +322,7 @@ func (s *Service) Get(ctx context.Context, reader Reader, id uuid.UUID) (Documen
 	if err != nil {
 		return Document{}, err
 	}
-	if !reader.holdsAll(d.Requires) {
+	if !s.labelsHeld(ctx, reader, d.Labels) {
 		return Document{}, ErrNotFound
 	}
 	return d, s.unseal(&d)
@@ -346,7 +341,7 @@ func (s *Service) manageable(ctx context.Context, reader Reader, id uuid.UUID) (
 	if !ok {
 		return Document{}, vault.Type{}, ErrNotFound
 	}
-	if !reader.holds(t.Manage) {
+	if !s.holds(ctx, reader, t.Manage) {
 		return Document{}, vault.Type{}, ErrForbidden
 	}
 	return d, t, nil
@@ -449,7 +444,7 @@ func (s *Service) Update(ctx context.Context, reader Reader, id uuid.UUID, p Det
 			cur.Title = d.Title
 		}
 		next.Title, next.DocumentDate, next.ValidFrom, next.ValidUntil = p.Title, p.DocumentDate, p.ValidFrom, p.ValidUntil
-		next.Requires = requires(t, links)
+		next.Labels = labelsOf(t, links)
 		now := s.now()
 		var evs []audit.Event
 		before, after := map[string]any{}, map[string]any{}
@@ -590,7 +585,7 @@ func (s *Service) Search(ctx context.Context, reader Reader, q Query) (Page, err
 	if q.Subject != nil && q.Subject.ID == uuid.Nil {
 		return Page{}, fieldError("subject", "needs an id")
 	}
-	p, err := s.repo.Search(ctx, q, reader.Perms)
+	p, err := s.repo.Search(ctx, q, s.readableLabels(ctx, reader))
 	if err != nil {
 		return Page{}, err
 	}

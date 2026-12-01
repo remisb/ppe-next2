@@ -379,9 +379,9 @@ func TestPostgresSignedCopiesMove(t *testing.T) {
 		t.Fatalf("commit = %v\n%s", err, out.String())
 	}
 
-	var title, requires, versions, files, labels, texts string
+	var title, requires, docLabels, versions, files, labels, texts string
 	var jobs int
-	if err := owner.QueryRow(ctx, `SELECT d.title, array_to_string(d.requires, ','),
+	if err := owner.QueryRow(ctx, `SELECT d.title, array_to_string(d.requires, ','), array_to_string(d.labels, ','),
 		(SELECT string_agg(v.number || ':' || v.origin || ':' || v.id || ':' || v.document_hash, ',' ORDER BY v.number) FROM vault.versions v WHERE v.document_id = d.id),
 		(SELECT string_agg(f.id || ':' || f.object_key || ':' || f.file_name, ',' ORDER BY f.created_at) FROM vault.files f
 		 JOIN vault.versions v ON v.id = f.version_id WHERE v.document_id = d.id),
@@ -389,11 +389,15 @@ func TestPostgresSignedCopiesMove(t *testing.T) {
 		(SELECT string_agg(t.state, ',') FROM vault.version_text t JOIN vault.versions v ON v.id = t.version_id WHERE v.document_id = d.id),
 		(SELECT count(*) FROM outbox.jobs j WHERE j.kind = 'vault.extract_text' AND j.state = 'pending')
 		FROM vault.documents d WHERE d.source_kind = 'asset_signed_form' AND d.source_id = $1`, assignment).Scan(
-		&title, &requires, &versions, &files, &labels, &texts, &jobs); err != nil {
+		&title, &requires, &docLabels, &versions, &files, &labels, &texts, &jobs); err != nil {
 		t.Fatal(err)
 	}
 	wantVersions := "1:original:" + copies[0].id + ":" + copies[0].sha + ",2:added:" + copies[1].id + ":" + copies[1].sha
 	wantFiles := copies[0].id + ":" + copies[0].key + ":scan 1.pdf," + copies[1].id + ":" + copies[1].key + ":scan 2.pdf"
+	// The SQL function writes requires; the trigger labels it (A11-2b).
+	if docLabels != "asset.sim,vault" {
+		t.Errorf("moved: labels %s", docLabels)
+	}
 	if title != "SIM-000001 · 2026-10-09" || requires != "sim_cards.read,vault.read" || versions != wantVersions || files != wantFiles ||
 		labels != "asset:SIM-000001 +370 612 40118:true,employee:Jonas Petraitis:true" || texts != "pending,pending" || jobs != 2 {
 		t.Errorf("moved: title %q, requires %s\nversions %s\nfiles %s\nlinks %s, texts %s, %d jobs", title, requires, versions, files, labels, texts, jobs)
