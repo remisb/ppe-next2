@@ -33,7 +33,12 @@ func registerLauncherRoutes(rt *router, svc *launcher.Service, use *usage.Servic
 
 // can is what the request's token grants, as the registry asks it.
 func can(r *http.Request) func(string) bool {
-	return func(p string) bool { return holds(r, role.Permission(p)) }
+	// An app's audience may name a key before A11-1 (launcher.apps.any_of
+	// keeps what was stored): Known reads it as its permission.
+	return func(p string) bool {
+		ps := role.Known([]string{p})
+		return len(ps) == 1 && holds(r, ps[0])
+	}
 }
 
 // launcherAudit writes the registry's events to the audit trail, in the

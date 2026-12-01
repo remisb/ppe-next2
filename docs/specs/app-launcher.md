@@ -24,7 +24,7 @@ Terms: `docs/ubiquitous-language.md` §13. How people use it, how a new app is b
 `launcher.apps` (schema `launcher`, migration 0068; ADR 0009): one row per tile, in `position`
 order. The registry knows no site: `launcher.Config` (here `launcherConfig` in
 `cmd/api/launcher-tiles.go`) gives it the permission catalogue, the preview permission
-(`apps.preview`), the languages (EN, LT, RU), the groups and the pictures; it records its events
+(`launcher.app.preview`), the languages (EN, LT, RU), the groups and the pictures; it records its events
 through an `Auditor` (here the audit trail, in the same transaction), names feedback's senders
 through `UserNames`, and its HTTP API is `github.com/remisb/applauncher/launcherhttp`, mounted by
 `cmd/api/launcher-routes.go`. The API inserts the defaults below
@@ -34,7 +34,9 @@ missing default is inserted, last; one no administrator has touched (`updated_by
 NULL) takes the code's fields when they differ, recorded as `app.changed` (and
 `app.audience_changed`) by no one; one an administrator edited, moved or switched is never
 overwritten, and its place is never changed. So a default renamed in `cmd/api/launcher-tiles.go` reaches
-every installation where no one changed it, and is audited. Tiles are never deleted: **Retired** takes one away from everyone.
+every installation where no one changed it, and is audited.
+
+**Audiences and the keys before A11-1.** The registry keeps only its configured keys when it reads an audience. The audiences stored before the rename name the old keys, so `launcherConfig`'s permissions are the catalogue's keys followed by their old ones (`permissionKeys`); without those, such a tile would lose its audience and show to everyone. The default tiles keep naming the old keys (`storedKeys`), so `EnsureDefaults` changes no stored audience at the deploy or after a rollback. `can`, Manage apps (`permissionOf`) and the list's export read either key as its permission. A tile an administrator saves stores the old keys too (Manage apps sends `storedKeyOf`), so an API rolled back to before the rename still reads every audience. `TestAudiencesKeepTheKeysBeforeA11` pins this, and A11-4's launcher ends it (`docs/specs/role-service.md`). Tiles are never deleted: **Retired** takes one away from everyone.
 
 A tile: a **slug** (`^[a-z][a-z0-9-]{1,30}$`, set once), a **kind** (app or shortcut, set
 once), a shortcut's **app** (an app on this site), names in EN, LT and RU (1–60
@@ -49,14 +51,14 @@ The defaults, phase 1's list and each published app `make new-app` added (`launc
 | Tile | Kind | Group | Opens | Seen by (any of) |
 | --- | --- | --- | --- | --- |
 | Workwear & Equipment | app | Workwear & PPE | `/` | every signed-in user |
-| Dashboard | shortcut | Workwear & PPE | `/` | `dashboard.overview`, `dashboard.manager`, `dashboard.employee` |
+| Dashboard | shortcut | Workwear & PPE | `/` | `dashboard.overview.read`, `dashboard.manager.read`, `dashboard.employee.read` |
 | Create Order, Orders, Employees, Help | shortcuts | Workwear & PPE | their screens | every signed-in user |
-| SIM Cards | shortcut | Company Assets | `/assets/sim-cards` | `sim_cards.read` |
-| Equipment | shortcut | Company Assets | `/assets/equipment` | `equipment.read` |
-| Scan SIMs | app, Pilot | Company Assets | `/apps/sim-scan/` | `sim_cards.manage` |
-| PPE Crew | app, Pilot, linked | People & Crew | `https://crew.167.71.68.195.sslip.io/`, a new tab | `dashboard.overview`, `dashboard.manager` (administrators and managers) |
+| SIM Cards | shortcut | Company Assets | `/assets/sim-cards` | `asset.sim.read` |
+| Equipment | shortcut | Company Assets | `/assets/equipment` | `asset.equipment.read` |
+| Scan SIMs | app, Pilot | Company Assets | `/apps/sim-scan/` | `asset.sim.write` |
+| PPE Crew | app, Pilot, linked | People & Crew | `https://crew.167.71.68.195.sslip.io/`, a new tab | `dashboard.overview.read`, `dashboard.manager.read` (administrators and managers) |
 | Administration | app | Administration | `/admin/` | `ADMINISTRATION_PERMISSIONS` |
-| Import Documents | app, POC | People & Crew | `/apps/docs-import/` | `personnel.documents.manage` (and, in POC, `apps.preview`) |
+| Import Documents | app, POC | People & Crew | `/apps/docs-import/` | `personnel.document.write` (and, in POC, `launcher.app.preview`) |
 
 - A tile is seen by a user who holds any of its permissions. Seeing is not doing: inside an
   app, the API's permissions decide, as before.
@@ -66,14 +68,14 @@ The defaults, phase 1's list and each published app `make new-app` added (`launc
 - Each tile has a colour that white text passes 4.5:1 against, the same in both themes, and
   a badge for any stage but Live.
 - A **POC** or **In development** tile is seen only by holders of **See apps in testing**
-  (`apps.preview`, the built-in **Testers** role), and shown only when they turn on **Show
+  (`launcher.app.preview`, the built-in **Testers** role), and shown only when they turn on **Show
   apps in testing** (kept per device). A shortcut is seen only when its app is.
 - `GET /api/v1/launcher` answers the signed-in user's tiles (`launcher.Visible`), their pins
-  among them and `preview` (whether they hold `apps.preview`).
+  among them and `preview` (whether they hold `launcher.app.preview`).
 
 ## Manage apps
 
-Administration's **Manage apps** (`/admin/apps`, `/admin/apps/<slug>`; `apps.manage`,
+Administration's **Manage apps** (`/admin/apps`, `/admin/apps/<slug>`; `launcher.app.admin`,
 Administrator's; in More on a phone): every tile in order, retired ones dimmed, each opened
 beside the list with its facts, **Move earlier** / **Move later**, its **Feedback** (an app's)
 and **Changes**. **Register app** and **Edit** open one form: kind and slug (register only;
@@ -82,12 +84,12 @@ group, stage, picture, colour (swatches or #rrggbb, refused when too light) and 
 
 | Route | Permission | Audit event |
 | --- | --- | --- |
-| `GET /api/v1/apps` | `apps.manage` | |
-| `POST /api/v1/apps` | `apps.manage` | `app.registered` |
-| `PUT /api/v1/apps/{slug}` (replaces every field but slug and kind) | `apps.manage` | `app.changed` (how it looks, where it opens, its stage), `app.audience_changed` (who sees it); none when nothing changed |
-| `POST /api/v1/apps/{slug}/move` `{before}` (`''`: last) | `apps.manage` | `app.moved` (its place before and after) |
-| `GET /api/v1/apps/{slug}/feedback` | `apps.manage` | |
-| `GET /api/v1/audit-events/apps/{id}` | `apps.manage` | (a tile's Changes) |
+| `GET /api/v1/apps` | `launcher.app.admin` | |
+| `POST /api/v1/apps` | `launcher.app.admin` | `app.registered` |
+| `PUT /api/v1/apps/{slug}` (replaces every field but slug and kind) | `launcher.app.admin` | `app.changed` (how it looks, where it opens, its stage), `app.audience_changed` (who sees it); none when nothing changed |
+| `POST /api/v1/apps/{slug}/move` `{before}` (`''`: last) | `launcher.app.admin` | `app.moved` (its place before and after) |
+| `GET /api/v1/apps/{slug}/feedback` | `launcher.app.admin` | |
+| `GET /api/v1/audit-events/apps/{id}` | `launcher.app.admin` | (a tile's Changes) |
 | `GET /api/v1/launcher`, `PUT /api/v1/launcher/pins` `{slugs}`, `POST /api/v1/launcher/feedback` | signed in | |
 
 The routes of versions, channels, channel choices and Trials are under "Published apps" below.
@@ -193,7 +195,7 @@ tests and build, and is then removed.
   version); `app.channel_changed` (a variant's label or audience) is no longer recorded but
   still reads in older trails.
 - **Channels.** `stable`, `beta` and `preview`: Stable is seen by whoever sees the tile, Beta
-  and Preview by testers (`apps.preview`). **Named variants were removed** on 2026-11-05 (the
+  and Preview by testers (`launcher.app.preview`). **Named variants were removed** on 2026-11-05 (the
   handbook's critique P1; migration 0047): never used in production, they cost about 400 lines,
   their own labels and audiences, and a rule keeping their names off the app's screens
   (migration 0046's `screens`, dropped with them). A build's manifest may still list
@@ -239,7 +241,7 @@ tests and build, and is then removed.
   shows, off Stable, the channel and version, a switch between the channels the user sees (three
   or more) and **Back to Stable**; choosing one also makes it the user's choice. It moves a user
   who does not see the channel (or, at a version's address, is neither a tester nor holds
-  `apps.manage`) to Stable, as it does when the user's list cannot be loaded (`mayStay`: it waits
+  `launcher.app.admin`) to Stable, as it does when the user's list cannot be loaded (`mayStay`: it waits
   while the list loads, then fails closed); **Back to Stable** links to `/apps/<slug>/stable/…`
   and goes there when saving the choice fails, so it never bounces back. It moves one who opens the app's Stable address (`/apps/<slug>/…`, a
   bookmark or a link from another app; not `/apps/<slug>/stable/…`) while having chosen another
@@ -281,7 +283,7 @@ tests and build, and is then removed.
   channels with their versions and dates.
 - **Manage apps.** An app on this site has **Versions and channels**:
   `GET /api/v1/apps/{slug}/releases` (versions newest first, channels) and
-  `PUT /api/v1/apps/{slug}/channels/{name}` `{"version"}` (`apps.manage`; `name` stable, beta
+  `PUT /api/v1/apps/{slug}/channels/{name}` `{"version"}` (`launcher.app.admin`; `name` stable, beta
   or preview): each version's ⋯ has **Make Stable**, **Make Beta** and **Make Preview**
   (promoting, or rolling back by making an older version Stable again).
   **Stable follows deploys** (`PUT /api/v1/apps/{slug}/stable-follows-deploys` `{"on"}`,
@@ -293,7 +295,7 @@ tests and build, and is then removed.
   proxies `/apps/sim-scan` to it before the launcher's `/apps`. e2e publishes its build in
   Caddy mode (global setup, `API_APPS_DIR` a temporary folder) and drives Beta for a tester,
   Make Stable and its roll-back.
-- **Trials** (phase 5). `GET /api/v1/apps/{slug}/trials` (`apps.manage`) lists each version,
+- **Trials** (phase 5). `GET /api/v1/apps/{slug}/trials` (`launcher.app.admin`) lists each version,
   newest first, with the channels opening it, the people who used it and on how many days over
   Usage's window (`usage.Days`, from `user_version_activity`, migration 0045: the request
   middleware's daily note also records `X-PPE-App-Version`), the kinds of error last seen on it
@@ -315,7 +317,7 @@ tests and build, and is then removed.
   deploy does not end green while that channel answers 500.
 - **Stable behind.** While an app's Preview has a newer version than its Stable and Stable does
   not follow deploys, Manage apps says so; after `overview.StableBehindAfter` (3 days, time for
-  testers) Administration's Overview does too (`stable_behind`, info, `apps.manage`: how many
+  testers) Administration's Overview does too (`stable_behind`, info, `launcher.app.admin`: how many
   apps, and the oldest's days since the first version published after Stable's;
   `launcher.Service.StableBehind`).
 - Published builds are not backed up: they are rebuilt from git (`docs/backups.md`), since

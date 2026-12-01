@@ -8,17 +8,17 @@ order lines, employees, catalogue items, item sets and users in one read-only
 
 | Route | Access |
 | --- | --- |
-| `GET /api/v1/dashboard` | `dashboard.overview` (Administrator) |
-| `GET /api/v1/dashboard/manager` | `dashboard.manager` (Manager; not Administrator, which has its own) |
-| `GET /api/v1/dashboard/employee` | `dashboard.employee` (Employee); covers the signed-in user |
+| `GET /api/v1/dashboard` | `dashboard.overview.read` (Administrator) |
+| `GET /api/v1/dashboard/manager` | `dashboard.manager.read` (Manager; not Administrator, which has its own) |
+| `GET /api/v1/dashboard/employee` | `dashboard.employee.read` (Employee); covers the signed-in user |
 | `GET /api/v1/replacements` | any authenticated: the Replacements due screen, `{due_soon_days, overdue, due_soon, next}` as in `replacements` below but with up to 500 rows, not 8 |
 
 In the web app each is its role's start screen: the Dashboard (`/dashboard`) for
 administrators, the Manager Dashboard (`/manager`) for managers, the Employee Dashboard
 (`/my-orders`) for the employee role, Create Order for a user with none of these; `/` and
 the address of a dashboard the user may not open show the user's own. A user with several
-of the permissions starts on the first of `dashboard.overview`, `dashboard.manager`,
-`dashboard.employee`, and opens the others' dashboards from its header.
+of the permissions starts on the first of `dashboard.overview.read`, `dashboard.manager.read`,
+`dashboard.employee.read`, and opens the others' dashboards from its header.
 
 ## Figures
 

@@ -38,7 +38,7 @@ func TestRolesHTTP(t *testing.T) {
 	if rec := api.do(t, "POST", "/api/v1/roles", adminTok, map[string]any{"name": "X", "locked": true}); rec.Code != http.StatusBadRequest {
 		t.Errorf("locked in the body = %d", rec.Code)
 	}
-	if rec := api.do(t, "POST", "/api/v1/roles", adminTok, map[string]any{"name": "X", "permissions": []string{"roles.manage"}}); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "roles.manage needs users.read") {
+	if rec := api.do(t, "POST", "/api/v1/roles", adminTok, map[string]any{"name": "X", "permissions": []string{"roles.manage"}}); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "access.role.write needs identity.user.read") {
 		t.Errorf("a requirement left out = %d %s", rec.Code, rec.Body)
 	}
 

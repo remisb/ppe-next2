@@ -95,8 +95,8 @@ proxy keeps the browser's `Host` (`changeOrigin: false`) so this holds on any po
 | --- | --- |
 | Sign out | this browser's session |
 | Sign out on Account's device list | that session; Sign out all other devices: all but this one |
-| Sign out on Administration's Security (`DELETE /api/v1/security/sessions/{id}`, `users.manage`) | that session (`ended_by_administrator`) |
-| Sign out all devices on Administration's Security (`DELETE /api/v1/security/users/{id}/sessions`, `users.manage`) | all that user's sessions (`ended_by_administrator`) |
+| Sign out on Administration's Security (`DELETE /api/v1/security/sessions/{id}`, `identity.user.write`) | that session (`ended_by_administrator`) |
+| Sign out all devices on Administration's Security (`DELETE /api/v1/security/users/{id}/sessions`, `identity.user.write`) | all that user's sessions (`ended_by_administrator`) |
 | Own password changed (`PUT /users/me/password`) | all but the one it was changed in |
 | Password reset by an administrator | all |
 | Account deactivated or deleted | all |

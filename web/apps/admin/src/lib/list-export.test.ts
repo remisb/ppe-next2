@@ -22,8 +22,8 @@ const role = (id: string, key: Role['key'], name: string, permissions: Role['per
   created_by_user_id: null,
   updated_by_user_id: null,
 })
-const manager = role('r-manager', 'manager', 'Manager', ['users.read', 'orders.delete'], 3)
-const people = role('r-people', null, 'People', ['users.manage'], 1)
+const manager = role('r-manager', 'manager', 'Manager', ['identity.user.read', 'order.order.delete'], 3)
+const people = role('r-people', null, 'People', ['identity.user.write'], 1)
 
 describe('userExportColumns', () => {
   const ona: User = {
@@ -56,7 +56,7 @@ describe('roleExportColumns', () => {
     const cols = roleExportColumns()
     expect(ticked(cols)).toEqual(['name', 'permissions', 'users'])
     expect(cells(cols, manager)).toMatchObject({ name: 'Manager', built_in: 'Built-in', description: null, users: 3 })
-    expect(cells(cols, manager).permissions).toBe(['users.read', 'orders.delete'].map((p) => permissionLabel(p as Role['permissions'][number])).join(', '))
+    expect(cells(cols, manager).permissions).toBe(['identity.user.read', 'order.order.delete'].map((p) => permissionLabel(p as Role['permissions'][number])).join(', '))
     expect(cells(cols, people)).toMatchObject({ built_in: null, description: 'People things' })
   })
 })
@@ -108,12 +108,12 @@ describe('supplierExportColumns', () => {
 
 describe('appExportColumns', () => {
   const launcher = tile('launcher', { names: { en: 'Apps', lt: 'Programėlės', ru: 'Приложения' } })
-  const orders = tile('orders', { kind: 'shortcut', parent: 'launcher', names: { en: 'Orders', lt: 'Užsakymai', ru: 'Заказы' }, any_of: ['orders.delete'] })
+  const orders = tile('orders', { kind: 'shortcut', parent: 'launcher', names: { en: 'Orders', lt: 'Užsakymai', ru: 'Заказы' }, any_of: ['order.order.delete'] })
 
   it('writes each tile’s place in the launcher, its app and who sees it', () => {
     const cols = appExportColumns([launcher, orders])
     expect(ticked(cols)).toEqual(['name', 'slug', 'kind', 'group', 'stage', 'tier'])
-    expect(cells(cols, orders)).toMatchObject({ order: 2, name: 'Orders', kind: 'Shortcut', parent: 'Apps', audience: permissionLabel('orders.delete') })
+    expect(cells(cols, orders)).toMatchObject({ order: 2, name: 'Orders', kind: 'Shortcut', parent: 'Apps', audience: permissionLabel('order.order.delete') })
     expect(cells(cols, launcher)).toMatchObject({ order: 1, parent: null, audience: 'Everyone signed in' })
   })
 })

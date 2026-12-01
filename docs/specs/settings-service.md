@@ -8,8 +8,8 @@ currency) stay in config; `GET /api/v1/settings` returns both kinds together.
 | Route | Access |
 | --- | --- |
 | `GET /api/v1/settings` | any authenticated: `{timezone, currency, supplier_chat, sim_providers, default_sim_provider, default_sim_non_return_value_cents}`, `supplier_chat` being `{name, link}` or `null` when not set, `sim_providers` a list (empty when none) of `{name, email, default_plan}` (each `''` when not set), `default_sim_provider` the name of one of them or `null`, `default_sim_non_return_value_cents` cents or `null` |
-| `PUT /api/v1/settings/supplier-chat` | `settings.manage` (administrators): body `{name, link}`, both set or both empty to clear; returns the settings |
-| `PUT /api/v1/settings/sim-providers` | `settings.manage` (administrators): body `{providers: [{name, email, default_plan}], default, default_non_return_value_cents}`, `email` and `default_plan` `''` (or absent) for none, `default` the name of one of `providers` or `''` for none, the value in cents or `null` (or absent) for none; returns the settings |
+| `PUT /api/v1/settings/supplier-chat` | `settings.setting.write` (administrators): body `{name, link}`, both set or both empty to clear; returns the settings |
+| `PUT /api/v1/settings/sim-providers` | `settings.setting.write` (administrators): body `{providers: [{name, email, default_plan}], default, default_non_return_value_cents}`, `email` and `default_plan` `''` (or absent) for none, `default` the name of one of `providers` or `''` for none, the value in cents or `null` (or absent) for none; returns the settings |
 
 In the web app they are the Settings screen in Administration (`/admin/settings`); the
 staff app's old `/settings` leads there.
@@ -91,7 +91,7 @@ existed, and the field says an administrator can list them.
   service keeps the default among the providers. Before 0039 the list was
   `app_settings.sim_providers` (`TEXT[]`, migration 0033, begun with the default and the
   providers of the SIM cards registered), with a CHECK keeping the default in it.
-- Until 0033 the default was set from Add SIM (**Default for new cards**, `assets.manage`,
+- Until 0033 the default was set from Add SIM (**Default for new cards**, `asset.equipment.write`,
   `PUT /api/v1/settings/default-sim-provider`); that route is gone.
 
 ## Storage and audit

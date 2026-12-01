@@ -35,43 +35,43 @@ order:
 
 | Permission | Allows | Admin | Manager | Employee | Other built-in |
 | --- | --- | --- | --- | --- | --- |
-| `users.read` | list and look up users | ✓ | ✓ | | |
-| `users.manage` | add, edit, deactivate, reset, delete users (needs `users.read`) | ✓ | | | |
-| `roles.manage` | manage roles, and give any permission (needs `users.read`) | ✓ | | | |
-| `settings.manage` | change Settings | ✓ | | | |
-| `mail_templates.manage` | edit Mail Templates (migration 0040) | ✓ | | | |
-| `suppliers.manage` | add, edit and delete Suppliers (migration 0054); everyone reads them | ✓ | | | |
-| `backups.read` | read Backups | ✓ | | | |
-| `audit.read` | read the Audit log | ✓ | | | |
-| `audit.export` | export the Audit log (needs `audit.read`; migration 0026) | ✓ | | | |
-| `security.read` | read Security: sign-ins, everyone's signed-in devices, the access review | ✓ | | | |
-| `system.read` | read System: the API, the database, the error list (migration 0025) | ✓ | | | |
-| `usage.read` | read Usage (migration 0027) | ✓ | | | |
-| `ai_usage.read` | read AI Usage (migration 0051) | ✓ | | | |
-| `apps.manage` | Manage apps: register, edit, move, retire, versions and channels (migration 0042) | ✓ | | | |
-| `apps.preview` | see App Launcher's apps in testing (migration 0042) | | | | Testers |
-| `data.export` | Export on every list of both apps (the rows shown or ticked, as Excel or CSV, built in the browser; no route needs it, the apps show Export by it; migration 0059; before it, every signed-in user). Not the Audit log's, which is `audit.export` | ✓ | ✓ | ✓ | |
-| `employee_profiles.read` | see employees' code, notes, language, photos, identity details (migration 0050; before it, every signed-in user) | ✓ | ✓ | ✓ | |
-| `employee_profiles.manage` | add and edit employees, their photos (needs `employee_profiles.read`) | ✓ | ✓ | ✓ | |
-| `employee_sizes.read` | see employees' size defaults (migration 0050; before it, every signed-in user) | ✓ | ✓ | ✓ | |
-| `employee_sizes.manage` | Edit Sizes, Save as Employee Default, sizes on Add and Edit (needs `employee_sizes.read`) | ✓ | ✓ | ✓ | |
-| `employees.delete` | delete employees | ✓ | ✓ | | |
-| `employees.merge` | Merge Employees: one person's two records made one (needs `employee_profiles.manage` and `employee_sizes.manage`; migration 0052) | ✓ | ✓ | | |
-| `catalogue.manage` | add, edit, (de)activate, delete items | ✓ | ✓ | | |
-| `item_prices.manage` | set and change an item's prices (needs `catalogue.manage`; migration 0038) | ✓ | ✓ | | |
-| `item_sets.read` | see Item Sets (migration 0038; before it, every signed-in user) | ✓ | ✓ | ✓ | |
-| `item_sets.manage` | add, edit, delete item sets (needs `item_sets.read`) | ✓ | ✓ | | |
-| `orders.delete` | delete orders | | ✓ | | |
-| `assets.manage` | add and edit Equipment & Furniture, give, return, Mark as Not Returned (migration 0029, SIM cards' split off in 0049; spec, open decision 5) | ✓ | ✓ | | |
-| `sim_cards.read` | see SIM cards and who holds each, and Show PIN and PUK (migration 0049; before it, every signed-in user; Show PIN and PUK since 0055, when `sim_codes.read` was retired) | ✓ | ✓ | ✓ | |
-| `sim_cards.manage` | add, scan and edit SIMs, Change Status, give, return, Mark as Not Returned, their emails, setting and forgetting PIN and PUK (needs `sim_cards.read`; migration 0049) | ✓ | ✓ | | |
-| `equipment.read` | see Equipment & Furniture and who holds each; without it the API answers 404 for such an item (migration 0032) | | | | Equipment Assignments |
-| `personnel.documents.read` | see a person's identity documents, Show Document (sensitive; migration 0048, ADR 0007) | | | | Personnel Documents |
-| `personnel.documents.manage` | scan and save identity documents in Import Documents, link one to an employee, remove one, Mark Employment Ended, Legal Hold (needs `personnel.documents.read`) | | | | Personnel Documents |
-| `personnel.portraits.colorize` | Make Colour Photo (AI) on Import Documents (needs `personnel.documents.manage`) | | | | |
-| `dashboard.overview` | the Dashboard | ✓ | | | |
-| `dashboard.manager` | the Manager Dashboard | | ✓ | | |
-| `dashboard.employee` | the Employee Dashboard (the user's own orders) | | | ✓ | |
+| `identity.user.read` | list and look up users | ✓ | ✓ | | |
+| `identity.user.write` | add, edit, deactivate, reset, delete users (needs `identity.user.read`) | ✓ | | | |
+| `access.role.write` | manage roles, and give any permission (needs `identity.user.read`) | ✓ | | | |
+| `settings.setting.write` | change Settings | ✓ | | | |
+| `template.email.write` | edit Mail Templates (migration 0040) | ✓ | | | |
+| `catalogue.supplier.write` | add, edit and delete Suppliers (migration 0054); everyone reads them | ✓ | | | |
+| `workwear.backup.read` | read Backups | ✓ | | | |
+| `audit.event.read` | read the Audit log | ✓ | | | |
+| `audit.event.export` | export the Audit log (needs `audit.event.read`; migration 0026) | ✓ | | | |
+| `workwear.security_log.read` | read Security: sign-ins, everyone's signed-in devices, the access review | ✓ | | | |
+| `ops.system.read` | read System: the API, the database, the error list (migration 0025) | ✓ | | | |
+| `workwear.usage.read` | read Usage (migration 0027) | ✓ | | | |
+| `workwear.ai_usage.read` | read AI Usage (migration 0051) | ✓ | | | |
+| `launcher.app.admin` | Manage apps: register, edit, move, retire, versions and channels (migration 0042) | ✓ | | | |
+| `launcher.app.preview` | see App Launcher's apps in testing (migration 0042) | | | | Testers |
+| `workwear.data.export` | Export on every list of both apps (the rows shown or ticked, as Excel or CSV, built in the browser; no route needs it, the apps show Export by it; migration 0059; before it, every signed-in user). Not the Audit log's, which is `audit.event.export` | ✓ | ✓ | ✓ | |
+| `employee.profile.read` | see employees' code, notes, language, photos, identity details (migration 0050; before it, every signed-in user) | ✓ | ✓ | ✓ | |
+| `employee.profile.write` | add and edit employees, their photos (needs `employee.profile.read`) | ✓ | ✓ | ✓ | |
+| `employee.size.read` | see employees' size defaults (migration 0050; before it, every signed-in user) | ✓ | ✓ | ✓ | |
+| `employee.size.write` | Edit Sizes, Save as Employee Default, sizes on Add and Edit (needs `employee.size.read`) | ✓ | ✓ | ✓ | |
+| `employee.employee.delete` | delete employees | ✓ | ✓ | | |
+| `employee.employee.merge` | Merge Employees: one person's two records made one (needs `employee.profile.write` and `employee.size.write`; migration 0052) | ✓ | ✓ | | |
+| `catalogue.item.write` | add, edit, (de)activate, delete items | ✓ | ✓ | | |
+| `catalogue.item_price.write` | set and change an item's prices (needs `catalogue.item.write`; migration 0038) | ✓ | ✓ | | |
+| `catalogue.item_set.read` | see Item Sets (migration 0038; before it, every signed-in user) | ✓ | ✓ | ✓ | |
+| `catalogue.item_set.write` | add, edit, delete item sets (needs `catalogue.item_set.read`) | ✓ | ✓ | | |
+| `order.order.delete` | delete orders | | ✓ | | |
+| `asset.equipment.write` | add and edit Equipment & Furniture, give, return, Mark as Not Returned (migration 0029, SIM cards' split off in 0049; spec, open decision 5) | ✓ | ✓ | | |
+| `asset.sim.read` | see SIM cards and who holds each, and Show PIN and PUK (migration 0049; before it, every signed-in user; Show PIN and PUK since 0055, when `sim_codes.read` was retired) | ✓ | ✓ | ✓ | |
+| `asset.sim.write` | add, scan and edit SIMs, Change Status, give, return, Mark as Not Returned, their emails, setting and forgetting PIN and PUK (needs `asset.sim.read`; migration 0049) | ✓ | ✓ | | |
+| `asset.equipment.read` | see Equipment & Furniture and who holds each; without it the API answers 404 for such an item (migration 0032) | | | | Equipment Assignments |
+| `personnel.document.read` | see a person's identity documents, Show Document (sensitive; migration 0048, ADR 0007) | | | | Personnel Documents |
+| `personnel.document.write` | scan and save identity documents in Import Documents, link one to an employee, remove one, Mark Employment Ended, Legal Hold (needs `personnel.document.read`) | | | | Personnel Documents |
+| `personnel.portrait.colorize` | Make Colour Photo (AI) on Import Documents (needs `personnel.document.write`) | | | | |
+| `dashboard.overview.read` | the Dashboard | ✓ | | | |
+| `dashboard.manager.read` | the Manager Dashboard | | ✓ | | |
+| `dashboard.employee.read` | the Employee Dashboard (the user's own orders) | | | ✓ | |
 
 Everything else a signed-in user does needs no permission.
 
@@ -84,28 +84,28 @@ Everything else a signed-in user does needs no permission.
 | `GET /api/v1/users/me` | any authenticated user | 401 if the token's user was deleted |
 | `PUT /api/v1/users/me/password` | any authenticated user | body `{current_password, new_password}`; signs the user out on their other devices |
 | `PUT /api/v1/users/me/language` | any authenticated user | body `{language}` (`en`, `lt` or `ru`, else 400); returns the user. No one sets another user's language |
-| `GET /api/v1/users` | `users.read` | list |
-| `GET /api/v1/users/{id}` | `users.read` | single object, 404 on miss |
-| `GET /api/v1/users/by-email/{email}` | `users.read` | single-object lookup, 404 on miss |
-| `POST /api/v1/users` | `users.manage`, sensitive | body `{email, name, password, role_ids}`; an unknown role 400 |
-| `PUT /api/v1/users/{id}` | `users.manage`, sensitive | body `{email, name, role_ids, is_active}`, all required (full replace); deactivating signs the user out everywhere; audited as `user.updated` (changed name/email), `user.roles_changed` (`{role_ids}` before and after) and `user.activated`/`user.deactivated` |
-| `PUT /api/v1/users/{id}/password` | `users.manage`, sensitive | body `{password}`, admin reset; signs the user out everywhere |
-| `DELETE /api/v1/users/{id}` | `users.manage`, sensitive | soft delete; signs the user out everywhere |
+| `GET /api/v1/users` | `identity.user.read` | list |
+| `GET /api/v1/users/{id}` | `identity.user.read` | single object, 404 on miss |
+| `GET /api/v1/users/by-email/{email}` | `identity.user.read` | single-object lookup, 404 on miss |
+| `POST /api/v1/users` | `identity.user.write`, sensitive | body `{email, name, password, role_ids}`; an unknown role 400 |
+| `PUT /api/v1/users/{id}` | `identity.user.write`, sensitive | body `{email, name, role_ids, is_active}`, all required (full replace); deactivating signs the user out everywhere; audited as `user.updated` (changed name/email), `user.roles_changed` (`{role_ids}` before and after) and `user.activated`/`user.deactivated` |
+| `PUT /api/v1/users/{id}/password` | `identity.user.write`, sensitive | body `{password}`, admin reset; signs the user out everywhere |
+| `DELETE /api/v1/users/{id}` | `identity.user.write`, sensitive | soft delete; signs the user out everywhere |
 
 "Sensitive" (`requireSensitive`): the password was entered within `API_RECENT_SIGN_IN`
 (12h), else 403 `recent sign-in required` until it is confirmed at `POST /api/v1/auth/reauth`;
-and the user's roles still grant the route's permission (`users.manage` here), read from the
+and the user's roles still grant the route's permission (`identity.user.write` here), read from the
 database, else 403. The other sensitive routes are listed in the session spec ("Recent
 sign-in"). Sessions are ended through the `user.Sessions` interface (`WithSessions`).
 
 `GET /health`, the confirmation routes and the sign-in routes are the only other unauthenticated routes.
 
-No one deactivates or deletes their own account, or takes `users.manage` or `roles.manage`
+No one deactivates or deletes their own account, or takes `identity.user.write` or `access.role.write`
 from themselves through their roles (400). At least one active, live user always holds
 Administrator: a demotion, deactivation or deletion that would leave none is refused (409
 `ErrLastAdministrator`; the check runs after the write under an advisory lock, so two
 administrators demoting each other at once cannot both succeed). Unless the actor holds
-`roles.manage`, they give or take away only roles whose permissions they hold, and manage
+`access.role.write`, they give or take away only roles whose permissions they hold, and manage
 (edit, reset, delete) only users whose roles grant nothing beyond theirs (403), so a user
 who manages users cannot take over an administrator's account. The user service asks the
 role service through `user.Roles` (`WithRoles`) and is told the guard role by
@@ -120,7 +120,8 @@ sign-in (session) it was issued for, `auth_time` =
 when the password was last entered in it (a token without one counts from its `iat`). The
 algorithm is pinned; `exp` is required; a non-UUID subject is rejected. Permissions are read
 from the token without a DB lookup, except on the sensitive routes; unknown keys are
-dropped, and a token issued before `perms` existed (it carried role names, `roles`) is
+dropped, a key before A11-1 is read as its permission, and every token carries each
+permission's legacy key beside it for one release (`docs/specs/role-service.md`), and a token issued before `perms` existed (it carried role names, `roles`) is
 granted those built-in roles' installed permissions until it expires.
 
 A new access token comes from the HttpOnly refresh cookie at `POST /api/v1/auth/refresh`,

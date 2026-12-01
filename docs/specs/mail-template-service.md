@@ -99,18 +99,18 @@ the mail app. The first Send Email or copy of each opening records the email as 
 
 | Route | Access |
 | --- | --- |
-| `GET /api/v1/mail-templates` | `mail_templates.manage`: every use case's template, in order: `{key, to, cc, subject, body, fields: [{key, label, sample}], default: {to, cc, subject, body}, is_default, entity_id, updated_at, updated_by_user_id}` |
-| `GET /api/v1/mail-templates/{key}` | `mail_templates.manage`: one template, as above; 404 for an unknown key |
-| `PUT /api/v1/mail-templates/{key}` | `mail_templates.manage`: body `{to, cc, subject, body}` (`cc` empty or absent for no one); returns the template; 400 names what cannot be saved |
-| `POST /api/v1/mail-templates/{key}/preview` | `mail_templates.manage`: body `{to, cc, subject, body}`; returns `{to, cc, subject, body, missing}` with the samples; saves nothing |
+| `GET /api/v1/mail-templates` | `template.email.write`: every use case's template, in order: `{key, to, cc, subject, body, fields: [{key, label, sample}], default: {to, cc, subject, body}, is_default, entity_id, updated_at, updated_by_user_id}` |
+| `GET /api/v1/mail-templates/{key}` | `template.email.write`: one template, as above; 404 for an unknown key |
+| `PUT /api/v1/mail-templates/{key}` | `template.email.write`: body `{to, cc, subject, body}` (`cc` empty or absent for no one); returns the template; 400 names what cannot be saved |
+| `POST /api/v1/mail-templates/{key}/preview` | `template.email.write`: body `{to, cc, subject, body}`; returns `{to, cc, subject, body, missing}` with the samples; saves nothing |
 
 The emails themselves are prepared where they are used. A SIM card's are
-`GET /api/v1/assets/{id}/emails/{activation|blocking}` (`sim_cards.manage`, migration 0049),
+`GET /api/v1/assets/{id}/emails/{activation|blocking}` (`asset.sim.write`, migration 0049),
 which records nothing. `POST …/copied` records that one was prepared
 (`asset.activation_email_prepared` or `asset.blocking_email_prepared`,
 [asset-service.md](asset-service.md)).
 
-**Change Mail Templates** (`mail_templates.manage`, group Administration) is granted to
+**Change Mail Templates** (`template.email.write`, group Administration) is granted to
 Administrator by migration 0040. It opens the Mail Templates screen, which lists each use
 case's template (Default text, or Changed and when). A template opens at
 `/mail-templates/<key>` with:

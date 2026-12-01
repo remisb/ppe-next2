@@ -1,12 +1,4 @@
-import {
-  AUDIT_AREAS,
-  AUDIT_EVENTS,
-  type AuditArea,
-  type AuditEntry,
-  type AuditVerification,
-  type MailTemplateKey,
-  isPermission,
-} from '@ppe/api-client'
+import { AUDIT_AREAS, AUDIT_EVENTS, type AuditArea, type AuditEntry, type AuditVerification, type MailTemplateKey, permissionOf } from '@ppe/api-client'
 import { useApi, useSession } from '@ppe/app-shell'
 import { type DescribeOptions, ChangeDetail, areaLabel, auditText, auditTitle, changedBy, sourceLabel } from '@ppe/audit'
 import { staffHref } from '@ppe/routing'
@@ -74,7 +66,7 @@ export function AuditPage({ route, navigate }: { route: AuditRoute; navigate: (t
   const { client } = useApi()
   const session = useSession()
   const { filter, event: selected } = route
-  const seesUsers = session.can('users.read')
+  const seesUsers = session.can('identity.user.read')
   const settings = useLoad(() => client.settings())
   const people = useLoad(() => (seesUsers ? client.users.list() : Promise.resolve([])), [seesUsers])
   const roles = useLoad(() => (seesUsers ? client.roles.list() : Promise.resolve([])), [seesUsers])
@@ -123,7 +115,11 @@ export function AuditPage({ route, navigate }: { route: AuditRoute; navigate: (t
     const byId = new Map((roles.data ?? []).map((r) => [r.id, roleName(r)]))
     return {
       roleName: (id) => byId.get(id),
-      permissionLabel: (key) => (isPermission(key) ? t.roles.permission[key].label : undefined),
+      // A role's history keeps the keys before A11-1: read them as their permissions.
+      permissionLabel: (key) => {
+        const p = permissionOf(key)
+        return p ? t.roles.permission[p].label : undefined
+      },
     }
   }, [roles.data])
 
@@ -159,11 +155,11 @@ export function AuditPage({ route, navigate }: { route: AuditRoute; navigate: (t
           description={t.audit.description}
           filters={{ label: t.audit.filters, count: activeFilters, controls: 'audit-filters', open: showFilters, onToggle: () => setShowFilters((v) => !v) }}
           refresh={<RefreshButton loading={pages.loading} onClick={reload} />}
-          secondary={session.can('audit.export') ? [{ label: t.audit.exportAction, icon: Download, onClick: () => setExporting(true), showFrom: 'md' }] : []}
+          secondary={session.can('audit.event.export') ? [{ label: t.audit.exportAction, icon: Download, onClick: () => setExporting(true), showFrom: 'md' }] : []}
         />
 
         <Seals timeZone={tz} />
-        {session.can('audit.export') ? <ExportSheet open={exporting} onClose={() => setExporting(false)} filter={filter} /> : null}
+        {session.can('audit.event.export') ? <ExportSheet open={exporting} onClose={() => setExporting(false)} filter={filter} /> : null}
 
         <StickyFilters
           id="audit-filters"

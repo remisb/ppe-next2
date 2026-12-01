@@ -235,7 +235,7 @@ export function CreateOrder({
     const group = line.sizeGroup
     // A size other than the employee's saved one asks to save it to the profile, for whoever may (Manage employee sizes).
     const asks =
-      session.can('employee_sizes.manage') && emp && size && (group === 'CLOTHING' || group === 'SHOES') && differsFromSaved(emp, group, size, bands)
+      session.can('employee.size.write') && emp && size && (group === 'CLOTHING' || group === 'SHOES') && differsFromSaved(emp, group, size, bands)
     setPendingDefault(asks ? { catalogueItemId: line.catalogueItemId, group, size } : null)
   }
 
@@ -343,7 +343,7 @@ export function CreateOrder({
             disabled={busy}
             onSelect={(e) => void selectEmployee(e.id)}
             // Adding an employee takes Manage employee profiles.
-            {...(session.can('employee_profiles.manage') ? { onAddNew: () => setAddingEmployee(true) } : {})}
+            {...(session.can('employee.profile.write') ? { onAddNew: () => setAddingEmployee(true) } : {})}
           />
         </div>
         <div>

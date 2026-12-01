@@ -40,9 +40,9 @@ export type SystemTab = (typeof systemTabs)[number]
 
 /** The permission each System tab needs. */
 export const systemTabPermission: Record<SystemTab, Permission> = {
-  status: 'system.read',
-  errors: 'system.read',
-  backups: 'backups.read',
+  status: 'ops.system.read',
+  errors: 'ops.system.read',
+  backups: 'workwear.backup.read',
 }
 
 /** Administration's screens, at their addresses under /admin. */
@@ -93,18 +93,18 @@ const paths: Record<Exclude<Route['name'], 'audit' | 'security' | 'system' | 'ma
 /** The permissions that open each screen (any one of them), in the Main navigation's order. */
 export const screens: readonly { name: Screen; permissions: readonly Permission[] }[] = [
   { name: 'overview', permissions: ADMINISTRATION_PERMISSIONS },
-  { name: 'users', permissions: ['users.manage'] },
-  { name: 'roles', permissions: ['roles.manage'] },
-  { name: 'audit', permissions: ['audit.read'] },
-  { name: 'security', permissions: ['security.read'] },
-  { name: 'system', permissions: ['system.read', 'backups.read'] },
-  { name: 'usage', permissions: ['usage.read'] },
-  { name: 'settings', permissions: ['settings.manage'] },
-  { name: 'mailTemplates', permissions: ['mail_templates.manage'] },
-  { name: 'documentTemplates', permissions: ['document_templates.manage'] },
-  { name: 'suppliers', permissions: ['suppliers.manage'] },
-  { name: 'companies', permissions: ['companies.manage'] },
-  { name: 'apps', permissions: ['apps.manage'] },
+  { name: 'users', permissions: ['identity.user.write'] },
+  { name: 'roles', permissions: ['access.role.write'] },
+  { name: 'audit', permissions: ['audit.event.read'] },
+  { name: 'security', permissions: ['workwear.security_log.read'] },
+  { name: 'system', permissions: ['ops.system.read', 'workwear.backup.read'] },
+  { name: 'usage', permissions: ['workwear.usage.read'] },
+  { name: 'settings', permissions: ['settings.setting.write'] },
+  { name: 'mailTemplates', permissions: ['template.email.write'] },
+  { name: 'documentTemplates', permissions: ['vault.template.write'] },
+  { name: 'suppliers', permissions: ['catalogue.supplier.write'] },
+  { name: 'companies', permissions: ['workwear.company.write'] },
+  { name: 'apps', permissions: ['launcher.app.admin'] },
 ]
 
 /** The mail templates' keys, as their addresses carry them. */

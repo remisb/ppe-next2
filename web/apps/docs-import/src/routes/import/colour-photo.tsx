@@ -51,7 +51,7 @@ export function ColourPhoto({
 }) {
   const session = useSession()
   const { client } = useApi()
-  const may = session.can('personnel.portraits.colorize')
+  const may = session.can('personnel.portrait.colorize')
   const [available, setAvailable] = useState(false)
   const [consent, setConsent] = useState<Consent | null>(null)
   const [before, setBefore] = useState<Blob | null>(null)

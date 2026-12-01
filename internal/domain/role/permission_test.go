@@ -1,6 +1,7 @@
 package role
 
 import (
+	"maps"
 	"os"
 	"regexp"
 	"slices"
@@ -116,6 +117,18 @@ func TestWebClientListsTheCatalogue(t *testing.T) {
 	}
 	if !slices.Equal(web, want) {
 		t.Errorf("permissions.ts lists %v, the catalogue %v", web, want)
+	}
+	// And the same legacy keys (A11-1): LEGACY_PERMISSIONS old → new.
+	block := regexp.MustCompile(`(?s)LEGACY_PERMISSIONS: [^=]*= \{(.*?)\n\}`).FindSubmatch(src)
+	if block == nil {
+		t.Fatal("no LEGACY_PERMISSIONS in permissions.ts")
+	}
+	webLegacy := map[Permission]Permission{}
+	for _, m := range regexp.MustCompile(`'([^']+)': '([^']+)'`).FindAllSubmatch(block[1], -1) {
+		webLegacy[Permission(m[2])] = Permission(m[1])
+	}
+	if !maps.Equal(webLegacy, legacy) {
+		t.Errorf("permissions.ts's LEGACY_PERMISSIONS %v, legacy.go %v", webLegacy, legacy)
 	}
 }
 

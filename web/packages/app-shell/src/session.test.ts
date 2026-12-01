@@ -10,7 +10,7 @@ function token(claims: object): string {
 
 describe('refreshDue', () => {
   const now = Date.UTC(2026, 9, 2, 9, 0, 0)
-  const expiringIn = (ms: number) => token({ sub: 'u1', perms: ['dashboard.employee'], exp: (now + ms) / 1000 })
+  const expiringIn = (ms: number) => token({ sub: 'u1', perms: ['dashboard.employee.read'], exp: (now + ms) / 1000 })
 
   it('leaves a fresh 15-minute token alone, and refreshes it once it is 5 minutes old', () => {
     expect(refreshDue(expiringIn(15 * 60_000), now)).toBe(false)
@@ -30,10 +30,10 @@ describe('refreshDue', () => {
 describe('sessionFromToken', () => {
   it('reads the user and permissions, and refuses an expired token', () => {
     const exp = Date.now() / 1000 + 600
-    const s = sessionFromToken(token({ sub: 'u1', perms: ['users.manage', 'catalogue.manage'], exp }), 'Ona')
+    const s = sessionFromToken(token({ sub: 'u1', perms: ['identity.user.write', 'catalogue.item.write'], exp }), 'Ona')
     expect(s).toMatchObject({ userId: 'u1', name: 'Ona' })
-    expect(s?.can('catalogue.manage')).toBe(true)
-    expect(s?.can('orders.delete')).toBe(false)
+    expect(s?.can('catalogue.item.write')).toBe(true)
+    expect(s?.can('order.order.delete')).toBe(false)
     expect(sessionFromToken(token({ sub: 'u1', perms: [], exp: Date.now() / 1000 - 1 }), 'Ona')).toBeNull()
   })
 })
@@ -41,7 +41,7 @@ describe('sessionFromToken', () => {
 describe('canAdminister', () => {
   const reader = (...perms: string[]) => ({ can: (p: string) => perms.includes(p) })
   it('is any of the permissions that open a screen in Administration', () => {
-    for (const p of ['users.manage', 'roles.manage', 'settings.manage', 'backups.read', 'audit.read', 'security.read', 'system.read', 'usage.read', 'apps.manage']) expect(canAdminister(reader(p))).toBe(true)
-    expect(canAdminister(reader('users.read', 'catalogue.manage', 'dashboard.overview'))).toBe(false)
+    for (const p of ['identity.user.write', 'access.role.write', 'settings.setting.write', 'workwear.backup.read', 'audit.event.read', 'workwear.security_log.read', 'ops.system.read', 'workwear.usage.read', 'launcher.app.admin']) expect(canAdminister(reader(p))).toBe(true)
+    expect(canAdminister(reader('identity.user.read', 'catalogue.item.write', 'dashboard.overview.read'))).toBe(false)
   })
 })

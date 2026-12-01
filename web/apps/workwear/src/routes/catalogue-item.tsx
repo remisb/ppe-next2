@@ -54,9 +54,9 @@ export function CatalogueItemDetail({
 }) {
   const { client } = useApi()
   const { can } = useSession()
-  const canManageItems = can('catalogue.manage')
+  const canManageItems = can('catalogue.item.write')
   // The sets holding the item, for those who may see Item Sets (item_sets.read).
-  const canSeeSets = can('item_sets.read')
+  const canSeeSets = can('catalogue.item_set.read')
   const changesKey = useOpenKey('item.changes')
   const pricesKey = useOpenKey('item.price-history')
   const item = useLoad(() => client.catalogue.get(id), [id])

@@ -28,7 +28,7 @@ import { type FormEvent, useEffect, useMemo, useState } from 'react'
 import { t } from '@/i18n'
 import { type AppDraft, type AppErrors, SWATCHES, draftOf, inputOf, moveTarget, newInputOf, slugFrom, validateApp } from '@/lib/apps'
 import { appExportColumns } from '@/lib/list-export'
-import { permissionLabel } from '@/lib/roles'
+import { audienceLabel, permissionLabel } from '@/lib/roles'
 import { type Route, linkTo } from '@/lib/router'
 
 import { AppReleases } from './app-releases'
@@ -51,7 +51,7 @@ const stages: readonly AppStage[] = ['live', 'pilot', 'poc', 'dev', 'retired']
 export function AppsPage({ route, navigate }: { route: Extract<Route, { name: 'apps' }>; navigate: Navigate }) {
   const { client } = useApi()
   const apps = useLoad(() => client.apps.list())
-  const canExport = useSession().can('data.export')
+  const canExport = useSession().can('workwear.data.export')
   const timeZone = useLoad(() => client.settings()).data?.timezone
   const [editing, setEditing] = useState<LauncherApp | 'new' | null>(null)
   const selected = route.app
@@ -251,7 +251,7 @@ function AppPane({
         <Fact label={t.apps.names}>
           {app.names.en} · {app.names.lt} · {app.names.ru}
         </Fact>
-        <Fact label={t.apps.audience}>{app.any_of.length === 0 ? t.apps.everyone : app.any_of.map(permissionLabel).join(', ')}</Fact>
+        <Fact label={t.apps.audience}>{app.any_of.length === 0 ? t.apps.everyone : app.any_of.map(audienceLabel).join(', ')}</Fact>
         <Fact label={t.apps.order}>
           <span className="flex flex-wrap items-center gap-2">
             {t.apps.place(place, order.length)}

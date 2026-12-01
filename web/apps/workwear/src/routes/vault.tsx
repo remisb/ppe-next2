@@ -114,7 +114,7 @@ export function Vault({ selected, navigate }: { selected: string | undefined; na
         title={t.vault.title}
         description={t.vault.info}
         secondary={
-          session.can('data.export' as never)
+          session.can('workwear.data.export' as never)
             ? [{ label: t.common.export, icon: Download, onClick: () => selection.start(EXPORT_MODE), showFrom: 'md', disabled: !docs.data?.total || selection.active }]
             : []
         }

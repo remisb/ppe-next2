@@ -70,7 +70,7 @@ on, even from a bookmark or another app's link. Inside the app an amber stripe s
 
 ## 4. For administrators: Manage apps
 
-Administration → **Manage apps** (`apps.manage`, the Administrator role).
+Administration → **Manage apps** (`launcher.app.admin`, the Administrator role).
 
 **Register a tile.** **Register app**: names in EN/LT/RU, a slug set once (`size-helper`),
 *App* or *Shortcut* (one screen of an app), group, stage, picture, colour (white text must
@@ -150,7 +150,7 @@ fields (audited by no one); one an administrator edited is never overwritten.
 **API.** `GET /api/v1/launcher` (the user's tiles, pins, the channels they see and their
 choices), `PUT /api/v1/launcher/pins`, `POST /api/v1/launcher/feedback`,
 `PUT /api/v1/launcher/choices/{slug}`; Manage apps under `/api/v1/apps…`
-(`apps.manage`); the public page route `GET /apps/{slug}/{rest...}`.
+(`launcher.app.admin`); the public page route `GET /apps/{slug}/{rest...}`.
 
 **Addresses of a published app.** `/apps/<slug>/` is Stable, `/apps/<slug>/<channel>/` a
 channel, `/apps/<slug>/@<version>/` one exact build; anything after is the app's own

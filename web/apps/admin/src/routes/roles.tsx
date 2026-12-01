@@ -36,9 +36,9 @@ const roleId = (r: Role) => r.id
 export function RolesPage({ navigate }: { navigate: (to: Route) => void }) {
   const { client } = useApi()
   const session = useSession()
-  const canExport = session.can('data.export')
-  const allowed = session.can('roles.manage')
-  const canUsers = session.can('users.manage')
+  const canExport = session.can('workwear.data.export')
+  const allowed = session.can('access.role.write')
+  const canUsers = session.can('identity.user.write')
   const roles = useLoad(() => (allowed ? client.roles.list() : Promise.resolve([])))
   const catalogue = useLoad(() => (allowed ? client.permissions() : Promise.resolve([])))
   const [editing, setEditing] = useState<Role | 'new' | null>(null)

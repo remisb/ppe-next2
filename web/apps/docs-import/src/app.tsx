@@ -39,7 +39,7 @@ function Screens({ session }: { session: Session }) {
   // Scan Document is mounted once opened, then kept (its work survives a visit to Import).
   const [scanOpened, setScanOpened] = useState(false)
   if (route.name === 'scan' && !scanOpened) setScanOpened(true)
-  if (!session.can('personnel.documents.manage')) return <NotForYou text={{ title: t.shell.notForYouTitle, text: t.shell.notForYou, backToWorkwear: t.shell.backToWorkwear, signOut: t.shell.signOut }} onSignOut={() => void signOut()} />
+  if (!session.can('personnel.document.write')) return <NotForYou text={{ title: t.shell.notForYouTitle, text: t.shell.notForYou, backToWorkwear: t.shell.backToWorkwear, signOut: t.shell.signOut }} onSignOut={() => void signOut()} />
   const tabs = [
     { route: { name: 'home' } as const, label: t.shell.importTab },
     { route: { name: 'scan' } as const, label: t.shell.scanTab },

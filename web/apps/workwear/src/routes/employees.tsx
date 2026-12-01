@@ -70,9 +70,9 @@ export function Employees({
   const { client } = useApi()
   const session = useSession()
   // Names are everyone's; sizes take See employee sizes, the code, notes and photos See employee profiles (the API leaves them blank).
-  const seesSizes = session.can('employee_sizes.read')
-  const seesProfile = session.can('employee_profiles.read')
-  const canExport = session.can('data.export')
+  const seesSizes = session.can('employee.size.read')
+  const seesProfile = session.can('employee.profile.read')
+  const canExport = session.can('workwear.data.export')
   // Sharing (WARE-51): Copy as Text and Share Link beside Export's files, for everyone, up to 10 rows.
   const share: ShareOptions<Employee> = {
     files: canExport,
@@ -88,9 +88,9 @@ export function Employees({
     },
     onManage: () => navigate({ name: 'sharedLinks' }),
   }
-  const managesSizes = session.can('employee_sizes.manage')
-  const managesProfile = session.can('employee_profiles.manage')
-  const merges = session.can('employees.merge')
+  const managesSizes = session.can('employee.size.write')
+  const managesProfile = session.can('employee.profile.write')
+  const merges = session.can('employee.employee.merge')
   const employees = useLoad(() => client.employees.list())
   // Pairs that may be one person, for whoever may merge them.
   const pairs = useLoad(() => (merges ? client.employees.possibleDuplicates() : Promise.resolve([])))
@@ -415,7 +415,7 @@ export function Employees({
                         <RowActions
                           label={t.common.moreActions(e.full_name)}
                           actions={employeeActions(
-                            { editDetails: managesProfile, merge: merges, remove: session.can('employees.delete') },
+                            { editDetails: managesProfile, merge: merges, remove: session.can('employee.employee.delete') },
                             {
                               newOrder: () => navigate({ name: 'createOrder', prefill: { employeeId: e.id, items: [] } }),
                               editDetails: () => setEditing(e),

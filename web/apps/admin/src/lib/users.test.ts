@@ -18,10 +18,10 @@ const role = (id: string, key: Role['key'], name: string, permissions: Role['per
 })
 
 // As GET /api/v1/roles lists them: the built-ins first, then by name.
-const admin = role('r-admin', 'admin', 'Administrator', ['users.read', 'users.manage', 'roles.manage', 'settings.manage'])
-const manager = role('r-manager', 'manager', 'Manager', ['users.read', 'orders.delete'])
-const employee = role('r-employee', 'employee', 'Employee', ['dashboard.employee'])
-const people = role('r-people', null, 'People', ['users.read', 'users.manage'])
+const admin = role('r-admin', 'admin', 'Administrator', ['identity.user.read', 'identity.user.write', 'access.role.write', 'settings.setting.write'])
+const manager = role('r-manager', 'manager', 'Manager', ['identity.user.read', 'order.order.delete'])
+const employee = role('r-employee', 'employee', 'Employee', ['dashboard.employee.read'])
+const people = role('r-people', null, 'People', ['identity.user.read', 'identity.user.write'])
 const all = [admin, manager, employee, people]
 
 const user: User = {

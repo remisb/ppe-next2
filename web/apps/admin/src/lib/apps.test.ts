@@ -8,7 +8,7 @@ const filled = () => {
   d.slug = 'size-helper'
   d.names = { en: 'Size Helper', lt: 'Dydžių pagalbininkas', ru: 'Помощник по размерам' }
   d.href = '/apps/size-helper/'
-  d.anyOf = ['assets.manage']
+  d.anyOf = ['asset.equipment.write']
   return d
 }
 
@@ -41,12 +41,18 @@ describe('inputOf', () => {
     const d = { ...filled(), kind: 'shortcut' as const, parent: 'workwear', tier: 'linked' as const, everyone: true, color: ' #1C2060 ' }
     expect(inputOf(d)).toMatchObject({ parent: 'workwear', tier: 'here', any_of: [], color: '#1c2060' })
     expect(newInputOf(filled())).toMatchObject({ slug: 'size-helper', kind: 'app', parent: '', any_of: ['assets.manage'] })
+    // Saved by the keys before A11-1 while they are accepted (storedKeyOf).
   })
 
   it('reads a tile back as a draft', () => {
-    const d = draftOf(tile('crew', { tier: 'linked', any_of: ['dashboard.manager'] }))
-    expect(d).toMatchObject({ slug: 'crew', tier: 'linked', everyone: false, anyOf: ['dashboard.manager'] })
+    const d = draftOf(tile('crew', { tier: 'linked', any_of: ['dashboard.manager.read'] }))
+    expect(d).toMatchObject({ slug: 'crew', tier: 'linked', everyone: false, anyOf: ['dashboard.manager.read'] })
     expect(draftOf(tile('workwear')).everyone).toBe(true)
+  })
+
+  it('reads an audience stored before A11-1 as its permissions', () => {
+    const d = draftOf(tile('crew', { tier: 'linked', any_of: ['dashboard.manager', 'dashboard.manager.read', 'dashboard.overview'] }))
+    expect(d.anyOf).toEqual(['dashboard.manager.read', 'dashboard.overview.read'])
   })
 })
 

@@ -313,7 +313,7 @@ function BackupCard({ navigate }: { navigate: Navigate }) {
 
 function SetupCard({ d, navigate }: { d: DashboardData; navigate: Navigate }) {
   const s = d.setup
-  const canSeeSets = useSession().can('item_sets.read')
+  const canSeeSets = useSession().can('catalogue.item_set.read')
   const rows: { label: string; count: number; issue: string | null; to: Route }[] = [
     {
       label: t.dashboard.employees,

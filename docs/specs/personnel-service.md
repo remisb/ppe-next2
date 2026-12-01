@@ -37,8 +37,8 @@ their API is **built** (`document/match.go`, migration 0056), and so is the app;
   Scan Documents' trial) and `web/apps/docs-scan` (the same profile, slug `docs-scan`; **built**, POC); the staff
   app's employee page shows the **Identity** section (`components/identity-section.tsx`, its rules
   `lib/identity.ts`; **built**): the validity line for everyone, the documents and Show Document for
-  `personnel.documents.read` (those added to the employee record; every one for
-  `personnel.documents.manage`, with Add to / Take Off Employee Record, Remove, Mark Employment Ended
+  `personnel.document.read` (those added to the employee record; every one for
+  `personnel.document.write`, with Add to / Take Off Employee Record, Remove, Mark Employment Ended
   and Legal Hold); Administration shows nothing of it except AI Usage and Settings → AI.
 
 Nothing read from a document ever goes into an error, a log line, an audit event, System's
@@ -133,7 +133,7 @@ Personnel files reach People through a port they declare (`document.People`: nam
 `employee.Service.Similar`, a person by id, their live orders and held assets, the pairs from
 `PossibleDuplicates`), adapted in `cmd/api/checkers.go` (`personnelPeople`, `peopleOf`); People are never read from Personnel files'
 tables, nor these from People. The names are never logged; a 400 lists the MRZ's `problems` as
-Check does. Merging stays People's routes and `employees.merge`; the app reads their preview
+Check does. Merging stays People's routes and `employee.employee.merge`; the app reads their preview
 (`keep_has_documents`, `remove_has_documents`) and never offers to remove a record with
 documents (`ErrMergePersonnel`).
 
@@ -176,11 +176,11 @@ is 415 or 413.
 - **Validity** (`GET …/by-employee/{id}/validity`, any signed-in user): per live, unsuperseded
   document, `kind`, `issuing_state`, `expires_on`; the "ID card · LTU · valid until 2029-04-12"
   line every employee page may show. Other contexts may learn this much (the context map).
-- **Summary** (`GET …/by-employee/{id}`, `personnel.documents.read`, `no-store`): every live
+- **Summary** (`GET …/by-employee/{id}`, `personnel.document.read`, `no-store`): every live
   document of the person, superseded ones included, current ones first, with the plain fields,
   `on_employee_record` and which copies exist; the retention is `GET …/subjects/{employee}`. The Identity section shows it for
-  documents added to the employee record; holders of `personnel.documents.manage` see all.
-- **Show Document** (`POST …/documents/{id}/show`, `personnel.documents.read`, a recent
+  documents added to the employee record; holders of `personnel.document.write` see all.
+- **Show Document** (`POST …/documents/{id}/show`, `personnel.document.read`, a recent
   sign-in): the sealed fields. `personnel.document_shown` is recorded first, the answer is
   `no-store`, and the app hides it again after 60 s or when the tab is hidden. Place of birth
   and issuing authority are sealed (D2), so they open here, not with the page.
@@ -189,27 +189,27 @@ is 415 or 413.
 
 ### Add to Employee Record later
 
-`PUT …/documents/{id}/employee-record` `{"on": bool}` (`personnel.documents.manage`): changes
+`PUT …/documents/{id}/employee-record` `{"on": bool}` (`personnel.document.write`): changes
 the choice and records `personnel.document_updated`. Turning it on does not write the
 employee's columns; that takes a new scan or the employee form.
 
 ### Remove a document
 
-`DELETE …/documents/{id}` (`personnel.documents.manage`): soft delete, its objects deleted,
+`DELETE …/documents/{id}` (`personnel.document.write`): soft delete, its objects deleted,
 `personnel.document_removed`. The sealed row and the objects' older versions can still be
 opened with the person's key until it goes (retention); the screen says so.
 
 ### Employment end, retention and Legal Hold (D3, D10, FR-20)
 
 - **Mark Employment Ended** (`PUT …/subjects/{employee}/employment-ended` `{"on": "2026-11-30"}`,
-  `null` to clear; `personnel.documents.manage`): `personnel.employment_ended` and
+  `null` to clear; `personnel.document.write`): `personnel.employment_ended` and
   `personnel.employment_end_cleared`. A deleted employee without one counts as ended on the day of
   the deletion: the shredding job's query reads it (`coalesce(employment_ended_on, deleted_at)`),
   so the employee service needs no call into Personnel files. A person without a personnel file
-  has nothing to end (404). `GET …/subjects/{employee}` (`personnel.documents.read`) reads the file's
+  has nothing to end (404). `GET …/subjects/{employee}` (`personnel.document.read`) reads the file's
   retention.
 - **Legal Hold** (`PUT …/subjects/{employee}/hold` `{"until": "…", "reason": "…"}`, `null`
-  to clear; `personnel.documents.manage`): `personnel.hold_set`, `personnel.hold_cleared`. The
+  to clear; `personnel.document.write`): `personnel.hold_set`, `personnel.hold_cleared`. The
   reason is free text the user is told not to put identity data in; it is in the event.
 - **The shredding job** runs with the API's hourly upkeep (`cmd/api/jobs.go`, `ShredDue`). For each
   subject whose end of employment `+ API_PERSONNEL_RETENTION_MONTHS` has passed and whose hold has
@@ -220,12 +220,12 @@ opened with the person's key until it goes (retention); the screen says so.
   objects' older versions (they cannot be opened without the key). A shredded person's AI usage
   calls keep their cost and lose their employee (`aiusage.PostgresStore.ClearEmployee`, after the
   shredding commits; a failure is logged).
-- **The Overview** (to come) is to list for `personnel.documents.manage` the people whose file goes
+- **The Overview** (to come) is to list for `personnel.document.write` the people whose file goes
   within 30 days.
 
 ### AI colour photo (FR-12, FR-13, PR-6, PR-7)
 
-- `POST /api/v1/personnel/portraits/colorize` (`personnel.portraits.colorize`): a grey JPEG
+- `POST /api/v1/personnel/portraits/colorize` (`personnel.portrait.colorize`): a grey JPEG
   (≤ 2 MB) and the employee's id → a colour JPEG, `no-store`, not stored. Refused (409) when the
   Settings switch is off or no OpenAI key is saved, 429 when the month's AI budget is spent or the
   user's rate limit is reached. The call goes through AI usage (operation `portrait.colorize`);
@@ -300,25 +300,25 @@ user who made it, `API_PERSONNEL_SCAN_DAYS` (3) days, so the work need not be do
 
 | Route | Permission | Notes |
 | --- | --- | --- |
-| `POST /api/v1/personnel/documents/check` | `personnel.documents.manage` | writes nothing |
-| `POST /api/v1/personnel/documents/match` | `personnel.documents.manage` | writes nothing; `no-store` |
-| `POST /api/v1/personnel/documents` | `personnel.documents.manage` | multipart; 400 problems, 409 duplicate, 413, 415 |
+| `POST /api/v1/personnel/documents/check` | `personnel.document.write` | writes nothing |
+| `POST /api/v1/personnel/documents/match` | `personnel.document.write` | writes nothing; `no-store` |
+| `POST /api/v1/personnel/documents` | `personnel.document.write` | multipart; 400 problems, 409 duplicate, 413, 415 |
 | `GET /api/v1/personnel/documents/by-employee/{id}/validity` | any signed-in user | kind, state, expiry |
-| `GET /api/v1/personnel/documents/by-employee/{id}` | `personnel.documents.read` | the summary |
-| `POST /api/v1/personnel/documents/{id}/show` | `personnel.documents.read`, recent sign-in | sealed fields; `no-store` |
-| `POST /api/v1/personnel/documents/{id}/copies/{side}/show` | `personnel.documents.read`, recent sign-in | the JPEG; `no-store` |
-| `PUT /api/v1/personnel/documents/{id}/employee-record` | `personnel.documents.manage` | |
-| `DELETE /api/v1/personnel/documents/{id}` | `personnel.documents.manage` | |
-| `PUT /api/v1/personnel/subjects/{employee}/employment-ended` | `personnel.documents.manage` | |
-| `PUT /api/v1/personnel/subjects/{employee}/hold` | `personnel.documents.manage` | |
-| `GET /api/v1/personnel/subjects/{employee}` | `personnel.documents.read` | the retention; 404 without a file |
-| `GET /api/v1/personnel/portraits/colorize` | `personnel.portraits.colorize` | `{available}`: whether to offer Make Colour Photo (AI) |
-| `POST /api/v1/personnel/portraits/colorize` | `personnel.portraits.colorize` | through AI usage |
-| `POST /api/v1/personnel/scans` | `personnel.documents.manage` | multipart; 400, 413, 415; `no-store` |
-| `GET /api/v1/personnel/scans` | `personnel.documents.manage` | the caller's own; `no-store` |
-| `GET /api/v1/personnel/scans/{id}/archive` | `personnel.documents.manage` | the zip; the caller's own; `no-store` |
-| `GET /api/v1/personnel/scans/{id}/pages/{n}` | `personnel.documents.manage` | a page's JPEG; the caller's own; `no-store` |
-| `DELETE /api/v1/personnel/scans/{id}` | `personnel.documents.manage` | the caller's own |
+| `GET /api/v1/personnel/documents/by-employee/{id}` | `personnel.document.read` | the summary |
+| `POST /api/v1/personnel/documents/{id}/show` | `personnel.document.read`, recent sign-in | sealed fields; `no-store` |
+| `POST /api/v1/personnel/documents/{id}/copies/{side}/show` | `personnel.document.read`, recent sign-in | the JPEG; `no-store` |
+| `PUT /api/v1/personnel/documents/{id}/employee-record` | `personnel.document.write` | |
+| `DELETE /api/v1/personnel/documents/{id}` | `personnel.document.write` | |
+| `PUT /api/v1/personnel/subjects/{employee}/employment-ended` | `personnel.document.write` | |
+| `PUT /api/v1/personnel/subjects/{employee}/hold` | `personnel.document.write` | |
+| `GET /api/v1/personnel/subjects/{employee}` | `personnel.document.read` | the retention; 404 without a file |
+| `GET /api/v1/personnel/portraits/colorize` | `personnel.portrait.colorize` | `{available}`: whether to offer Make Colour Photo (AI) |
+| `POST /api/v1/personnel/portraits/colorize` | `personnel.portrait.colorize` | through AI usage |
+| `POST /api/v1/personnel/scans` | `personnel.document.write` | multipart; 400, 413, 415; `no-store` |
+| `GET /api/v1/personnel/scans` | `personnel.document.write` | the caller's own; `no-store` |
+| `GET /api/v1/personnel/scans/{id}/archive` | `personnel.document.write` | the zip; the caller's own; `no-store` |
+| `GET /api/v1/personnel/scans/{id}/pages/{n}` | `personnel.document.write` | a page's JPEG; the caller's own; `no-store` |
+| `DELETE /api/v1/personnel/scans/{id}` | `personnel.document.write` | the caller's own |
 
 Every route goes into `routes_test.go`'s policy table; the errors are `apperr` kinds
 (`document.ErrDuplicate` 409 for either `DuplicateError`, `ErrEmployeeCodeTaken` 409, `ErrScanNotFound` 404,
@@ -331,9 +331,9 @@ Every route goes into `routes_test.go`'s policy table; the errors are `apperr` k
 
 | Permission | Requires | Built-in roles |
 | --- | --- | --- |
-| `personnel.documents.read` | | Personnel Documents |
-| `personnel.documents.manage` | `personnel.documents.read` | Personnel Documents |
-| `personnel.portraits.colorize` | `personnel.documents.manage` | none (an administrator adds it) |
+| `personnel.document.read` | | Personnel Documents |
+| `personnel.document.write` | `personnel.document.read` | Personnel Documents |
+| `personnel.portrait.colorize` | `personnel.document.write` | none (an administrator adds it) |
 
 A new group, **Personnel files**, on Roles & permissions. The built-in **Personnel Documents**
 role (fixed id `a0e1d000-0000-4000-8000-000000000006`, key `personnel`) is installed by the

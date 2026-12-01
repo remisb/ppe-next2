@@ -30,7 +30,7 @@ stateDiagram-v2
 | ORDERED | GIVEN | Signed paper record | `POST /api/v1/orders/{id}/confirm-paper` | Method `PAPER`; the actor is the giver |
 | ORDERED | GIVEN | Hand-over mode | `POST /api/v1/orders/{id}/confirm-in-person` | Method `IN_PERSON`; the actor is the giver |
 | GIVEN | GIVEN | Any confirmation again | the three above | No-op: returns the existing record and writes nothing |
-| ORDERED or GIVEN | Deleted | Delete | `DELETE /api/v1/orders/{id}` | Needs `orders.delete`. Soft delete: the status stays, `deleted_at` is set, unused links are revoked, `order.deleted` is written; every read then skips the order |
+| ORDERED or GIVEN | Deleted | Delete | `DELETE /api/v1/orders/{id}` | Needs `order.order.delete`. Soft delete: the status stays, `deleted_at` is set, unused links are revoked, `order.deleted` is written; every read then skips the order |
 
 `ORDERED` and `GIVEN` are the only stored statuses (a CHECK). Deleted is not a status but
 `deleted_at`. Nothing moves an order back from GIVEN, and nothing changes its lines.

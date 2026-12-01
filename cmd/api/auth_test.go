@@ -138,8 +138,10 @@ func TestTokenDropsUnknownPermissions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(c.Roles, []string{"orders.delete"}) {
-		t.Errorf("permissions = %v, want [orders.delete]: unknown keys dropped", c.Roles)
+	// orders.delete is order.order.delete's legacy key (A11-1): a token
+	// issued before the rename keeps its permission.
+	if !slices.Equal(c.Roles, []string{"order.order.delete"}) {
+		t.Errorf("permissions = %v, want [order.order.delete]: unknown keys dropped, a legacy key read as its permission", c.Roles)
 	}
 }
 

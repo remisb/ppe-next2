@@ -28,8 +28,8 @@ function Screens({ session }: { session: Session }) {
   const { signOut } = useApi()
   const { route: asked, navigate } = useRouter()
   const tabs: { route: Route; label: string; shown: boolean }[] = [
-    { route: { name: 'scan' }, label: t.shell.scan, shown: session.can('sim_cards.manage') },
-    { route: { name: 'find' }, label: t.shell.find, shown: session.can('sim_cards.read') },
+    { route: { name: 'scan' }, label: t.shell.scan, shown: session.can('asset.sim.write') },
+    { route: { name: 'find' }, label: t.shell.find, shown: session.can('asset.sim.read') },
   ]
   const shown = tabs.filter((x) => x.shown)
   const route = shown.find((x) => x.route.name === asked.name)?.route ?? shown[0]?.route
@@ -49,7 +49,7 @@ function Screens({ session }: { session: Session }) {
         (docs/apps/sim-scan-review.md F1). PIN and PUK is mounted only while open, so
         shown codes go when it is left.
       */}
-      {session.can('sim_cards.manage') ? (
+      {session.can('asset.sim.write') ? (
         <div hidden={route.name !== 'scan'}>
           <ScanPage active={route.name === 'scan'} />
         </div>

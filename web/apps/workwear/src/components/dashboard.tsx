@@ -145,9 +145,9 @@ type DashboardName = 'dashboard' | 'managerDashboard' | 'employeeDashboard'
 export function DashboardsMenu({ current, navigate }: { current: DashboardName; navigate: (to: Route) => void }) {
   const { can } = useSession()
   const boards = [
-    { name: 'dashboard' as const, label: t.dashboard.adminDashboard, shown: can('dashboard.overview') },
-    { name: 'managerDashboard' as const, label: t.dashboard.managerDashboard, shown: can('dashboard.manager') },
-    { name: 'employeeDashboard' as const, label: t.dashboard.employeeDashboard, shown: can('dashboard.employee') },
+    { name: 'dashboard' as const, label: t.dashboard.adminDashboard, shown: can('dashboard.overview.read') },
+    { name: 'managerDashboard' as const, label: t.dashboard.managerDashboard, shown: can('dashboard.manager.read') },
+    { name: 'employeeDashboard' as const, label: t.dashboard.employeeDashboard, shown: can('dashboard.employee.read') },
   ].filter((b) => b.shown)
   if (boards.length < 2) return null
   return (

@@ -5,7 +5,7 @@ import { appName, launcherText } from '@ppe/launcher'
 import { type ExportColumn, exportMoment } from '@ppe/ui/lib/table-export'
 
 import { t } from '@/i18n'
-import { permissionLabel } from '@/lib/roles'
+import { audienceLabel, permissionLabel } from '@/lib/roles'
 import { roleName, rolesOf } from '@/lib/users'
 
 /*
@@ -96,7 +96,7 @@ export function appExportColumns(all: readonly LauncherApp[]): ExportColumn<Laun
     { key: 'stage', label: t.apps.stage, value: (a) => launcherText().stages[a.stage], shown: true },
     { key: 'tier', label: t.apps.tier, value: (a) => t.apps.tiers[a.tier], shown: true },
     { key: 'address', label: t.apps.address, value: (a) => a.href || null },
-    { key: 'audience', label: t.apps.audience, value: (a) => (a.any_of.length ? a.any_of.map(permissionLabel).join(', ') : t.apps.everyone) },
+    { key: 'audience', label: t.apps.audience, value: (a) => (a.any_of.length ? a.any_of.map(audienceLabel).join(', ') : t.apps.everyone) },
   ]
 }
 

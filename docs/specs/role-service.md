@@ -9,11 +9,32 @@ Administration (`web/apps/admin`, `/admin/roles`).
 
 A fixed catalogue in code (`permission.go`: key, group, requirements), in display order;
 `web/packages/api-client/src/permissions.ts` lists the same keys in the same order
-(`TestWebClientListsTheCatalogue`). A key is `resource.action`, names what it grants (never
-a role) and never changes: a retired permission is removed by a migration that deletes its
-rows. `role_permissions` checks only a key's shape; the API drops keys the code does not
-know. A permission may require others (`users.manage` and `roles.manage` need
-`users.read`); a role holding one without its requirements is refused (400, naming them).
+(`TestWebClientListsTheCatalogue`). A key is an action, `<module>.<resource>.<verb>` (the
+foundation's grammar, `TestKeysAreActions`), names what it grants (never a role) and never
+changes: a retired permission is removed by a migration that deletes its rows.
+`role_permissions` checks only a key's shape; the API drops keys the code does not know.
+
+**The keys before A11-1** (foundation step P4) are each permission's legacy key
+(`legacy.go`; the web's `LEGACY_PERMISSIONS`, which the same test checks). For one release
+they live beside the new ones, so an API, a web bundle or a published app built before the
+rename keeps working, during the deploy and after a rollback with no down migration:
+
+- `role_permissions` holds both. Migration 0071 added each role's new key beside its old one
+  and deleted nothing, and `writePermissions` writes both (`WithLegacy`).
+- The access token's `perms` carries both, too.
+- `Known` reads either key as the permission, and so does the web's `permissionOf`.
+- The vault's `requires` and App Launcher's tile audiences keep storing the old keys (`storedKey`).
+- A role's history in the audit log keeps the old keys for good.
+
+Every role keeps exactly its access, pinned by four tests:
+- `TestRenameKeepsEveryRolesAccess`, against a frozen copy of the built-ins before the rename;
+- `TestRoutePolicy`, with a token holding only the legacy key and one holding only the new key;
+- `TestPostgresActionKeysMigration` and `TestPostgresEditedRoleKeepsLegacyKeys`.
+
+A11-5 deletes the old keys from `role_permissions`, the token and `Known`. It waits until
+three things are done: the vault's `requires` are labels (A11-2), the launcher is the
+foundation's (A11-4), and no published app's channel points at a build from before A11-1. A permission may require others (`identity.user.write` and `access.role.write` need
+`identity.user.read`); a role holding one without its requirements is refused (400, naming them).
 
 Routes and the built-in roles' permissions: `docs/specs/user-service.md#permissions`.
 
@@ -39,37 +60,37 @@ Routes and the built-in roles' permissions: `docs/specs/user-service.md#permissi
   `TestSeededRolesKeepPolicy`, `TestPostgresBuiltinsMatchCode`), less Equipment & Furniture.
 - **Splitting a permission off** keeps every role's access: the migration that adds it grants
   it to each role, custom ones too, that had what it splits from. Migration 0038 added
-  `item_sets.read` (every role but Equipment Assignments, since every signed-in user saw Item
-  Sets) and `item_prices.manage` (every role with `catalogue.manage`). Migration 0049 added
-  `sim_cards.read` (every role but Equipment Assignments, Testers and Personnel Documents,
-  since every signed-in user saw SIM cards) and `sim_cards.manage` (every role with
-  `assets.manage`, which since changes Equipment & Furniture only). Migration 0050 added
-  `employee_profiles.read`/`.manage` and `employee_sizes.read`/`.manage` (every role but the
+  `catalogue.item_set.read` (every role but Equipment Assignments, since every signed-in user saw Item
+  Sets) and `catalogue.item_price.write` (every role with `catalogue.item.write`). Migration 0049 added
+  `asset.sim.read` (every role but Equipment Assignments, Testers and Personnel Documents,
+  since every signed-in user saw SIM cards) and `asset.sim.write` (every role with
+  `asset.equipment.write`, which since changes Equipment & Furniture only). Migration 0050 added
+  `employee.profile.read`/`.manage` and `employee.size.read`/`.manage` (every role but the
   three add-on roles, since every signed-in user saw and changed employees). Migration 0059
-  added `data.export` (Export data: Export on every list, WARE-43/44/45) to every role but the
+  added `workwear.data.export` (Export data: Export on every list, WARE-43/44/45) to every role but the
   three add-on roles, since every signed-in user could export any list they saw; a role added
   since has it only when ticked. Exports are built in the browser, so no route needs it: the
   apps show Export (the header button, ⋯ on a phone, select mode and the Export sheet) by
-  `session.can('data.export')`. The Audit log's export stays `audit.export`'s.
-- **Equipment Assignments** (key `equipment`, migration 0032) grants `equipment.read` alone:
+  `session.can('data.export')`. The Audit log's export stays `audit.event.export`'s.
+- **Equipment Assignments** (key `equipment`, migration 0032) grants `asset.equipment.read` alone:
   seeing Equipment & Furniture and who holds each item (`docs/specs/asset-service.md`).
   No other built-in role has it, Administrator included; an administrator gives it on Users,
-  to themselves too. With Manager's `assets.manage` it also lets one give and return them.
-- **Testers** (key `testers`, migration 0042) grants `apps.preview` alone: App Launcher's apps
+  to themselves too. With Manager's `asset.equipment.write` it also lets one give and return them.
+- **Testers** (key `testers`, migration 0042) grants `launcher.app.preview` alone: App Launcher's apps
   in testing (`docs/specs/app-launcher.md`). Administrator does not have it either.
 - **Personnel Documents** (key `personnel`, migration 0048, ADR 0007) grants
-  `personnel.documents.read` and `.manage`: seeing, scanning, saving and showing identity
+  `personnel.document.read` and `.manage`: seeing, scanning, saving and showing identity
   documents (`docs/specs/personnel-service.md`). Administrator does not have them either.
-  `personnel.portraits.colorize` (AI colouring) is in no built-in role.
-- **Administrator** cannot be changed or deleted (409); it holds `users.manage` and
-  `roles.manage`, and at least one active user always holds it (user service), so someone
+  `personnel.portrait.colorize` (AI colouring) is in no built-in role.
+- **Administrator** cannot be changed or deleted (409); it holds `identity.user.write` and
+  `access.role.write`, and at least one active user always holds it (user service), so someone
   can always manage users and roles. The other built-ins keep their names and descriptions
   (the apps translate them by key; 400) and cannot be deleted (400); their permissions can
   change.
 - A role a live user holds is not deleted (409); deletion is soft, and frees the name.
-- **No escalation.** Only whoever holds `roles.manage` grants any permission. Anyone else
+- **No escalation.** Only whoever holds `access.role.write` grants any permission. Anyone else
   adds, changes, gives or takes away only permissions they hold themselves
-  (`role.MayGrant`, 403). No one takes `users.manage` or `roles.manage` from themselves,
+  (`role.MayGrant`, 403). No one takes `identity.user.write` or `access.role.write` from themselves,
   through a role they hold (400) or their own roles (user service).
 - Changes reach users at their next token refresh (minutes); the routes that manage users
   and roles also check the actor's current permissions in the database (below).
@@ -82,12 +103,12 @@ Routes and the built-in roles' permissions: `docs/specs/user-service.md#permissi
 
 | Route | Access | Kind |
 | --- | --- | --- |
-| `GET /api/v1/permissions` | `users.read` | `[{key, group, requires}]` in catalogue order; labels are the apps' |
-| `GET /api/v1/roles` | `users.read` | live roles, built-ins first (admin, manager, employee, equipment, testers, personnel), then by name |
-| `GET /api/v1/roles/{id}` | `users.read` | one role, 404 on miss |
-| `POST /api/v1/roles` | `roles.manage`, sensitive | body `{name, description, permissions}`; 201 with `Location` |
-| `PUT /api/v1/roles/{id}` | `roles.manage`, sensitive | full replace; Administrator 409, a built-in's new name or description 400 |
-| `DELETE /api/v1/roles/{id}` | `roles.manage`, sensitive | 204; Administrator or a held role 409, another built-in 400 |
+| `GET /api/v1/permissions` | `identity.user.read` | `[{key, group, requires}]` in catalogue order; labels are the apps' |
+| `GET /api/v1/roles` | `identity.user.read` | live roles, built-ins first (admin, manager, employee, equipment, testers, personnel), then by name |
+| `GET /api/v1/roles/{id}` | `identity.user.read` | one role, 404 on miss |
+| `POST /api/v1/roles` | `access.role.write`, sensitive | body `{name, description, permissions}`; 201 with `Location` |
+| `PUT /api/v1/roles/{id}` | `access.role.write`, sensitive | full replace; Administrator 409, a built-in's new name or description 400 |
+| `DELETE /api/v1/roles/{id}` | `access.role.write`, sensitive | 204; Administrator or a held role 409, another built-in 400 |
 
 `id`, `key`, `locked`, `user_count`, timestamps and actors are refused in request bodies.
 **Sensitive** (`requireSensitive` in `cmd/api/auth-routes.go`, also on every user change and

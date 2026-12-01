@@ -4586,7 +4586,7 @@ test('Import Documents, AI colour photo: Settings → AI with a key, a portrait 
         `WITH u AS (SELECT id FROM users WHERE email = $1),
               r AS (INSERT INTO roles (id, name, created_at, updated_at, created_by_user_id, updated_by_user_id)
                     SELECT gen_random_uuid(), 'AI colour photos', now(), now(), id, id FROM u RETURNING id),
-              p AS (INSERT INTO role_permissions (role_id, permission) SELECT id, 'personnel.portraits.colorize' FROM r)
+              p AS (INSERT INTO role_permissions (role_id, permission) SELECT id, 'personnel.portrait.colorize' FROM r)
          INSERT INTO user_roles (user_id, role_id) SELECT u.id, r.id FROM u, r`,
         [admin.email],
       )

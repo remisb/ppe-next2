@@ -11,12 +11,12 @@ processed again here (the vault only lists their kind, issuing state and expiry)
 | Data | Where it comes from | Kept as | Who sees it |
 | --- | --- | --- | --- |
 | Employment contracts, annexes, NDAs, other employment papers: names, personal code, address, pay, terms, signatures | generated from a template, or uploaded as scans | **sealed** (AES-256-GCM, a key per document under `API_VAULT_KEY`) in the database and the files store | the role **Employment Documents** only; each opening recorded |
-| Certificates, training records | uploaded | plain files in the private files store; their text in the database | `vault.read` (Administrator, Manager) |
-| Invoices, asset documents, other | uploaded | as certificates | `vault.read` |
+| Certificates, training records | uploaded | plain files in the private files store; their text in the database | `vault.document.read` (Administrator, Manager) |
+| Invoices, asset documents, other | uploaded | as certificates | `vault.document.read` |
 | Assignment forms, Items Given Records, signed copies | the app's own records, copied as PDFs; signed copies moved from Company Assets | plain files; their text | as their source: the asset kind's permission, every signed-in user for orders |
 | Names of linked employees and companies | People | labels and search words on the document | as the document |
 | Text read from files (OCR) | the worker, from the files above | for types that are not sealed, the text; for sealed types, search words only, every word with a digit removed | as the document |
-| Who did what | the audit trail | events with type, number, dates, sizes; for sealed types never a title, file name, value or text | `audit.read` |
+| Who did what | the audit trail | events with type, number, dates, sizes; for sealed types never a title, file name, value or text | `audit.event.read` |
 
 ## Purposes and legal basis
 
@@ -62,7 +62,7 @@ A **Legal Hold** (a date and reason, recorded) stops the shredding for a dispute
 | A contract read by someone who should not | sealed per document; its own add-on role, Administrator not included; a recent sign-in to open; every opening recorded before the file is sent; never in a URL, log line or error |
 | A contract from a DOCX template waits for the worker to turn it into a PDF (phase 8) | the filled DOCX and its PDF are sealed with a key of their own under `API_VAULT_KEY` while they wait, only their maker may read them, and the upkeep deletes them, files and all, an hour later; the document itself is sealed as any contract |
 | Text read from scans exposes more than the document's title (pay, codes) | sealed types keep no text and no word with a digit; other types' text is reachable only by those who may read the document; search is a POST, so searched names are not logged |
-| Search makes it easy to collect everything about a person | results filtered in the database by the reader's permissions; Export needs `data.export`; sealed types show only type and number in results |
+| Search makes it easy to collect everything about a person | results filtered in the database by the reader's permissions; Export needs `workwear.data.export`; sealed types show only type and number in results |
 | Erasure is incomplete | shredding deletes the key, so the sealed files and values are unreadable at once; the database backups still hold the sealed rows and the key until they expire (14 days today), and the files store's versioning keeps sealed objects that no key opens. Text and search words of types that are not sealed are in the backups for 14 days too. **The DPIA and every erasure answer say "within 14 days".** |
 | The worker (OCR) is a second program with the data | the same server, no network beyond the database and the files store, read-only container, no capabilities, a temp folder per job deleted after it; nothing leaves the organisation's servers; no AI is used |
 | A key is lost | `API_VAULT_KEY` kept offline as the other keys (`docs/backups.md`); losing it loses every sealed document |

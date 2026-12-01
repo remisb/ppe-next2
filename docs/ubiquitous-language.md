@@ -66,7 +66,7 @@ Rules for using it:
   installation has.
 - **Detail:** the first three reproduce the access of the three fixed roles that came before
   permissions, less Equipment & Furniture. Equipment Assignments (migration 0032) grants only
-  **See Equipment & Furniture** (`equipment.read`): who holds which computer, phone or desk is
+  **See Equipment & Furniture** (`asset.equipment.read`): who holds which computer, phone or desk is
   for the people given it, administrators included only when they hold it.
   Administrator cannot be changed or deleted; at least one active user always holds it.
 
@@ -153,20 +153,20 @@ Rules for using it:
 ### Usage
 - **Brief:** Administration's screen of who uses the apps and from what, sign-ins and
   changes over time, how far confirmation links get, and the data's quality. Needs
-  `usage.read`.
+  `workwear.usage.read`.
 - **Detail:** an **active person** used an app that day, whether they signed in that day or
   not. No page is tracked.
 - **Code:** `internal/usage`, `/admin/usage`. **Spec:** `docs/specs/usage-service.md`.
 
 ### System
 - **Brief:** Administration's screen of the API and its requests, the database, the error
-  list, and the backups (a tab of its own, formerly the Backups screen). Needs `system.read`
-  (Backups: `backups.read`).
+  list, and the backups (a tab of its own, formerly the Backups screen). Needs `ops.system.read`
+  (Backups: `workwear.backup.read`).
 - **Code:** `/admin/system`, `web/apps/admin/src/routes/system.tsx`.
 
 ### Security
 - **Brief:** Administration's screen of **Sign-ins**, every user's **Signed-in devices** and
-  the **Access review**. Needs `security.read`.
+  the **Access review**. Needs `workwear.security_log.read`.
 - **Code:** `/admin/security`, `web/apps/admin/src/routes/security.tsx`. **Spec:**
   `docs/specs/security-service.md`.
 
@@ -202,7 +202,7 @@ Rules for using it:
   may also hold [company assets](#12-company-assets), and leaving never returns them.
   The name is everyone's; the rest is the employee's **profile** (code, notes, language,
   photos, an identity document's details), with **See employee profiles** and **Manage
-  employee profiles** (`employee_profiles.read`/`.manage`, migration 0050).
+  employee profiles** (`employee.profile.read`/`.manage`, migration 0050).
 - **Code:** `internal/domain/employee`, table `employees`. **UI:** Employees, an employee
   beside the list, the employee's page (`/employees/<id>/page`, from anywhere else, and **Open
   page** beside the list), **Add New Employee**, **Edit details**, **Merge with…**, **Delete
@@ -212,7 +212,7 @@ Rules for using it:
 - **Brief:** one of the organisation's own companies, which employees are employed by.
 - **Detail:** a name (required), an optional internal code (unique among live companies),
   company and VAT codes, an address and notes, managed on Administration's **Companies**
-  (**Manage Companies**, `companies.manage`). Not a [supplier](#supplier), a company items are
+  (**Manage Companies**, `workwear.company.write`). Not a [supplier](#supplier), a company items are
   bought from. One that employs anyone now, and the default, are not deleted.
 - **Code:** `internal/domain/company`, table `companies` (migration 0057). **UI:** Companies,
   **Add Company**, **Edit**, **Make Default**, **Delete company…**.
@@ -258,7 +258,7 @@ Rules for using it:
 - **Brief:** making one person's two records one.
 - **Detail:** the record kept takes the values chosen row by row; the other's orders, company
   assets and photos move to it, and it is removed, pointing at the one kept. Snapshots keep the
-  name they were signed with. Needs **Merge employees** (`employees.merge`).
+  name they were signed with. Needs **Merge employees** (`employee.employee.merge`).
 - **Code:** `employee.Service.Merge`, `employees.merged_into_id`. **UI:** **Merge with…** (⋯),
   the **Merge Employees** sheet, **Keep record**, its **Merge Employees** button.
 
@@ -267,7 +267,7 @@ Rules for using it:
 - **Detail:** height (100–250 cm), clothing size (even EU 44–66) and shoe size (39–46).
   Changing them affects future orders only; order lines snapshot the size they used. There
   is deliberately no glove size. Seen with **See employee sizes** and changed with **Manage
-  employee sizes** (`employee_sizes.read`/`.manage`, migration 0050); Create Order resolves
+  employee sizes** (`employee.size.read`/`.manage`, migration 0050); Create Order resolves
   from them either way.
 - **Code:** `size.Defaults`, `employee.SizesParams`. **UI:** **Edit Sizes** (a sheet from the Employees
   list; on the employee page, the **Sizes** card's **Edit**, in place), "Affects future orders only."
@@ -488,11 +488,11 @@ Rules for using it:
 - **UI:** **Reorder**, **Reorder it**, **Reorder all N**, "Due for Ona" on Create Order.
 
 ### Delete order
-- **Brief:** a soft delete of a demo or test order (`orders.delete`, the built-in Manager's).
+- **Brief:** a soft delete of a demo or test order (`order.order.delete`, the built-in Manager's).
 - **Detail:** the order leaves Orders, the dashboards and Replacements due, and its link
   stops working. It cannot be undone in the app. Every query over orders filters
   `deleted_at IS NULL`.
-- **UI:** **⋯ → Delete order…** (with `orders.delete`).
+- **UI:** **⋯ → Delete order…** (with `order.order.delete`).
 
 ### Orders (History)
 - **Brief:** the screen listing every order, newest activity first.
@@ -622,7 +622,7 @@ Rules for using it:
   leaves its items with none; orders do not keep it. The WhatsApp group Copy for WhatsApp
   opens is a separate setting (Supplier's WhatsApp group), not tied to a supplier record.
 - **Code:** `internal/domain/supplier`, table `suppliers`, `catalogue_items.supplier_id`,
-  permission `suppliers.manage`. **UI:** Suppliers, **Add Supplier**, **Edit**, **Delete
+  permission `catalogue.supplier.write`. **UI:** Suppliers, **Add Supplier**, **Edit**, **Delete
   supplier…**, Supplier, No supplier.
 
 ### Internal code (supplier)
@@ -751,7 +751,7 @@ Rules for using it:
 ### Audit log
 - **Brief:** Administration's screen of every recorded change, newest first.
 - **Detail:** filtered by area, change, person, days and one record, the filters in its
-  address; a change opens beside it with every field it changed. Needs `audit.read`.
+  address; a change opens beside it with every field it changed. Needs `audit.event.read`.
 - **Code:** `GET /api/v1/audit-events`, `web/apps/admin/src/routes/audit.tsx`.
   **Spec:** `docs/specs/audit-service.md`.
 
@@ -789,7 +789,7 @@ Rules for using it:
 ### Export (of the Audit log)
 - **Brief:** a file of the changes the Audit log's filters select between two days, at most
   a year apart: CSV for a spreadsheet or JSON lines for an archive.
-- **Detail:** needs `audit.export`; each export is itself on the Audit log ("Audit log
+- **Detail:** needs `audit.event.export`; each export is itself on the Audit log ("Audit log
   exported").
 
 ### Export (of a list)
@@ -805,7 +805,7 @@ Rules for using it:
   them ("3 selected", Change) instead of asking.
   Employees first (WARE-43), then every list (WARE-44); the plan and mockups are
   `docs/ux/list-export.html`.
-  Only with [Export data](#export-data) (`data.export`).
+  Only with [Export data](#export-data) (`workwear.data.export`).
 - **Code:** `@ppe/ui` `lib/table-export.ts`, `lib/use-selection.ts`, `components/export-sheet.tsx`,
   `components/selection-bar.tsx`; Employees' columns `apps/workwear/src/lib/employee-export.ts`.
   **UI:** Export (screen header, ⋯ on a phone), the selection bar's Export…, the Export sheet.
@@ -816,8 +816,8 @@ Rules for using it:
 - **Detail:** without it no list shows Export, in the header, under ⋯ or as select mode. The
   built-in Administrator, Manager and Employee hold it (migration 0059 gave it to every role but
   the add-on ones, since everyone could export before); a role added since has it only when
-  ticked. Not [Export (of the Audit log)](#export-of-the-audit-log), which is `audit.export`.
-- **Code:** `role.DataExport`, `data.export`; the apps' `session.can('data.export')`.
+  ticked. Not [Export (of the Audit log)](#export-of-the-audit-log), which is `audit.event.export`.
+- **Code:** `role.DataExport`, `workwear.data.export`; the apps' `session.can('data.export')`.
   **UI:** Roles & permissions, under Workwear & Equipment.
 
 ### Share (of a few rows)
@@ -931,9 +931,9 @@ v1.0, 2026-10-08); § references in this section point to it, not to the manual.
 - **Detail:** its **SIM No.** (the number printed on the card) and **Phone No.** are
   different facts: a card has one SIM No. for life, and its phone number may be unknown when
   it arrives (§2, §4). The SIM No. is kept exactly as typed, leading zeros included.
-  Seen with **See SIM Cards** (`sim_cards.read`) and changed with **Manage SIMs**
-  (`sim_cards.manage`), as Equipment & Furniture is with **See Equipment & Furniture** and
-  **Manage Equipment & Furniture** (`assets.manage`; migration 0049).
+  Seen with **See SIM Cards** (`asset.sim.read`) and changed with **Manage SIMs**
+  (`asset.sim.write`), as Equipment & Furniture is with **See Equipment & Furniture** and
+  **Manage Equipment & Furniture** (`asset.equipment.write`; migration 0049).
 - **UI:** "SIM" (plural "SIMs"), never "SIM card": **Add SIM**, **Edit SIM**, SIM No., Phone No.
   Lithuanian and Russian also say "SIM" (not "SIM kortelė", "SIM-карта"). The one exception
   is the screen's name, **SIM Cards** (SIM kortelės, SIM-карты), since 2026-10-17.
@@ -942,7 +942,7 @@ v1.0, 2026-10-08); § references in this section point to it, not to the manual.
 - **Brief:** a SIM card's PIN and PUK, as printed on the back of its **carrier** (the plastic
   card the SIM is snapped out of).
 - **Detail:** kept sealed (ADR 0005), never shown until someone with **Show PIN and PUK**
-  (whoever sees SIM cards, `sim_cards.read`, since WARE-37) asks, each time recorded. The SIM No. is an **ICCID** in the code and the
+  (whoever sees SIM cards, `asset.sim.read`, since WARE-37) asks, each time recorded. The SIM No. is an **ICCID** in the code and the
   docs: 89 and 17 more digits, sometimes the filler F; the screens say **SIM No.**, never ICCID.
 - **UI:** **Show PIN and PUK**, **Hide**, **Add PIN and PUK**, **Save PIN and PUK**. "PIN" and
   "PUK" are the same in every language.
@@ -1122,7 +1122,7 @@ v1.0, 2026-10-08); § references in this section point to it, not to the manual.
   puts the default back in the form. Nothing is sent from the app: the user copies the
   email. Not "email template" in the code, and not a "notification".
 - **Code:** `internal/domain/mailtemplate` (`Template`, `UseCase`, `Field`, `Message`),
-  `mail_templates`, permission `mail_templates.manage`. **UI:** **Mail Templates** in
+  `mail_templates`, permission `template.email.write`. **UI:** **Mail Templates** in
   Administration, **Change Mail Templates** on Roles & permissions, **Fields**, **Preview**.
 
 ### Non-return Value
@@ -1183,12 +1183,12 @@ The front door of the company's apps (ADR 0006; rules in
 ### Manage apps
 - **Brief:** Administration's screen of App Launcher's tiles: **Register app**, **Edit**,
   **Move earlier** / **Move later**, each app's **Feedback** and **Changes**.
-- **Code:** permission `apps.manage` (Administrator's). **UI:** **Manage apps** (short
+- **Code:** permission `launcher.app.admin` (Administrator's). **UI:** **Manage apps** (short
   **Apps**).
 
 ### Testers, See apps in testing, Show apps in testing
 - **Brief:** the built-in role (**Testers**) holding the one permission (**See apps in
-  testing**, `apps.preview`) that sees apps in testing; the launcher's switch (**Show apps
+  testing**, `launcher.app.preview`) that sees apps in testing; the launcher's switch (**Show apps
   in testing**, per device) that shows them.
 - **Detail:** administrators see apps in testing only when they are Testers too.
 - **Code:** `role.KeyTesters`, `role.AppsPreview`.
@@ -1374,7 +1374,7 @@ replaced by **Scan Documents** (docs-scan, decided 2026-11-21, to build).
 
 ### Personnel Documents (role)
 - **Brief:** the built-in role that may scan, save and show identity documents.
-- **Detail:** holds `personnel.documents.manage` and `personnel.documents.read`; no other built-in
+- **Detail:** holds `personnel.document.write` and `personnel.document.read`; no other built-in
   role has them, Administrator included. AI colouring is a third permission, given separately.
 
 ### AI Usage, Monthly AI Budget, OpenAI API Key

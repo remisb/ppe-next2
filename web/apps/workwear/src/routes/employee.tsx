@@ -83,17 +83,17 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
   const { client } = useApi()
   const session = useSession()
   // The name is everyone's; sizes take See employee sizes, the language, notes and photos See employee profiles.
-  const seesSizes = session.can('employee_sizes.read')
-  const seesProfile = session.can('employee_profiles.read')
-  const managesSizes = session.can('employee_sizes.manage')
-  const managesProfile = session.can('employee_profiles.manage')
+  const seesSizes = session.can('employee.size.read')
+  const seesProfile = session.can('employee.profile.read')
+  const managesSizes = session.can('employee.size.write')
+  const managesProfile = session.can('employee.profile.write')
   const employee = useLoad(() => client.employees.get(id), [id])
   const orders = useLoad(() => loadAllOrders(client, { employee_id: id }), [id])
   const settings = useLoad(() => client.settings())
   const sizes = useLoad(() => client.sizes())
   const [editing, setEditing] = useState(false)
   const [merging, setMerging] = useState(false)
-  const merges = session.can('employees.merge')
+  const merges = session.can('employee.employee.merge')
   const action = useAction()
   // A record merged into another (Merge Employees): an old link opens the record kept.
   const mergedInto = employee.error instanceof ApiError && employee.error.isNotFound ? employee.error.existingId : undefined
@@ -221,7 +221,7 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
                 </RecordTitle>
               }
               actions={employeeActions(
-                { editDetails: managesProfile, merge: merges, remove: session.can('employees.delete') },
+                { editDetails: managesProfile, merge: merges, remove: session.can('employee.employee.delete') },
                 {
                   newOrder: () => navigate({ name: 'createOrder', prefill: { employeeId: e.id, items: [] } }),
                   editDetails: () => setEditing(true),
@@ -455,7 +455,7 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
             >
               <Loaded load={orders} empty={items.given.length === 0} emptyState={t.employees.noItemsGiven(e.first_name)}>
                 {() => (
-                  <ItemsTable items={items.given} kind="given" tz={tz} due={dueByLine} navigate={navigate} exportAs={session.can('data.export') ? t.employees.itemsExport.file(e.full_name) : undefined} />
+                  <ItemsTable items={items.given} kind="given" tz={tz} due={dueByLine} navigate={navigate} exportAs={session.can('workwear.data.export') ? t.employees.itemsExport.file(e.full_name) : undefined} />
                 )}
               </Loaded>
             </DisclosureSection>
@@ -470,7 +470,7 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
             ) : null}
 
             <div className="order-6 empty:hidden">
-            {session.can('sim_cards.read') ? (
+            {session.can('asset.sim.read') ? (
               <HeldAssets
                 kind="SIM"
                 employee={{ id: e.id, full_name: e.full_name, code: e.code }}
@@ -479,7 +479,7 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
                 navigate={navigate}
               />
             ) : null}
-            {session.can('equipment.read') ? (
+            {session.can('asset.equipment.read') ? (
               <HeldAssets kind="EQUIPMENT" employee={{ id: e.id, full_name: e.full_name, code: e.code }} timeZone={tz} navigate={navigate} />
             ) : null}
             </div>

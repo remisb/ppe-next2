@@ -40,8 +40,8 @@ CHECKs and the form alike. Request bodies may send only the fields above
 `catalogue_items.supplier_id` (foreign key `catalogue_items_supplier_fkey`, nullable). The
 item's JSON carries `supplier_id` and `supplier_name`, both `null` for none; the request body
 of Add Item and Edit Item takes `supplier_id` (`null` or left out for none, as Edit Item
-replaces every field). Choosing it needs `catalogue.manage`, like the rest of the item, and
-not `item_prices.manage`.
+replaces every field). Choosing it needs `catalogue.item.write`, like the rest of the item, and
+not `catalogue.item_price.write`.
 
 - A `supplier_id` naming no live supplier is refused (400): the catalogue service asks the
   suppliers through its consumer-declared `catalogue.Suppliers` (adapter `catalogueSuppliers`
@@ -57,11 +57,11 @@ not `item_prices.manage`.
 | --- | --- |
 | `GET /api/v1/suppliers` | any authenticated (Edit Item offers them): every live supplier by name, then code, each with `item_count` |
 | `GET /api/v1/suppliers/{id}` | any authenticated; 404 for an unknown or deleted supplier (a single-object lookup) |
-| `POST /api/v1/suppliers` | `suppliers.manage`; 201 with `Location`; 409 for a live supplier's code |
-| `PUT /api/v1/suppliers/{id}` | `suppliers.manage`; full replace; 409 for another live supplier's code |
-| `DELETE /api/v1/suppliers/{id}` | `suppliers.manage` (soft); 204; 404 the second time |
+| `POST /api/v1/suppliers` | `catalogue.supplier.write`; 201 with `Location`; 409 for a live supplier's code |
+| `PUT /api/v1/suppliers/{id}` | `catalogue.supplier.write`; full replace; 409 for another live supplier's code |
+| `DELETE /api/v1/suppliers/{id}` | `catalogue.supplier.write` (soft); 204; 404 the second time |
 
-**Manage Suppliers** (`suppliers.manage`, group Administration, migration 0054) is the built-in
+**Manage Suppliers** (`catalogue.supplier.write`, group Administration, migration 0054) is the built-in
 Administrator's; other roles get it on Roles & permissions. It opens Administration (it is in
 `ADMINISTRATION_PERMISSIONS` and the launcher's `administration` list).
 
@@ -84,7 +84,7 @@ and `supplier`, the supplier's name then, before and after (`null` for none).
 - **Administration → Suppliers** (`/admin/suppliers`, in More on a phone): the list with search
   (code, name, company and VAT code, city, contact, email), sortable by code, name, place and
   items; **Add Supplier** and **Edit** open a form sheet (Company, Address, Contact, Notes);
-  ⋯ has **Changes** (the Audit log filtered to the supplier, for `audit.read`) and
+  ⋯ has **Changes** (the Audit log filtered to the supplier, for `audit.event.read`) and
   **Delete supplier…**, which asks first and says how many items will have no supplier.
 - **Staff app → Item Catalogue**: Add Item and Edit Item have **Supplier** (No supplier, or one
   of the list as "Name (code)"); the item page's facts show it.

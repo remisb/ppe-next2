@@ -1,6 +1,6 @@
 # Security service
 
-The security log of sign-ins, and Administration's **Security** screen (`security.read`).
+The security log of sign-ins, and Administration's **Security** screen (`workwear.security_log.read`).
 The screen has three tabs: sign-ins and failed attempts, every user's signed-in devices, and
 the access review. This is phase 2 of
 [admin/audit-analytics-monitoring.md](../admin/audit-analytics-monitoring.md). The decisions
@@ -72,12 +72,12 @@ is middleware and stays in memory. Index: `auth_events_email_idx (email_hash, oc
 
 | Route | Permission | Notes |
 | --- | --- | --- |
-| `GET /api/v1/security/events` | `security.read` | The log, newest first, a page at a time |
-| `GET /api/v1/security/sessions` | `security.read` | Every live user's live sessions, last used first |
-| `DELETE /api/v1/security/sessions/{id}` | `users.manage` + recent sign-in | Ends a live session. The actor must be allowed to manage its user (`user.Service.MayManage`), as on Users, so 403 otherwise. 404 when it is not live |
-| `DELETE /api/v1/security/users/{id}/sessions` | `users.manage` + recent sign-in | Ends every live session of the user, each recorded as `ended_by_administrator`, with the same check (`MayManage`; 404 for an unknown user). 204 also when there were none |
-| `GET /api/v1/security/access-review` | `security.read` | The review |
-| `POST /api/v1/security/access-review` | `security.read` | Mark as reviewed: records `access_review.completed` on the audit trail and returns the review. It changes no access, so reading is enough |
+| `GET /api/v1/security/events` | `workwear.security_log.read` | The log, newest first, a page at a time |
+| `GET /api/v1/security/sessions` | `workwear.security_log.read` | Every live user's live sessions, last used first |
+| `DELETE /api/v1/security/sessions/{id}` | `identity.user.write` + recent sign-in | Ends a live session. The actor must be allowed to manage its user (`user.Service.MayManage`), as on Users, so 403 otherwise. 404 when it is not live |
+| `DELETE /api/v1/security/users/{id}/sessions` | `identity.user.write` + recent sign-in | Ends every live session of the user, each recorded as `ended_by_administrator`, with the same check (`MayManage`; 404 for an unknown user). 204 also when there were none |
+| `GET /api/v1/security/access-review` | `workwear.security_log.read` | The review |
+| `POST /api/v1/security/access-review` | `workwear.security_log.read` | Mark as reviewed: records `access_review.completed` on the audit trail and returns the review. It changes no access, so reading is enough |
 
 **List:** `GET /api/v1/security/events?kind=&user=&from=&to=&after=&page_size=`.
 - Its rules are the Audit log's: query parameters that combine.
@@ -109,7 +109,7 @@ is middleware and stays in memory. Index: `auth_events_email_idx (email_hash, oc
 Each tab is its own address.
 
 - **Sign-ins** (`/security?kind=&user=&from=&to=`):
-  - Filters for event, person (with `users.read`), from and to.
+  - Filters for event, person (with `identity.user.read`), from and to.
   - The list shows when, the event and why, the account (or "Unknown account (ref)") and
     "by" whoever else did it, and where from: device, address and app.
   - A copied sign-in in view raises a warning that says what to do.
@@ -117,7 +117,7 @@ Each tab is its own address.
 - **Signed-in devices** (`/security/devices`):
   - Every live sign-in: who, device, address, Keep me signed in, last used and signed in.
   - **This device** is marked, by the token's `sid`.
-  - Whoever holds `users.manage` has Sign out on the others, which asks for the password
+  - Whoever holds `identity.user.write` has Sign out on the others, which asks for the password
     when the sign-in is not recent.
   - A person filter, each person's devices together (the person last seen first); with a
     person chosen, Sign out on all asks first and ends every one of their sign-ins (not
@@ -136,7 +136,7 @@ On a phone, Security is in the bar, and Roles & permissions and Settings move un
 
 ## Administration's Overview
 
-`Service.Summary` gives the Overview (`GET /api/v1/overview`, for `security.read`) the log's
+`Service.Summary` gives the Overview (`GET /api/v1/overview`, for `workwear.security_log.read`) the log's
 recent figures: copied sign-ins (`refresh_reused`) in the last 7 days, failed sign-ins and
 password confirmations in the last hour and the most at one email among them, sign-ins and
 failed sign-ins since midnight (`API_ORG_TIMEZONE`), the people signed in and their devices,

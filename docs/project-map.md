@@ -34,24 +34,24 @@ at most; spec `docs/specs/settings-service.md`), which Copy for WhatsApp opens f
 the same row holds the SIM providers Add SIM offers, the default one and the default Non-return Value it fills in (migrations 0031, 0033, 0034), listed on Settings; each provider is a row of `sim_providers` (migration 0039, going with the settings row) with the e-mail its SIM emails go to and the default plan Add SIM and Give SIM fill in (one plan for all until 0039).
 **Suppliers** (`internal/domain/supplier`, migration 0054, spec `docs/specs/supplier-service.md`): the companies
 catalogue items are bought from (internal code unique among live suppliers, name, company and VAT codes, address,
-contact, IBAN, notes), managed on Administration's **Suppliers** (`suppliers.manage`, Administrator), read by everyone;
+contact, IBAN, notes), managed on Administration's **Suppliers** (`catalogue.supplier.write`, Administrator), read by everyone;
 an item names one optionally (`catalogue_items.supplier_id`, chosen on Edit Item, checked through `catalogue.Suppliers`),
 and a deleted supplier reads as none (the catalogue's reads join live suppliers only).
 **Companies and employment** (migrations 0057, 0058; specs `docs/specs/company-service.md` and "Employment" in
 `employee-service.md`): the organisation's companies (`internal/domain/company`, Administration's **Companies**,
-`companies.manage`, Administrator; name required, optional internal code, legal details), one the **default company**
+`workwear.company.write`, Administrator; name required, optional internal code, legal details), one the **default company**
 (the first added; **Make Default**), which Add New Employee chooses first and `{{company.name}}` writes (Settings'
 Company name became it in 0057). An employee's **employments** (`employments`, a child of the employee under its row
 lock: one open, none overlapping) make a record an employee, a **candidate** (none; may be employed later, may still
 receive orders and assets) or a **former employee** (`Employee.status`, derived; the list's tabs and `?status=`);
 Employ…, Move to Another Company…, End Employment… on the employee's page (`components/employment-section.tsx`),
-`employee_profiles.manage`. The names stay `employee*` (the sealed audit trail's events included): People is ADR 0001's
+`employee.profile.write`. The names stay `employee*` (the sealed audit trail's events included): People is ADR 0001's
 later step. Merge moves the periods and refuses two records employed now. `TRUNCATE users CASCADE` empties `companies`
 too, so a test that adds employees adds a company first (e2e's Companies step does).
 **Document Vault**, phase 1 (ADR 0008, migration 0061, spec `docs/specs/vault-service.md`): `internal/vault` (types fixed in code,
 `vault.Types()`) and `internal/vault/document` (upload, versions, links, search), schema `vault` with `unaccent`, `pg_trgm` and the
 search configuration `vault.ppe`; routes `cmd/api/vault-routes.go`, adapters `cmd/api/wire_vault.go` (the vault imports no domain:
-`internal/vault/imports_test.go`); `vault.read`/`vault.manage` (Administrator, Manager). The staff app's **Document Vault**
+`internal/vault/imports_test.go`); `vault.document.read`/`vault.document.write` (Administrator, Manager). The staff app's **Document Vault**
 (`/vault`, a document beside the list at `/vault/<id>`, `routes/vault.tsx`, `lib/vault.ts`) and a **Documents** section on the
 employee page and an asset. Versions and files are append-only; Merge Employees moves the links; the upkeep renames them.
 Phase 2 (migration 0062): **sealed** Employment documents (`employment.contract`, `.annex`, `.nda`, `.other`), each sealed with a data key
@@ -61,7 +61,7 @@ Documents** alone (`vault.employment.read`/`.manage`, Administrator included onl
 employee's employment ended, then shreds it through the owner's `vault.shred_document` (a tombstone stays) unless under a **Legal Hold**.
 Phase 3 (migration 0063, spec `docs/specs/document-template-service.md`): **document templates** (`internal/vault/template`: a body of blocks,
 `ppe.blocks.v1`, with `{{field}}` placeholders, `internal/placeholder` shared with Mail Templates, and asked fields), edited in Administration's
-**Document Templates** (`document_templates.manage`, Administrator; a structured editor, no rich-text dependency) and published as versions
+**Document Templates** (`vault.template.write`, Administrator; a structured editor, no rich-text dependency) and published as versions
 that never change; the staff app's **Generate Document…** on the employee page previews, then generates a numbered (`EC-2026-0001`),
 hashed, locked PDF (`internal/docpdf` on pdf-mini, fonts `internal/pdffonts`), sealed for employment types. `vault.document_number_counters`
 references nothing: Postgres tests and e2e name it in their `TRUNCATE`.
@@ -92,11 +92,11 @@ pane's Verify) hashes the domain's snapshot again and checks the file. The domai
 internal records, "VAD", from 2024-10-01): contracts, annexes, NDAs 50 years after employment; other employment papers, certificates,
 training 3; invoices, asset papers 10 after their date; forms and signed copies 10 after the asset's return; Items Given Records 1
 after the longest service period (rule `AfterSourceEnds`, `Records.Ended`); each from 1 January after. Every type with a period is
-shredded when due by `vault.shred_document`, sealed or not; Legal Hold for any such type (`vault.manage` for archived ones).
+shredded when due by `vault.shred_document`, sealed or not; Legal Hold for any such type (`vault.document.write` for archived ones).
 The decisions and sources: `docs/privacy/document-retention-policy.md`.
 Phase 7 (no migration): **ID documents are listed, metadata only**: the `IdentityDocuments` port (`vault/document/identity.go`,
 adapter `vaultIdentity` over Personnel files' `Documents`) adds `identity` to a search about an employee (filtered by them, or words
-naming a linked employee; at most 10; first page): kind, issuing state, expiry, and with `personnel.documents.read` superseded ones and
+naming a linked employee; at most 10; first page): kind, issuing state, expiry, and with `personnel.document.read` superseded ones and
 issue dates. The Document Vault shows them above its list; the holder opens `/employees/<id>/page#identity`. By-subject lists none.
 Phase 8 (migration 0067): **DOCX templates**: Administration's ⋯ → Upload DOCX Template… makes a Word document the draft
 (`internal/vault/docx`: placeholders joined across Word's runs, checked, filled; `template.Service.UploadDocx`, stored as
@@ -108,7 +108,7 @@ DOCX as source. The upkeep purges renders after an hour.
 **Mail templates** (`internal/domain/mailtemplate`, migration 0040, spec
 `docs/specs/mail-template-service.md`): one template per use case fixed in code (`sim.activation`,
 `sim.blocking`), To/Cc/Subject/Message with `{{field}}` placeholders, edited on Administration's
-**Mail Templates** (`mail_templates.manage`, Administrator); `Render` produces a recipient, Cc, subject and
+**Mail Templates** (`template.email.write`, Administrator); `Render` produces a recipient, Cc, subject and
 body and nothing is ever sent from the app (the sheet's **Send Email** is a `mailto:` link to the user's own mail app). Company Assets prepares Prepare Activation Email and Prepare Blocking
 Email through it (`GET /api/v1/assets/{id}/emails/{kind}`, `asset.Mailer` adapted in `cmd/api/checkers.go`
 with Settings' provider e-mail and the default company's name).
@@ -131,26 +131,28 @@ Access is by **permission** (ADR 0002): a fixed catalogue in `internal/domain/ro
 `role_permissions`, `user_roles`; spec `docs/specs/role-service.md`). The built-in
 Administrator, Manager and Employee reproduce the old three roles; administrators add and
 change others on Roles & permissions. The token's `perms` claim carries what the user's
-roles allow. A fourth built-in, **Equipment Assignments** (migration 0032), alone grants
-`equipment.read`: Equipment & Furniture and who holds each item are hidden from everyone
+roles allow. The keys are actions, `<module>.<resource>.<verb>`, since A11-1 (migration
+0071; the keys before it are `legacy.go`'s, stored and carried beside the new ones for one
+release: `docs/specs/role-service.md`). A fourth built-in, **Equipment Assignments** (migration 0032), alone grants
+`asset.equipment.read`: Equipment & Furniture and who holds each item are hidden from everyone
 else, administrators included (`asset.Sight`; the API answers 404 for such an item). Migration 0038 split two
 permissions off wider access, granting them to every role that had it: **See Item Sets**
-(`item_sets.read`; the active sets stay open for Create Order) and **Change Item prices**
-(`item_prices.manage`, needs `catalogue.manage`; `catalogue.Rights` refuses a price change
+(`catalogue.item_set.read`; the active sets stay open for Create Order) and **Change Item prices**
+(`catalogue.item_price.write`, needs `catalogue.item.write`; `catalogue.Rights` refuses a price change
 without it). **Administration** is a second web app at `/admin/` (`web/apps/admin`:
 Overview, Users, Roles & permissions, Audit log, Security, System, Usage, Settings, Mail Templates, Suppliers, Companies, Manage apps) on the staff app's origin, sharing its sign-in and
 the packages `@ppe/ui`, `@ppe/app-shell`, `@ppe/i18n`, `@ppe/backups` and `@ppe/audit`; the
-administrator's Dashboard stays in the staff app. The **Audit log** (`audit.read`, migration
+administrator's Dashboard stays in the staff app. The **Audit log** (`audit.event.read`, migration
 0023, spec `docs/specs/audit-service.md`) reads every recorded change with the request,
 sign-in and app it was made in; employees, catalogue items and orders show their own
 **Changes** in the staff app (the glossary's "History" is Orders, so not that word).
-**Security** (`security.read`, migration 0024, spec `docs/specs/security-service.md`, ADR
+**Security** (`workwear.security_log.read`, migration 0024, spec `docs/specs/security-service.md`, ADR
 0003) reads the security log `auth_events` (`internal/security`): every sign-in, failed
 attempt and ended session with its address, written by the session repository in the
 session's own transaction, kept `API_AUTH_EVENTS_RETENTION` (180 days) and purged by the hourly
 upkeep (`cmd/api/jobs.go`, in the API or the worker by `API_UPKEEP`, each run recorded in `upkeep_runs`); the per-email sign-in limit counts it. It also lists every
-user's signed-in devices (signing one out takes `users.manage`) and the access review, whose
-Mark as reviewed is an audit event. **System** (`system.read`, migration 0025, spec
+user's signed-in devices (signing one out takes `identity.user.write`) and the access review, whose
+Mark as reviewed is an audit event. **System** (`ops.system.read`, migration 0025, spec
 `docs/specs/system-service.md`) shows the API (`internal/monitor`: a 24-hour request window
 in memory, Prometheus `/metrics` on `API_METRICS_ADDR`), the database, the error list
 (`internal/system`, `error_events`: 5xx answers, panics, the apps' browser errors) and Backups as a tab;
@@ -161,7 +163,7 @@ daily (`audit_seals`, migration 0026: each UTC day's events hashed and chained),
 anchored by a trusted timestamp (RFC 3161, `internal/tsa`, `audit_seal_stamps`, migration
 0028, `API_AUDIT_TSA_URL`: DigiCert in production, off elsewhere), verified
 hourly and on demand, purged after `API_AUDIT_RETENTION` (10 years) and exported by
-`audit.export` (spec `docs/specs/audit-service.md`). **Usage** (`usage.read`, migration 0027,
+`audit.event.export` (spec `docs/specs/audit-service.md`). **Usage** (`workwear.usage.read`, migration 0027,
 spec `docs/specs/usage-service.md`, `internal/usage`) shows active people per day (from
 `user_activity`, written once a day per user and app by the request middleware), sign-ins,
 changes per week, devices, languages, the confirmation-link funnel
@@ -170,11 +172,11 @@ data-quality sample; its charts are `@ppe/ui/components/charts`, which the Dashb
 **Company Assets** (SIM cards, equipment and furniture, ADR 0004; terms in glossary §12):
 the API is built (`internal/domain/asset`, migration 0029, `cmd/api/asset-routes.go`, spec
 `docs/specs/asset-service.md`): assets, assignments with one open per asset, the
-assignment form as a hashed snapshot; SIM cards seen with `sim_cards.read` and changed with
-`sim_cards.manage`, Equipment & Furniture changed with `assets.manage` (migration 0049 split SIM cards'
+assignment form as a hashed snapshot; SIM cards seen with `asset.sim.read` and changed with
+`asset.sim.write`, Equipment & Furniture changed with `asset.equipment.write` (migration 0049 split SIM cards'
 off, `asset.Rights`; a route serving both kinds is `rt.restrictedAny`, its kind checked by the handler);
 Employees' names are everyone's; their profile (code, notes, language, photos, identity details) and
-size defaults are `employee_profiles.read`/`.manage` and `employee_sizes.read`/`.manage` (migration 0050,
+size defaults are `employee.profile.read`/`.manage` and `employee.size.read`/`.manage` (migration 0050,
 `employee.Sight` blanks the API's answers and the employee's Changes, `employee.Rights`: Edit keeps the
 sizes without manage; Create Order still resolves from them). Delete employee refuses an
 employee who holds assets. **Export** (WARE-43, `docs/ux/list-export.html`): Employees' rows, ticked or all shown, with chosen columns as
@@ -183,8 +185,8 @@ Excel or CSV, built in the browser by `@ppe/ui`'s `table-export.ts` (no dependen
 (each list's columns in a `lib/*-export.ts`, Administration's in `apps/admin/src/lib/list-export.ts`): a list loaded page by page
 (Orders, SIM Cards, Equipment) exports "All matching the filters" through `ExportSheet`'s `matching` (every page fetched at export);
 Exports are not on the Audit log. Export (every list's: the header button, ⋯ on a phone, select mode, `ExportSheet`) shows only with
-**Export data** (`data.export`, migration 0059: every role but the three add-on ones; no route needs it, so screens check
-`session.can('data.export')`; the Audit log's export stays `audit.export`). **Select mode** (WARE-45, `docs/ux/export-select-mode.html`): no list shows
+**Export data** (`workwear.data.export`, migration 0059: every role but the three add-on ones; no route needs it, so screens check
+`session.can('data.export')`; the Audit log's export stays `audit.event.export`). **Select mode** (WARE-45, `docs/ux/export-select-mode.html`): no list shows
 checkboxes while browsing; Export (`ExportMode`) and SIM Cards' Change Status… start a mode (`useSelection`'s `mode`, `SelectModeBar`:
 above the list from md, pinned above the tab bar on a phone) in which a row click ticks it (`selectRowProps`); Cancel, Esc or the
 finished action end it. **Share** (WARE-51, migration 0060, spec `docs/specs/share-service.md`, `internal/domain/share`,
@@ -197,7 +199,7 @@ expired, erases the rows (`shares.rows = '[]'`); events `share.created`, `share.
 reads Share and the sheet offers no files. **Duplicates and merging** (migration 0052, spec "Duplicates and merging" in
 `employee-service.md`): Add New Employee warns of alike names (`employee.CompareNames`, `POST …/employees/similar`)
 with Use This Employee; Employees offers possible duplicates (Not the Same Person, `employee_distinct_pairs`) and
-**Merge Employees** (`employees.merge`, Administrator and Manager): one transaction moves the removed record's orders,
+**Merge Employees** (`employee.employee.merge`, Administrator and Manager): one transaction moves the removed record's orders,
 asset assignments (`asset_assignments_guard` allows it only under `SET LOCAL ppe.employee_merge = on`) and photos,
 and removes it with `merged_into_id` (its reads answer 404 with `existing_id`); a record with identity documents is kept. Company Assets is two screens, listed under it in the rail, the sidebar and a phone's More panel: SIM Cards
 (`/assets/sim-cards`) and Equipment (`/assets/equipment`). The SIM card register is on screen (`routes/assets.tsx`,
@@ -225,7 +227,7 @@ received SIM cards read from their carriers in the browser (zxing-wasm for the S
 barcode, tesseract.js for the PIN and PUK; their files its build's own, under `readers/`), with
 the camera (on a phone full screen, as a camera app: `phone-camera.tsx`) or from photos, checked in a review list (`POST /api/v1/assets/sim-cards/batch/check`)
 and added all or none (`…/batch`, `asset.Service.AddSIMs`, the import's core), and Show PIN and
-PUK (`POST /api/v1/assets/{id}/sim-codes/show`, `sim_cards.read` since migration 0055 retired
+PUK (`POST /api/v1/assets/{id}/sim-codes/show`, `asset.sim.read` since migration 0055 retired
 `sim_codes.read`, no recent sign-in, `asset.sim_codes_shown`; WARE-37: the staff app's SIM card, pane
 and page, has the key too, `components/sim-codes.tsx`, greyed out when the asset's `has_sim_codes` is false). PIN and PUK are sealed by the API (AES-256-GCM, `internal/sealbox`,
 `API_SIM_CODES_KEY`, required, never in the database or its backups) in `asset_sim_codes`
@@ -233,7 +235,7 @@ and page, has the key too, `components/sim-codes.tsx`, greyed out when the asset
 tools) waits for the open decisions.
 **Personnel files** (ADR 0007; specs `personnel-service.md`, `ai-usage-service.md`) is being built for the
 docs-import app: migration 0048 (schema `personnel`, the role Personnel Documents and its permissions),
-**Import Documents** (`web/apps/docs-import`, published, device profile, POC; for `personnel.documents.manage`) reads
+**Import Documents** (`web/apps/docs-import`, published, device profile, POC; for `personnel.document.write`) reads
 a passport's or ID card's MRZ from photos or the live camera in the browser (`@ppe/mrz/reader`: an image worker and
 tesseract.js with the OCR-B model `mrz` committed in `web/packages/mrz/readers`, BSD-3), each photo read twice, a live
 reading taken when two frames agree, and saves it through the routes
@@ -247,9 +249,9 @@ sign-in, recorded first), Remove, Mark Employment Ended, Legal Hold, and the upk
 (`ai_usage`, append-only, its tokens and cost in micro-dollars by Settings' prices, a monthly budget) and keeps Settings → AI
 (`ai_settings`: the switch, model, quality, prices, budget, and the company's OpenAI key sealed with the optional
 `API_SECRETS_KEY`, never returned); routes `cmd/api/ai-routes.go`; Administration's Settings has the card and Usage the
-**AI Usage** section (`ai_usage.read`). The **AI colour photo** (`internal/personnel/colour`: OpenAI's image edit at
+**AI Usage** section (`workwear.ai_usage.read`). The **AI colour photo** (`internal/personnel/colour`: OpenAI's image edit at
 `API_OPENAI_BASE_URL`, then the luminance lock) is Import Documents' Make Colour Photo (AI) on the Portrait step, for
-`personnel.portraits.colorize` (no built-in role), with the person's consent; the photo is saved `ai_generated`, labelled
+`personnel.portrait.colorize` (no built-in role), with the person's consent; the photo is saved `ai_generated`, labelled
 AI-coloured in the staff app and never the ID badge's. e2e runs a fake OpenAI on 18095.
 **Scan Document** (plan FR-22), Import Documents' second tab beside **Import to Personnel** (`/scan`,
 `routes/scan`, rules `@ppe/id-docs`' `scan.ts`, `page-box.ts`, `corners.ts`, the pipeline `make-page.ts`): up to 10 photos
@@ -281,9 +283,9 @@ and e2e here, tag it, then require the tag): a fourth app at `/apps/`
 (`github.com/remisb/applauncher/launcher`, migration 0042: `launcher_apps`, `launcher_pins`, `launcher_feedback`, schema `launcher` since 0068;
 `GET /api/v1/launcher` filtered per user by permission), whose default tiles the API inserts at
 start-up (`EnsureDefaults` with `cmd/api/launcher-tiles.go`'s `launcherTiles`, also after a test empties the database); administrators manage it
-on Administration's **Manage apps** (`apps.manage`: register, edit, move, retire, feedback, Changes;
+on Administration's **Manage apps** (`launcher.app.admin`: register, edit, move, retire, feedback, Changes;
 events `app.*`). Apps in testing (POC, In development) are for the built-in **Testers** role
-(`apps.preview`), behind **Show apps in testing**. `@ppe/launcher` loads the list once per user and page
+(`launcher.app.preview`), behind **Show apps in testing**. `@ppe/launcher` loads the list once per user and page
 (`useLauncher`) for every app's **Apps** entry (no extra row), the staff app's ⌘K and the landing:
 someone with several apps (`hasSeveralApps`) who signs in at the staff app's `/` lands on `/apps/`
 (`ApiProvider`'s async `onSignedIn`). Each app sends its slug as `X-PPE-App` (`workwear`, `admin`,

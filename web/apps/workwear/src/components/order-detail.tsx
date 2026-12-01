@@ -88,7 +88,7 @@ export function OrderDetail({
                 onChanged()
               }}
               // Only the manager role clears demo and test orders; the API allows no one else.
-              onDelete={session.can('orders.delete') ? () => void remove(o) : undefined}
+              onDelete={session.can('order.order.delete') ? () => void remove(o) : undefined}
             />
             <ActionError title={t.history.notDeleted} error={deleting.error} />
             <OrderLinesTable order={o} />

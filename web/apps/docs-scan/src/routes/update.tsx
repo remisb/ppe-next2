@@ -50,7 +50,7 @@ function Update({ scan, employeeId }: { scan: Session; employeeId: string }) {
     return {
       onFile: { full_name: e.full_name, birth_date: e.birth_date, nationality: e.nationality, sex: e.sex },
       code: e.code,
-      known: session.can('employee_profiles.read'),
+      known: session.can('employee.profile.read'),
     }
   }, [client, employeeId])
   if (loaded.loading && !loaded.data) return <Loading />

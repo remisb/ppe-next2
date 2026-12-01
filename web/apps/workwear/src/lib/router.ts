@@ -306,24 +306,24 @@ export function linkOpening(to: Route, onClick: () => void) {
  * screen they may not open gets their own start screen.
  */
 export function startRoute(route: Route, can: (p: Permission) => boolean): Route {
-  const home: Route = can('dashboard.overview')
+  const home: Route = can('dashboard.overview.read')
     ? { name: 'dashboard' }
-    : can('dashboard.manager')
+    : can('dashboard.manager.read')
       ? { name: 'managerDashboard' }
-      : can('dashboard.employee')
+      : can('dashboard.employee.read')
         ? { name: 'employeeDashboard' }
         : { name: 'createOrder' }
   if (route.name === 'home') return home
-  if (route.name === 'dashboard' && !can('dashboard.overview')) return home
-  if (route.name === 'managerDashboard' && !can('dashboard.manager')) return home
-  if (route.name === 'employeeDashboard' && !can('dashboard.employee')) return home
+  if (route.name === 'dashboard' && !can('dashboard.overview.read')) return home
+  if (route.name === 'managerDashboard' && !can('dashboard.manager.read')) return home
+  if (route.name === 'employeeDashboard' && !can('dashboard.employee.read')) return home
   // Each register is for whoever may see it (SIM Cards sim_cards.read, Equipment equipment.read);
   // someone who may not gets the other one, on the same tile, or their start screen.
-  if (route.name === 'equipment' && !can('equipment.read'))
-    return can('sim_cards.read') ? { name: 'simCards', ...(route.tile ? { tile: route.tile } : {}) } : home
-  if (route.name === 'simCards' && !can('sim_cards.read'))
-    return can('equipment.read') ? { name: 'equipment', ...(route.tile ? { tile: route.tile } : {}) } : home
-  if (route.name === 'itemSets' && !can('item_sets.read')) return home
-  if (route.name === 'vault' && !can('vault.read') && !can('vault.employment.read')) return home
+  if (route.name === 'equipment' && !can('asset.equipment.read'))
+    return can('asset.sim.read') ? { name: 'simCards', ...(route.tile ? { tile: route.tile } : {}) } : home
+  if (route.name === 'simCards' && !can('asset.sim.read'))
+    return can('asset.equipment.read') ? { name: 'equipment', ...(route.tile ? { tile: route.tile } : {}) } : home
+  if (route.name === 'itemSets' && !can('catalogue.item_set.read')) return home
+  if (route.name === 'vault' && !can('vault.document.read') && !can('vault.employment.read')) return home
   return route
 }

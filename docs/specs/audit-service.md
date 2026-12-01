@@ -1,7 +1,7 @@
 # Audit service
 
 The trail of every recorded change, and the **Audit log** that reads it: Administration's
-screen of every change (`audit.read`), and the **Changes** section of an employee, a
+screen of every change (`audit.event.read`), and the **Changes** section of an employee, a
 catalogue item and an order in the staff app. Phase 1 of
 [admin/audit-analytics-monitoring.md](../admin/audit-analytics-monitoring.md).
 
@@ -79,18 +79,18 @@ ADR 0003), shown on Security.
 
 | Route | Permission | Notes |
 | --- | --- | --- |
-| `GET /api/v1/audit-events` | `audit.read` | the Audit log, newest first, a page at a time |
-| `GET /api/v1/audit-events/{id}` | `audit.read` | one event (single object, 404 on miss) |
+| `GET /api/v1/audit-events` | `audit.event.read` | the Audit log, newest first, a page at a time |
+| `GET /api/v1/audit-events/{id}` | `audit.event.read` | one event (single object, 404 on miss) |
 | `GET /api/v1/audit-events/employees/{id}` | any signed-in user | an employee's Changes |
 | `GET /api/v1/audit-events/catalogue/{id}` | any signed-in user | a catalogue item's Changes |
-| `GET /api/v1/audit-events/item-sets/{id}` | `item_sets.read` | an item set's Changes (Item Sets, under each set's ⋯) |
+| `GET /api/v1/audit-events/item-sets/{id}` | `catalogue.item_set.read` | an item set's Changes (Item Sets, under each set's ⋯) |
 | `GET /api/v1/audit-events/orders/{id}` | any signed-in user | an order's Changes |
 | `GET /api/v1/audit-events/assets/{id}` | any signed-in user | an asset's Changes, its assignments' events included |
-| `GET /api/v1/audit-events/users/{id}` | `users.read` | a user's Changes |
-| `GET /api/v1/audit-events/apps/{id}` | `apps.manage` | an App Launcher tile's Changes (Manage apps) |
-| `GET /api/v1/audit-events/integrity` | `audit.read` | the seals, stamps, retention and purges, and the latest Verify, for the Audit log's Seals panel |
-| `POST /api/v1/audit-events/verify` | `audit.read` | Verify now (below) |
-| `GET /api/v1/audit-events/export` | `audit.export` | Export (below) |
+| `GET /api/v1/audit-events/users/{id}` | `identity.user.read` | a user's Changes |
+| `GET /api/v1/audit-events/apps/{id}` | `launcher.app.admin` | an App Launcher tile's Changes (Manage apps) |
+| `GET /api/v1/audit-events/integrity` | `audit.event.read` | the seals, stamps, retention and purges, and the latest Verify, for the Audit log's Seals panel |
+| `POST /api/v1/audit-events/verify` | `audit.event.read` | Verify now (below) |
+| `GET /api/v1/audit-events/export` | `audit.event.export` | Export (below) |
 
 **Changes routes:**
 - They ask the record's own service first, so a record that does not exist or is deleted is
@@ -98,11 +98,11 @@ ADR 0003), shown on Security.
 - They return the newest `audit.HistoryLimit` (100) events, as a list.
 - They sit under `/audit-events/` because `/employees/{id}/…` would clash with
   `/employees/by-name/{q}` in ServeMux.
-- Each takes the permission that opens the record, not `audit.read`: whoever can open an
+- Each takes the permission that opens the record, not `audit.event.read`: whoever can open an
   employee can see who changed them.
 - An employee's Changes show only what the reader may see (`employee.Sight`), and include
   those of the records merged into it. An asset's include its assignments' events; an
-  equipment item's need `equipment.read`.
+  equipment item's need `asset.equipment.read`.
 
 **List:** `GET /api/v1/audit-events?area=&event=&actor=&entity_type=&entity_id=&from=&to=&after=&page_size=`.
 - It is a filter. No match is `200 {"events": [], "next": null}`.
@@ -155,7 +155,7 @@ them off. Seals make such a change visible.
 - It also counts the events since the last sealed day, not yet sealed. The latest result is
   kept in memory and recorded with each upkeep run (`upkeep_runs`): a process reads the newer
   of its own and the last run's, so the API knows of a mismatch when the worker runs the
-  upkeep (`API_UPKEEP=worker`). The Overview raises `audit_seal_mismatch` (critical) from it for `audit.read`.
+  upkeep (`API_UPKEEP=worker`). The Overview raises `audit_seal_mismatch` (critical) from it for `audit.event.read`.
 - An old backup holds the seals it was taken with, so it is a second witness.
 
 ## Timestamps (migration 0028)
@@ -219,7 +219,7 @@ an earlier time.
 ## Export
 
 `GET /api/v1/audit-events/export?format=csv|jsonl&from=&to=&<the list's filters>`
-(`audit.export`, which needs `audit.read`):
+(`audit.event.export`, which needs `audit.event.read`):
 - `from` and `to` are required, at most 366 days apart.
 - **CSV:** columns `occurred_at` (organisation timezone), `event`, `area`, `entity_type`,
   `entity_id`, `entity_label`, `entity_deleted`, `actor_id`, `actor_name`, `source`,
@@ -257,8 +257,8 @@ migration 0028), which a cascade from `users` would reach, unless the transactio
 
 ## Permission
 
-`audit.read` (group administration) opens the Audit log; `audit.export` (migration 0026,
-needs `audit.read`) adds Export. Migration `0023` grants it to the
+`audit.event.read` (group administration) opens the Audit log; `audit.event.export` (migration 0026,
+needs `audit.event.read`) adds Export. Migration `0023` grants it to the
 built-in Administrator, and `ADMINISTRATION_PERMISSIONS` lists it, so the staff app links to
 Administration for whoever holds it.
 
@@ -269,9 +269,9 @@ Administration for whoever holds it.
   sealed day whole (or an alert naming the day that is not), through which day the seals
   are timestamped and by which service (or that they are not), how many years changes are
   kept, and **Verify** to check now.
-- **Export** (with `audit.export`): a sheet with from and to (the filter's days, else the
+- **Export** (with `audit.event.export`): a sheet with from and to (the filter's days, else the
   last 30) and CSV or JSON lines; the file downloads, and the export is on the log.
-- **Filters**: area, change (narrowed to the area), person (with `users.read`), from and to.
+- **Filters**: area, change (narrowed to the area), person (with `identity.user.read`), from and to.
   They live in the address, so a filtered view can be bookmarked or sent.
 - **Record filter**: `entity_type` and `entity_id` narrow the list to one record. It is shown
   as "Record: …" with All records beside it, and reached from a change's "All changes to

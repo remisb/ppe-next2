@@ -126,7 +126,7 @@ export function Assets({
   const { client } = useApi()
   const session = useSession()
   const canManage = session.can(managePermission(kind))
-  const canExport = session.can('data.export')
+  const canExport = session.can('workwear.data.export')
   const settings = useLoad(() => client.settings())
   const today = todayIn(settings.data?.timezone)
   // A dashboard's Company Assets card opens the register on the tab of one of its tiles (SIM Cards' places on Location).

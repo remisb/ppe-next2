@@ -118,7 +118,7 @@ function TemplateEditor({
               onSaved()
             }}
           />
-          {session.can('audit.read') ? (
+          {session.can('audit.event.read') ? (
             <RecordChanges
               className="mt-8 md:max-w-3xl"
               load={() => client.audit.list({ entity_type: 'mail_template', entity_id: template.entity_id }).then((p) => p.events)}

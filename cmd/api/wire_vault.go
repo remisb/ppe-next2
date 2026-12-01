@@ -121,7 +121,7 @@ func (v vaultRecords) Record(ctx context.Context, source string, id uuid.UUID) (
 			// Named as its signed copies' document is (assetSignedForms).
 			Title: f.Asset.InventoryNo + " · " + given, DocumentDate: &given,
 			Links: []vaultdoc.Link{
-				{Kind: vault.Asset, ID: f.Asset.ID, Label: assetLabel(f.Asset), Requires: []string{string(assetSight(f.Asset.Kind))}},
+				{Kind: vault.Asset, ID: f.Asset.ID, Label: assetLabel(f.Asset), Requires: []string{storedKey(assetSight(f.Asset.Kind))}},
 				{Kind: vault.Employee, ID: f.Assignment.EmployeeID, Label: f.Assignment.EmployeeName},
 			},
 			FileName: formpdf.Filename(f.Form), PDF: pdf, DocumentHash: f.StoredHash, Actor: f.Assignment.GivenByUserID,
@@ -272,7 +272,7 @@ func (f assetSignedForms) Add(ctx context.Context, sf asset.SignedForm) (asset.S
 		// Named and linked as migration 0065 names and links the ones it moved.
 		Title: a.InventoryNo + " · " + as.GivenDate, DocumentDate: &given,
 		Links: []vaultdoc.Link{
-			{Kind: vault.Asset, ID: a.ID, Label: assetLabel(a), Requires: []string{string(assetSight(a.Kind))}},
+			{Kind: vault.Asset, ID: a.ID, Label: assetLabel(a), Requires: []string{storedKey(assetSight(a.Kind))}},
 			{Kind: vault.Employee, ID: as.EmployeeID, Label: as.EmployeeName},
 		},
 		FileID: sf.Copy.ID, Upload: vaultdoc.Upload{FileName: sf.Copy.FileName, Data: sf.Data}, Actor: sf.Copy.UploadedByUserID,
@@ -520,7 +520,7 @@ func (s vaultSubjects) Describe(ctx context.Context, kind vault.SubjectKind, id 
 		if err != nil {
 			return missing(err, asset.ErrNotFound)
 		}
-		return vaultdoc.SubjectInfo{Label: assetLabel(a.Asset), Requires: []string{string(assetSight(a.Kind))}}, nil
+		return vaultdoc.SubjectInfo{Label: assetLabel(a.Asset), Requires: []string{storedKey(assetSight(a.Kind))}}, nil
 	case vault.Order:
 		if s.orders == nil {
 			return vaultdoc.SubjectInfo{}, vaultdoc.ErrSubjectNotFound
@@ -533,6 +533,17 @@ func (s vaultSubjects) Describe(ctx context.Context, kind vault.SubjectKind, id 
 	}
 	// Employments are linked by a later phase.
 	return vaultdoc.SubjectInfo{}, vaultdoc.ErrSubjectNotFound
+}
+
+// storedKey is p as the vault (requires) and App Launcher (a tile's
+// audience) store it while the keys before A11-1 are accepted: its old key,
+// which code built before the rename reads too, so neither the deploy nor a
+// rollback changes stored data.
+func storedKey(p role.Permission) string {
+	if old := role.Legacy(p); old != "" {
+		return string(old)
+	}
+	return string(p)
 }
 
 // assetSight is the permission that shows assets of kind k.

@@ -21,7 +21,7 @@ export type EmployeePhotosState = ReturnType<typeof useEmployeePhotos>
 export function useEmployeePhotos(employee: Pick<Employee, 'id' | 'full_name'>, onChanged: () => void) {
   const { client } = useApi()
   // Photos are the profile's: without See employee profiles there are none to load.
-  const seen = useSession().can('employee_profiles.read')
+  const seen = useSession().can('employee.profile.read')
   const photos = useLoad(() => (seen ? client.employeePhotos.list(employee.id) : Promise.resolve([])), [employee.id, seen])
   const action = useAction()
   const [message, setMessage] = useState<string>()
@@ -53,7 +53,7 @@ export function EmployeePhotos({ employee, state, rememberAs }: { employee: Empl
   const { photos, action, message, run, add } = state
   const input = useRef<HTMLInputElement>(null)
   // Adding, choosing uses, the default and removing take Manage employee profiles.
-  const canManage = useSession().can('employee_profiles.manage')
+  const canManage = useSession().can('employee.profile.write')
   const drop = useFileDrop((files) => void add(files), canManage)
   const tx = t.employees.photos
 

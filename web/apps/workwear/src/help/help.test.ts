@@ -168,9 +168,9 @@ describe('inline', () => {
 describe('helpAudiences', () => {
   const reader = (...perms: string[]) => ({ can: (p: string) => perms.includes(p) })
   it("reads each built-in role's parts for the permissions that set it apart", () => {
-    expect(helpAudiences(reader('users.read', 'users.manage', 'dashboard.overview'))).toEqual(['admin'])
-    expect(helpAudiences(reader('users.read', 'orders.delete', 'dashboard.manager'))).toEqual(['manager'])
-    expect(helpAudiences(reader('dashboard.employee'))).toEqual(['employee'])
-    expect(helpAudiences(reader('catalogue.manage'))).toEqual([])
+    expect(helpAudiences(reader('identity.user.read', 'identity.user.write', 'dashboard.overview.read'))).toEqual(['admin'])
+    expect(helpAudiences(reader('identity.user.read', 'order.order.delete', 'dashboard.manager.read'))).toEqual(['manager'])
+    expect(helpAudiences(reader('dashboard.employee.read'))).toEqual(['employee'])
+    expect(helpAudiences(reader('catalogue.item.write'))).toEqual([])
   })
 })

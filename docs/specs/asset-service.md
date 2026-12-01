@@ -112,26 +112,26 @@ inventory number.
 ## Actions
 
 Each kind has its own permissions (migration 0049 split SIM cards' off): **SIM cards** are
-seen with `sim_cards.read` (**See SIM Cards**) and changed with `sim_cards.manage` (**Manage
-SIMs**, which needs it); **Equipment & Furniture** is seen with `equipment.read` and changed
-with `assets.manage` (**Manage Equipment & Furniture**; the key is older than the split).
+seen with `asset.sim.read` (**See SIM Cards**) and changed with `asset.sim.write` (**Manage
+SIMs**, which needs it); **Equipment & Furniture** is seen with `asset.equipment.read` and changed
+with `asset.equipment.write` (**Manage Equipment & Furniture**; the key is older than the split).
 `cmd/api` decides `asset.Sight` (what the user sees) and `asset.Rights` (what they change)
 from the token. A route that serves both kinds is open to any signed-in user to read, or to
 either manage permission to write (`router.restrictedAny`), and checks the asset's kind:
 a write on one asset the user sees but may not change is 403 (`asset.ErrMayNotChange`,
 `Service.Changeable`, checked first), as Add SIM, Add Asset and Next number are for a kind
-they may not add. Migration 0049 kept every role's access: `sim_cards.read` for every role
+they may not add. Migration 0049 kept every role's access: `asset.sim.read` for every role
 but the add-on roles Equipment Assignments, Testers and Personnel Documents (every signed-in
-user saw SIMs), and `sim_cards.manage` for every role with `assets.manage`.
+user saw SIMs), and `asset.sim.write` for every role with `asset.equipment.write`.
 
-**SIM cards need `sim_cards.read`**, which Administrator, Manager and Employee hold. Without
-it, as without `equipment.read` for equipment below: the SIM register, its tiles and Add SIM
+**SIM cards need `asset.sim.read`**, which Administrator, Manager and Employee hold. Without
+it, as without `asset.equipment.read` for equipment below: the SIM register, its tiles and Add SIM
 are 403 (`asset.ErrSIMsNotPermitted`; the register's PDF is refused by its route's permission), every route on one SIM card is 404, search and
 the employee's assets leave SIMs out, and the apps show no SIM Cards screen (its address
 shows Equipment, or the start screen), no Given SIM section, no SIM figures and no SIM Cards
-tile in App Launcher. Scan SIMs' Scan needs `sim_cards.manage`.
+tile in App Launcher. Scan SIMs' Scan needs `asset.sim.write`.
 
-**Equipment & Furniture needs `equipment.read`** (migration 0032), which only the built-in
+**Equipment & Furniture needs `asset.equipment.read`** (migration 0032), which only the built-in
 role **Equipment Assignments** grants: not Administrator or Manager. Who holds which
 computer or phone is for the people given that role. Without it (`asset.Sight`, decided in
 `cmd/api` from the token):
@@ -145,9 +145,9 @@ computer or phone is for the people given that role. Without it (`asset.Sight`, 
   employee page and no equipment figures on the dashboards' Company Assets card;
   `/assets/equipment` shows the SIM cards.
 
-Giving, returning and editing equipment needs both `assets.manage` and `equipment.read`.
-Giving, returning and editing SIMs needs `sim_cards.manage` (with `sim_cards.read`). Delete employee still refuses an employee who holds any asset, and
-names it. The Audit log (`audit.read`) keeps every event, equipment's included: it is the
+Giving, returning and editing equipment needs both `asset.equipment.write` and `asset.equipment.read`.
+Giving, returning and editing SIMs needs `asset.sim.write` (with `asset.sim.read`). Delete employee still refuses an employee who holds any asset, and
+names it. The Audit log (`audit.event.read`) keeps every event, equipment's included: it is the
 complete record, and its export must match the seals.
 
 ### Add SIM, Add Asset (§4, §15)
@@ -302,7 +302,7 @@ under `API_SIM_CODES_KEY` (`internal/sealbox`), which the database and its backu
 hold, together in one value bound to the card's id, in `asset_sim_codes` (one row per card that
 has them). They are never in an asset's JSON, an event, an error or a log line.
 
-- **Show PIN and PUK** needs `sim_cards.read`, as seeing the card does, and no recent sign-in
+- **Show PIN and PUK** needs `asset.sim.read`, as seeing the card does, and no recent sign-in
   (WARE-37, ADR 0005 amendment; `sim_codes.read` was retired in migration 0055). An asset's
   `has_sim_codes` says whether it has codes, so the staff app greys out its key (Show PIN and
   PUK, among the SIM card's actions in the pane and on its page) for one without. Each Show
@@ -312,7 +312,7 @@ has them). They are never in an asset's JSON, an event, an error or a log line.
   show in a window (a bottom sheet on a phone) with a copy button for each, closed by Done.
 - **Set** (`PUT …/sim-codes`, `{pin, puk}`) keeps them in place of any, and **clear**
   (`DELETE`) forgets them, each recording `asset.sim_codes_changed` with `{"sim_codes":
-  "set"|"cleared"}`; both need `sim_cards.manage`, on SIM cards only. In the trial, Show PIN and
+  "set"|"cleared"}`; both need `asset.sim.write`, on SIM cards only. In the trial, Show PIN and
   PUK finds a SIM by part of its number and offers **Add PIN and PUK** to one without them.
 - Without the key the API does not start; losing it loses the codes (`docs/backups.md`), which
   are still on the cards' carriers.
@@ -395,7 +395,7 @@ by the API from its mail template, `sim.activation` or `sim.blocking`
 ([mail-template-service.md](mail-template-service.md)), which administrators edit on Mail
 Templates.
 
-- `GET /api/v1/assets/{id}/emails/{activation|blocking}` (`sim_cards.manage`) returns
+- `GET /api/v1/assets/{id}/emails/{activation|blocking}` (`asset.sim.write`) returns
   `{to, cc, subject, body, missing}`. `asset.Service.PrepareEmail` gives the `asset.Mailer` the
   card's numbers, plan and provider, its holder, the user and today.
 - The composition root adds the provider's e-mail, the provider's default plan for a card
@@ -408,7 +408,7 @@ Templates.
 
 The first copy or **Send Email** of each opening records `asset.activation_email_prepared` or
 `asset.blocking_email_prepared` (`POST /api/v1/assets/{id}/emails/{kind}/copied`,
-`sim_cards.manage`, 204). The event holds the SIM and phone numbers, the provider and, when the
+`asset.sim.write`, 204). The event holds the SIM and phone numbers, the provider and, when the
 card is held, the assignment and its holder.
 
 The default blocking subject is `SIM blocking request - {{sim.phone_number}}`, and its body
@@ -462,18 +462,18 @@ stays with its assignment when the asset later goes to someone else.
 | Route | Access | Kind |
 | --- | --- | --- |
 | `GET /api/v1/assets` | authenticated | paged search, query parameters (see below) |
-| `GET /api/v1/assets/sim-cards.pdf` | `sim_cards.read` | Preview PDF on SIM Cards (shown in the app, then printed, downloaded or opened in a tab): every SIM card the register's filters match (`q`, `location`, `held`, `provider`, `status`, `not_returned`, `signed_copy`), in its `sort` and `dir`, never paged (more than 5000 is 400: narrow them), drawn by `internal/registerpdf` on A4 landscape in 7 pt; each page's header names the list, the print date and time in the organisation timezone, the filters and the sort; in the reader's own language (their account's `users.language`: English, Lithuanian or Russian; a `lang` parameter is refused); records nothing; an attachment `sim-cards-<YYYY-MM-DD-HHMM>.pdf` |
+| `GET /api/v1/assets/sim-cards.pdf` | `asset.sim.read` | Preview PDF on SIM Cards (shown in the app, then printed, downloaded or opened in a tab): every SIM card the register's filters match (`q`, `location`, `held`, `provider`, `status`, `not_returned`, `signed_copy`), in its `sort` and `dir`, never paged (more than 5000 is 400: narrow them), drawn by `internal/registerpdf` on A4 landscape in 7 pt; each page's header names the list, the print date and time in the organisation timezone, the filters and the sort; in the reader's own language (their account's `users.language`: English, Lithuanian or Russian; a `lang` parameter is refused); records nothing; an attachment `sim-cards-<YYYY-MM-DD-HHMM>.pdf` |
 | `GET /api/v1/assets/summary/{kind}` | authenticated | the four tile counts, and `providers`: the kind's providers in use, for the filter |
 | `GET /api/v1/assets/by-number/{q}` | authenticated | **filter** for ⌘K Search: SIM No., Phone No. or Inventory No. containing `q`, spaces ignored, max 20; no match is `200 []` |
 | `GET /api/v1/assets/by-employee/{id}` | authenticated | **filter**: the employee's assignments with their assets, open first; none is `200 []` |
-| `GET /api/v1/assets/next-number/{prefix}` | `sim_cards.manage` or `assets.manage`, the prefix's kind's | `{"inventory_no": "SIM-000002"}` |
+| `GET /api/v1/assets/next-number/{prefix}` | `asset.sim.write` or `asset.equipment.write`, the prefix's kind's | `{"inventory_no": "SIM-000002"}` |
 | `GET /api/v1/assets/{id}` | authenticated | the asset with `location`, `open_assignment`, `needs_form` and every assignment, newest first; 404 |
-| `POST /api/v1/assets` | `sim_cards.manage` or `assets.manage`, the body's kind's | Add SIM, Add Asset (201) |
-| `POST /api/v1/assets/sim-cards/batch/check` | `sim_cards.manage` | Scan SIMs' check: `{provider, plan?, non_return_value_cents?, received_date?, comment, cards: [{sim_no, pin, puk}]}`; `200 {problems: [{index, field, code, existing_id?, other?}]}`, every problem of every card, `[]` for none (codes `not_sim_no`, `check_digit`, `duplicate`, `registered`, `codes_incomplete`, `pin`, `puk`); a problem with what the cards share is a 400; writes nothing |
-| `POST /api/v1/assets/sim-cards/batch` | `sim_cards.manage` | Scan SIMs' Add, the same body: `201 {sims: [{id, inventory_no, sim_no}]}`, all or none; a refused card is a 400 or 409 with its `index` |
-| `POST /api/v1/assets/{id}/sim-codes/show` | `sim_cards.read` | Show PIN and PUK: `{pin, puk}`, `no-store`, records `asset.sim_codes_shown`; 404 without codes |
-| `PUT /api/v1/assets/{id}/sim-codes` | `sim_cards.manage` | keeps `{pin, puk}` (204), records `asset.sim_codes_changed` |
-| `DELETE /api/v1/assets/{id}/sim-codes` | `sim_cards.manage` | forgets them (204); 404 without codes |
+| `POST /api/v1/assets` | `asset.sim.write` or `asset.equipment.write`, the body's kind's | Add SIM, Add Asset (201) |
+| `POST /api/v1/assets/sim-cards/batch/check` | `asset.sim.write` | Scan SIMs' check: `{provider, plan?, non_return_value_cents?, received_date?, comment, cards: [{sim_no, pin, puk}]}`; `200 {problems: [{index, field, code, existing_id?, other?}]}`, every problem of every card, `[]` for none (codes `not_sim_no`, `check_digit`, `duplicate`, `registered`, `codes_incomplete`, `pin`, `puk`); a problem with what the cards share is a 400; writes nothing |
+| `POST /api/v1/assets/sim-cards/batch` | `asset.sim.write` | Scan SIMs' Add, the same body: `201 {sims: [{id, inventory_no, sim_no}]}`, all or none; a refused card is a 400 or 409 with its `index` |
+| `POST /api/v1/assets/{id}/sim-codes/show` | `asset.sim.read` | Show PIN and PUK: `{pin, puk}`, `no-store`, records `asset.sim_codes_shown`; 404 without codes |
+| `PUT /api/v1/assets/{id}/sim-codes` | `asset.sim.write` | keeps `{pin, puk}` (204), records `asset.sim_codes_changed` |
+| `DELETE /api/v1/assets/{id}/sim-codes` | `asset.sim.write` | forgets them (204); 404 without codes |
 | `PUT /api/v1/assets/{id}` | the kind's manage permission | Edit, full replace of the details |
 | `PUT /api/v1/assets/{id}/status` | the kind's manage permission | Change Status, `{"connection_status"}` |
 | `POST /api/v1/assets/{id}/assignments/preview` | the kind's manage permission | the form and its hash, no write |
@@ -485,15 +485,15 @@ stays with its assignment when the asset later goes to someone else.
 | `POST /api/v1/assets/{id}/assignments/{assignmentID}/form-printed` | authenticated | records `asset.form_printed` for an assignment's stored form, printed again; 204 |
 | `GET /api/v1/assets/{id}/assignments/preview.pdf` | the kind's manage permission | Download PDF on Give: the form Give would store as a PDF, from `?employee=&date=&plan=&value=` (cents), checked as Preview checks it; records `asset.form_printed` (format pdf) first; an attachment `assignment-form-<number>-<date>.pdf` |
 | `GET /api/v1/assets/{id}/assignments/{assignmentID}/form.pdf` | authenticated | Download PDF on an assignment: its stored form; recorded the same way |
-| `GET /api/v1/assets/{id}/emails/{kind}` | `sim_cards.manage` | Prepare Activation Email (`activation`) or Prepare Blocking Email (`blocking`): the email from its mail template, `{to, cc, subject, body, missing}`; SIM cards only, records nothing |
-| `POST /api/v1/assets/{id}/emails/{kind}/copied` | `sim_cards.manage` | records `asset.activation_email_prepared` or `asset.blocking_email_prepared` (the email copied); 204, SIM cards only |
+| `GET /api/v1/assets/{id}/emails/{kind}` | `asset.sim.write` | Prepare Activation Email (`activation`) or Prepare Blocking Email (`blocking`): the email from its mail template, `{to, cc, subject, body, missing}`; SIM cards only, records nothing |
+| `POST /api/v1/assets/{id}/emails/{kind}/copied` | `asset.sim.write` | records `asset.activation_email_prepared` or `asset.blocking_email_prepared` (the email copied); 204, SIM cards only |
 | `POST /api/v1/assets/{id}/assignments/{assignmentID}/signed-copies` | the kind's manage permission | Upload Signed Form: `multipart/form-data`, the file in `file` (201); 413, 415, 404 without a form, 503 without storage |
 | `GET /api/v1/assets/{id}/assignments/{assignmentID}/signed-copies/{copyID}` | authenticated | the copy as an attachment; 404 |
 | `GET /api/v1/audit-events/assets/{id}` | authenticated | the asset's Changes, as for the other records |
 
 Every route on `{id}`, and `kind` on the list, tiles and Add, also needs the kind's read
-permission, `sim_cards.read` or `equipment.read` (404 on one asset, 403 by kind); "the kind's
-manage permission" is `sim_cards.manage` for a SIM card and `assets.manage` for an equipment
+permission, `asset.sim.read` or `asset.equipment.read` (404 on one asset, 403 by kind); "the kind's
+manage permission" is `asset.sim.write` for a SIM card and `asset.equipment.write` for an equipment
 item (403 for the other kind's; see Actions).
 
 The return and the mark act on the asset's only open assignment, so they are the asset's
@@ -589,7 +589,7 @@ for them, the screen switches between the two itself:
   date; it opens Newest first (`added`, descending; WARE-55), which a third click on a sorted
   column, or Newest first in a phone's Sort by, returns to. On a phone a row is the phone number (the SIM No. until there is
   one) and the status, then the SIM No., provider and where the card is.
-- **Change Status** is the row's everyday action for `sim_cards.manage` on a Blocked card in the
+- **Change Status** is the row's everyday action for `asset.sim.write` on a Blocked card in the
   Office: a menu of the three statuses with the brief's note. Elsewhere it is under ⋯, with the
   activation text on a Not Activated card. The choice is saved at once and announced. Edit is under ⋯.
 - **Add SIM** (and Edit) is one sheet: SIM No., provider (chosen from those an
@@ -731,9 +731,9 @@ The same engine, screens and rules, with what differs by kind:
 | --- | --- | --- | --- |
 | 1 | Employees have no "no longer working" state; the brief assumes one. Add it? May an employee holding assets be deleted? | §2, §13 | No new state; Delete employee is refused (409 `employee.ErrHoldsAssets`) while they hold an open assignment, naming the assets. It checks under the employee's row lock, which Give share-locks |
 | 2 | Where signed copies are stored and backed up, and their size and type limits. The brief says "existing rules", but none exist | §9 | **Decided** (2026-10-09): a private Spaces bucket of their own with versioning; PDF, JPEG or PNG up to 10 MB, photo metadata removed; uploading again keeps the earlier copies |
-| 3 | Company name and details for forms and the blocking email | §8, §14 | **Name decided** (2026-10-28): Settings' Company name (`settings.manage`), which mail templates write; other details for forms still open |
+| 3 | Company name and details for forms and the blocking email | §8, §14 | **Name decided** (2026-10-28): Settings' Company name (`settings.setting.write`), which mail templates write; other details for forms still open |
 | 4 | Providers' contacts and plans | §5, §14, §20 | **Decided** (2026-10-28): each SIM provider on Settings has an e-mail (where its activation and blocking emails go) and a default plan (which Add SIM and Give SIM fill in); a card's provider and plan stay free text |
-| 5 | Which built-in roles get `assets.manage`; whether Change Status needs its own permission | §18 | Administrator and Manager; one permission |
+| 5 | Which built-in roles get `asset.equipment.write`; whether Change Status needs its own permission | §18 | Administrator and Manager; one permission |
 | 6 | Which equipment categories need a form; whether furniture does | §17 | Computer, Phone, External Drive need one; Furniture and Other do not |
 | 7 | Correcting a wrong Not Returned mark, status or whereabouts | none | Status: Change Status again. The Not Returned mark cannot be removed; Register Return ends it |
 | 8 | Write-off and loss | §18, §20 | Not built; `written_off_*` reserved |

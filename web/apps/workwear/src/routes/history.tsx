@@ -106,7 +106,7 @@ export function History({
   const { client } = useApi()
   const session = useSession()
   const { userId } = session
-  const canExport = session.can('data.export')
+  const canExport = session.can('workwear.data.export')
   // Back from an order's record, the list is as it was left; a tab from the address (a dashboard's link) starts afresh on it.
   const [left] = useState(() => {
     const was = leftForRecord.get(userId)

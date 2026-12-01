@@ -331,7 +331,7 @@ const kindLabel = (k: string) => (errorKinds as string[]).includes(k) ? t.system
 /** The error list, newest occurrence first, one error open beside it (/system/errors/<id>). */
 function ErrorsTab({ selected, timeZone, navigate }: { selected: string | undefined; timeZone: string | undefined; navigate: Navigate }) {
   const { client } = useApi()
-  const canExport = useSession().can('data.export')
+  const canExport = useSession().can('workwear.data.export')
   const [kind, setKind] = useState<ErrorKind | ''>('')
   // The tabs' counts come with each first page, of every kind whatever the tab.
   const [counts, setCounts] = useState<Record<ErrorKind, number>>()
@@ -511,12 +511,12 @@ function ErrorPane({
               {e.last_user_id && e.last_user_name ? (
                 // Where to look next: what that person did around then, and their sign-ins.
                 <span role="group" aria-label={t.system.personLinks(e.last_user_name)} className="ml-3 inline-flex gap-3 text-sm">
-                  {session.can('security.read') ? (
+                  {session.can('workwear.security_log.read') ? (
                     <a {...linkTo({ name: 'security', tab: 'sign-ins', filter: { user: e.last_user_id } }, navigate)} className={linkVariants()}>
                       {t.system.personSignIns}
                     </a>
                   ) : null}
-                  {session.can('audit.read') ? (
+                  {session.can('audit.event.read') ? (
                     <a {...linkTo({ name: 'audit', filter: { actor: e.last_user_id } }, navigate)} className={linkVariants()}>
                       {t.system.personChanges}
                     </a>

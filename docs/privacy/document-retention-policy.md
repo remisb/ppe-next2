@@ -98,7 +98,7 @@ Archived and migrated documents cannot be removed: their source owns them.
 **R7. Legal Hold.** A dispute, inspection or claim keeps a document past its day (S4 art. 17(3)(e)).
 A hold has a last day and a reason, both recorded (`vault.hold_set`, `vault.hold_cleared`); until the
 day after it, the document is neither shredded (the SQL function refuses too) nor removed. It is
-set by whoever may change the type, or with `vault.manage` for types no one manages in the vault
+set by whoever may change the type, or with `vault.document.write` for types no one manages in the vault
 (signed copies, archived forms and records); only types with a period take one.
 
 **R8. The periods are code.** They are in `vault.Types()`, so changing one is a release, reviewed

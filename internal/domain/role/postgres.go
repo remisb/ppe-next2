@@ -192,9 +192,10 @@ func EnsureBuiltins(ctx context.Context, pool *pgxpool.Pool) error {
 	})
 }
 
-// writePermissions inserts role id's permissions.
+// writePermissions inserts role id's permissions, each with its legacy key
+// (WithLegacy), so code built before A11-1 reads the role as it was.
 func writePermissions(ctx context.Context, tx pgx.Tx, id uuid.UUID, perms []Permission) error {
-	_, err := tx.Exec(ctx, `INSERT INTO role_permissions (role_id, permission) SELECT $1, unnest($2::text[])`, id, Strings(perms))
+	_, err := tx.Exec(ctx, `INSERT INTO role_permissions (role_id, permission) SELECT $1, unnest($2::text[])`, id, WithLegacy(perms))
 	return err
 }
 

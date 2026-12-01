@@ -2,6 +2,7 @@ package main
 
 import (
 	"net/http"
+	"slices"
 	"strconv"
 
 	"github.com/google/uuid"
@@ -95,7 +96,7 @@ func registerSecurityRoutes(rt *router, svc services, sensitive func(role.Permis
 			writeError(w, r, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, review)
+		writeJSON(w, http.StatusOK, knownReview(review))
 	}, role.SecurityRead)
 
 	rt.restricted("POST /api/v1/security/access-review", func(w http.ResponseWriter, r *http.Request) {
@@ -109,7 +110,7 @@ func registerSecurityRoutes(rt *router, svc services, sensitive func(role.Permis
 			writeError(w, r, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, review)
+		writeJSON(w, http.StatusOK, knownReview(review))
 	}, role.SecurityRead)
 }
 
@@ -148,4 +149,16 @@ func securityFilter(r *http.Request) (security.Filter, error) {
 		f.PageSize = n
 	}
 	return f, nil
+}
+
+// knownReview is review with each user's permissions read through role.Known:
+// role_permissions holds each key before A11-1 beside its new key for one
+// release, and the review lists each permission once, by its key now, sorted.
+func knownReview(review security.Review) security.Review {
+	for i := range review.Users {
+		keys := role.Strings(role.Known(review.Users[i].Permissions))
+		slices.Sort(keys)
+		review.Users[i].Permissions = keys
+	}
+	return review
 }

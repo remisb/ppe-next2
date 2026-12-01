@@ -21,8 +21,8 @@ export function AssetsCard({ navigate, className }: { navigate: (to: Route) => v
   // Each register's figures only for whoever may see it: SIM cards See SIM Cards (sim_cards.read),
   // Equipment & Furniture the Equipment Assignments role (equipment.read).
   const { can } = useSession()
-  const seesSims = can('sim_cards.read')
-  const seesEquipment = can('equipment.read')
+  const seesSims = can('asset.sim.read')
+  const seesEquipment = can('asset.equipment.read')
   const sims = useLoad(() => (seesSims ? client.assets.summary('SIM') : Promise.resolve(null)), [seesSims])
   const equipment = useLoad(() => (seesEquipment ? client.assets.summary('EQUIPMENT') : Promise.resolve(null)), [seesEquipment])
   if ((!seesSims && !seesEquipment) || (seesSims && !sims.data) || (seesEquipment && !equipment.data)) return null

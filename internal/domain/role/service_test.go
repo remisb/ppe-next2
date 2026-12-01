@@ -162,7 +162,7 @@ func TestParamsValidate(t *testing.T) {
 		{"long name", Params{Name: strings.Repeat("x", 101)}, "name is too long"},
 		{"long description", Params{Name: "R", Description: strings.Repeat("x", 501)}, "description is too long"},
 		{"unknown permission", Params{Name: "R", Permissions: []string{"orders.everything"}}, "unknown permission orders.everything"},
-		{"a requirement left out", Params{Name: "R", Permissions: []string{"roles.manage"}}, "roles.manage needs users.read"},
+		{"a requirement left out", Params{Name: "R", Permissions: []string{"roles.manage"}}, "access.role.write needs identity.user.read"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

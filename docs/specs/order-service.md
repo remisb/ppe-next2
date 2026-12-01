@@ -4,7 +4,7 @@ The Order aggregate: `internal/domain/order` (orders, snapshot lines, confirmati
 routes in `cmd/api/order-routes.go`, tables from migrations `0006_orders` and
 `0007_order_confirmations` (`0009` in-person confirmation, `0013` wording versions,
 `0015_order_soft_delete` for Delete, `0021` purchase price, `0027` a link's first opening).
-Who may delete is `orders.delete` (migration `0022`). Manual §1, §3.1, algorithm B and algorithm E. Resolution
+Who may delete is `order.order.delete` (migration `0022`). Manual §1, §3.1, algorithm B and algorithm E. Resolution
 (algorithm A) is described in [item-set-service.md](item-set-service.md).
 The tables and their constraints are drawn in
 [order-er-diagram.md](../architecture/order-er-diagram.md), the statuses and the confirmation
@@ -21,9 +21,9 @@ merging"), which moves the removed record's orders, deleted ones too, to the rec
 changing `employee_id` alone: the snapshot names and code stay as ordered. Each moved order
 records `order.employee_merged` (before/after `employee_id`, written by the employee domain).
 
-## Delete — `DELETE /api/v1/orders/{id}` (`orders.delete`)
+## Delete — `DELETE /api/v1/orders/{id}` (`order.order.delete`)
 
-For clearing demo and test orders. It needs `orders.delete`, which of the built-in roles
+For clearing demo and test orders. It needs `order.order.delete`, which of the built-in roles
 only Manager holds: Administrator and Employee get 403. Either status can be deleted. It is a soft delete: in
 one transaction the live order is locked (404 if missing or already deleted),
 `deleted_at` / `deleted_by_user_id` and `updated_*` are set, the order's unused electronic

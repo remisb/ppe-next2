@@ -103,7 +103,7 @@ export function AssetDetail({
   // A SIM changes with Manage SIMs, an item with Manage Equipment & Furniture.
   const canManage = a ? can(managePermission(a.kind)) : false
   // Whoever sees SIM cards may show a card's PIN and PUK (WARE-37).
-  const canShowCodes = sim && can('sim_cards.read')
+  const canShowCodes = sim && can('asset.sim.read')
   // Beside the register, the register loads both again (refresh); on its own, the page loads the asset.
   const changed = () => (onChanged ? onChanged() : asset.reload())
   const changeStatus = (next: ConnectionStatus) =>
