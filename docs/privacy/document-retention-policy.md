@@ -150,7 +150,7 @@ Outside this policy, with their own settings (CLAUDE.md, the specs):
 
 - `internal/vault/types.go`: each type's `Retention` (rules `AfterDocDate`, `AfterEmploymentEnd`,
   `AfterSourceEnds`, `Keep`, `Forever`) with its VAD item.
-- `internal/platform/retention`: the one rule both the Vault and Personnel files decide by: a
+- `retention` (`github.com/remisb/foundation/retention`, formerly `internal/platform/retention`): the one rule both the Vault and Personnel files decide by: a
   class's period from its day (`NextJanuary1`, R2, for the Vault's types; `ExactDay` for Personnel
   files), months added as Postgres adds them (a day the month lacks is its last day), a Legal Hold
   keeping a record through its last day (`Held`).

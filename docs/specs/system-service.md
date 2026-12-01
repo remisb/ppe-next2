@@ -95,7 +95,7 @@ oldest kept.
 
 At start and hourly the upkeep runs, in the API (`API_UPKEEP=api`, the default) or in the
 worker (`API_UPKEEP=worker`). It is a list of named tasks run in order (`upkeepTasks`, on
-`internal/platform/jobs`): a task that fails is logged as `<its name> failed` and the rest still
+the foundation's `jobs`): a task that fails is logged as `<its name> failed` and the rest still
 run. A run holds an advisory lock (`jobs.Leader`), so the API, the worker, `-upkeep` and a
 deploy's old and new processes never run it at once. Each run is recorded in `upkeep_runs`
 (migration 0070: its runner, times, counts and each task's time and outcome, kept 30 days),

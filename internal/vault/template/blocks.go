@@ -13,7 +13,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/remisb/ppe-next2/internal/platform/canon"
+	"github.com/remisb/foundation/kit"
 )
 
 // Format names the body's format.
@@ -373,7 +373,7 @@ func (b Body) PlainText(value func(key string) string) string {
 // Hash is the SHA-256 of the body and asked fields as canonical JSON: part
 // of every generated document's hash.
 func Hash(b Body, asked []Asked) (string, error) {
-	return canon.Hash(struct {
+	return kit.Hash(struct {
 		Body  Body    `json:"body"`
 		Asked []Asked `json:"asked"`
 	}{b, asked})

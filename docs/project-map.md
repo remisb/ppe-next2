@@ -325,12 +325,16 @@ another commit (`/srv/build/.commit`); a
 publish writes a recorded version's files again when they are missing (a restore, a lost volume).
 
 
-**Platform packages** (foundation review P2, `remisb/foundation` `docs/review/11-ppe-migration.md`): `internal/platform/<pkg>`
-holds the one implementation of a feature several domains use. It knows no domain and speaks no HTTP (depguard
-`platform-is-generic`), so it can move into `remisb/foundation` as it is. `links`: public link tokens (an order's
-confirmation link, a Share Link) and the hash stored in their place. `canon`: the one canonical-JSON SHA-256 every kept record
-is hashed with (Items Given Record, assignment form, template body, generated document); its encoding is part of stored data. `sealedtable`: a
-table of sealed values keyed by a UUID as `api -rewrap` (`sealbox.Rewrap`) reads and writes it. `retention`: the one
-rule for when the Vault's documents and Personnel files are due (`docs/privacy/document-retention-policy.md`). `jobs`: the
-hourly upkeep's runner (named tasks in order, one process at a time by an advisory lock), its runs recorded in
-`upkeep_runs` and run in the API or the worker (`API_UPKEEP`).
+**Platform packages** (foundation review P2 and P3, `remisb/foundation` `docs/review/11-ppe-migration.md`): one
+implementation of a feature several domains use. Four come from `github.com/remisb/foundation` (private, required at a tag,
+fetched as `GOPRIVATE` with the same read token as `dbbackup`; `docs/deployment.md`), the same code and the same tests
+as PPE had: `links` (`NewToken`, `HashToken` only, never its Service or tables): public link tokens (an order's
+confirmation link, a Share Link) and the hash stored in their place. `kit.Encode` and `kit.Hash`: the one canonical-JSON
+SHA-256 every kept record is hashed with (Items Given Record, assignment form, template body, generated document); its
+encoding is part of stored data. `retention`: the one rule for when the Vault's documents and Personnel files are due
+(`docs/privacy/document-retention-policy.md`). `jobs`: the hourly upkeep's runner (named tasks in order, one process at a
+time by an advisory lock), its runs recorded in `upkeep_runs` and run in the API or the worker (`API_UPKEEP`). One stays
+in `internal/platform/sealedtable`, which knows no domain and speaks no HTTP (depguard `platform-is-generic`): a table of
+sealed values keyed by a UUID as `api -rewrap` (`sealbox.Rewrap`) reads and writes it. The foundation's `identity`
+(sessions), `kit/apperr`, `kit.Auditor` and `launcher` are not used yet: they come with A11, when server sessions
+replace the browser's JWT (`remisb/foundation` `docs/review/decisions/D-15-ppe-identity.md`).
