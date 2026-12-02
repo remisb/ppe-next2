@@ -339,8 +339,10 @@ time by an advisory lock), its runs recorded in `upkeep_runs` and run in the API
 in `internal/platform/sealedtable`, which knows no domain and speaks no HTTP (depguard `platform-is-generic`): a table of
 sealed values keyed by a UUID as `api -rewrap` (`sealbox.Rewrap`) reads and writes it. `internal/platform/authz`
 (A11-2) is PPE's `kit.Authorizer`: it answers the domains' access questions (an asset kind's read and write, the
-employee's field groups `profile` and `size`, prices, and the Document Vault's labels, A11-2b) from the token's permissions, every grant on the tenant root,
-until the foundation's `access` answers from server sessions (A11-3); `cmd/api/authz.go` configures it and builds
-each request's `kit.Principal` (`principalOf`). The foundation's `identity`
-(sessions), `kit/apperr`, `kit.Auditor` and `launcher` are not used yet: they come with A11, when server sessions
-replace the browser's JWT (`remisb/foundation` `docs/review/decisions/D-15-ppe-identity.md`).
+employee's field groups `profile` and `size`, prices, and the Document Vault's labels, A11-2b) from the request's
+permissions, every grant on the tenant root; `cmd/api/authz.go` configures it and builds each request's `kit.Principal`
+(`principalOf`). **Sign-in** (A11-3a): a request is signed in by its access token or, without an `Authorization`
+header, by the session cookie, its permissions then read live from the user's roles (`cmd/api/authn.go`,
+`docs/specs/session-service.md`, "The session cookie"); the apps move to the cookie in A11-3b and the access token goes in
+A11-3c. The foundation's `identity` comes at P7, onto its own tables, with `kit/apperr`, `kit.Auditor` and its
+`launcher` (`remisb/foundation` `docs/review/decisions/D-15-ppe-identity.md`).

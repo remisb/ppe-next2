@@ -258,11 +258,11 @@ type BackupFigures struct {
 }
 
 func buildOverview(r *http.Request, svc services, tok *tokens) (Overview, error) {
-	claims, err := tok.bearer(r)
-	if err != nil {
-		return Overview{}, err
+	a, ok := authnFrom(r.Context())
+	if !ok {
+		return Overview{}, errUnauthenticated
 	}
-	perms := claims.permissions()
+	perms := a.Perms
 	can := func(p role.Permission) bool { return slices.Contains(perms, p) }
 	ctx := r.Context()
 	now := time.Now().UTC()

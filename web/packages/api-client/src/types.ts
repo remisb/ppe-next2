@@ -84,6 +84,20 @@ export interface LoginResponse {
   user: User
 }
 
+/**
+ * The request's sign-in (GET /api/v1/auth/session, A11-3): the user, what
+ * their roles allow now and the sign-in itself, all an app signed in by the
+ * session cookie needs without an access token. Permission keys the client
+ * does not know are left out by the caller (isPermission).
+ */
+export interface SessionResponse {
+  user: User
+  permissions: string[]
+  session_id: string
+  /** When the password was last entered in this sign-in. */
+  auth_time: string
+}
+
 /** One of the signed-in user's sign-ins, as Account lists it (GET /api/v1/auth/sessions). */
 export interface SignedInDevice {
   id: string

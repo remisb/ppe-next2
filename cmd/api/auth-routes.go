@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -36,6 +37,8 @@ type authHandler struct {
 	metrics  *monitor.Metrics
 	tokens   *tokens
 	cookies  cookiePolicy
+	// session is the session token's cookie (authn.go, A11-3).
+	session sessionCookie
 }
 
 // registerAuthRoutes mounts sign-in and the signed-in devices.
@@ -56,7 +59,7 @@ type authHandler struct {
 func registerAuthRoutes(rt *router, svc services, tokens *tokens, cfg config) {
 	h := &authHandler{
 		users: svc.users, roles: svc.roles, sessions: svc.sessions, security: svc.security, metrics: svc.metrics,
-		tokens: tokens, cookies: newCookiePolicy(cfg),
+		tokens: tokens, cookies: newCookiePolicy(cfg), session: sessionCookie{secure: strings.HasPrefix(cfg.PublicBaseURL, "https://")},
 	}
 	limiter := middleware.RateLimiter(middleware.RateLimitConfig{
 		RequestsPerInterval: cfg.LoginRateLimit,
@@ -67,6 +70,8 @@ func registerAuthRoutes(rt *router, svc services, tokens *tokens, cfg config) {
 	rt.public("POST /api/v1/auth/refresh", http.HandlerFunc(h.refresh))
 	rt.public("POST /api/v1/auth/logout", http.HandlerFunc(h.logout))
 	rt.authenticated("POST /api/v1/auth/reauth", limiter(http.HandlerFunc(h.reauth)).ServeHTTP)
+	rt.authenticated("GET /api/v1/auth/session", h.currentSession)
+	rt.public("POST /api/v1/auth/session", http.HandlerFunc(h.exchange))
 	rt.authenticated("GET /api/v1/auth/sessions", h.listSessions)
 	rt.authenticated("DELETE /api/v1/auth/sessions", h.endOtherSessions)
 	rt.authenticated("DELETE /api/v1/auth/sessions/{id}", h.endSession)
@@ -128,8 +133,91 @@ func (h *authHandler) login(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
+	s, token, err := h.sessions.NewToken(r.Context(), u.ID, s.ID)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
 	h.cookies.set(w, refresh, s, h.tokens.now())
+	h.session.set(w, token, s, h.tokens.now())
 	h.writeToken(w, r, u, s)
+}
+
+// sessionResponse is the request's sign-in as GET /auth/session answers it:
+// the user, what their roles allow now and the sign-in itself, all an app
+// needs without an access token.
+type sessionResponse struct {
+	User        user.User `json:"user"`
+	Permissions []string  `json:"permissions"`
+	SessionID   string    `json:"session_id"`
+	// AuthTime is when the password was last entered in this sign-in.
+	AuthTime time.Time `json:"auth_time"`
+}
+
+// currentSession is the request's sign-in, by session cookie or access token.
+func (h *authHandler) currentSession(w http.ResponseWriter, r *http.Request) {
+	a, ok := authnFrom(r.Context())
+	if !ok {
+		writeError(w, r, errUnauthenticated)
+		return
+	}
+	u, err := h.users.Get(r.Context(), a.UserID)
+	if errors.Is(err, user.ErrNotFound) {
+		err = errUnauthenticated
+	}
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	h.writeSession(w, u, a.SessionID, a.AuthTime, a.Perms)
+}
+
+func (h *authHandler) writeSession(w http.ResponseWriter, u user.User, sid uuid.UUID, authTime time.Time, perms []role.Permission) {
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, sessionResponse{User: u, Permissions: role.Strings(perms), SessionID: sid.String(), AuthTime: authTime.UTC()})
+}
+
+// exchange trades the browser's refresh cookie for a session cookie on the
+// same sign-in, so no one signs in again when the apps move to the cookie
+// (A11-3b). It is a refresh: the refresh cookie rotates, and the one it
+// replaced, used later, is reuse, which ends the sign-in, session cookie
+// included. Any refusal clears both cookies and is a 401.
+func (h *authHandler) exchange(w http.ResponseWriter, r *http.Request) {
+	if !h.cookies.sameOrigin(r) {
+		writeError(w, r, errCrossOrigin)
+		return
+	}
+	c, err := r.Cookie(refreshCookie)
+	if err != nil {
+		h.refuse(w, r)
+		return
+	}
+	s, refresh, token, err := h.sessions.Exchange(r.Context(), c.Value, seen(r))
+	if errors.Is(err, session.ErrInvalidToken) {
+		h.refuse(w, r)
+		return
+	}
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	u, err := h.users.Get(r.Context(), s.UserID)
+	if errors.Is(err, user.ErrNotFound) || (err == nil && !u.IsActive) {
+		h.refuse(w, r)
+		return
+	}
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	perms, err := h.roles.Permissions(r.Context(), u.RoleIDs)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	h.cookies.set(w, refresh, s, h.tokens.now())
+	h.session.set(w, token, s, h.tokens.now())
+	h.writeSession(w, u, s.ID, s.AuthenticatedAt, perms)
 }
 
 // refresh swaps the refresh cookie for the next one and a new access token,
@@ -169,9 +257,10 @@ func (h *authHandler) refresh(w http.ResponseWriter, r *http.Request) {
 	h.writeToken(w, r, u, s)
 }
 
-// refuse clears the refresh cookie and answers 401.
+// refuse clears the refresh and session cookies and answers 401.
 func (h *authHandler) refuse(w http.ResponseWriter, r *http.Request) {
 	h.cookies.clear(w)
+	h.session.clear(w)
 	writeError(w, r, errUnauthenticated)
 }
 
@@ -187,8 +276,14 @@ func (h *authHandler) logout(w http.ResponseWriter, r *http.Request) {
 			writeError(w, r, err)
 			return
 		}
+	} else if raw := h.session.value(r); raw != "" {
+		if err := h.sessions.SignOutToken(r.Context(), raw); err != nil && !errors.Is(err, session.ErrInvalidToken) {
+			writeError(w, r, err)
+			return
+		}
 	}
 	h.cookies.clear(w)
+	h.session.clear(w)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -201,16 +296,12 @@ type reauthRequest struct {
 // sign-in (requireRecentSignIn). A wrong password is a 400 naming the field,
 // not a 401, which would sign the app out.
 func (h *authHandler) reauth(w http.ResponseWriter, r *http.Request) {
-	claims, err := h.tokens.bearer(r)
-	if err != nil || claims.sessionID() == uuid.Nil {
+	a, ok := authnFrom(r.Context())
+	if !ok || a.SessionID == uuid.Nil {
 		writeError(w, r, errUnauthenticated)
 		return
 	}
-	actor, err := actorID(r)
-	if err != nil {
-		writeError(w, r, err)
-		return
-	}
+	actor := a.UserID
 	var req reauthRequest
 	if err := decodeJSON(w, r, &req); err != nil {
 		writeError(w, r, err)
@@ -239,7 +330,7 @@ func (h *authHandler) reauth(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	s, err := h.sessions.Reauthenticated(r.Context(), actor, claims.sessionID(), email)
+	s, err := h.sessions.Reauthenticated(r.Context(), actor, a.SessionID, email)
 	if errors.Is(err, session.ErrNotFound) {
 		err = errUnauthenticated
 	}
@@ -247,6 +338,16 @@ func (h *authHandler) reauth(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
+	// The session token rotates with the password entered again (A11-3).
+	s, token, err := h.sessions.NewToken(r.Context(), actor, s.ID)
+	if errors.Is(err, session.ErrNotFound) {
+		err = errUnauthenticated
+	}
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	h.session.set(w, token, s, h.tokens.now())
 	h.writeToken(w, r, u, s)
 }
 
@@ -309,7 +410,7 @@ type signedInDevice struct {
 }
 
 func (h *authHandler) listSessions(w http.ResponseWriter, r *http.Request) {
-	actor, claims, ok := h.signedIn(w, r)
+	actor, sid, ok := h.signedIn(w, r)
 	if !ok {
 		return
 	}
@@ -325,7 +426,7 @@ func (h *authHandler) listSessions(w http.ResponseWriter, r *http.Request) {
 			ends = s.IdleExpiresAt
 		}
 		out = append(out, signedInDevice{
-			ID: s.ID.String(), Current: s.ID == claims.sessionID(), KeepSignedIn: s.KeepSignedIn,
+			ID: s.ID.String(), Current: s.ID == sid, KeepSignedIn: s.KeepSignedIn,
 			CreatedAt: s.CreatedAt, LastUsedAt: s.LastUsedAt, ExpiresAt: ends, UserAgent: s.UserAgent, IP: s.IP,
 		})
 	}
@@ -334,11 +435,11 @@ func (h *authHandler) listSessions(w http.ResponseWriter, r *http.Request) {
 
 // endOtherSessions signs the user out everywhere but this device.
 func (h *authHandler) endOtherSessions(w http.ResponseWriter, r *http.Request) {
-	actor, claims, ok := h.signedIn(w, r)
+	actor, sid, ok := h.signedIn(w, r)
 	if !ok {
 		return
 	}
-	if err := h.sessions.EndAll(r.Context(), actor, claims.sessionID(), session.ReasonEndedElsewhere); err != nil {
+	if err := h.sessions.EndAll(r.Context(), actor, sid, session.ReasonEndedElsewhere); err != nil {
 		writeError(w, r, err)
 		return
 	}
@@ -363,17 +464,14 @@ func (h *authHandler) endSession(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// signedIn reads the actor and the token's claims, writing the error if it fails.
-func (h *authHandler) signedIn(w http.ResponseWriter, r *http.Request) (actor uuid.UUID, claims accessClaims, ok bool) {
-	actor, err := actorID(r)
-	if err == nil {
-		claims, err = h.tokens.bearer(r)
+// signedIn reads the actor and their sign-in, writing the error if it fails.
+func (h *authHandler) signedIn(w http.ResponseWriter, r *http.Request) (actor, sid uuid.UUID, ok bool) {
+	a, ok := authnFrom(r.Context())
+	if !ok || a.UserID == uuid.Nil {
+		writeError(w, r, errUnauthenticated)
+		return uuid.Nil, uuid.Nil, false
 	}
-	if err != nil {
-		writeError(w, r, err)
-		return actor, claims, false
-	}
-	return actor, claims, true
+	return a.UserID, a.SessionID, true
 }
 
 // errPermissionWithdrawn: the token grants the route's permission, but the
@@ -386,8 +484,10 @@ var errPermissionWithdrawn = apperr.New(apperr.Forbidden, "auth.permission_withd
 // besides the permission in the token (the route's Authorizer), the password
 // must have been entered recently (requireRecentSignIn), and the user's roles
 // must still grant perm now, read from the database, so a demoted
-// administrator is refused at once rather than at their next refresh.
-func requireSensitive(tok *tokens, maxAge time.Duration, roles *role.Service) func(role.Permission, http.HandlerFunc) http.HandlerFunc {
+// administrator is refused at once rather than at their next refresh. A
+// sensitive write (roles, users and their roles among them) drops the
+// session cookies' cached permissions (perms), so it reaches them at once.
+func requireSensitive(tok *tokens, maxAge time.Duration, roles *role.Service, perms *permCache) func(role.Permission, http.HandlerFunc) http.HandlerFunc {
 	recent := requireRecentSignIn(tok, maxAge)
 	return func(perm role.Permission, next http.HandlerFunc) http.HandlerFunc {
 		return recent(func(w http.ResponseWriter, r *http.Request) {
@@ -396,16 +496,19 @@ func requireSensitive(tok *tokens, maxAge time.Duration, roles *role.Service) fu
 				writeError(w, r, err)
 				return
 			}
-			perms, err := roles.PermissionsOf(r.Context(), actor)
+			held, err := roles.PermissionsOf(r.Context(), actor)
 			if err != nil {
 				writeError(w, r, err)
 				return
 			}
-			if !slices.Contains(perms, perm) {
+			if !slices.Contains(held, perm) {
 				writeError(w, r, errPermissionWithdrawn)
 				return
 			}
 			next(w, r)
+			if !safeMethod(r.Method) {
+				perms.forget()
+			}
 		})
 	}
 }
@@ -416,12 +519,12 @@ func requireSensitive(tok *tokens, maxAge time.Duration, roles *role.Service) fu
 func requireRecentSignIn(tok *tokens, maxAge time.Duration) func(http.HandlerFunc) http.HandlerFunc {
 	return func(next http.HandlerFunc) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
-			claims, err := tok.bearer(r)
-			if err != nil {
-				writeError(w, r, err)
+			a, ok := authnFrom(r.Context())
+			if !ok {
+				writeError(w, r, errUnauthenticated)
 				return
 			}
-			if at := claims.signedInAt(); at.IsZero() || tok.now().Sub(at) > maxAge {
+			if at := a.AuthTime; at.IsZero() || tok.now().Sub(at) > maxAge {
 				writeError(w, r, errRecentSignInRequired)
 				return
 			}

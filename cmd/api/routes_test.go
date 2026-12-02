@@ -275,6 +275,17 @@ func (m *memSessions) Create(ctx context.Context, s session.Session, ev security
 	return m.log.Insert(ctx, ev)
 }
 
+func (m *memSessions) ByTokenHash(_ context.Context, hash []byte) (session.Session, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, s := range m.rows {
+		if s.TokenHash != nil && bytes.Equal(s.TokenHash, hash) {
+			return s, nil
+		}
+	}
+	return session.Session{}, session.ErrNotFound
+}
+
 func (m *memSessions) Get(_ context.Context, id uuid.UUID) (session.Session, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -970,6 +981,8 @@ var policy = map[string]rule{
 	"POST /api/v1/auth/logout":          {"", "public"},
 	"POST /api/v1/auth/reauth":          {"", "any"},
 	"GET /api/v1/auth/sessions":         {"", "any"},
+	"GET /api/v1/auth/session":          {"", "any"},
+	"POST /api/v1/auth/session":         {"", "public"},
 	"DELETE /api/v1/auth/sessions":      {"", "any"},
 	"DELETE /api/v1/auth/sessions/{id}": {"", "any"},
 

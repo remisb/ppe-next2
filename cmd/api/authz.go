@@ -3,9 +3,7 @@ package main
 import (
 	"net/http"
 
-	"github.com/google/uuid"
 	"github.com/remisb/foundation/kit"
-	"github.com/remisb/muxstack/middleware"
 
 	"github.com/remisb/ppe-next2/internal/domain/employee"
 	"github.com/remisb/ppe-next2/internal/domain/role"
@@ -33,14 +31,12 @@ var authorizer = authz.New(authz.Config{
 // for jobs and the demo seed, never a request.
 func principalOf(r *http.Request) kit.Principal {
 	p := kit.Principal{Kind: kit.PrincipalUser, Tenant: kit.DefaultTenant, Caps: kit.CapsFull, Actions: []kit.Action{}}
-	c, ok := middleware.ClaimsFromContext(r.Context())
+	a, ok := authnFrom(r.Context())
 	if !ok {
 		return p
 	}
-	if id, err := uuid.Parse(c.Subject); err == nil {
-		p.ID, p.UserID = id, id
-	}
-	for _, k := range c.Roles {
+	p.ID, p.UserID, p.SessionID, p.AuthTime = a.UserID, a.UserID, a.SessionID, a.AuthTime
+	for _, k := range a.Perms {
 		p.Actions = append(p.Actions, kit.Action(k))
 	}
 	return p

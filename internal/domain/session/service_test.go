@@ -1,6 +1,7 @@
 package session
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"slices"
@@ -30,6 +31,17 @@ func (f *fakeRepo) Create(_ context.Context, s Session, ev security.Event) error
 	f.rows[s.ID] = s
 	f.events = append(f.events, ev)
 	return nil
+}
+
+func (f *fakeRepo) ByTokenHash(_ context.Context, hash []byte) (Session, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, s := range f.rows {
+		if s.TokenHash != nil && bytes.Equal(s.TokenHash, hash) {
+			return s, nil
+		}
+	}
+	return Session{}, ErrNotFound
 }
 
 func (f *fakeRepo) Get(_ context.Context, id uuid.UUID) (Session, error) {

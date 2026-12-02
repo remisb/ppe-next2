@@ -28,7 +28,7 @@ const appVersionHeader = "X-PPE-App-Version"
 //
 // isApp tells a registered app's slug (App Launcher's registry) from anything
 // else a client might send as X-PPE-App.
-func requestContext(tok *tokens, isApp func(slug string) bool) middleware.Middleware {
+func requestContext(rs *resolver, isApp func(slug string) bool) middleware.Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			req := audit.Request{
@@ -39,14 +39,17 @@ func requestContext(tok *tokens, isApp func(slug string) bool) middleware.Middle
 			if v := r.Header.Get(appVersionHeader); req.Source != audit.SourceAPI && launcher.ValidVersion(v) {
 				req.AppVersion = v
 			}
-			// A token that does not verify names no sign-in; its request is
-			// refused by Authenticator before it could change anything.
-			if claims, err := tok.bearer(r); err == nil {
-				req.SessionID = claims.sessionID()
-				req.UserID, _ = uuid.Parse(claims.Subject)
+			// The sign-in, by access token or session cookie, resolved once
+			// for the whole request (authn.go). One that does not resolve
+			// names no sign-in; the router refuses its request before it
+			// could change anything.
+			a, err := rs.resolve(r)
+			if err == nil {
+				req.SessionID, req.UserID = a.SessionID, a.UserID
 			}
 			w.Header().Set("X-Request-ID", req.ID)
-			next.ServeHTTP(w, r.WithContext(audit.WithRequest(r.Context(), req)))
+			ctx := withAuthn(audit.WithRequest(r.Context(), req), authnResult{a: a, err: err})
+			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
 }

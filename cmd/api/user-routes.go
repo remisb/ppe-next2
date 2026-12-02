@@ -116,17 +116,13 @@ func (h *userHandler) changeOwnPassword(w http.ResponseWriter, r *http.Request) 
 		writeError(w, r, err)
 		return
 	}
-	claims, err := h.tokens.bearer(r)
-	if err != nil {
-		writeError(w, r, err)
-		return
-	}
+	a, _ := authnFrom(r.Context()) // actorID has checked it
 	var req changePasswordRequest
 	if err := decodeJSON(w, r, &req); err != nil {
 		writeError(w, r, err)
 		return
 	}
-	if err := h.users.ChangePassword(r.Context(), actor, claims.sessionID(), req.CurrentPassword, req.NewPassword); err != nil {
+	if err := h.users.ChangePassword(r.Context(), actor, a.SessionID, req.CurrentPassword, req.NewPassword); err != nil {
 		writeError(w, r, err)
 		return
 	}
