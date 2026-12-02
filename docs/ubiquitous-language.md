@@ -98,16 +98,25 @@ Rules for using it:
 ### Sign-in (session)
 - **Brief:** one browser's signed-in state for one user, which lasts across closed tabs,
   reloads and a sleeping device.
-- **Detail:** kept by the server as a session and in the browser as an HttpOnly refresh
-  cookie that no script can read; the access token the app sends lives minutes and only in
-  the open tab's memory. With **Keep me signed in** a sign-in lasts up to 30 days and ends
+- **Detail:** kept by the server as a session and in the browser as two HttpOnly cookies
+  that no script can read, the session cookie every request carries and the refresh cookie
+  (A11-3); the apps hold no token. With **Keep me signed in** a sign-in lasts up to 30 days and ends
   after 14 days unused; without it, it ends when the browser closes and at most 12 hours
   after signing in. It also ends on **Sign out**, when signed out from another device,
   when the password is changed elsewhere or reset by an administrator, and when the account
-  is deactivated or deleted. A role change applies within minutes, at the next refresh.
+  is deactivated or deleted. A role change applies to requests within seconds and to the controls shown at the app's next
+  read of the sign-in (every 5 minutes, or when the tab is shown again).
 - **UI:** Sign in, Sign out.
 - **Code:** `internal/domain/session`, `cmd/api/auth-routes.go`; spec
   `docs/specs/session-service.md`.
+
+### Cookie
+- **Brief:** what the browser keeps for this site to hold a **Sign-in**; the user meets the
+  word only when their browser blocks cookies for this site and so cannot stay signed in.
+- **Detail:** the session cookie and the refresh cookie (see **Sign-in**), both HttpOnly.
+  Sign in says the password was right but cookies are blocked, rather than "wrong password".
+- **UI:** cookies (in Sign in's message only).
+- **Code:** `CookiesBlockedError` in `@ppe/app-shell`.
 
 ### Keep me signed in
 - **Brief:** the box on Sign in that keeps the sign-in after the browser closes.
@@ -1614,6 +1623,7 @@ confirmation page, hand-over mode and the Items Given Record stay English / Russ
 | Last backup | Paskutinė kopija | Последняя копия |
 | Recent backups | Naujausios kopijos | Последние копии |
 | Keep me signed in | Likti prisijungus | Оставаться в системе |
+| Cookies | Slapukai | Cookie (файлы cookie) |
 | Signed-in devices / This device | Prisijungę įrenginiai / Šis įrenginys | Устройства со входом / Это устройство |
 | Sign out all other devices | Atjungti visus kitus įrenginius | Выйти на всех других устройствах |
 | Confirm your password | Patvirtinkite slaptažodį | Подтвердите пароль |

@@ -5,7 +5,7 @@ import { GavortLogo } from '@ppe/ui/components/gavort-logo'
 import { errorText } from '@ppe/ui/lib/use-load'
 import { type FormEvent, useState } from 'react'
 
-import { useApi } from './api.tsx'
+import { CookiesBlockedError, useApi } from './api.tsx'
 import { keepSignedInChoice } from './session.ts'
 import { shellText } from './text.ts'
 
@@ -43,6 +43,7 @@ export function SignIn({ appName, tagline }: { appName: string; tagline: string 
     } catch (err) {
       // 429: too many attempts from this address, or failed ones for this account.
       if (err instanceof ApiError && err.status === 429) setError(shellText().tooManyAttempts)
+      else if (err instanceof CookiesBlockedError) setError(shellText().cookiesBlocked)
       else setError(errorText(err) === 'unauthenticated' ? shellText().wrongPassword : errorText(err))
     } finally {
       setBusy(false)

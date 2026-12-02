@@ -59,10 +59,10 @@ web/
 ```
 
 **Two apps, one origin, one sign-in.** Administration is a separate app (ADR 0002) on the
-staff app's origin, so both share the refresh cookie, and so everything the session code
+staff app's origin, so both share the session and refresh cookies, and so everything the session code
 keeps per origin: the Web Lock `workwear.refresh` (tabs of both apps take turns to
-refresh), the BroadcastChannel `workwear.session` (Sign out in one signs out every tab of
-both) and the device's `workwear.theme`, `workwear.language`, `workwear.keepSignedIn` and
+trade the refresh cookie), the BroadcastChannel `workwear.session` (Sign out in one signs out every tab of
+both; Sign in in one makes the others read the sign-in again, and one that finds another user reloads) and the device's `workwear.theme`, `workwear.language`, `workwear.keepSignedIn` and
 `workwear.density.*`. Never rename these per app. A link from one app to the other is a
 plain `<a href>` (`staffHref`, `adminHref`), a full page load. In development open
 Administration through the staff app's server, `http://localhost:5180/admin/`, which
@@ -425,15 +425,17 @@ able to fill and save every credential form:
 
 ## Sign-in state
 
-The sign-in is an HttpOnly refresh cookie the server sets (`docs/specs/session-service.md`);
-the access token lives in memory only (`@ppe/app-shell`: `api.tsx`, `session.ts`), and
-both apps share it (Layout above):
+The sign-in is two HttpOnly cookies the server sets, the session cookie and the refresh
+cookie (`docs/specs/session-service.md`); the apps hold no token (`@ppe/app-shell`:
+`api.tsx`, `session.ts`), and all of them share the sign-in (Layout above):
 
 - Never store a token in localStorage, sessionStorage, IndexedDB or a readable cookie: an
   injected script could take it. The e2e step *the sign-in survives a reload…* checks.
-- The app starts on "Checking your sign-in…" while `POST /auth/refresh` answers; render
+- The app starts on "Checking your sign-in…" while `GET /auth/session` answers; render
   nothing that needs a session before `status` is `ready`.
-- Calls go through `client`; a 401 refreshes once and repeats the call, and a 403
+- Calls go through `client`, which sends the CSRF header the API requires of a cookie's
+  writes (`X-Requested-With`): never call the API with a bare `fetch`. A 401 reads the
+  sign-in again once and repeats the call, and a 403
   `recent sign-in required` opens Confirm your password (`@ppe/app-shell`'s `ConfirmPassword`)
   and repeats it. Screens need no handling of their own; `errorText` words the cancelled case.
 - Charts are `@ppe/ui/components/charts` (`BarChart`, `Sparkline`, `HeatStrip`, `BarList`): plain

@@ -6,7 +6,6 @@ import {
   type SecurityEntry,
   type User,
   SECURITY_KINDS,
-  decodeToken,
   isPermission,
   isSecurityKind,
   isSecurityReason,
@@ -306,7 +305,7 @@ function Devices({ timeZone }: { timeZone: string | undefined }) {
   const [busy, setBusy] = useState<string | null>(null)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
   const mayEnd = session.can('identity.user.write')
-  const current = decodeToken(session.token)?.sid
+  const current = session.sessionId
 
   const end = async (s: LiveSession) => {
     setBusy(s.id)

@@ -343,6 +343,6 @@ employee's field groups `profile` and `size`, prices, and the Document Vault's l
 permissions, every grant on the tenant root; `cmd/api/authz.go` configures it and builds each request's `kit.Principal`
 (`principalOf`). **Sign-in** (A11-3a): a request is signed in by its access token or, without an `Authorization`
 header, by the session cookie, its permissions then read live from the user's roles (`cmd/api/authn.go`,
-`docs/specs/session-service.md`, "The session cookie"); the apps move to the cookie in A11-3b and the access token goes in
-A11-3c. The foundation's `identity` comes at P7, onto its own tables, with `kit/apperr`, `kit.Auditor` and its
+`docs/specs/session-service.md`, "The session cookie"); the apps use the cookie since A11-3b (`@ppe/app-shell`'s
+`readSession`, "Web app" there) and the access token goes in A11-3c. The foundation's `identity` comes at P7, onto its own tables, with `kit/apperr`, `kit.Auditor` and its
 `launcher` (`remisb/foundation` `docs/review/decisions/D-15-ppe-identity.md`).

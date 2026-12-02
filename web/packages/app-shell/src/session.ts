@@ -1,43 +1,91 @@
-import { type Permission, decodeToken, isTokenExpired } from '@ppe/api-client'
+import { ApiError, type Client, type Permission, type SessionResponse, permissionOf } from '@ppe/api-client'
 import type { Lang } from '@ppe/i18n'
 
 /*
- * The sign-in lives in an HttpOnly refresh cookie that the server sets and no
- * script can read; the access token, valid for minutes, lives only in memory.
- * Each tab gets its own from the cookie when it opens (lib/api.tsx), so a
- * reload, a new tab or a device that slept stays signed in, and nothing an
- * injected script could take is stored.
+ * A sign-in is held by two HttpOnly cookies the server sets and no script can
+ * read (A11-3): the session cookie, sent with every request, and the refresh
+ * cookie, which only trades for a new session cookie. The app keeps no token:
+ * it asks the server who is signed in (GET /api/v1/auth/session) when it opens,
+ * now and then while it is open, and when a request is refused (lib/api.tsx).
  */
-
-/**
- * A token with less than this left is refreshed: for the 15-minute token, once
- * it is 5 minutes old, so about every 5 minutes while the app is open.
- */
-export const REFRESH_WHEN_LEFT_MS = 10 * 60_000
-
-/** Whether token should be swapped for a new one now (also true once it has expired). */
-export function refreshDue(token: string, now: number = Date.now()): boolean {
-  const claims = decodeToken(token)
-  return claims !== null && claims.exp * 1000 - now < REFRESH_WHEN_LEFT_MS
-}
 
 export interface Session {
-  token: string
   userId: string
   name: string
   /** The user's interface language, from their account. */
   language: Lang
-  /** What the user's roles allow, from the token. The server checks every request; this only picks the controls shown. */
+  /** The sign-in's id: Account and Security mark this device by it. */
+  sessionId: string
+  /** When the password was last entered in this sign-in. */
+  authTime: string
+  /** What the user's roles allow, as the server read them. The server checks every request; this only picks the controls shown. */
   permissions: ReadonlySet<Permission>
   /** Whether the user's roles allow p. */
   can: (p: Permission) => boolean
 }
 
-export function sessionFromToken(token: string, name: string, language: Lang = 'en'): Session | null {
-  const claims = decodeToken(token)
-  if (!claims || isTokenExpired(claims)) return null
-  const permissions: ReadonlySet<Permission> = new Set(claims.perms)
-  return { token, userId: claims.sub, name, language, permissions, can: (p) => permissions.has(p) }
+/**
+ * The session the server's answer describes, in language. A key from before
+ * A11-1 counts as the permission it was renamed to; one the client does not
+ * know is left out.
+ */
+export function sessionFrom(res: SessionResponse, language: Lang = 'en'): Session {
+  const permissions: ReadonlySet<Permission> = new Set(res.permissions.map(permissionOf).filter((p): p is Permission => p !== undefined))
+  return {
+    userId: res.user.id,
+    name: res.user.name,
+    language,
+    sessionId: res.session_id,
+    authTime: res.auth_time,
+    permissions,
+    can: (p) => permissions.has(p),
+  }
+}
+
+/** Whether a and b say the same: a session read again unchanged is kept as it is, so nothing that depends on it reloads. */
+export function sameSession(a: Session, b: Session): boolean {
+  return (
+    a.userId === b.userId &&
+    a.name === b.name &&
+    a.language === b.language &&
+    a.sessionId === b.sessionId &&
+    a.authTime === b.authTime &&
+    a.permissions.size === b.permissions.size &&
+    [...a.permissions].every((p) => b.permissions.has(p))
+  )
+}
+
+const unauthenticated = (err: unknown) => err instanceof ApiError && err.status === 401
+
+/**
+ * Who this browser is signed in as, or null when no one is.
+ *
+ * The session cookie answers first. When it does not (a sign-in made before
+ * login set it, or a session token rotated by another tab's Confirm your
+ * password), the refresh cookie is traded for one (exchangeSession), with the
+ * tabs taking turns (withRefreshLock): each asks again first, since the tab
+ * before it may have got the cookie for all, and only then trades, so no two
+ * tabs spend the same refresh cookie. A network or server error is thrown.
+ */
+export async function readSession(client: Pick<Client, 'session' | 'exchangeSession'>): Promise<SessionResponse | null> {
+  try {
+    return await client.session()
+  } catch (err) {
+    if (!unauthenticated(err)) throw err
+  }
+  return withRefreshLock(async () => {
+    try {
+      return await client.session()
+    } catch (err) {
+      if (!unauthenticated(err)) throw err
+    }
+    try {
+      return await client.exchangeSession()
+    } catch (err) {
+      if (unauthenticated(err)) return null
+      throw err
+    }
+  })
 }
 
 /** The permissions that open a screen in Administration (the admin app). */
@@ -96,12 +144,12 @@ export function rememberKeepSignedIn(keep: boolean): void {
 }
 
 /**
- * Runs refresh with the browser's lock on it where there is one (Web Locks), so
- * tabs refreshing at the same moment take turns: each sends the cookie the one
- * before it received. The server also tolerates the replaced cookie for a
- * moment, so a browser without locks is only less tidy.
+ * Runs fn with the browser's lock on it where there is one (Web Locks), so
+ * tabs trading the refresh cookie at the same moment take turns: each sends
+ * the cookie the one before it received. The lock's name is the one builds
+ * before A11-3b took for their refresh, so they and these take turns too.
  */
-export function withRefreshLock<T>(refresh: () => Promise<T>): Promise<T> {
+export function withRefreshLock<T>(fn: () => Promise<T>): Promise<T> {
   const locks = (globalThis.navigator as Navigator | undefined)?.locks
-  return locks ? locks.request('workwear.refresh', refresh) : refresh()
+  return locks ? locks.request('workwear.refresh', fn) : fn()
 }

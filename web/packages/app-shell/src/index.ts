@@ -1,6 +1,6 @@
 /**
- * What every staff app on this origin shares: the sign-in (one HttpOnly
- * refresh cookie, the access token in memory), the session and its
+ * What every staff app on this origin shares: the sign-in (two HttpOnly cookies,
+ * the session and refresh cookies, no token in the page), the session and its
  * permissions, Sign in and Confirm your password, theme and density, password
  * rules, the address router, and the home-screen app (its manifest's language,
  * Install app, the offline screen and the notice that a newer build is deployed).
@@ -21,6 +21,6 @@ export {
   validatePasswordChange,
 } from './password.ts'
 export { type Addresses, type NavigateOptions, type Router, cameFrom, canGoBack, linkWith, useAddressRouter } from './router.ts'
-export { ADMINISTRATION_PERMISSIONS, type Session, canAdminister, keepSignedInChoice, refreshDue, sessionFromToken } from './session.ts'
+export { ADMINISTRATION_PERMISSIONS, type Session, canAdminister, keepSignedInChoice, readSession, sessionFrom } from './session.ts'
 export { SignIn } from './sign-in.tsx'
 export { type Theme, applyTheme, loadTheme, saveTheme, themes, useTheme } from './theme.ts'

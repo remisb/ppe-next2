@@ -134,7 +134,7 @@ more later, its `last_used_at` and idle limit move to now, as a refresh moved th
 signed in by the cookie with an unsafe method needs the header `X-Requested-With` (403
 `auth.csrf_header_missing`); one with an access token, and every public route, does not.
 
-Until A11-3c both ways work: the apps move to the cookie in A11-3b, and a published app pinned
+Until A11-3c both ways work: the apps use the cookie since A11-3b, and a published app pinned
 to an older build keeps its access token. A11-3c removes the access token and `/auth/refresh`.
 
 ## Access tokens need a live session
@@ -175,13 +175,29 @@ changed". Changing one's own password needs the current one anyway.
 ## Web app
 
 `@ppe/app-shell` (`web/packages/app-shell/src/api.tsx`, its rules in `session.ts`), which
-every app signs in through: the access token lives in memory only. At start-up
-the app asks `POST /auth/refresh` whether the browser is signed in (Checking your sign-in…;
-the server unreachable shows a Retry that also fires when the device is back online). It
-refreshes when the token has under 10 minutes left (checked each minute, when the tab is
-shown and when the device is back online), and a request refused with 401 refreshes once
-and is sent again. Tabs take turns refreshing under a Web Lock (`withRefreshLock`); Sign
-out tells the browser's other tabs over a BroadcastChannel. Keep me signed in starts ticked
+every app signs in through. Since A11-3b the apps hold no token: the session cookie signs
+every request in, and every request sends `X-Requested-With: fetch` (`@ppe/api-client`'s
+`CSRF_HEADER`). At start-up the app asks `GET /auth/session` who is signed in (Checking your
+sign-in…; the server unreachable shows a Retry that also fires when the device is back
+online). Without a session cookie (a sign-in from before A11-3a, or one rotated by another
+tab's Confirm your password) it trades the refresh cookie for one (`POST /auth/session`), so
+no one signs in again (`readSession`). Tabs take turns at that under a Web Lock
+(`withRefreshLock`, the name `workwear.refresh` that older builds' refresh took): each asks
+`GET` again first, since the tab before may have got the cookie, so no two tabs spend the
+same refresh cookie. Sign in reads the sign-in as start-up does after `login` (the access
+token it still answers with is for older builds); none at all means the browser kept no
+cookie, which Sign in says (not "wrong password"), after ending the sign-in the login made
+with the access token it answered with (`DELETE /auth/sessions/{id}`), so it is not left
+among the user's devices; that route records it as `ended_elsewhere`, which the security log
+shows beside the sign-in it ends a moment after. Confirm your password sends the waiting
+request again at once after `reauth` and reads the new `auth_time` after it. The open app
+reads the sign-in again every 5 minutes, when the tab is shown and when the device is back
+online, so a changed role shows its controls and an ended sign-in signs out; a request
+refused with 401 reads it once (`readSession`) and is sent again. The session's
+permissions are the answer's, a key from before A11-1 read as its new one. Sign out tells
+the browser's other tabs over a BroadcastChannel, and so does Sign in, so a tab still open
+for someone else reads at once who it now acts for; a tab that finds another user signed in
+reloads, so nothing its screen held for the previous one is kept under the new one. Keep me signed in starts ticked
 unless it was unticked at the last sign-in on that device (`workwear.keepSignedIn` in
 localStorage). The legacy sessionStorage token is removed at start-up; after this change
 everyone signs in once.
