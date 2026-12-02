@@ -135,6 +135,15 @@ func (s *Service) idleUntil(cur Session, now time.Time) time.Time {
 // token whose mac checks out is a copy used after it was replaced, so the
 // session ends (ReasonReused). Every refusal is ErrInvalidToken.
 func (s *Service) Refresh(ctx context.Context, raw string, seen Seen) (Session, string, error) {
+	return s.refresh(ctx, raw, seen, nil)
+}
+
+// refresh is Refresh, and when tokenHash is set it also gives the session
+// that session token, in the same row lock (Exchange). An exchange takes the
+// current refresh token only, never the one it replaced within the grace: a
+// copy of that one, traded for a session cookie, would need no refresh again
+// and so never meet the reuse check.
+func (s *Service) refresh(ctx context.Context, raw string, seen Seen, tokenHash []byte) (Session, string, error) {
 	id, generation, mac, err := parseToken(raw)
 	if err != nil {
 		return Session{}, "", err
@@ -144,6 +153,9 @@ func (s *Service) Refresh(ctx context.Context, raw string, seen Seen) (Session, 
 	reused := false
 	cur, err := s.repo.Update(ctx, id, func(cur Session) (Session, *security.Event, error) {
 		if !s.matches(cur, generation, mac) || !cur.Live(now) {
+			return cur, nil, ErrInvalidToken
+		}
+		if tokenHash != nil && generation == cur.Generation-1 && now.Sub(cur.RotatedAt) <= RotationGrace {
 			return cur, nil, ErrInvalidToken
 		}
 		switch {
@@ -161,6 +173,9 @@ func (s *Service) Refresh(ctx context.Context, raw string, seen Seen) (Session, 
 		cur.LastUsedAt = now
 		cur.IdleExpiresAt = s.idleUntil(cur, now)
 		cur.UserAgent, cur.IP = seen.UserAgent, seen.IP
+		if tokenHash != nil {
+			cur.TokenHash = tokenHash
+		}
 		return cur, nil, nil
 	})
 	switch {

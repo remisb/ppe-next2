@@ -1,9 +1,9 @@
 package main
 
 import (
+	"errors"
 	"net/http"
-
-	"github.com/remisb/muxstack/middleware"
+	"slices"
 
 	"github.com/remisb/ppe-next2/internal/domain/role"
 )
@@ -26,15 +26,42 @@ type routeInfo struct {
 // rule, and records the rules so tests can pin the whole policy.
 type router struct {
 	mux    *http.ServeMux
-	authed middleware.Stack
 	routes []routeInfo
 }
 
-func newRouter(verify middleware.TokenVerifier) *router {
-	return &router{
-		mux:    http.NewServeMux(),
-		authed: middleware.NewStack(middleware.Authenticator(verify)),
-	}
+func newRouter() *router {
+	return &router{mux: http.NewServeMux()}
+}
+
+// authed admits a request signed in (requestContext resolved it, by access
+// token or session cookie) holding one of perms, any when there are none:
+// 401 without a sign-in, 403 "forbidden: insufficient role" without the
+// permission, as muxstack's Authenticator and Authorizer answered. A request
+// signed in by the session cookie needs the CSRF header for an unsafe method.
+func authed(h http.Handler, perms ...role.Permission) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		a, ok := authnFrom(r.Context())
+		if !ok {
+			switch err := authnErr(r.Context()); {
+			case errors.Is(err, errNoSignIn):
+				http.Error(w, err.Error(), http.StatusUnauthorized)
+			case errors.Is(err, errUnauthenticated), errors.Is(err, errInvalidToken):
+				http.Error(w, "unauthorized: "+err.Error(), http.StatusUnauthorized)
+			default:
+				writeError(w, r, err)
+			}
+			return
+		}
+		if a.ByCookie && !safeMethod(r.Method) && r.Header.Get(csrfHeader) == "" {
+			writeError(w, r, errCSRF)
+			return
+		}
+		if len(perms) > 0 && !slices.ContainsFunc(perms, func(p role.Permission) bool { return slices.Contains(a.Perms, p) }) {
+			http.Error(w, "forbidden: insufficient role", http.StatusForbidden)
+			return
+		}
+		h.ServeHTTP(w, r)
+	})
 }
 
 // named notes the route's pattern for observe before anything else runs, so
@@ -54,13 +81,13 @@ func (rt *router) public(pattern string, h http.Handler) {
 
 // authenticated registers a route open to any signed-in user.
 func (rt *router) authenticated(pattern string, h http.HandlerFunc) {
-	rt.mux.Handle(pattern, named(pattern, rt.authed.ThenFunc(h)))
+	rt.mux.Handle(pattern, named(pattern, authed(h)))
 	rt.routes = append(rt.routes, routeInfo{pattern, access{}})
 }
 
 // restricted registers a route open to users whose token grants perm.
 func (rt *router) restricted(pattern string, h http.HandlerFunc, perm role.Permission) {
-	rt.mux.Handle(pattern, named(pattern, rt.authed.Append(middleware.Authorizer(string(perm))).ThenFunc(h)))
+	rt.mux.Handle(pattern, named(pattern, authed(h, perm)))
 	rt.routes = append(rt.routes, routeInfo{pattern, access{perm: perm}})
 }
 
@@ -68,6 +95,6 @@ func (rt *router) restricted(pattern string, h http.HandlerFunc, perm role.Permi
 // perms: a route that acts on more than one kind of thing, whose handler then
 // checks the permission of the thing it acts on.
 func (rt *router) restrictedAny(pattern string, h http.HandlerFunc, perms ...role.Permission) {
-	rt.mux.Handle(pattern, named(pattern, rt.authed.Append(middleware.Authorizer(role.Strings(perms)...)).ThenFunc(h)))
+	rt.mux.Handle(pattern, named(pattern, authed(h, perms...)))
 	rt.routes = append(rt.routes, routeInfo{pattern, access{anyOf: perms}})
 }

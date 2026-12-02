@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -301,7 +302,10 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 
 // services are the domain services the API exposes.
 type services struct {
-	sessions  *session.Service
+	sessions *session.Service
+	// perms are the permissions of users signed in by the session cookie,
+	// read live from their roles (authn.go); role and user writes forget them.
+	perms     *permCache
 	security  *security.Service
 	roles     *role.Service
 	users     *user.Service
@@ -356,6 +360,7 @@ func newServices(loc *time.Location, confirmTTL, auditRetention time.Duration, s
 	metrics := monitor.NewMetrics(pool)
 	s := services{
 		sessions:  sessions,
+		perms:     newPermCache(roles),
 		security:  sec,
 		roles:     roles,
 		users:     users,
@@ -390,13 +395,13 @@ func newServices(loc *time.Location, confirmTTL, auditRetention time.Duration, s
 
 // buildRouter is the single composition point: every route is mounted here.
 func buildRouter(cfg config, svc services, tok *tokens) *router {
-	rt := newRouter(newLiveTokens(tok, svc.sessions).verify)
+	rt := newRouter()
 	rt.public("GET /health", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	}))
 	rt.public("GET /ready", readyHandler(svc.ready))
 	registerAuthRoutes(rt, svc, tok, cfg)
-	sensitive := requireSensitive(tok, cfg.RecentSignIn, svc.roles)
+	sensitive := requireSensitive(tok, cfg.RecentSignIn, svc.roles, svc.perms)
 	registerSecurityRoutes(rt, svc, sensitive)
 	registerUserRoutes(rt, svc.users, tok, sensitive)
 	registerRoleRoutes(rt, svc.roles, sensitive)
@@ -446,14 +451,17 @@ func routes(cfg config, svc services, tok *tokens, logger *slog.Logger) http.Han
 		middleware.Recoverer(logger),
 		// Before Logger and the rate limiters, which read the client it resolves.
 		middleware.ClientIP(middleware.ClientIPConfig{TrustedProxies: cfg.TrustedProxies}),
-		requestContext(tok, svc.launcher.IsApp),
+		requestContext(&resolver{
+			live: newLiveTokens(tok, svc.sessions), sessions: svc.sessions, perms: svc.perms,
+			cookies: sessionCookie{secure: strings.HasPrefix(cfg.PublicBaseURL, "https://")}, timeout: cfg.RequestTimeout,
+		}, svc.launcher.IsApp),
 		middleware.Logger(logger),
 		observe(svc, logger),
 	}
 	if len(cfg.AllowedOrigins) > 0 {
 		cors := middleware.DefaultCORSConfig()
 		cors.AllowedOrigins = cfg.AllowedOrigins
-		cors.AllowedHeaders = append(cors.AllowedHeaders, appHeader, appVersionHeader)
+		cors.AllowedHeaders = append(cors.AllowedHeaders, appHeader, appVersionHeader, csrfHeader)
 		global = append(global, middleware.CORS(cors))
 	}
 	// capturePanics inside Timeout, on the goroutine that runs the handler: Timeout

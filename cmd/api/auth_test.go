@@ -60,12 +60,12 @@ func TestTokenRoundTrip(t *testing.T) {
 	if !exp.Equal(now.Add(15 * time.Minute)) {
 		t.Errorf("exp = %v", exp)
 	}
-	c, err := tok.verify(context.Background(), raw)
+	c, err := tok.parse(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := role.Strings(granted)
-	if c.Subject != u.ID.String() || !slices.Equal(c.Roles, want) {
+	if c.Subject != u.ID.String() || !slices.Equal(role.Strings(c.permissions()), want) {
 		t.Errorf("claims = %+v, want permissions %v", c, want)
 	}
 }
@@ -118,7 +118,7 @@ func TestTokenRejections(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if _, err := tok.verify(context.Background(), tt.raw()); err != errInvalidToken {
+			if _, err := tok.parse(tt.raw()); err != errInvalidToken {
 				t.Fatalf("err = %v, want errInvalidToken", err)
 			}
 		})
@@ -134,14 +134,14 @@ func TestTokenDropsUnknownPermissions(t *testing.T) {
 			Subject: uuid.NewString(), Issuer: "ppe-next2", ExpiresAt: jwt.NewNumericDate(now.Add(time.Minute)),
 		},
 	})
-	c, err := tok.verify(context.Background(), raw)
+	c, err := tok.parse(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
 	// orders.delete is order.order.delete's legacy key (A11-1): a token
 	// issued before the rename keeps its permission.
-	if !slices.Equal(c.Roles, []string{"order.order.delete"}) {
-		t.Errorf("permissions = %v, want [order.order.delete]: unknown keys dropped, a legacy key read as its permission", c.Roles)
+	if !slices.Equal(role.Strings(c.permissions()), []string{"order.order.delete"}) {
+		t.Errorf("permissions = %v, want [order.order.delete]: unknown keys dropped, a legacy key read as its permission", role.Strings(c.permissions()))
 	}
 }
 
@@ -155,12 +155,12 @@ func TestTokenWithOnlyRolesGrantsNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c, err := testTokens(now).verify(context.Background(), raw)
+	c, err := testTokens(now).parse(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(c.Roles) != 0 {
-		t.Errorf("permissions = %v, want none", c.Roles)
+	if len(role.Strings(c.permissions())) != 0 {
+		t.Errorf("permissions = %v, want none", role.Strings(c.permissions()))
 	}
 }
 
@@ -211,14 +211,14 @@ func TestLiveTokens(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			tok := testTokens(now)
 			store := &fakeLive{live: map[uuid.UUID]uuid.UUID{live: u.ID, theirs: other}, err: tc.err}
-			claims, err := newLiveTokens(tok, store).verify(context.Background(), issue(tok, tc.sid))
+			claims, err := newLiveTokens(tok, store).check(context.Background(), issue(tok, tc.sid))
 			if tc.ok != (err == nil) {
-				t.Fatalf("verify = %v, want ok %v", err, tc.ok)
+				t.Fatalf("check = %v, want ok %v", err, tc.ok)
 			}
 			if err != nil && !errors.Is(err, errInvalidToken) {
-				t.Errorf("error %v, want errInvalidToken (muxstack echoes it in the 401)", err)
+				t.Errorf("error %v, want errInvalidToken (the 401 echoes it)", err)
 			}
-			if tc.ok && (claims.Subject != u.ID.String() || !slices.Contains(claims.Roles, string(role.UsersRead))) {
+			if tc.ok && (claims.Subject != u.ID.String() || !slices.Contains(role.Strings(claims.permissions()), string(role.UsersRead))) {
 				t.Errorf("claims = %+v", claims)
 			}
 		})
@@ -232,7 +232,7 @@ func TestLiveTokens(t *testing.T) {
 		l := newLiveTokens(tok, store)
 		raw := issue(tok, live)
 		for range 3 {
-			if _, err := l.verify(context.Background(), raw); err != nil {
+			if _, err := l.check(context.Background(), raw); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -241,7 +241,7 @@ func TestLiveTokens(t *testing.T) {
 		}
 		delete(store.live, live) // signed out
 		at = now.Add(liveCheckEvery)
-		if _, err := l.verify(context.Background(), raw); !errors.Is(err, errInvalidToken) {
+		if _, err := l.check(context.Background(), raw); !errors.Is(err, errInvalidToken) {
 			t.Fatalf("after the window, an ended session: %v, want errInvalidToken", err)
 		}
 		if store.calls != 2 {
@@ -253,8 +253,8 @@ func TestLiveTokens(t *testing.T) {
 		tok := testTokens(now)
 		store := &fakeLive{live: map[uuid.UUID]uuid.UUID{live: u.ID}}
 		raw := issue(tok, live)
-		if _, err := newLiveTokens(tok, store).verify(context.Background(), raw[:len(raw)-2]+"xx"); !errors.Is(err, errInvalidToken) || store.calls != 0 {
-			t.Errorf("verify = %v after %d lookups", err, store.calls)
+		if _, err := newLiveTokens(tok, store).check(context.Background(), raw[:len(raw)-2]+"xx"); !errors.Is(err, errInvalidToken) || store.calls != 0 {
+			t.Errorf("check = %v after %d lookups", err, store.calls)
 		}
 	})
 }

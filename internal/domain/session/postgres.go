@@ -28,14 +28,14 @@ func NewPostgresRepository(pool *pgxpool.Pool) *PostgresRepository {
 
 // columns are the user_sessions columns scan reads, in its order.
 const columns = `id, user_id, seed, generation, rotated_at, keep_signed_in, created_at,
-	authenticated_at, last_used_at, idle_expires_at, expires_at, ended_at, end_reason, user_agent, ip`
+	authenticated_at, last_used_at, idle_expires_at, expires_at, ended_at, end_reason, user_agent, ip, token_hash`
 
 // scan reads a session row, times in UTC; no row is ErrNotFound.
 func scan(row pgx.Row) (Session, error) {
 	var s Session
 	var reason *string
 	err := row.Scan(&s.ID, &s.UserID, &s.Seed, &s.Generation, &s.RotatedAt, &s.KeepSignedIn, &s.CreatedAt,
-		&s.AuthenticatedAt, &s.LastUsedAt, &s.IdleExpiresAt, &s.ExpiresAt, &s.EndedAt, &reason, &s.UserAgent, &s.IP)
+		&s.AuthenticatedAt, &s.LastUsedAt, &s.IdleExpiresAt, &s.ExpiresAt, &s.EndedAt, &reason, &s.UserAgent, &s.IP, &s.TokenHash)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Session{}, ErrNotFound
 	}
@@ -70,9 +70,9 @@ func (r *PostgresRepository) Create(ctx context.Context, s Session, ev security.
 	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO user_sessions (`+columns+`)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
 			s.ID, s.UserID, s.Seed, s.Generation, s.RotatedAt, s.KeepSignedIn, s.CreatedAt,
-			s.AuthenticatedAt, s.LastUsedAt, s.IdleExpiresAt, s.ExpiresAt, s.EndedAt, nullable(s.EndReason), s.UserAgent, s.IP); err != nil {
+			s.AuthenticatedAt, s.LastUsedAt, s.IdleExpiresAt, s.ExpiresAt, s.EndedAt, nullable(s.EndReason), s.UserAgent, s.IP, s.TokenHash); err != nil {
 			return err
 		}
 		if err := security.Insert(ctx, tx, ev); err != nil {
@@ -89,6 +89,12 @@ func (r *PostgresRepository) Get(ctx context.Context, id uuid.UUID) (Session, er
 	return scan(r.pool.QueryRow(ctx, `SELECT `+columns+` FROM user_sessions WHERE id = $1`, id))
 }
 
+// ByTokenHash reads the session whose session token hashes to hash, ended or
+// not, or ErrNotFound.
+func (r *PostgresRepository) ByTokenHash(ctx context.Context, hash []byte) (Session, error) {
+	return scan(r.pool.QueryRow(ctx, `SELECT `+columns+` FROM user_sessions WHERE token_hash = $1`, hash))
+}
+
 // Update locks the session, calls m and writes its result and event.
 func (r *PostgresRepository) Update(ctx context.Context, id uuid.UUID, m Mutation) (Session, error) {
 	var out Session
@@ -103,10 +109,11 @@ func (r *PostgresRepository) Update(ctx context.Context, id uuid.UUID, m Mutatio
 		}
 		if _, err := tx.Exec(ctx, `
 			UPDATE user_sessions SET generation = $2, rotated_at = $3, authenticated_at = $4,
-				last_used_at = $5, idle_expires_at = $6, ended_at = $7, end_reason = $8, user_agent = $9, ip = $10
+				last_used_at = $5, idle_expires_at = $6, ended_at = $7, end_reason = $8, user_agent = $9, ip = $10,
+				token_hash = $11
 			WHERE id = $1`,
 			id, next.Generation, next.RotatedAt, next.AuthenticatedAt, next.LastUsedAt, next.IdleExpiresAt,
-			next.EndedAt, nullable(next.EndReason), next.UserAgent, next.IP); err != nil {
+			next.EndedAt, nullable(next.EndReason), next.UserAgent, next.IP, next.TokenHash); err != nil {
 			return err
 		}
 		if ev != nil {

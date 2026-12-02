@@ -34,6 +34,10 @@ type Session struct {
 	EndReason       string
 	UserAgent       string
 	IP              string
+	// TokenHash is the SHA-256 of the session token the browser holds as a
+	// cookie (A11-3), or nil while the sign-in is held by refresh tokens
+	// alone. The token itself is never kept.
+	TokenHash []byte
 }
 
 // Live reports whether the session can still be used at now.

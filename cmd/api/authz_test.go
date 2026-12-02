@@ -2,16 +2,12 @@ package main
 
 import (
 	"context"
-	"net/http"
 	"net/http/httptest"
 	"slices"
 	"testing"
-	"time"
 
-	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	"github.com/remisb/foundation/kit"
-	"github.com/remisb/muxstack/middleware"
 
 	"github.com/remisb/ppe-next2/internal/domain/asset"
 	"github.com/remisb/ppe-next2/internal/domain/catalogue"
@@ -55,28 +51,18 @@ func TestDomainActionsAreTheCatalogues(t *testing.T) {
 	}
 }
 
-// A request's principal is always the token's user, with the token's
-// permissions (a legacy key read as its permission): never the system
+// A request's principal is always its sign-in's user (by access token or
+// session cookie, authn), with that sign-in's permissions: never the system
 // principal, which may do everything.
 func TestPrincipalOfARequestIsItsUser(t *testing.T) {
 	if p := principalOf(httptest.NewRequest("GET", "/", nil)); p.Kind != kit.PrincipalUser || len(p.Actions) != 0 {
-		t.Errorf("no claims: %+v", p)
+		t.Errorf("no sign-in: %+v", p)
 	}
-	now := time.Now()
-	tok := testTokens(now)
-	sub := uuid.New()
-	raw := signClaims(t, jwt.SigningMethodHS256, []byte(testSecret), accessClaims{
-		Perms: []string{"sim_cards.read"},
-		RegisteredClaims: jwt.RegisteredClaims{
-			Subject: sub.String(), Issuer: "ppe-next2", ExpiresAt: jwt.NewNumericDate(now.Add(time.Minute)),
-		},
-	})
-	var p kit.Principal
-	h := middleware.Authenticator(tok.verify)(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { p = principalOf(r) }))
+	sub, sid := uuid.New(), uuid.New()
 	r := httptest.NewRequest("GET", "/", nil)
-	r.Header.Set("Authorization", "Bearer "+raw)
-	h.ServeHTTP(httptest.NewRecorder(), r)
-	if p.Kind != kit.PrincipalUser || p.UserID != sub || !slices.Equal(p.Actions, []kit.Action{kit.Action(role.SIMCardsRead)}) {
+	r = r.WithContext(withAuthn(r.Context(), authnResult{a: authn{UserID: sub, SessionID: sid, Perms: role.Known([]string{"sim_cards.read"}), ByCookie: true}}))
+	p := principalOf(r)
+	if p.Kind != kit.PrincipalUser || p.UserID != sub || p.SessionID != sid || !slices.Equal(p.Actions, []kit.Action{kit.Action(role.SIMCardsRead)}) {
 		t.Errorf("principal = %+v", p)
 	}
 	if authorizer.Anywhere(context.Background(), p, kit.Action(role.EquipmentRead)) {

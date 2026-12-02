@@ -5,14 +5,12 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"strings"
 	"sync"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	"github.com/remisb/foundation/kit"
-	"github.com/remisb/muxstack/middleware"
 
 	"github.com/remisb/ppe-next2/internal/domain/role"
 	"github.com/remisb/ppe-next2/internal/domain/session"
@@ -82,18 +80,6 @@ func (t *tokens) sign(u user.User, keys []string, sid uuid.UUID, authTime time.T
 	return signed, exp, err
 }
 
-// verify is the muxstack TokenVerifier. muxstack calls them roles, and its
-// Authorizer admits a request holding any of the route's; here they are the
-// token's permission keys (a route names one, or several with restrictedAny).
-// Unknown keys are dropped.
-func (t *tokens) verify(_ context.Context, raw string) (*middleware.Claims, error) {
-	claims, err := t.parse(raw)
-	if err != nil {
-		return nil, err
-	}
-	return &middleware.Claims{Subject: claims.Subject, Roles: role.Strings(claims.permissions())}, nil
-}
-
 // liveCheckEvery is how long a session found live is trusted without asking
 // the database again: an ended sign-in stops its access tokens within this.
 const liveCheckEvery = 5 * time.Second
@@ -103,8 +89,9 @@ type liveSessions interface {
 	Live(ctx context.Context, id uuid.UUID) (session.Session, error)
 }
 
-// liveTokens is the verifier routes use: tokens.verify, and the sign-in the
-// token was issued for must still be live and the token's user's. So signing
+// liveTokens checks access tokens for the resolver (authn.go): the token's
+// signature and expiry, and the sign-in it was issued for must still be live
+// and the token's user's. So signing
 // out, being signed out elsewhere or by an administrator, deactivation, a
 // password reset or deletion stops the access token within liveCheckEvery,
 // not when it expires. Permissions still come from the token: a role change
@@ -127,19 +114,20 @@ func newLiveTokens(tok *tokens, sessions liveSessions) *liveTokens {
 	return &liveTokens{tok: tok, sessions: sessions, seen: map[uuid.UUID]liveSeen{}}
 }
 
-// verify is the muxstack TokenVerifier (see tokens.verify), with the sign-in
-// checked. A database error other than "no such live session" lets the token
-// through, logged: its signature is proven, the handler needs the database
-// anyway, and a 401 would make every open app refresh and sign people out in
-// a database blip.
-func (l *liveTokens) verify(ctx context.Context, raw string) (*middleware.Claims, error) {
+// check is the access token's claims when it is signed, unexpired, and its
+// sign-in live and its user's (the resolver's Bearer path, authn.go). A
+// database error other than "no such live session" lets the token through,
+// logged: its signature is proven, the handler needs the database anyway,
+// and a 401 would make every open app refresh and sign people out in a
+// database blip.
+func (l *liveTokens) check(ctx context.Context, raw string) (accessClaims, error) {
 	claims, err := l.tok.parse(raw)
 	if err != nil {
-		return nil, err
+		return accessClaims{}, err
 	}
 	sid := claims.sessionID()
 	if sid == uuid.Nil {
-		return nil, errInvalidToken
+		return accessClaims{}, errInvalidToken
 	}
 	user, _ := uuid.Parse(claims.Subject) // parse has checked it
 	if !l.recently(sid, user) {
@@ -147,18 +135,18 @@ func (l *liveTokens) verify(ctx context.Context, raw string) (*middleware.Claims
 		switch {
 		case errors.Is(err, session.ErrNotFound):
 			l.forget(sid)
-			return nil, errInvalidToken
+			return accessClaims{}, errInvalidToken
 		case err != nil:
 			if !errors.Is(err, context.Canceled) {
 				slog.WarnContext(ctx, "access token accepted without its session checked", slog.Any("error", err))
 			}
 		case cur.UserID != user:
-			return nil, errInvalidToken
+			return accessClaims{}, errInvalidToken
 		default:
 			l.remember(sid, user)
 		}
 	}
-	return &middleware.Claims{Subject: claims.Subject, Roles: role.Strings(claims.permissions())}, nil
+	return claims, nil
 }
 
 // recently reports whether sid was found live for user within liveCheckEvery.
@@ -239,21 +227,6 @@ func (c accessClaims) sessionID() uuid.UUID {
 	return id
 }
 
-// bearer parses the request's access token. Routes calling it sit behind
-// middleware.Authenticator, which has already verified it; this reads the
-// claims muxstack does not keep (sid, auth_time).
-func (t *tokens) bearer(r *http.Request) (accessClaims, error) {
-	raw, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-	if !ok {
-		return accessClaims{}, errUnauthenticated
-	}
-	claims, err := t.parse(strings.TrimSpace(raw))
-	if err != nil {
-		return accessClaims{}, errUnauthenticated
-	}
-	return claims, nil
-}
-
 // holds reports whether the request's token grants p, as the Authorizer
 // answers it. Routes need one permission each (router); this is for what a
 // route shows depending on more.
@@ -261,16 +234,12 @@ func holds(r *http.Request, p role.Permission) bool {
 	return authorizer.Anywhere(r.Context(), principalOf(r), kit.Action(p))
 }
 
-// actorID returns the authenticated user's ID. Routes calling it sit behind
-// middleware.Authenticator, whose verifier has already checked the subject.
+// actorID returns the signed-in user's ID: the request's sign-in, by access
+// token or session cookie, resolved by requestContext (authn.go).
 func actorID(r *http.Request) (uuid.UUID, error) {
-	c, ok := middleware.ClaimsFromContext(r.Context())
-	if !ok {
+	a, ok := authnFrom(r.Context())
+	if !ok || a.UserID == uuid.Nil {
 		return uuid.Nil, errUnauthenticated
 	}
-	id, err := uuid.Parse(c.Subject)
-	if err != nil {
-		return uuid.Nil, errUnauthenticated
-	}
-	return id, nil
+	return a.UserID, nil
 }
