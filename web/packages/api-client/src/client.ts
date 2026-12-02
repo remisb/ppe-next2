@@ -162,12 +162,16 @@ export interface ClientOptions {
   app?: AppName
   /** A published app's version (X-PPE-App-Version), which System's error list records. */
   appVersion?: string
-  /** The current bearer token, or null when signed out. */
-  getToken: () => string | null
   /**
-   * Called when a request is refused with 401, as when the access token ran
-   * out while the device slept: get a new one from the refresh cookie and
-   * resolve true to send the request once more with it.
+   * A bearer token to send, or null. The apps leave it out: since A11-3b a
+   * sign-in is the session cookie, which a same-origin fetch sends itself.
+   */
+  getToken?: () => string | null
+  /**
+   * Called when a request is refused with 401: recover the sign-in (the apps
+   * read the session again, or trade the refresh cookie for a session cookie,
+   * as another tab may have done) and resolve true to send the request once
+   * more.
    */
   renew?: () => Promise<boolean>
   /** Called on a 401 that stands, e.g. to drop the session. */
@@ -180,6 +184,9 @@ export interface ClientOptions {
   confirmPassword?: () => Promise<boolean>
   fetch?: typeof fetch
 }
+
+/** The header the API requires of a cookie's unsafe requests (cmd/api csrfHeader). */
+export const CSRF_HEADER = 'X-Requested-With'
 
 /** The API's 403 message when managing users needs the password entered again. */
 export const RECENT_SIGN_IN_REQUIRED = 'recent sign-in required'
@@ -222,7 +229,18 @@ export function createClient(options: ClientOptions) {
   const doFetch = options.fetch ?? globalThis.fetch.bind(globalThis)
   const base = options.baseUrl ?? ''
 
-  /** A file the API sends as an attachment, and the name it gives it. */
+  /**
+   * Every request says it comes from a script (CSRF_HEADER), which the API
+   * requires of an unsafe request signed in by the session cookie: another
+   * site's form or image cannot send it. A bearer token, when there is one,
+   * goes too.
+   */
+  function authorize(headers: Record<string, string>) {
+    headers[CSRF_HEADER] = 'fetch'
+    const token = options.getToken?.()
+    if (token) headers['Authorization'] = `Bearer ${token}`
+  }
+
   /**
    * A file the API sends. A POST (Show Document's copy) is a sensitive read:
    * a 403 asking for a recent sign-in confirms the password and tries again.
@@ -232,8 +250,7 @@ export function createClient(options: ClientOptions) {
       const headers: Record<string, string> = {}
       if (options.app) headers['X-PPE-App'] = options.app
       if (options.appVersion) headers['X-PPE-App-Version'] = options.appVersion
-      const token = options.getToken()
-      if (token) headers['Authorization'] = `Bearer ${token}`
+      authorize(headers)
       try {
         return await doFetch(base + path, { method, headers, ...(body ? { body } : {}) })
       } catch (err) {
@@ -258,8 +275,7 @@ export function createClient(options: ClientOptions) {
     const headers: Record<string, string> = { Accept: 'application/json' }
     if (options.app) headers['X-PPE-App'] = options.app
     if (options.appVersion) headers['X-PPE-App-Version'] = options.appVersion
-    const token = options.getToken()
-    if (token) headers['Authorization'] = `Bearer ${token}`
+    authorize(headers)
     // A file goes as multipart/form-data, whose boundary the browser writes.
     const form = typeof FormData !== 'undefined' && body instanceof FormData
     if (body !== undefined && !form) headers['Content-Type'] = 'application/json'

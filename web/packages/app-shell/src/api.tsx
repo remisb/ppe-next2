@@ -1,11 +1,11 @@
-import { ApiError, type AppName, type Client, type LoginResponse, NetworkError, createClient } from '@ppe/api-client'
+import { type AppName, type Client, NetworkError, type SessionResponse, createClient, decodeToken } from '@ppe/api-client'
 import { type Lang, deviceLanguage, isLang, rememberDeviceLanguage } from '@ppe/i18n'
 import { appVersion } from '@ppe/routing'
 import { Fragment, type ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 
 import { reportErrors } from './error-reporter.ts'
 import { localizeManifest, registerOfflineScreen, watchInstallPrompt } from './home-screen.ts'
-import { type Session, clearLegacyToken, refreshDue, rememberKeepSignedIn, sessionFromToken, withRefreshLock } from './session.ts'
+import { type Session, clearLegacyToken, readSession, rememberKeepSignedIn, sameSession, sessionFrom } from './session.ts'
 
 /** Asked of the user when an action needs their password again (a recent sign-in). */
 export interface PasswordPrompt {
@@ -19,7 +19,7 @@ interface ApiContext {
   session: Session | null
   /**
    * starting: asking the server whether this browser is signed in (its
-   * refresh cookie); offline: the server could not be reached to ask; ready:
+   * cookies); offline: the server could not be reached to ask; ready:
    * the answer is session.
    */
   status: 'starting' | 'offline' | 'ready'
@@ -38,8 +38,24 @@ const Ctx = createContext<ApiContext | null>(null)
 type Refreshed = 'signedIn' | 'signedOut' | 'offline'
 
 /**
- * Tells this browser's other tabs that it signed out, so they do too at once:
- * every app's, since the apps on this origin share one sign-in.
+ * The password was accepted, but the browser kept no sign-in cookie: it
+ * refuses cookies for this site. Sign in says so rather than "wrong password".
+ */
+export class CookiesBlockedError extends Error {
+  constructor() {
+    super('the browser keeps no cookies for this site')
+    this.name = 'CookiesBlockedError'
+  }
+}
+
+/** How often an open app reads its sign-in again. */
+const REREAD_MS = 5 * 60_000
+
+/**
+ * Tells this browser's other tabs that it signed out, so they do too at once,
+ * or that someone signed in, so they read who it is at once (their requests
+ * already act for them: the cookie is the browser's): every app's, since the
+ * apps on this origin share one sign-in.
  */
 const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('workwear.session')
 
@@ -63,19 +79,25 @@ export interface ApiProviderProps {
 export function ApiProvider({ children, app, setLanguage, onSignOut, onSignedIn }: ApiProviderProps) {
   const [session, setSession] = useState<Session | null>(null)
   const [status, setStatus] = useState<ApiContext['status']>('starting')
-  // The client reads the token through a ref so it never needs rebuilding.
+  // The current session at once, before React renders it.
   const sessionRef = useRef(session)
   sessionRef.current = session
   const signedInRef = useRef(onSignedIn)
   signedInRef.current = onSignedIn
 
-  /** Takes a sign-in or refresh answer as the session; the language stays the one in use for the same user. */
-  const apply = useCallback((res: LoginResponse): Session => {
+  /** Takes the server's answer as the session; the language stays the one in use for the same user. */
+  const apply = useCallback((res: SessionResponse): Session => {
     const cur = sessionRef.current
-    const lang = cur && cur.userId === res.user.id ? cur.language : isLang(res.user.language) ? res.user.language : 'en'
-    const next = sessionFromToken(res.access_token, res.user.name, lang)
-    if (!next) throw new Error('The server returned an unusable token.')
-    // At once, so a request sent again after renewing reads the new token.
+    // Someone else signed in on this browser (another tab): the page starts
+    // again as theirs, so nothing the screen holds for the previous user (a
+    // working order, a form) is kept or saved under the new one.
+    if (cur && cur.userId !== res.user.id) {
+      window.location.reload()
+      return cur
+    }
+    const lang = cur ? cur.language : isLang(res.user.language) ? res.user.language : 'en'
+    const next = sessionFrom(res, lang)
+    if (cur && sameSession(cur, next)) return cur
     sessionRef.current = next
     setSession(next)
     return next
@@ -87,21 +109,23 @@ export function ApiProvider({ children, app, setLanguage, onSignOut, onSignedIn 
     setSession(null)
   }, [])
 
-  // One refresh at a time in this tab; withRefreshLock makes tabs take turns.
+  // Reads who is signed in (readSession), one read at a time in this tab;
+  // readSession makes tabs take turns trading the refresh cookie. No one
+  // signed in drops the session; a network error leaves it as it is.
   const refreshing = useRef<Promise<Refreshed> | null>(null)
   const clientRef = useRef<Client | null>(null)
   const refresh = useCallback((): Promise<Refreshed> => {
-    refreshing.current ??= withRefreshLock(() => clientRef.current!.refresh())
+    refreshing.current ??= readSession(clientRef.current!)
       .then(
         (res): Refreshed => {
+          if (!res) {
+            drop()
+            return 'signedOut'
+          }
           apply(res)
           return 'signedIn'
         },
-        (err: unknown): Refreshed => {
-          if (err instanceof NetworkError) return 'offline'
-          if (err instanceof ApiError && err.status === 401) drop()
-          return 'signedOut'
-        },
+        (err: unknown): Refreshed => (err instanceof NetworkError ? 'offline' : 'signedOut'),
       )
       .finally(() => {
         refreshing.current = null
@@ -117,7 +141,8 @@ export function ApiProvider({ children, app, setLanguage, onSignOut, onSignedIn 
       app,
       // A published app's build, for System's error list.
       ...(appVersion ? { appVersion } : {}),
-      getToken: () => sessionRef.current?.token ?? null,
+      // A refused request: the session cookie may have been rotated or never
+      // set (readSession). Signed in again, it is sent once more.
       renew: () => refresh().then((r) => r === 'signedIn'),
       onUnauthenticated: drop,
       // Several requests refused at once share one prompt.
@@ -155,16 +180,36 @@ export function ApiProvider({ children, app, setLanguage, onSignOut, onSignedIn 
 
   useEffect(() => {
     if (!channel) return
-    const onMessage = (e: MessageEvent) => e.data === 'signed-out' && drop()
+    const onMessage = (e: MessageEvent) => {
+      if (e.data === 'signed-out') drop()
+      else if (e.data === 'signed-in') void refresh()
+    }
     channel.addEventListener('message', onMessage)
     return () => channel.removeEventListener('message', onMessage)
-  }, [drop])
+  }, [drop, refresh])
 
   const signIn = useCallback(
     async (email: string, password: string, keepSignedIn: boolean) => {
-      const res = await client.login(email, password, keepSignedIn)
+      // The server sets the cookies; the access token it also answers with is
+      // for published apps pinned to a build from before A11-3b.
+      const login = await client.login(email, password, keepSignedIn)
+      // Read as at start-up (readSession), so a read that fails once is not
+      // taken for a wrong password; none at all means no cookie was kept.
+      const res = await readSession(client)
+      if (!res) {
+        // The sign-in the login made can never be used: end it with the
+        // access token the login answered with (until A11-3c removes it), so
+        // it is not left among the user's devices.
+        const sid = decodeToken(login.access_token)?.sid
+        if (sid) {
+          const once = createClient({ app, ...(appVersion ? { appVersion } : {}), getToken: () => login.access_token })
+          await once.sessions.end(sid).catch(() => {})
+        }
+        throw new CookiesBlockedError()
+      }
       sessionRef.current = null
       const s = apply(res)
+      channel?.postMessage('signed-in')
       rememberDeviceLanguage(s.language)
       rememberKeepSignedIn(keepSignedIn)
       const signedIn = signedInRef.current
@@ -176,7 +221,7 @@ export function ApiProvider({ children, app, setLanguage, onSignOut, onSignedIn 
       const leaving = await Promise.resolve(signedIn(s, client)).catch(() => false)
       setStatus(leaving ? 'starting' : 'ready')
     },
-    [client, apply],
+    [client, apply, app],
   )
 
   // Sign out ends this browser's sign-in on the server (and its cookie), and
@@ -206,22 +251,17 @@ export function ApiProvider({ children, app, setLanguage, onSignOut, onSignedIn 
     [client, applyLanguage],
   )
 
-  // Keeps the access token fresh while the app is open: one past a third of
-  // its life is swapped for a new one (about every 5 minutes for the 15-minute
-  // token). Checked each minute, when the tab is shown again and when the
-  // device is back online. A refused refresh (signed out elsewhere, the
-  // account deactivated, the sign-in past its limits) signs out; a network
-  // error waits for the next check. A request refused in between renews too
-  // (the client's renew).
+  // Reads the sign-in again while the app is open: every 5 minutes, when the
+  // tab is shown again and when the device is back online, so a role changed
+  // meanwhile shows its controls (the server checks every request at once)
+  // and a sign-in ended elsewhere (signed out, the account deactivated, past
+  // its limits) signs out here. A network error waits for the next read. A
+  // request refused in between reads it too (the client's renew).
   const userId = session?.userId
   useEffect(() => {
     if (!userId) return
-    const check = () => {
-      const cur = sessionRef.current
-      if (cur && refreshDue(cur.token)) void refresh()
-    }
-    check()
-    const timer = window.setInterval(check, 60_000)
+    const check = () => void refresh()
+    const timer = window.setInterval(check, REREAD_MS)
     const onVisible = () => {
       if (document.visibilityState === 'visible') check()
     }
@@ -238,16 +278,20 @@ export function ApiProvider({ children, app, setLanguage, onSignOut, onSignedIn 
     () =>
       prompt && {
         confirm: async (password: string) => {
-          apply(await client.reauthenticate(password))
+          // The server rotates the session cookie and records the time; the
+          // request waiting for it is sent again at once, and the session's
+          // new authTime is read after (a failed read waits for the next).
+          await client.reauthenticate(password)
           setPrompt(null)
           prompt.resolve(true)
+          void refresh()
         },
         cancel: () => {
           setPrompt(null)
           prompt.resolve(false)
         },
       },
-    [prompt, client, apply],
+    [prompt, client, refresh],
   )
 
   // The whole app remounts when the language changes, so nothing keeps text,

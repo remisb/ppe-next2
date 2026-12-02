@@ -200,11 +200,20 @@ async function refreshCookie(context: BrowserContext) {
   return (await context.cookies()).find((c) => c.name === 'ppe_refresh')
 }
 
-test('the sign-in survives a reload and a new tab, kept in a cookie no script can read', async () => {
-  // HttpOnly, sent only to the sign-in routes, never from another site's page; with Keep me signed in, for 30 days.
-  const cookie = await refreshCookie(page.context())
-  expect(cookie).toMatchObject({ httpOnly: true, sameSite: 'Strict', path: '/api/v1/auth' })
-  expect(cookie!.expires * 1000).toBeGreaterThan(Date.now() + 29 * 24 * 60 * 60_000)
+/** The session cookie the API set in context, if any (ppe_session over e2e's http; __Host-ppe_session over https). */
+async function sessionCookie(context: BrowserContext) {
+  return (await context.cookies()).find((c) => c.name === 'ppe_session')
+}
+
+test('the sign-in survives a reload and a new tab, kept in cookies no script can read', async () => {
+  // HttpOnly, the refresh cookie sent only to the sign-in routes, neither from another site's page; with Keep me signed in, for 30 days.
+  const refresh = await refreshCookie(page.context())
+  expect(refresh).toMatchObject({ httpOnly: true, sameSite: 'Strict', path: '/api/v1/auth' })
+  expect(refresh!.expires * 1000).toBeGreaterThan(Date.now() + 29 * 24 * 60 * 60_000)
+  // The session cookie, which signs every request in (A11-3).
+  const session = await sessionCookie(page.context())
+  expect(session).toMatchObject({ httpOnly: true, sameSite: 'Strict', path: '/' })
+  expect(session!.expires * 1000).toBeGreaterThan(Date.now() + 29 * 24 * 60 * 60_000)
   // No token in the page's reach: not in document.cookie, not in storage.
   expect(await page.evaluate(() => document.cookie)).toBe('')
   expect(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }))).not.toMatch(/eyJ/)
@@ -3386,6 +3395,27 @@ async function throughLauncher(p: Page, workwear = 'Workwear & Equipment') {
   await p.getByRole('main').getByRole('link', { name: workwear, exact: true }).first().click()
 }
 
+/**
+ * Waits until the API sees a role given or taken in the database rather than through the API:
+ * it reads a signed-in user's permissions from their roles at most every 5 seconds (permsLive,
+ * cmd/api/authn.go; a change through the API is seen at once). held: whether p's sign-in should
+ * now hold any of keys (a permission's key and its key before A11-1). Not signed in, there is
+ * nothing to wait for: the sign-in reads them afresh.
+ */
+async function permissionsSeen(p: Page, keys: string[], held = true) {
+  await expect
+    .poll(
+      async () => {
+        const res = await p.request.get(webURL + '/api/v1/auth/session')
+        if (res.status() === 401) return held
+        const { permissions } = (await res.json()) as { permissions: string[] }
+        return keys.some((k) => permissions.includes(k))
+      },
+      { timeout: 15_000 },
+    )
+    .toBe(held)
+}
+
 /** Signs in as someone else in a fresh browser context (its own cookies and storage); returns its page. */
 async function signInElsewhere(browser: Browser, email: string, password: string) {
   const other = await (await browser.newContext()).newPage()
@@ -3985,31 +4015,50 @@ test('Theme: light, dark or the device’s own, kept on this device through a re
   await expect(page.locator('html')).not.toHaveAttribute('data-theme')
 })
 
-test('the sign-in renews itself every few minutes while the app is open', async ({ browser }) => {
-  // A fake clock in this tab only: the server keeps real time, so its tokens stay valid.
+test('a sign-in from before the session cookie carries over, the tabs taking turns, and is read again while the app is open', async ({ browser }) => {
   const context = await browser.newContext({ baseURL: webURL })
-  const tab = await context.newPage()
-  await tab.clock.install()
-  // At her dashboard's own address, so signing in stays here (App Launcher is for the start, /) and the answer can be read.
+  // Every request is signed in by the cookie alone, and says it comes from a script (the API's CSRF check).
+  const sent: { method: string; url: string; headers: Record<string, string> }[] = []
+  context.on('request', (r) => {
+    if (r.url().includes('/api/v1/')) sent.push({ method: r.method(), url: r.url(), headers: r.headers() })
+  })
+  let tab = await context.newPage()
+  // At her dashboard's own address, so signing in stays here (App Launcher is for the start, /).
   await tab.goto('/manager')
   await tab.getByLabel('Email').fill('mia@example.com')
   await tab.getByLabel(/^Password/).fill('mia-password-2')
-  const login = tab.waitForResponse((r) => r.url().endsWith('/api/v1/auth/login'))
   await tab.getByRole('button', { name: 'Sign in' }).click()
-  const { access_token } = (await (await login).json()) as { access_token: string }
   await expect(tab.getByRole('heading', { name: 'Manager Dashboard' })).toBeVisible()
-  const first = (await refreshCookie(context))?.value
+  await tab.close()
 
-  // Once less than 10 minutes are left (5 minutes into a 15-minute token; this server's tokens may live
-  // longer), the tab gets a new token with the refresh cookie, which is replaced too, and Mia is still signed in.
-  const exp = (JSON.parse(Buffer.from(access_token.split('.')[1]!, 'base64url').toString()) as { exp: number }).exp * 1000
-  const left = exp - (await tab.evaluate(() => Date.now()))
-  const refreshed = tab.waitForResponse((r) => r.url().endsWith('/api/v1/auth/refresh'))
-  await tab.clock.fastForward(Math.round(left - 9.5 * 60_000))
-  expect((await refreshed).status()).toBe(200)
-  await expect.poll(async () => (await refreshCookie(context))?.value).not.toBe(first)
+  // A browser signed in before A11-3a holds the refresh cookie alone. Two tabs open at once: each is
+  // signed in, and the refresh cookie is traded for a session cookie once (the second tab waits its
+  // turn and finds it), so neither spends a refresh cookie the other replaced.
+  await context.clearCookies({ name: 'ppe_session' })
+  sent.length = 0
+  const [a, b] = await Promise.all([context.newPage(), context.newPage()])
+  // A fake clock in the first tab only, for the read every 5 minutes below; it runs at real speed till then.
+  await a.clock.install()
+  await Promise.all([a.goto('/manager'), b.goto('/manager')])
+  await expect(a.getByRole('heading', { name: 'Manager Dashboard' })).toBeVisible()
+  await expect(b.getByRole('heading', { name: 'Manager Dashboard' })).toBeVisible()
+  expect(sent.filter((r) => r.method === 'POST' && r.url.endsWith('/api/v1/auth/session'))).toHaveLength(1)
+  expect(await sessionCookie(context)).toBeDefined()
+  await b.close()
+
+  // While the app is open it reads the sign-in again every 5 minutes.
+  tab = a
+  const reread = tab.waitForRequest((r) => r.method() === 'GET' && r.url().endsWith('/api/v1/auth/session'))
+  await tab.clock.fastForward(5 * 60_000 + 1000)
+  await reread
   await tab.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Employees' }).click()
   await expect(tab.getByRole('heading', { name: 'Employees' })).toBeVisible()
+
+  expect(sent.length).toBeGreaterThan(0)
+  for (const r of sent) {
+    expect(r.headers['authorization'], `${r.method} ${r.url}`).toBeUndefined()
+    expect(r.headers['x-requested-with'], `${r.method} ${r.url}`).toBe('fetch')
+  }
   await context.close()
 })
 
@@ -4022,10 +4071,74 @@ test('Keep me signed in unticked: signed in until the browser closes, and rememb
   await tab.getByRole('checkbox', { name: /^Keep me signed in/ }).uncheck()
   await tab.getByRole('button', { name: 'Sign in' }).click()
   await expect(tab.getByRole('heading', { name: 'Employee Dashboard' })).toBeVisible()
-  // A browser-session cookie: no expiry of its own.
+  // Browser-session cookies: no expiry of their own.
   expect((await refreshCookie(context))?.expires).toBe(-1)
+  expect((await sessionCookie(context))?.expires).toBe(-1)
   await tab.getByRole('button', { name: 'Sign out', exact: true }).click()
   await expect(tab.getByRole('checkbox', { name: /^Keep me signed in/ })).not.toBeChecked()
+  // Sign out clears both.
+  expect(await refreshCookie(context)).toBeUndefined()
+  expect(await sessionCookie(context)).toBeUndefined()
+  await context.close()
+})
+
+test('a tab still open for someone else starts again as whoever signs in on this browser after', async ({ browser }) => {
+  const context = await browser.newContext({ baseURL: webURL })
+  const tab = await context.newPage()
+  // At Account, where signing in stays (App Launcher is for the start, /).
+  await tab.goto('/account')
+  await tab.getByLabel('Email').fill('mia@example.com')
+  await tab.getByLabel(/^Password/).fill('mia-password-2')
+  await tab.getByRole('button', { name: 'Sign in' }).click()
+  await expect(tab.getByRole('link', { name: 'Mia Manager' })).toBeVisible()
+  await tab.evaluate(() => Object.assign(window, { notReloaded: true }))
+
+  // Another tab signs in as Eli (as its Sign in does: the login, then the message to the other tabs).
+  const other = await context.newPage()
+  await other.goto('/account')
+  await other.evaluate(async () => {
+    const res = await fetch('/api/v1/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
+      body: JSON.stringify({ email: 'eli@example.com', password: 'eli-password-1', keep_signed_in: true }),
+    })
+    if (!res.ok) throw new Error(`login: ${res.status}`)
+    new BroadcastChannel('workwear.session').postMessage('signed-in')
+  })
+  // Mia's tab starts again, as Eli's: nothing it held for her is kept.
+  await expect(tab.getByRole('link', { name: 'Eli Employee' })).toBeVisible()
+  expect(await tab.evaluate(() => 'notReloaded' in window)).toBe(false)
+  await context.close()
+})
+
+test('a browser that keeps no cookies is told so at Sign in, not that the password is wrong', async ({ browser }) => {
+  const context = await browser.newContext({ baseURL: webURL })
+  // The login's cookies are dropped on the way, as a browser blocking this site's cookies drops them:
+  // route.fetch stores them in the context, so they are cleared too. The sign-in it made is noted.
+  let signIn = ''
+  await context.route('**/api/v1/auth/login', async (route) => {
+    const res = await route.fetch()
+    await context.clearCookies()
+    const { access_token } = (await res.json()) as { access_token: string }
+    signIn = (JSON.parse(Buffer.from(access_token.split('.')[1]!, 'base64url').toString()) as { sid: string }).sid
+    const headers = Object.fromEntries(Object.entries(res.headers()).filter(([k]) => k.toLowerCase() !== 'set-cookie'))
+    await route.fulfill({ response: res, headers })
+  })
+  const tab = await context.newPage()
+  await tab.goto('/manager')
+  await tab.getByLabel('Email').fill('mia@example.com')
+  await tab.getByLabel(/^Password/).fill('mia-password-2')
+  await tab.getByRole('button', { name: 'Sign in' }).click()
+  await expect(tab.getByText('Your password is right, but this browser blocks cookies for this site')).toBeVisible()
+  expect(await sessionCookie(context)).toBeUndefined()
+  // The sign-in the login made, which no cookie can carry, is ended: Mia's devices list none for it.
+  const mia = await signInElsewhere(browser, 'mia@example.com', 'mia-password-2')
+  // Signed in at the start, she goes on to App Launcher.
+  await expect(mia).toHaveURL(/\/apps\/$/)
+  expect(signIn).not.toBe('')
+  const devices = (await (await mia.request.get(webURL + '/api/v1/auth/sessions')).json()) as { id: string }[]
+  expect(devices.map((d) => d.id)).not.toContain(signIn)
+  await mia.context().close()
   await context.close()
 })
 
@@ -4339,7 +4452,7 @@ test('Import Documents: a passport and an ID card read from photos, checked and 
   // Without Personnel Documents, an administrator included, the app says it is not for them.
   await page.goto('/apps/docs-import/')
   await expect(page.getByRole('heading', { name: 'Import Documents is not for your role' })).toBeVisible()
-  // The built-in role Personnel Documents (role.PersonnelID), given in the database and seen at the next sign-in refresh.
+  // The built-in role Personnel Documents (role.PersonnelID), given in the database and seen at the next load (permissionsSeen).
   const db = new pg.Client({ connectionString: dbDSN })
   await db.connect()
   try {
@@ -4350,6 +4463,7 @@ test('Import Documents: a passport and an ID card read from photos, checked and 
   } finally {
     await db.end()
   }
+  await permissionsSeen(page, ['personnel.document.write', 'personnel.documents.manage'])
   await page.reload()
 
   // A passport, for an employee made from it: one photo of its data page, read twice in the browser.
@@ -4573,7 +4687,7 @@ test('Import Documents, AI colour photo: Settings → AI with a key, a portrait 
   await new Promise<void>((resolve) => openAI.listen(openAIPort, '127.0.0.1', resolve))
   try {
     // Colouring takes its own permission, in no built-in role: a role of the administrator's for it,
-    // made in the database and seen at the next sign-in refresh (the page loads below), with
+    // made in the database and seen at the next page load (permissionsSeen), with
     // Personnel Documents (role.PersonnelID), as the first Import Documents step gives it.
     const db = new pg.Client({ connectionString: dbDSN })
     await db.connect()
@@ -4593,6 +4707,7 @@ test('Import Documents, AI colour photo: Settings → AI with a key, a portrait 
     } finally {
       await db.end()
     }
+    await permissionsSeen(page, ['personnel.portrait.colorize'])
 
     // Settings → AI: the key is checked with OpenAI, then shown only by its end; colouring on, low quality, a budget.
     await page.goto('/admin/settings')
@@ -4758,6 +4873,7 @@ test('Scan Documents: read first, the printed names offered, then the person fou
   } finally {
     await db.end()
   }
+  await permissionsSeen(page, ['personnel.document.write', 'personnel.documents.manage'])
   await page.goto('/apps/docs-scan/')
   // Signed in by the steps before; run alone (-g), it signs in here.
   if (await page.getByRole('heading', { name: 'Sign in' }).isVisible({ timeout: 5_000 }).catch(() => false)) {
@@ -4869,7 +4985,7 @@ test('Scan SIMs, published: a new version on Beta, chosen in App Launcher by a t
 
   // Beta: the new version for testers to try beside Stable. Beta and Preview are for testers
   // (Testers, apps.preview), so the administrator is one for this step: set up in the database,
-  // seen at the next sign-in refresh (a reload).
+  // seen at the next load (permissionsSeen).
   const asTester = async (on: boolean) => {
     const db = new pg.Client({ connectionString: dbDSN })
     await db.connect()
@@ -4884,6 +5000,7 @@ test('Scan SIMs, published: a new version on Beta, chosen in App Launcher by a t
     } finally {
       await db.end()
     }
+    await permissionsSeen(page, ['launcher.app.preview', 'apps.preview'], on)
   }
   await asTester(true)
   await pane.getByRole('button', { name: 'More actions for 2026.01.02-e2e' }).click()

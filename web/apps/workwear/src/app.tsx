@@ -141,7 +141,7 @@ export function App() {
   // refreshed on every navigation, so it follows Mark as Ordered and confirmations.
   const awaiting = useLoad(
     () => (session ? client.orders.list({ status: 'ORDERED', page_size: 1 }).then((p) => p.total) : Promise.resolve(0)),
-    [asked, session?.token],
+    [asked, session],
   )
 
   // "G then a letter" goes to a section the user has; D is their start screen.

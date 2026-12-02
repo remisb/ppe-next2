@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { RECENT_SIGN_IN_REQUIRED, attachmentName, createClient, historyQueryString } from './client.ts'
+import { CSRF_HEADER, RECENT_SIGN_IN_REQUIRED, attachmentName, createClient, historyQueryString } from './client.ts'
 import { ApiError, NetworkError } from './errors.ts'
 
 function fakeFetch(status: number, body: string) {
@@ -17,6 +17,20 @@ describe('createClient', () => {
     expect(init?.method).toBe('POST')
     expect((init?.headers as Record<string, string>)['Authorization']).toBe('Bearer tok')
     expect(init?.body).toBe('{"employee_id":"e1","lines":[]}')
+  })
+
+  it('signed in by the session cookie: no Authorization, the CSRF header on every request and download', async () => {
+    const f = fakeFetch(200, '{"id":"u1"}')
+    const client = createClient({ fetch: f as unknown as typeof fetch })
+    await client.me()
+    await client.orders.resolve({ employee_id: 'e1', lines: [] })
+    const g = vi.fn(async () => new Response('x', { status: 200 }))
+    await createClient({ fetch: g as unknown as typeof fetch }).orders.recordPDF('o1')
+    for (const [, init] of [...f.mock.calls, ...(g.mock.calls as unknown as [string, RequestInit][])]) {
+      const headers = init?.headers as Record<string, string>
+      expect(headers['Authorization']).toBeUndefined()
+      expect(headers[CSRF_HEADER]).toBe('fetch')
+    }
   })
 
   it('keeps a server error\'s reference', async () => {
