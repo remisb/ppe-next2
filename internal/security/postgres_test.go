@@ -137,9 +137,9 @@ func TestPostgresSessionsAndReview(t *testing.T) {
 			('b0000000-0000-4000-8000-000000000001', 'Storekeeper', now(), now(), '`+ana.String()+`', '`+ana.String()+`'),
 			('b0000000-0000-4000-8000-000000000002', 'Unused', now(), now(), '`+ana.String()+`', '`+ana.String()+`');
 		INSERT INTO role_permissions VALUES
-			('a0e1d000-0000-4000-8000-000000000001', 'users.manage'),
-			('a0e1d000-0000-4000-8000-000000000001', 'audit.read'),
-			('b0000000-0000-4000-8000-000000000001', 'audit.read');
+			('a0e1d000-0000-4000-8000-000000000001', 'identity.user.write'),
+			('a0e1d000-0000-4000-8000-000000000001', 'audit.event.read'),
+			('b0000000-0000-4000-8000-000000000001', 'audit.event.read');
 		INSERT INTO user_roles VALUES
 			('`+ana.String()+`', 'a0e1d000-0000-4000-8000-000000000001'),
 			('`+ana.String()+`', 'b0000000-0000-4000-8000-000000000001');`); err != nil {
@@ -168,7 +168,7 @@ func TestPostgresSessionsAndReview(t *testing.T) {
 	}
 	a := r.Users[0]
 	if a.LiveSessions != 1 || len(a.Roles) != 2 || a.Roles[0].Name != "Administrator" ||
-		strings.Join(a.Permissions, ",") != "audit.read,users.manage" || strings.Join(a.Flags, ",") != FlagAdministrator {
+		strings.Join(a.Permissions, ",") != "audit.event.read,identity.user.write" || strings.Join(a.Flags, ",") != FlagAdministrator {
 		t.Errorf("Ana = %+v", a)
 	}
 	if b := r.Users[1]; len(b.Roles) != 0 || len(b.Permissions) != 0 || strings.Join(b.Flags, ",") != "no_sign_in,dormant" {
