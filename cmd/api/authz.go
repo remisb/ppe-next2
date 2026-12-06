@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/remisb/foundation/kit"
@@ -11,35 +12,58 @@ import (
 	vaultdoc "github.com/remisb/ppe-next2/internal/vault/document"
 )
 
-// authorizer answers every access question the domains ask (A11-2, the
-// foundation's P5): from the token's permissions, every grant on the tenant
-// root, until the foundation's access answers from server sessions (A11-3).
-var authorizer = authz.New(authz.Config{
-	Fields: map[string]map[string]kit.Action{
+// authorization is what the foundation's access, the API's Authorizer since
+// A12-2b, knows of PPE's resources: the employee's field groups, each with
+// the action that reads it, and the Document Vault's labels (A11-2b), each
+// with the action it requires.
+func authorization() role.AccessOption {
+	return role.WithAuthorization(map[string]map[string]kit.Action{
 		employee.ResourceType: {
 			employee.FieldProfile: kit.Action(role.EmployeeProfilesRead),
 			employee.FieldSizes:   kit.Action(role.EmployeeSizesRead),
 		},
-	},
-	// The Document Vault's labels, each with the action it requires (A11-2b).
-	Labels: vaultdoc.LabelActions(),
-})
+	}, vaultdoc.LabelActions())
+}
 
-// principalOf is who the request acts for: the token's user, with the
-// permissions the token carries (read through role.Known by the verifier).
-// It is always a user: the system principal, which may do everything, is
-// for jobs and the demo seed, never a request.
+type authorizerKey struct{}
+
+// withAuthorizer is ctx carrying the Authorizer for the request's handlers
+// (requestContext).
+func withAuthorizer(ctx context.Context, z kit.Authorizer) context.Context {
+	return context.WithValue(ctx, authorizerKey{}, z)
+}
+
+// authorizerFrom is the request's Authorizer; with none, denyAll.
+func authorizerFrom(ctx context.Context) kit.Authorizer {
+	if z, ok := ctx.Value(authorizerKey{}).(kit.Authorizer); ok && z != nil {
+		return z
+	}
+	return denyAll
+}
+
+// denyAll allows a request's user nothing: they carry no actions, and it
+// knows no labels or field groups.
+var denyAll = authz.New(authz.Config{})
+
+// principalOf is who the request acts for: its user, whose grants in access
+// decide what it may do (no action ceiling), with the sign-in's session and
+// time (step-up). It is always a user: the system principal, which may do
+// everything, is for jobs and the demo seed, never a request. With no
+// sign-in it is a user of no id, who holds nothing.
 func principalOf(r *http.Request) kit.Principal {
-	p := kit.Principal{Kind: kit.PrincipalUser, Tenant: kit.DefaultTenant, Caps: kit.CapsFull, Actions: []kit.Action{}}
 	a, ok := authnFrom(r.Context())
 	if !ok {
-		return p
+		return kit.Principal{Kind: kit.PrincipalUser, Tenant: kit.DefaultTenant, Caps: kit.CapsFull}
 	}
-	p.ID, p.UserID, p.SessionID, p.AuthTime = a.UserID, a.UserID, a.SessionID, a.AuthTime
-	for _, k := range a.Perms {
-		p.Actions = append(p.Actions, kit.Action(k))
+	return a.principal()
+}
+
+// principal is a's user as access sees them.
+func (a authn) principal() kit.Principal {
+	return kit.Principal{
+		Kind: kit.PrincipalUser, ID: a.UserID, UserID: a.UserID, Tenant: kit.DefaultTenant,
+		SessionID: a.SessionID, AuthTime: a.AuthTime, AAL: kit.AAL1, Caps: kit.CapsFull,
 	}
-	return p
 }
 
 // systemPrincipal is the system acting: the demo seed.

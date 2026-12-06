@@ -96,7 +96,7 @@ func newPostgresAPI(t *testing.T) (*testAPI, *pgxpool.Pool) {
 	pool = dbtest.AppPool(t, owner, dsn)
 	fastHash := user.WithHasher(func(p string) (string, error) { return "h:" + p, nil }, func(h, p string) bool { return h == "h:"+p })
 	sessions := session.NewService(session.NewPostgresRepository(pool), sessionKey(testSecret), sessionLimits(testConfig()))
-	acc, err := role.NewAccess(pool, testConfig().RecentSignIn, kit.SystemClock())
+	acc, err := role.NewAccess(pool, testConfig().RecentSignIn, kit.SystemClock(), authorization())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +105,7 @@ func newPostgresAPI(t *testing.T) (*testAPI, *pgxpool.Pool) {
 		time.UTC, time.Hour, 0,
 		sessions,
 		security.NewService(security.NewPostgresStore(pool), securityConfig(testConfig())),
-		roles,
+		roles, acc,
 		user.NewService(user.NewPostgresRepository(pool, role.NewGrants(acc, time.Now)), fastHash, user.WithSessions(sessions),
 			user.WithRoles(roles), user.WithGuardRole(role.AdminID)),
 		employee.NewPostgresRepository(pool),
@@ -143,7 +143,7 @@ func newPostgresAPI(t *testing.T) (*testAPI, *pgxpool.Pool) {
 	}
 	tok := testTokens(time.Now())
 	svc.ready = dbReadiness{pool: pool, want: db.Migrations()}
-	return &testAPI{handler: routes(testConfig(), svc, tok, testLogger), svc: svc, tokens: tok, admin: admin, files: vaultFiles}, owner
+	return &testAPI{handler: routes(testConfig(), svc, tok, testLogger), svc: svc, tokens: tok, admin: admin, files: vaultFiles, pool: owner}, owner
 }
 
 func decode[T any](t *testing.T, body []byte) T {
@@ -296,7 +296,9 @@ func TestPostgresSharesHTTP(t *testing.T) {
 		t.Fatalf("names-only share = %d %s", rec.Code, rec.Body)
 	}
 	var rows string
-	pool.QueryRow(ctx, `SELECT rows::text FROM shares WHERE created_by_user_id = $1`, api.admin.ID).Scan(&rows)
+	pool.QueryRow(ctx, `SELECT rows::text FROM shares WHERE id = $1`, decode[struct {
+		Share map[string]any `json:"share"`
+	}](t, rec.Body.Bytes()).Share["id"]).Scan(&rows)
 	if !strings.Contains(rows, "Ona Jonaitė") || strings.Contains(rows, "48") || strings.Contains(rows, "E-7") {
 		t.Errorf("names-only rows = %s", rows)
 	}

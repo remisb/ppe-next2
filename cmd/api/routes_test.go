@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -16,9 +17,12 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/remisb/muxstack/middleware"
 
 	"github.com/remisb/applauncher/launcher"
+	accessmod "github.com/remisb/foundation/access"
+	"github.com/remisb/foundation/kit"
 	"github.com/remisb/ppe-next2/internal/audit"
 	"github.com/remisb/ppe-next2/internal/domain/asset"
 	"github.com/remisb/ppe-next2/internal/domain/backup"
@@ -31,6 +35,7 @@ import (
 	"github.com/remisb/ppe-next2/internal/domain/mailtemplate"
 	"github.com/remisb/ppe-next2/internal/domain/order"
 	"github.com/remisb/ppe-next2/internal/domain/role"
+	"github.com/remisb/ppe-next2/internal/domain/role/roletest"
 	"github.com/remisb/ppe-next2/internal/domain/session"
 	"github.com/remisb/ppe-next2/internal/domain/settings"
 	"github.com/remisb/ppe-next2/internal/domain/share"
@@ -48,21 +53,39 @@ import (
 
 // memRepo is a minimal in-memory user.Repository for exercising the HTTP layer.
 // Domain behaviour is covered by the fake in internal/domain/user.
+// memRepo is an in-memory user.Repository; users' roles are grants in
+// access (A12-2a), given through role.Grants as the Postgres repository does.
 type memRepo struct {
-	mu    sync.Mutex
-	users map[uuid.UUID]user.User
+	mu     sync.Mutex
+	users  map[uuid.UUID]user.User
+	grants *role.Grants
 }
 
-func (m *memRepo) Create(_ context.Context, u user.User, _ audit.Event) error {
+// roleErr maps the role package's refusals as user.PostgresRepository does.
+func roleErr(err error) error {
+	switch {
+	case errors.Is(err, role.ErrLastGuardian):
+		return user.ErrLastAdministrator
+	case errors.Is(err, role.ErrNotPermitted):
+		return user.ErrNotPermitted
+	}
+	return err
+}
+
+func (m *memRepo) Create(ctx context.Context, u user.User, _ audit.Event) error {
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	for _, x := range m.users {
 		if x.DeletedAt == nil && strings.EqualFold(x.Email, u.Email) {
+			m.mu.Unlock()
 			return user.ErrEmailTaken
 		}
 	}
 	m.users[u.ID] = u
-	return nil
+	m.mu.Unlock()
+	if u.CreatedByUserID == u.ID {
+		return roleErr(m.grants.Bootstrap(ctx, nil, u.ID, u.RoleIDs))
+	}
+	return roleErr(m.grants.SetRoles(ctx, nil, u.CreatedByUserID, u.ID, u.RoleIDs))
 }
 
 func (m *memRepo) Get(_ context.Context, id uuid.UUID) (user.User, error) {
@@ -98,34 +121,30 @@ func (m *memRepo) List(_ context.Context) ([]user.User, error) {
 	return out, nil
 }
 
-func (m *memRepo) Update(_ context.Context, u user.User, _ uuid.UUID, _ []audit.Event) error {
+func (m *memRepo) Update(ctx context.Context, u user.User, guard uuid.UUID, _ []audit.Event) error {
 	m.mu.Lock()
-	defer m.mu.Unlock()
-	if x, ok := m.users[u.ID]; !ok || x.DeletedAt != nil {
+	x, ok := m.users[u.ID]
+	if !ok || x.DeletedAt != nil {
+		m.mu.Unlock()
 		return user.ErrNotFound
 	}
 	m.users[u.ID] = u
-	return nil
-}
-
-// holding counts the live users who hold role id.
-func (m *memRepo) holding(id uuid.UUID) int {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	n := 0
-	for _, u := range m.users {
-		if u.DeletedAt == nil && slices.Contains(u.RoleIDs, id) {
-			n++
+	m.mu.Unlock()
+	if err := roleErr(m.grants.SetRoles(ctx, nil, u.UpdatedByUserID, u.ID, u.RoleIDs)); err != nil {
+		m.mu.Lock()
+		m.users[u.ID] = x
+		m.mu.Unlock()
+		return err
+	}
+	if !u.IsActive && guard != uuid.Nil {
+		if err := roleErr(m.grants.KeepsGuard(ctx, nil, u.ID)); err != nil {
+			m.mu.Lock()
+			m.users[u.ID] = x
+			m.mu.Unlock()
+			return err
 		}
 	}
-	return n
-}
-
-// roleIDs are the roles user id holds.
-func (m *memRepo) roleIDs(id uuid.UUID) []uuid.UUID {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.users[id].RoleIDs
+	return nil
 }
 
 func (m *memRepo) SetPasswordHash(_ context.Context, id uuid.UUID, hash string, at time.Time, by uuid.UUID, _ audit.Event) error {
@@ -152,7 +171,12 @@ func (m *memRepo) SetLanguage(_ context.Context, id uuid.UUID, lang string, at t
 	return nil
 }
 
-func (m *memRepo) Delete(_ context.Context, id uuid.UUID, at time.Time, by uuid.UUID, _ uuid.UUID, _ audit.Event) error {
+func (m *memRepo) Delete(ctx context.Context, id uuid.UUID, at time.Time, by uuid.UUID, guard uuid.UUID, _ audit.Event) error {
+	if guard != uuid.Nil {
+		if err := roleErr(m.grants.KeepsGuard(ctx, nil, id)); err != nil {
+			return err
+		}
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	u, ok := m.users[id]
@@ -164,99 +188,37 @@ func (m *memRepo) Delete(_ context.Context, id uuid.UUID, at time.Time, by uuid.
 	return nil
 }
 
-// memRoles is an in-memory role.Repository holding the built-in roles, so the
-// HTTP tests run the real role service; who holds a role is memRepo's.
-type memRoles struct {
-	mu    sync.Mutex
-	users *memRepo
-	roles map[uuid.UUID]role.Role
-}
-
-func newMemRoles(users *memRepo) *memRoles {
-	m := &memRoles{users: users, roles: map[uuid.UUID]role.Role{}}
-	for _, key := range role.BuiltinKeys() {
-		k := key
-		id := role.BuiltinID(key)
-		m.roles[id] = role.Role{ID: id, Key: &k, Name: key, Permissions: role.BuiltinPermissions([]string{key}), Locked: key == role.KeyAdmin}
-	}
-	return m
-}
-
-func (m *memRoles) Create(_ context.Context, r role.Role, _ *audit.Event) (uuid.UUID, error) {
+// setRoleIDs makes ids user id's roles as stored, beside their grants.
+func (m *memRepo) setRoleIDs(id uuid.UUID, ids ...uuid.UUID) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.roles[r.ID] = r
-	return r.ID, nil
+	u := m.users[id]
+	u.RoleIDs = ids
+	m.users[id] = u
 }
 
-func (m *memRoles) Get(_ context.Context, id uuid.UUID) (role.Role, error) {
-	m.mu.Lock()
-	r, ok := m.roles[id]
-	m.mu.Unlock()
-	if !ok || r.DeletedAt != nil {
-		return role.Role{}, role.ErrNotFound
-	}
-	r.UserCount = m.users.holding(id)
-	return r, nil
+// memPrincipals is access's Principals over memRepo: who is active, and who
+// still exists.
+type memPrincipals struct{ users *memRepo }
+
+func (p memPrincipals) Active(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
+	return p.users.where(ids, func(u user.User) bool { return u.IsActive && u.DeletedAt == nil }), nil
 }
 
-func (m *memRoles) List(context.Context) ([]role.Role, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	out := make([]role.Role, 0)
-	for _, r := range m.roles {
-		if r.DeletedAt == nil {
-			out = append(out, r)
-		}
-	}
-	return out, nil
+func (p memPrincipals) Live(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
+	return p.users.where(ids, func(u user.User) bool { return u.DeletedAt == nil }), nil
 }
 
-func (m *memRoles) Update(ctx context.Context, id uuid.UUID, mut role.Mutation) (role.Role, error) {
-	cur, err := m.Get(ctx, id)
-	if err != nil {
-		return role.Role{}, err
-	}
-	next, _, err := mut(cur)
-	if err != nil {
-		return role.Role{}, err
-	}
-	m.mu.Lock()
-	m.roles[id] = next
-	m.mu.Unlock()
-	return next, nil
-}
-
-func (m *memRoles) Permissions(_ context.Context, ids []uuid.UUID) ([]role.Permission, error) {
+func (m *memRepo) where(ids []uuid.UUID, ok func(user.User) bool) map[uuid.UUID]bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	var all []string
+	out := map[uuid.UUID]bool{}
 	for _, id := range ids {
-		if r, ok := m.roles[id]; ok && r.DeletedAt == nil {
-			all = append(all, role.Strings(r.Permissions)...)
+		if u, found := m.users[id]; found && ok(u) {
+			out[id] = true
 		}
 	}
-	return role.Known(all), nil
-}
-
-func (m *memRoles) OfUser(ctx context.Context, userID uuid.UUID) ([]role.Role, error) {
-	var out []role.Role
-	for _, id := range m.users.roleIDs(userID) {
-		if r, err := m.Get(ctx, id); err == nil {
-			out = append(out, r)
-		}
-	}
-	return out, nil
-}
-
-func (m *memRoles) Missing(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
-	var out []uuid.UUID
-	for _, id := range ids {
-		if _, err := m.Get(ctx, id); err != nil {
-			out = append(out, id)
-		}
-	}
-	return out, nil
+	return out
 }
 
 // memSessions is an in-memory session.Repository, so the HTTP tests run the
@@ -854,6 +816,11 @@ type testAPI struct {
 	errors  *memSystem
 	// files is the vault's store, in the Postgres tests.
 	files files.Store
+	// mem is access's repository in memory (newTestAPI); pool the database
+	// as its owner (newPostgresAPI). The token helpers make roles in one.
+	mem   *roletest.MemAccess
+	pool  *pgxpool.Pool
+	users *memRepo // newTestAPI's users, whose RoleIDs follow their grants
 }
 
 func newTestAPI(t *testing.T) *testAPI {
@@ -862,7 +829,12 @@ func newTestAPI(t *testing.T) *testAPI {
 	errs := &memSystem{}
 	sessions := session.NewService(&memSessions{rows: map[uuid.UUID]session.Session{}, log: log}, sessionKey(testSecret), sessionLimits(testConfig()))
 	userRepo := &memRepo{users: map[uuid.UUID]user.User{}}
-	roles := role.NewService(newMemRoles(userRepo))
+	acc, mem, err := roletest.NewMemAccess(memPrincipals{userRepo}, authorization())
+	if err != nil {
+		t.Fatal(err)
+	}
+	userRepo.grants = role.NewGrants(acc, time.Now)
+	roles := role.NewService(role.NewAccessRepository(acc, time.Now))
 	users := user.NewService(userRepo,
 		user.WithHasher(func(p string) (string, error) { return "h:" + p, nil }, func(h, p string) bool { return h == "h:"+p }),
 		user.WithSessions(sessions), user.WithRoles(roles), user.WithGuardRole(role.AdminID))
@@ -870,7 +842,7 @@ func newTestAPI(t *testing.T) *testAPI {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc := newServices(time.UTC, time.Hour, 0, sessions, security.NewService(log, securityConfig(testConfig())), roles, users, stubEmployees{}, stubPhotos{}, stubCatalogue{}, stubSuppliers{}, stubCompanies{}, stubItemSets{}, stubOrders{}, stubAssets{}, nil, testCodes(t), stubDashboard{}, &stubSettings{}, stubTemplates{}, stubLauncher{}, stubBackups{}, stubAudit{}, errs, memUsage{}, nil)
+	svc := newServices(time.UTC, time.Hour, 0, sessions, security.NewService(log, securityConfig(testConfig())), roles, acc, users, stubEmployees{}, stubPhotos{}, stubCatalogue{}, stubSuppliers{}, stubCompanies{}, stubItemSets{}, stubOrders{}, stubAssets{}, nil, testCodes(t), stubDashboard{}, &stubSettings{}, stubTemplates{}, stubLauncher{}, stubBackups{}, stubAudit{}, errs, memUsage{}, nil)
 	svc.ready = stubReady{}
 	svc.documents = document.NewService(stubDocuments{}, document.Keys{}, nil)
 	svc.scans = scan.NewService(nil, document.Keys{}, nil)
@@ -879,7 +851,7 @@ func newTestAPI(t *testing.T) *testAPI {
 	svc.shares = share.NewService(nil)
 	svc.ai = newTestAI()
 	tok := testTokens(time.Now())
-	return &testAPI{handler: routes(testConfig(), svc, tok, testLogger), svc: svc, tokens: tok, admin: admin, log: log, errors: errs}
+	return &testAPI{handler: routes(testConfig(), svc, tok, testLogger), svc: svc, tokens: tok, admin: admin, log: log, errors: errs, mem: mem, users: userRepo}
 }
 
 // userWith adds a user holding the built-in roles named by keys and signs them in.
@@ -916,35 +888,61 @@ func (a *testAPI) signIn(t *testing.T, u user.User) string {
 	return tok
 }
 
-// tokenWith returns a token for the administrator granting exactly perms,
-// whatever the administrator's roles grant.
+// tokenWith returns a token for a new user whose one role grants exactly
+// perms: since A12-2b a request's permissions are its user's grants, never
+// the token's claim.
 func (a *testAPI) tokenWith(t *testing.T, perms ...role.Permission) string {
 	t.Helper()
-	s, _, err := a.svc.sessions.Start(context.Background(), session.StartParams{UserID: a.admin.ID, KeepSignedIn: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	tok, _, err := a.tokens.issue(a.admin, perms, s.ID, s.AuthenticatedAt)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return tok
+	return a.tokenWithKeys(t, role.Strings(perms)...)
 }
 
-// tokenWithKeys is tokenWith carrying exactly keys in its perms claim: a
-// token issued before A11-1 (the legacy keys only), or one with the new keys
-// alone.
+// tokenWithKeys is tokenWith with a role of exactly keys, any strings: a key
+// the catalogue does not know (one from before A11-1) grants nothing.
 func (a *testAPI) tokenWithKeys(t *testing.T, keys ...string) string {
 	t.Helper()
-	s, _, err := a.svc.sessions.Start(context.Background(), session.StartParams{UserID: a.admin.ID, KeepSignedIn: true})
+	ctx := context.Background()
+	u, err := a.svc.users.Create(ctx, user.CreateParams{
+		Email: uuid.NewString()[:8] + "@example.com", Name: "Granted", Password: "password123", RoleIDs: []uuid.UUID{role.EmployeeID},
+	}, a.admin.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	tok, _, err := a.tokens.sign(a.admin, keys, s.ID, s.AuthenticatedAt)
-	if err != nil {
-		t.Fatal(err)
+	a.grantExactly(t, u, keys...)
+	return a.signIn(t, u)
+}
+
+// grantExactly makes keys u's only permissions: a role of them, written
+// straight into access (no requirement checked), u's other roles taken.
+func (a *testAPI) grantExactly(t *testing.T, u user.User, keys ...string) {
+	t.Helper()
+	ctx := context.Background()
+	id := uuid.New()
+	actions := make([]kit.Action, len(keys))
+	for i, k := range keys {
+		actions[i] = kit.Action(k)
 	}
-	return tok
+	switch {
+	case a.mem != nil:
+		a.mem.PutRole(accessmod.Role{ID: id, Name: "Exactly " + id.String()[:8], Actions: actions})
+		a.mem.Take(u.ID)
+		a.mem.Give(u.ID, id)
+		a.users.setRoleIDs(u.ID, id) // as userColumns reads them from the grants
+	case a.pool != nil:
+		if _, err := a.pool.Exec(ctx, `INSERT INTO access.roles (id, name, created_at, updated_at) VALUES ($1, $2, now(), now())`, id, "Exactly "+id.String()[:8]); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := a.pool.Exec(ctx, `INSERT INTO access.role_actions (role_id, action) SELECT $1, unnest($2::text[])`, id, keys); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := a.pool.Exec(ctx, `DELETE FROM access.grants WHERE principal_kind = 'user' AND principal_id = $1`, u.ID); err != nil {
+			t.Fatal(err)
+		}
+		if err := roletest.SeedGrants(ctx, a.pool, u.ID, id); err != nil {
+			t.Fatal(err)
+		}
+	default:
+		t.Fatal("grantExactly: no access to write to")
+	}
 }
 
 func (a *testAPI) do(t *testing.T, method, path, token string, body any) *httptest.ResponseRecorder {

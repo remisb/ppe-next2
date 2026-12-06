@@ -76,7 +76,16 @@ func (s *Service) Permissions(ctx context.Context, ids []uuid.UUID) ([]Permissio
 }
 
 // PermissionsOf is what user id's roles grant now, read from the database.
+//
+// Over access (A12-2b) it is what access holds for the user, the very set a
+// request's permissions are (the API's resolver), so PPE's own rules, the
+// session's answer and the route agree.
 func (s *Service) PermissionsOf(ctx context.Context, userID uuid.UUID) ([]Permission, error) {
+	if h, ok := s.repo.(interface {
+		HeldBy(ctx context.Context, userID uuid.UUID) ([]Permission, error)
+	}); ok {
+		return h.HeldBy(ctx, userID)
+	}
 	roles, err := s.repo.OfUser(ctx, userID)
 	if err != nil {
 		return nil, err

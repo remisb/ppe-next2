@@ -16,7 +16,6 @@ import (
 
 	"github.com/remisb/ppe-next2/internal/audit"
 	"github.com/remisb/ppe-next2/internal/domain/role"
-	"github.com/remisb/ppe-next2/internal/domain/session"
 	"github.com/remisb/ppe-next2/internal/domain/user"
 	"github.com/remisb/ppe-next2/internal/personnel/document"
 )
@@ -58,18 +57,11 @@ func (stubDocuments) Shred(context.Context, uuid.UUID, func(int) []audit.Event) 
 	return nil, nil
 }
 
-// tokenAs is a token for u carrying only perms, as tokenWith is for the administrator.
+// tokenAs is a token for u granted exactly perms: u's roles become one of them.
 func (a *testAPI) tokenAs(t *testing.T, u user.User, perms ...role.Permission) string {
 	t.Helper()
-	s, _, err := a.svc.sessions.Start(context.Background(), session.StartParams{UserID: u.ID, KeepSignedIn: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	tok, _, err := a.tokens.issue(u, perms, s.ID, s.AuthenticatedAt)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return tok
+	a.grantExactly(t, u, role.Strings(perms)...)
+	return a.signIn(t, u)
 }
 
 const (

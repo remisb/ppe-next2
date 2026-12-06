@@ -76,7 +76,7 @@ too (RFC 9700 §4.14: refresh token rotation with reuse detection).
 | Route | Access | Notes |
 | --- | --- | --- |
 | `POST /api/v1/auth/login` | public, rate-limited (see the user service) | body `{email, password, keep_signed_in}`; sets the refresh cookie and the session cookie, returns the access token and user |
-| `GET /api/v1/auth/session` | any authenticated user | the request's sign-in, `{user, permissions, session_id, auth_time}`, permissions as the user's roles allow now; `no-store` |
+| `GET /api/v1/auth/session` | any authenticated user | the request's sign-in, `{user, permissions, session_id, auth_time}`, permissions as the user's grants in `access` allow now; `no-store` |
 | `POST /api/v1/auth/session` | public (the refresh cookie) | the exchange: a sign-in held by its refresh cookie gets a session cookie, answered as `GET`. It is a refresh (reuse detection unchanged): both cookies are set again, and the refresh token it replaced, used after the grace, ends the sign-in, session cookie included; within the grace it is refused without ending it. It reads the account again (new roles apply, a deactivated or deleted user is refused). Every refusal is a 401 that clears both cookies |
 | `POST /api/v1/auth/logout` | public (the cookies) | ends the session the refresh cookie, else the session cookie, belongs to; clears both; always 204 |
 | `POST /api/v1/auth/reauth` | any authenticated user, rate-limited like login | body `{password}`; a wrong one is a 400 naming `password` (not a 401, which would sign the app out) and counts against the email limit; returns an access token with `auth_time` now, and gives the session cookie a new token. 401 if the session has ended |
@@ -131,8 +131,13 @@ it. One rule (`sessionCookie`, `cmd/api/authn.go`) sets, reads and clears it.
 
 `requestContext` resolves every request's sign-in once (`authn`): **by its access token when it
 sends an `Authorization` header** (that alone decides), **else by the session cookie** (`Service.ByToken`: the sign-in live,
-its permissions read from the user's roles, cached 5 s per user and dropped at once by a sensitive
-write such as a role or user change). A session used by its cookie slides: used again a minute or
+live). Either way **its permissions are the user's grants now**, as the foundation's `access`
+holds them (A12-2b, `resolver.held`: `access.Held`, those the catalogue knows): `access` caches
+each user's by a version every change to their roles bumps, so a role given or taken reaches
+their next request, an access token's too. The token's `perms` claim is information only, never
+read. `access` is the API's `kit.Authorizer` too: the route gate reads the request's permissions,
+the domains ask it (`Check`, `Filter`, `Mask`), and the role and user services' writes act as
+the request's principal (`kit.WithPrincipal`, set by the gate). A session used by its cookie slides: used again a minute or
 more later, its `last_used_at` and idle limit move to now, as a refresh moved them. A request
 signed in by the cookie with an unsafe method needs the header `X-Requested-With` (403
 `auth.csrf_header_missing`); one with an access token, and every public route, does not.
@@ -167,9 +172,9 @@ roles again (below); a request signed in by the session cookie reads them live (
 ## Recent sign-in
 
 The sensitive routes answer 403 `recent sign-in required` when the token's `auth_time` is
-older than `API_RECENT_SIGN_IN` (`requireRecentSignIn`, inside `requireSensitive`, which also
-reads the user's permissions again and refuses with 403 when their roles no longer grant the
-route's):
+older than `API_RECENT_SIGN_IN` (`requireRecentSignIn`, inside `requireSensitive`; a user whose
+roles no longer grant the route's permission is refused by the route itself, 403, since the
+request's permissions are live):
 
 - `POST`/`PUT`/`DELETE` on `/api/v1/users` and `/api/v1/roles`: adding, editing, resetting
   the password of and deleting users; adding, changing and deleting roles;

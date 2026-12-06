@@ -6,8 +6,6 @@ errCrossOrigin 403 {"error":"cross-origin request refused","code":"request.cross
 errCrossOrigin 403 {"error":"cross-origin request refused: x","code":"request.cross_origin"}
 errRecentSignInRequired 403 {"error":"recent sign-in required","code":"auth.recent_sign_in_required"}
 errRecentSignInRequired 403 {"error":"recent sign-in required: x","code":"auth.recent_sign_in_required"}
-errPermissionWithdrawn 403 {"error":"forbidden: your roles no longer allow this","code":"auth.permission_withdrawn"}
-errPermissionWithdrawn 403 {"error":"forbidden: your roles no longer allow this: x","code":"auth.permission_withdrawn"}
 user.ErrNotPermitted 403 {"error":"you cannot manage permissions you do not have","code":"user.not_permitted"}
 user.ErrNotPermitted 403 {"error":"you cannot manage permissions you do not have: x","code":"user.not_permitted"}
 role.ErrNotPermitted 403 {"error":"you cannot grant permissions you do not have","code":"role.not_permitted"}

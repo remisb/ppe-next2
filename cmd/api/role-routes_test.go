@@ -76,8 +76,8 @@ func TestRolesHTTP(t *testing.T) {
 }
 
 // A user who manages users but not roles gives only roles within their own
-// permissions; an administrator demoted mid-session is refused at once on the
-// routes that manage users and roles, before their token runs out.
+// permissions; an administrator demoted mid-session is refused at once, at
+// the route, before their token runs out: its claim decides nothing (A12-2b).
 func TestManagingIsLimitedAndRechecked(t *testing.T) {
 	api := newTestAPI(t)
 	ctx := context.Background()
@@ -101,7 +101,8 @@ func TestManagingIsLimitedAndRechecked(t *testing.T) {
 		t.Errorf("read roles = %d", rec.Code)
 	}
 
-	// A second administrator, demoted: their token still says users.manage.
+	// A second administrator, demoted: their token's claim still says
+	// identity.user.write, their grants no longer do.
 	second, _ := api.userWith(t, role.KeyAdmin)
 	secondTok := api.signIn(t, second)
 	rec := api.do(t, "PUT", "/api/v1/users/"+second.ID.String(), adminTok, map[string]any{"email": second.Email, "name": second.Name, "role_ids": []uuid.UUID{role.EmployeeID}, "is_active": true})
@@ -109,7 +110,7 @@ func TestManagingIsLimitedAndRechecked(t *testing.T) {
 		t.Fatalf("demote = %d %s", rec.Code, rec.Body)
 	}
 	rec = api.do(t, "POST", "/api/v1/users", secondTok, map[string]any{"email": "z@example.com", "name": "Z", "password": "password123", "role_ids": []uuid.UUID{role.EmployeeID}})
-	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "no longer allow") {
+	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "insufficient role") {
 		t.Errorf("the demoted administrator adds a user = %d %s, want 403", rec.Code, rec.Body)
 	}
 	if rec := api.do(t, "POST", "/api/v1/roles", secondTok, map[string]any{"name": "Mine"}); rec.Code != http.StatusForbidden {

@@ -42,8 +42,8 @@ Rules for using it:
   **Manager** manages Item Catalogue prices and Item Sets, and may delete an order, plus
   everything the employee role can do. **Employee** (the role) prepares orders, follows
   them in Orders, and manages employees and sizes. **Equipment Assignments** sees Equipment &
-  Furniture and who holds each item, which no other role does. A role change reaches the user within
-  minutes (at their next token refresh). Every route's permission is pinned in
+  Furniture and who holds each item, which no other role does. A role change reaches the user at
+  their next request. Every route's permission is pinned in
   `cmd/api/routes_test.go`.
 - **Code:** `internal/domain/role` (`role.KeyAdmin`, `KeyManager`, `KeyEmployee`,
   `KeyEquipment`); JWT `perms` claim. **UI:** Administrator, Manager, Employee, Equipment

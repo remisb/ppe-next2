@@ -4,7 +4,6 @@ import (
 	"errors"
 	"math"
 	"net/http"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -216,7 +215,7 @@ func (h *authHandler) exchange(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	perms, err := h.roles.Permissions(r.Context(), u.RoleIDs)
+	perms, err := h.roles.PermissionsOf(r.Context(), u.ID)
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -340,10 +339,10 @@ func (h *authHandler) limited(w http.ResponseWriter, r *http.Request, kind secur
 	return false
 }
 
-// writeToken issues u an access token for session s, granting what u's roles
-// allow now, and writes it.
+// writeToken issues u an access token for session s, its claim what u's
+// grants allow now (information only since A12-2b), and writes it.
 func (h *authHandler) writeToken(w http.ResponseWriter, r *http.Request, u user.User, s session.Session) {
-	perms, err := h.roles.Permissions(r.Context(), u.RoleIDs)
+	perms, err := h.roles.PermissionsOf(r.Context(), u.ID)
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -443,42 +442,16 @@ func (h *authHandler) signedIn(w http.ResponseWriter, r *http.Request) (actor, s
 	return a.UserID, a.SessionID, true
 }
 
-// errPermissionWithdrawn: the token grants the route's permission, but the
-// user's roles no longer do (changed since the token was issued).
-var errPermissionWithdrawn = apperr.New(apperr.Forbidden, "auth.permission_withdrawn", "forbidden: your roles no longer allow this")
-
 // requireSensitive wraps the handlers of sensitive routes (managing users,
 // roles and their sessions, Show Document, the AI key; Show PIN and PUK needs
-// only sim_cards.read since migration 0055):
-// besides the permission in the token (the route's Authorizer), the password
-// must have been entered recently (requireRecentSignIn), and the user's roles
-// must still grant perm now, read from the database, so a demoted
-// administrator is refused at once rather than when their token expires. A
-// sensitive write (roles, users and their roles among them) drops the
-// session cookies' cached permissions (perms), so it reaches them at once.
-func requireSensitive(tok *tokens, maxAge time.Duration, roles *role.Service, perms *permCache) func(role.Permission, http.HandlerFunc) http.HandlerFunc {
+// only sim_cards.read since migration 0055): besides the route's permission,
+// the password must have been entered recently (requireRecentSignIn). The
+// permission is the user's grants now (A12-2b: access, every request, a
+// token's too), so a demoted administrator is refused at the route at once.
+func requireSensitive(tok *tokens, maxAge time.Duration) func(role.Permission, http.HandlerFunc) http.HandlerFunc {
 	recent := requireRecentSignIn(tok, maxAge)
-	return func(perm role.Permission, next http.HandlerFunc) http.HandlerFunc {
-		return recent(func(w http.ResponseWriter, r *http.Request) {
-			actor, err := actorID(r)
-			if err != nil {
-				writeError(w, r, err)
-				return
-			}
-			held, err := roles.PermissionsOf(r.Context(), actor)
-			if err != nil {
-				writeError(w, r, err)
-				return
-			}
-			if !slices.Contains(held, perm) {
-				writeError(w, r, errPermissionWithdrawn)
-				return
-			}
-			next(w, r)
-			if !safeMethod(r.Method) {
-				perms.forget()
-			}
-		})
+	return func(_ role.Permission, next http.HandlerFunc) http.HandlerFunc {
+		return recent(next)
 	}
 }
 

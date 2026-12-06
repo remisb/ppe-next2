@@ -293,7 +293,7 @@ func TestSessionCookieNamesTheSignIn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rs := &resolver{live: newLiveTokens(api.tokens, api.svc.sessions), sessions: api.svc.sessions, perms: api.svc.perms, cookies: testSessionCookie}
+	rs := &resolver{live: newLiveTokens(api.tokens, api.svc.sessions), sessions: api.svc.sessions, access: api.svc.access, cookies: testSessionCookie}
 	var got audit.Request
 	h := requestContext(rs, func(string) bool { return false })(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		got = audit.RequestFrom(r.Context())

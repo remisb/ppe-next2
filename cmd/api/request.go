@@ -49,6 +49,9 @@ func requestContext(rs *resolver, isApp func(slug string) bool) middleware.Middl
 			}
 			w.Header().Set("X-Request-ID", req.ID)
 			ctx := withAuthn(audit.WithRequest(r.Context(), req), authnResult{a: a, err: err})
+			if rs.access != nil {
+				ctx = withAuthorizer(ctx, rs.access)
+			}
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
