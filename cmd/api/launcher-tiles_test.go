@@ -49,11 +49,12 @@ func TestWebClientListsTheIcons(t *testing.T) {
 	}
 }
 
-// A11-1: the registry keeps only its configured keys in an audience it reads,
-// so each key before the rename must be one, or a tile stored with it would
-// lose its audience and show to everyone; and the default tiles store those
-// old keys, so the deploy and a rollback change no stored audience.
-func TestAudiencesKeepTheKeysBeforeA11(t *testing.T) {
+// A11-4: the default tiles' audiences name the catalogue's keys, as migration
+// 0074 rewrote the stored ones. The registry keeps only its configured keys in
+// an audience it reads or saves, so until A11-5 each key before A11-1 is still
+// one: an old key written after the migration must not leave its tile showing
+// to everyone.
+func TestAudiencesUseTheActionKeys(t *testing.T) {
 	for _, p := range role.Catalogue() {
 		old := role.Legacy(p.Key)
 		if old == "" {
@@ -65,9 +66,8 @@ func TestAudiencesKeepTheKeysBeforeA11(t *testing.T) {
 	}
 	for _, d := range launcherTiles {
 		for _, k := range d.AnyOf {
-			ps := role.Known([]string{k})
-			if len(ps) != 1 || k != storedKey(ps[0]) {
-				t.Errorf("tile %s's audience names %s, want the key it is stored by", d.Slug, k)
+			if !slices.ContainsFunc(role.Catalogue(), func(i role.Info) bool { return string(i.Key) == k }) {
+				t.Errorf("tile %s's audience names %s, want a key of the catalogue", d.Slug, k)
 			}
 		}
 	}

@@ -41,8 +41,8 @@ describe('inputOf', () => {
   it('sends everyone as no permissions, and a shortcut as here with its app', () => {
     const d = { ...filled(), kind: 'shortcut' as const, parent: 'workwear', tier: 'linked' as const, everyone: true, color: ' #1C2060 ' }
     expect(inputOf(d)).toMatchObject({ parent: 'workwear', tier: 'here', any_of: [], color: '#1c2060' })
-    expect(newInputOf(filled())).toMatchObject({ slug: 'size-helper', kind: 'app', parent: '', any_of: ['assets.manage'] })
-    // Saved by the keys before A11-1 while they are accepted (storedKeyOf).
+    // Saved by the permission keys (A11-4), never the keys before A11-1.
+    expect(newInputOf(filled())).toMatchObject({ slug: 'size-helper', kind: 'app', parent: '', any_of: ['asset.equipment.write'] })
   })
 
   it('reads a tile back as a draft', () => {

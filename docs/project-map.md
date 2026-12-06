@@ -133,7 +133,7 @@ Administrator, Manager and Employee reproduce the old three roles; administrator
 change others on Roles & permissions. The token's `perms` claim carries what the user's
 roles allow. The keys are actions, `<module>.<resource>.<verb>`, since A11-1 (migration
 0071; the keys before it are `legacy.go`'s, stored and carried beside the new ones for one
-release: `docs/specs/role-service.md`). A fourth built-in, **Equipment Assignments** (migration 0032), alone grants
+release: `docs/specs/role-service.md`; App Launcher's tile audiences name the new keys since A11-4, migration 0074). A fourth built-in, **Equipment Assignments** (migration 0032), alone grants
 `asset.equipment.read`: Equipment & Furniture and who holds each item are hidden from everyone
 else, administrators included (the Authorizer; the API answers 404 for such an item). Migration 0038 split two
 permissions off wider access, granting them to every role that had it: **See Item Sets**
@@ -345,5 +345,7 @@ permissions, every grant on the tenant root; `cmd/api/authz.go` configures it an
 header, by the session cookie, its permissions then read live from the user's roles (`cmd/api/authn.go`,
 `docs/specs/session-service.md`, "The session cookie"); the apps use the cookie since A11-3b (`@ppe/app-shell`'s
 `readSession`, "Web app" there), and since A11-3c no cookie mints an access token (`/auth/refresh` is gone): the
-access token, from login and reauth only, is for clients that are not browsers (the Go tests, a possible mobile app). The foundation's `identity` comes at P7, onto its own tables, with `kit/apperr`, `kit.Auditor` and its
-`launcher` (`remisb/foundation` `docs/review/decisions/D-15-ppe-identity.md`).
+access token, from login and reauth only, is for clients that are not browsers (the Go tests, a possible mobile app). The foundation's `identity` comes at P7, onto its own tables, with `kit/apperr` and `kit.Auditor`
+(`remisb/foundation` `docs/review/decisions/D-15-ppe-identity.md`). Its `launcher` replaces `applauncher` only after A12
+(decided 2026-12-06): it serves published apps from an origin of its own, signed in by `identity`, and has no Stable
+follows deploys or Trials yet; A11-4 moved only the tiles' audiences to the permission keys.
