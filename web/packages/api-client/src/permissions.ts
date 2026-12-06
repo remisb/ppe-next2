@@ -58,11 +58,12 @@ export function isPermission(key: unknown): key is Permission {
 }
 
 /**
- * Each permission's key before A11-1, mapped to its key now (legacy.go in
- * internal/domain/role; the Go test checks the two agree). The API still
- * stores and sends the old keys in places: the vault's types and links, the
- * launcher's audiences, a token issued before the rename, and for good the
- * role history in the audit log. vault.employment.read kept its name.
+ * Each permission's key before A11-1, mapped to its key now, for recorded
+ * history only: a role's changes and a tile's audience changes in the audit
+ * log keep the keys they were made with for good. Nothing live names them
+ * since A11-5a (the API knows no old key). The Go test checks the map against
+ * the role package's frozen copy (keysBeforeA11). vault.employment.read kept
+ * its name.
  */
 export const LEGACY_PERMISSIONS: Readonly<Record<string, Permission>> = {
   'users.read': 'identity.user.read',
@@ -109,7 +110,7 @@ export const LEGACY_PERMISSIONS: Readonly<Record<string, Permission>> = {
   'dashboard.employee': 'dashboard.employee.read',
 }
 
-/** The permission key names, read through its legacy key, or undefined. */
+/** The permission a recorded key names, one before A11-1 included, or undefined. For history only (LEGACY_PERMISSIONS). */
 export function permissionOf(key: string): Permission | undefined {
   if (isPermission(key)) return key
   return Object.hasOwn(LEGACY_PERMISSIONS, key) ? LEGACY_PERMISSIONS[key] : undefined

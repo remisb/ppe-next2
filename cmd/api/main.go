@@ -257,6 +257,7 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 	// Only when serving: a one-shot command (publish-app moving that very
 	// channel among them) would print a stale error beside its report.
 	reportOldChannels(ctx, svc.launcher, logger)
+	reportEmptiedAudiences(ctx, storedAudiences(pool), logger)
 
 	srv := &http.Server{
 		Addr:              cfg.Addr,

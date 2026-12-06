@@ -1745,10 +1745,7 @@ export interface LauncherApp {
   tier: AppTier
   stage: AppStage
   names: AppNames
-  /**
-   * Seen by holders of any of these; none: every signed-in user. An audience
-   * stored before A11-1 names the old keys (permissionOf reads them).
-   */
+  /** Seen by holders of any of these permission keys; none: every signed-in user. */
   any_of: string[]
   position: number
   /** A published app: a deploy's publish to Preview moves Stable too. */
@@ -1768,7 +1765,7 @@ export interface AppInput {
   tier: AppTier
   stage: AppStage
   names: AppNames
-  /** By the permission keys (A11-4); one before A11-1 is still read as its permission until A11-5 (permissionOf). */
+  /** By the permission keys; the API refuses any other. */
   any_of: string[]
 }
 

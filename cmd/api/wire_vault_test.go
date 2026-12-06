@@ -14,9 +14,7 @@ import (
 
 // TestVaultPermissionsAreTheCatalogues keeps the permission keys the vault
 // names (it may not import role) the catalogue's: its types' read and manage,
-// and each label's action (A11-2b). Each label's old key, written beside the
-// labels in requires for an API from before (migration 0072), is its action's
-// key before A11-1: a typo would let that API deny or allow silently.
+// and each label's action (A11-2b).
 func TestVaultPermissionsAreTheCatalogues(t *testing.T) {
 	for key, p := range map[string]role.Permission{
 		vault.PermPersonnelRead:    role.PersonnelDocumentsRead,
@@ -42,13 +40,6 @@ func TestVaultPermissionsAreTheCatalogues(t *testing.T) {
 	} {
 		if got, _ := vault.LabelAction(label); got != string(action) {
 			t.Errorf("label %s requires %s, want %s", label, got, action)
-		}
-		old := string(role.Legacy(action))
-		if old == "" {
-			old = string(action) // kept its name
-		}
-		if vault.LegacyKey(label) != old {
-			t.Errorf("label %s's old key %s, want %s", label, vault.LegacyKey(label), old)
 		}
 	}
 	if len(vault.Labels()) != 4 {

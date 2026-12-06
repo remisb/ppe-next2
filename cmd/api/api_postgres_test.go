@@ -1925,7 +1925,11 @@ func TestPostgresRolesHTTP(t *testing.T) {
 	if rec.Code != http.StatusOK || len(roles) != len(role.BuiltinKeys()) || roles[0].ID != role.AdminID || !roles[0].Locked || roles[0].UserCount != 1 {
 		t.Fatalf("roles = %d %s", rec.Code, rec.Body)
 	}
-	rec = api.do(t, "POST", "/api/v1/roles", adminTok, map[string]any{"name": "Storekeeper", "permissions": []string{"catalogue.manage"}})
+	// A key from before A11-1 is no permission since A11-5a.
+	if rec := api.do(t, "POST", "/api/v1/roles", adminTok, map[string]any{"name": "Storekeeper", "permissions": []string{"catalogue.manage"}}); rec.Code != http.StatusBadRequest {
+		t.Errorf("a role with a key from before A11-1 = %d %s", rec.Code, rec.Body)
+	}
+	rec = api.do(t, "POST", "/api/v1/roles", adminTok, map[string]any{"name": "Storekeeper", "permissions": []string{"catalogue.item.write"}})
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("create = %d %s", rec.Code, rec.Body)
 	}
@@ -1939,8 +1943,7 @@ func TestPostgresRolesHTTP(t *testing.T) {
 	}
 	login := api.do(t, "POST", "/api/v1/auth/login", "", map[string]any{"email": "k@example.com", "password": "password123"})
 	claims, err := api.tokens.parse(decode[tokenJSON](t, login.Body.Bytes()).AccessToken)
-	// Each with its key before A11-1 (role.WithLegacy).
-	want := role.WithLegacy([]role.Permission{role.DataExport, role.EmployeeProfilesRead, role.EmployeeProfilesManage, role.EmployeeSizesRead, role.EmployeeSizesManage, role.CatalogueManage, role.ItemSetsRead, role.SIMCardsRead, role.DashboardEmployee})
+	want := role.Strings([]role.Permission{role.DataExport, role.EmployeeProfilesRead, role.EmployeeProfilesManage, role.EmployeeSizesRead, role.EmployeeSizesManage, role.CatalogueManage, role.ItemSetsRead, role.SIMCardsRead, role.DashboardEmployee})
 	if err != nil || !slices.Equal(claims.Perms, want) {
 		t.Errorf("k's token perms %v, %v", claims.Perms, err)
 	}
@@ -2451,12 +2454,16 @@ func TestPostgresLauncherHTTP(t *testing.T) {
 		t.Errorf("the employee role sees %v", got)
 	}
 
-	// By an old key, as an Administration tab from before A11-4 sends it: still
-	// the tile's audience until A11-5 (permissionKeys).
 	poc := map[string]any{"slug": "size-helper", "kind": "app", "group": "workwear", "icon": "flask", "color": "#a33a7c",
 		"href": "https://size.example.org/", "tier": "linked", "stage": "poc",
 		"names":  map[string]string{"en": "Size Helper", "lt": "Dydžių pagalbininkas", "ru": "Помощник по размерам"},
 		"any_of": []string{"assets.manage"}}
+	// An audience by a key from before A11-1, as an Administration tab from
+	// before A11-4 would send it, is refused since A11-5a, never stored.
+	if rec := api.do(t, "POST", "/api/v1/apps", admin, poc); rec.Code != http.StatusBadRequest {
+		t.Errorf("register by a key from before A11-1 = %d %s", rec.Code, rec.Body)
+	}
+	poc["any_of"] = []string{"asset.equipment.write"}
 	if rec := api.do(t, "POST", "/api/v1/apps", manager, poc); rec.Code != http.StatusForbidden {
 		t.Errorf("register without apps.manage = %d", rec.Code)
 	}
@@ -2704,7 +2711,7 @@ func TestPostgresPublishedAppsHTTP(t *testing.T) {
 		reason        string
 	}{
 		{"a named channel", "photos-first", map[string]any{"version": "2026.12.05-zzz"}, "name is not stable, beta or preview"},
-		{"a channel with an audience of its own", "beta", map[string]any{"version": "2026.12.05-zzz", "any_of": []string{"assets.manage"}}, "request.bad"},
+		{"a channel with an audience of its own", "beta", map[string]any{"version": "2026.12.05-zzz", "any_of": []string{"asset.equipment.write"}}, "request.bad"},
 		{"an unpublished version", "beta", map[string]any{"version": "2026.12.05-zzz"}, "is not a published version"},
 		{"a build from before A11-3b", "beta", map[string]any{"version": "2026.11.04-old"}, "launcher.version_too_old"},
 	} {

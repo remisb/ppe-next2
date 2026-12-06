@@ -1,4 +1,4 @@
-import { type Permission, permissionOf } from './permissions.ts'
+import { type Permission, isPermission } from './permissions.ts'
 
 export interface TokenClaims {
   sub: string
@@ -29,11 +29,8 @@ export function decodeToken(token: string): TokenClaims | null {
       return null
     }
     const raw: unknown = (claims as { perms?: unknown }).perms
-    // A token carries each permission's key before A11-1 beside it, and one
-    // issued before the rename only those: read either as the permission.
-    const perms = Array.isArray(raw)
-      ? [...new Set(raw.flatMap((k) => (typeof k === 'string' ? (permissionOf(k) ?? []) : [])))]
-      : []
+    // Keys the client does not know (one from before A11-1 among them) are left out.
+    const perms = Array.isArray(raw) ? [...new Set(raw.filter(isPermission))] : []
     const sid: unknown = (claims as { sid?: unknown }).sid
     const out: TokenClaims = { sub: (claims as TokenClaims).sub, exp: (claims as TokenClaims).exp, perms }
     if (typeof sid === 'string' && sid !== '') out.sid = sid

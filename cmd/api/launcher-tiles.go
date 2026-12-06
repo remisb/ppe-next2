@@ -24,19 +24,16 @@ var launcherConfig = launcher.Config{
 	},
 }
 
-// permissionKeys is the permission catalogue's keys, in its order, then
-// their keys before A11-1. Audiences are stored by the catalogue's keys since
-// A11-4 (migration 0074), but the registry keeps only these in an audience
-// when it reads or saves one, and drops any other: an old key written after
-// the migration, by an Administration tab or an API from before during the
-// deploy, must not leave its tile showing to everyone. can reads either as its
-// permission. A11-5 rewrites such keys and drops the old ones.
+// permissionKeys is the permission catalogue's keys, in its order. The
+// registry keeps only these in an audience it reads, and refuses an audience
+// naming another; audiences are stored by them since A11-4 (migration 0074),
+// and 0075 rewrote any key from before A11-1 written since.
 func permissionKeys() []string {
 	var ps []role.Permission
 	for _, p := range role.Catalogue() {
 		ps = append(ps, p.Key)
 	}
-	return role.WithLegacy(ps)
+	return role.Strings(ps)
 }
 
 // tileNames is a tile's name in English, Lithuanian and Russian.

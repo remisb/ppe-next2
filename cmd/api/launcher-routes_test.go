@@ -89,6 +89,33 @@ func (f fakeReleases) Releases(_ context.Context, slug string) ([]launcher.Versi
 
 // Start-up names each channel still on a build too old, and only those, at
 // ERROR: the post-deploy check counts ERROR lines (docs/deployment.md).
+// A11-5a: a tile whose stored audience names keys, none the catalogue's (an
+// audience of keys from before A11-1 saved during the deploy), shows to
+// everyone: the API logs it at ERROR as it starts. One naming a key it knows,
+// unknown ones beside, is fine.
+func TestReportEmptiedAudiences(t *testing.T) {
+	var logs bytes.Buffer
+	logger := slog.New(slog.NewTextHandler(&logs, nil))
+	read := func(context.Context) (map[string][]string, error) {
+		return map[string][]string{
+			"docs-scan": {"personnel.documents.manage"},
+			"sim-scan":  {"asset.sim.read", "sim_codes.read"},
+			"crew":      {"dashboard.overview.read"},
+		}, nil
+	}
+	if n := reportEmptiedAudiences(context.Background(), read, logger); n != 1 {
+		t.Errorf("found %d, want 1\n%s", n, logs.String())
+	}
+	if !strings.Contains(logs.String(), "level=ERROR") || !strings.Contains(logs.String(), "app=docs-scan") || strings.Contains(logs.String(), "sim-scan") {
+		t.Errorf("logged:\n%s", logs.String())
+	}
+	failing := func(context.Context) (map[string][]string, error) { return nil, errors.New("down") }
+	logs.Reset()
+	if n := reportEmptiedAudiences(context.Background(), failing, logger); n != 0 || strings.Contains(logs.String(), "level=ERROR") {
+		t.Errorf("a failed read: %d\n%s", n, logs.String())
+	}
+}
+
 func TestReportOldChannels(t *testing.T) {
 	var logs bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(&logs, nil))

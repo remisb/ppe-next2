@@ -51,9 +51,9 @@ describe('inputOf', () => {
     expect(draftOf(tile('workwear')).everyone).toBe(true)
   })
 
-  it('reads an audience stored before A11-1 as its permissions', () => {
-    const d = draftOf(tile('crew', { tier: 'linked', any_of: ['dashboard.manager', 'dashboard.manager.read', 'dashboard.overview'] }))
-    expect(d.anyOf).toEqual(['dashboard.manager.read', 'dashboard.overview.read'])
+  it('leaves out an audience key it does not know', () => {
+    const d = draftOf(tile('crew', { tier: 'linked', any_of: ['dashboard.manager.read', 'dashboard.overview', 'sim_codes.read'] }))
+    expect(d.anyOf).toEqual(['dashboard.manager.read'])
   })
 })
 

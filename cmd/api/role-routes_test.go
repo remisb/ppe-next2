@@ -26,7 +26,7 @@ func TestRolesHTTP(t *testing.T) {
 		t.Fatalf("permissions = %d %s", rec.Code, rec.Body)
 	}
 
-	rec = api.do(t, "POST", "/api/v1/roles", adminTok, map[string]any{"name": "Storekeeper", "description": "Keeps the store", "permissions": []string{"catalogue.manage", "item_sets.read", "item_sets.manage"}})
+	rec = api.do(t, "POST", "/api/v1/roles", adminTok, map[string]any{"name": "Storekeeper", "description": "Keeps the store", "permissions": []string{"catalogue.item.write", "catalogue.item_set.read", "catalogue.item_set.write"}})
 	if rec.Code != http.StatusCreated || !strings.HasPrefix(rec.Header().Get("Location"), "/api/v1/roles/") {
 		t.Fatalf("create = %d %s", rec.Code, rec.Body)
 	}
@@ -38,7 +38,7 @@ func TestRolesHTTP(t *testing.T) {
 	if rec := api.do(t, "POST", "/api/v1/roles", adminTok, map[string]any{"name": "X", "locked": true}); rec.Code != http.StatusBadRequest {
 		t.Errorf("locked in the body = %d", rec.Code)
 	}
-	if rec := api.do(t, "POST", "/api/v1/roles", adminTok, map[string]any{"name": "X", "permissions": []string{"roles.manage"}}); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "access.role.write needs identity.user.read") {
+	if rec := api.do(t, "POST", "/api/v1/roles", adminTok, map[string]any{"name": "X", "permissions": []string{"access.role.write"}}); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "access.role.write needs identity.user.read") {
 		t.Errorf("a requirement left out = %d %s", rec.Code, rec.Body)
 	}
 
@@ -63,7 +63,7 @@ func TestRolesHTTP(t *testing.T) {
 	}
 
 	// Administrator cannot be changed or deleted.
-	if rec := api.do(t, "PUT", "/api/v1/roles/"+role.AdminID.String(), adminTok, map[string]any{"name": "Administrator", "permissions": []string{"users.read"}}); rec.Code != http.StatusConflict {
+	if rec := api.do(t, "PUT", "/api/v1/roles/"+role.AdminID.String(), adminTok, map[string]any{"name": "Administrator", "permissions": []string{"identity.user.read"}}); rec.Code != http.StatusConflict {
 		t.Errorf("change Administrator = %d", rec.Code)
 	}
 	if rec := api.do(t, "DELETE", "/api/v1/roles/"+role.AdminID.String(), adminTok, nil); rec.Code != http.StatusConflict {
@@ -82,7 +82,7 @@ func TestManagingIsLimitedAndRechecked(t *testing.T) {
 	api := newTestAPI(t)
 	ctx := context.Background()
 	adminTok := api.signIn(t, api.admin)
-	people, err := api.svc.roles.Create(ctx, role.Params{Name: "People", Permissions: []string{"users.read", "users.manage"}}, api.admin.ID)
+	people, err := api.svc.roles.Create(ctx, role.Params{Name: "People", Permissions: []string{"identity.user.read", "identity.user.write"}}, api.admin.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

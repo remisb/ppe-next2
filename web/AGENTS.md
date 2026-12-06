@@ -121,8 +121,8 @@ constructed style sheets; without the tag it adds `<style>` elements, which the 
 (proved in `spikes/ui-sdk-csp`). Tests of a ui-sdk wrapper use `src/test/ui-sdk.ts` (jsdom's
 stubs, strict mode, a render).
 
-**Permissions, not roles, decide what a screen shows.** `session.can('orders.delete')`,
-from the token's `perms` (the user's roles may change; their names say nothing). The
+**Permissions, not roles, decide what a screen shows.** `session.can('order.order.delete')`,
+from the sign-in's permissions (`GET /auth/session`; the user's roles may change, their names say nothing). The
 server checks every request again; the UI only hides what would be refused.
 
 ## Languages

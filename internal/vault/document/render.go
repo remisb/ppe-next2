@@ -91,17 +91,6 @@ type pendingDocument struct {
 	Event    audit.Event
 }
 
-// withLegacyKeys fills the pending document's and its links' Requires from
-// their labels (vault.LegacyKeys) before it is sealed: an API from before
-// A11-2b, brought back by a rollback while the render is pending, completes
-// it from Requires as it always did. A11-5 drops it.
-func withLegacyKeys(p *pendingDocument) {
-	p.Document.Requires = vault.LegacyKeys(p.Document.Labels)
-	for i := range p.Links {
-		p.Links[i].Requires = vault.LegacyKeys(p.Links[i].Labels)
-	}
-}
-
 // relabel sets the pending document's labels from its type and its links,
 // never from the blob: one sealed by an API from before A11-2b has none. A
 // generated document is linked to an employee and maybe a company, whose
@@ -132,7 +121,6 @@ func (s *Service) startRender(ctx context.Context, reader Reader, purpose string
 	r := Render{ID: id, Purpose: purpose, State: RenderPending, SealedKey: key, KeyID: keyID, ValuesHash: valuesHash,
 		CreatedAt: s.now(), CreatedBy: reader.ID}
 	if pending != nil {
-		withLegacyKeys(pending)
 		var raw bytes.Buffer
 		// gob, not JSON: it keeps the fields the API's answers leave out (a
 		// sealed document's key, the objects' keys, the values).

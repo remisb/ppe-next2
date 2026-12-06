@@ -141,7 +141,7 @@ func newTestService(t *testing.T) (svc *Service, repo *fakeRepo, admin, hr uuid.
 	svc = NewService(repo, WithClock(func() time.Time { return testNow }))
 	admin, hr = uuid.New(), uuid.New()
 	repo.holders[admin] = []uuid.UUID{AdminID}
-	r, err := svc.Create(context.Background(), Params{Name: "People", Permissions: []string{"users.read", "users.manage"}}, admin)
+	r, err := svc.Create(context.Background(), Params{Name: "People", Permissions: []string{"identity.user.read", "identity.user.write"}}, admin)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -156,13 +156,14 @@ func TestParamsValidate(t *testing.T) {
 		p    Params
 		want string
 	}{
-		{"ok, trimmed, in catalogue order", Params{Name: " Storekeeper ", Permissions: []string{"orders.delete", " catalogue.manage", "orders.delete"}}, ""},
+		{"ok, trimmed, in catalogue order", Params{Name: " Storekeeper ", Permissions: []string{"order.order.delete", " catalogue.item.write", "order.order.delete"}}, ""},
 		{"no permissions is allowed", Params{Name: "Nothing yet"}, ""},
 		{"no name", Params{Name: " "}, "name is required"},
 		{"long name", Params{Name: strings.Repeat("x", 101)}, "name is too long"},
 		{"long description", Params{Name: "R", Description: strings.Repeat("x", 501)}, "description is too long"},
 		{"unknown permission", Params{Name: "R", Permissions: []string{"orders.everything"}}, "unknown permission orders.everything"},
-		{"a requirement left out", Params{Name: "R", Permissions: []string{"roles.manage"}}, "access.role.write needs identity.user.read"},
+		{"a key from before A11-1", Params{Name: "R", Permissions: []string{"catalogue.manage"}}, "unknown permission catalogue.manage"},
+		{"a requirement left out", Params{Name: "R", Permissions: []string{"access.role.write"}}, "access.role.write needs identity.user.read"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -186,7 +187,7 @@ func TestParamsValidate(t *testing.T) {
 func TestCreateAndAudit(t *testing.T) {
 	svc, repo, admin, hr := newTestService(t)
 	ctx := context.Background()
-	r, err := svc.Create(ctx, Params{Name: "Storekeeper", Description: "Keeps the store", Permissions: []string{"catalogue.manage"}}, admin)
+	r, err := svc.Create(ctx, Params{Name: "Storekeeper", Description: "Keeps the store", Permissions: []string{"catalogue.item.write"}}, admin)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -200,7 +201,7 @@ func TestCreateAndAudit(t *testing.T) {
 		t.Errorf("same name: %v, want ErrNameTaken", err)
 	}
 	// Who does not manage roles grants only what they hold.
-	if _, err := svc.Create(ctx, Params{Name: "Deleter", Permissions: []string{"orders.delete"}}, hr); !errors.Is(err, ErrNotPermitted) {
+	if _, err := svc.Create(ctx, Params{Name: "Deleter", Permissions: []string{"order.order.delete"}}, hr); !errors.Is(err, ErrNotPermitted) {
 		t.Errorf("grant a permission not held: %v, want ErrNotPermitted", err)
 	}
 	if _, err := svc.Create(ctx, Params{Name: "R"}, uuid.Nil); !errors.Is(err, ErrInvalid) {
@@ -217,14 +218,14 @@ func TestBuiltinRules(t *testing.T) {
 	if err := svc.Delete(ctx, AdminID, admin); !errors.Is(err, ErrBuiltIn) {
 		t.Errorf("delete Administrator: %v, want ErrBuiltIn", err)
 	}
-	if _, err := svc.Update(ctx, ManagerID, Params{Name: "Boss", Permissions: []string{"orders.delete"}}, admin); !errors.Is(err, ErrInvalid) {
+	if _, err := svc.Update(ctx, ManagerID, Params{Name: "Boss", Permissions: []string{"order.order.delete"}}, admin); !errors.Is(err, ErrInvalid) {
 		t.Errorf("rename Manager: %v, want ErrInvalid", err)
 	}
 	manager := repo.roles[ManagerID].Description
-	if _, err := svc.Update(ctx, ManagerID, Params{Name: "Manager", Description: "Runs the store", Permissions: []string{"orders.delete"}}, admin); !errors.Is(err, ErrInvalid) {
+	if _, err := svc.Update(ctx, ManagerID, Params{Name: "Manager", Description: "Runs the store", Permissions: []string{"order.order.delete"}}, admin); !errors.Is(err, ErrInvalid) {
 		t.Errorf("describe Manager anew: %v, want ErrInvalid", err)
 	}
-	m, err := svc.Update(ctx, ManagerID, Params{Name: "Manager", Description: manager, Permissions: []string{"orders.delete", "dashboard.manager"}}, admin)
+	m, err := svc.Update(ctx, ManagerID, Params{Name: "Manager", Description: manager, Permissions: []string{"order.order.delete", "dashboard.manager.read"}}, admin)
 	if err != nil || !slices.Equal(m.Permissions, []Permission{OrdersDelete, DashboardManager}) || m.Description != manager {
 		t.Errorf("change Manager's permissions = %+v, %v", m, err)
 	}
@@ -239,17 +240,17 @@ func TestUpdateRules(t *testing.T) {
 	people := repo.holders[hr][0]
 	// hr cannot add a permission they do not hold to their own role, nor take
 	// users.manage from themselves.
-	if _, err := svc.Update(ctx, people, Params{Name: "People", Permissions: []string{"users.read", "users.manage", "orders.delete"}}, hr); !errors.Is(err, ErrNotPermitted) {
+	if _, err := svc.Update(ctx, people, Params{Name: "People", Permissions: []string{"identity.user.read", "identity.user.write", "order.order.delete"}}, hr); !errors.Is(err, ErrNotPermitted) {
 		t.Errorf("add orders.delete: %v, want ErrNotPermitted", err)
 	}
-	if _, err := svc.Update(ctx, people, Params{Name: "People", Permissions: []string{"users.read"}}, hr); !errors.Is(err, ErrInvalid) {
+	if _, err := svc.Update(ctx, people, Params{Name: "People", Permissions: []string{"identity.user.read"}}, hr); !errors.Is(err, ErrInvalid) {
 		t.Errorf("drop own users.manage: %v, want ErrInvalid", err)
 	}
 	// Unchanged: no event. Renamed: role.updated with before and after.
-	if _, err := svc.Update(ctx, people, Params{Name: "People", Permissions: []string{"users.manage", "users.read"}}, admin); err != nil || len(repo.events) != 0 {
+	if _, err := svc.Update(ctx, people, Params{Name: "People", Permissions: []string{"identity.user.write", "identity.user.read"}}, admin); err != nil || len(repo.events) != 0 {
 		t.Errorf("unchanged update: %v, events %d", err, len(repo.events))
 	}
-	if _, err := svc.Update(ctx, people, Params{Name: "Personnel", Permissions: []string{"users.read", "users.manage"}}, admin); err != nil {
+	if _, err := svc.Update(ctx, people, Params{Name: "Personnel", Permissions: []string{"identity.user.read", "identity.user.write"}}, admin); err != nil {
 		t.Fatal(err)
 	}
 	if len(repo.events) != 1 || repo.events[0].Event != EventUpdated || !strings.Contains(string(repo.events[0].Before), `"People"`) {

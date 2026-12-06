@@ -57,11 +57,9 @@ func newTokens(cfg config) *tokens {
 }
 
 // issue signs a token granting perms to u in sign-in sid, whose password was
-// entered at authTime. perms carries each permission's legacy key too
-// (role.WithLegacy): a web bundle or published app built before A11-1 checks
-// the old keys.
+// entered at authTime.
 func (t *tokens) issue(u user.User, perms []role.Permission, sid uuid.UUID, authTime time.Time) (string, time.Time, error) {
-	return t.sign(u, role.WithLegacy(perms), sid, authTime)
+	return t.sign(u, role.Strings(perms), sid, authTime)
 }
 
 // sign signs a token carrying keys as its perms claim.

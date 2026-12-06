@@ -95,29 +95,63 @@ func TestPostgresOldWritesAreLabelled(t *testing.T) {
 	}
 }
 
-// A document the new code writes keeps requires, labels as stored before, so
-// an API from before (a rollback) reads it as it did.
-func TestPostgresNewWritesKeepRequires(t *testing.T) {
+// Since A11-5a the code writes labels alone: a document's and its links'
+// requires stay empty. Migration 0075's down fills them from the labels, as
+// the code before wrote them, so its strict CHECK holds again; its up relaxes
+// the CHECK again. Both run twice.
+func TestPostgresNewWritesLeaveRequiresEmpty(t *testing.T) {
 	app, owner, actor := newTestPool(t)
 	ctx := context.Background()
 	ana := addEmployee(t, owner, actor, "Ana", "Žukauskaitė")
 	laptop := uuid.New()
 	subs := stubSubjects{ana: {Label: "Ana Žukauskaitė"}, laptop: {Label: "EQ-0001 Laptop", Labels: []string{vault.LabelEquipment}}}
 	svc := NewService(NewPostgresRepository(app), subs, WithFiles(&memStore{files: map[string][]byte{}}))
-	d, err := svc.Upload(ctx, readerOf(actor, vault.PermRead, vault.PermManage, "asset.equipment.read"), "asset.document",
-		Details{Title: "Garantija", Links: []LinkRef{{vault.Asset, laptop}, {vault.Employee, ana}}}, Upload{FileName: "w.pdf", Data: pdf})
+	reader := readerOf(actor, vault.PermRead, vault.PermManage, "asset.equipment.read")
+	upload := func() uuid.UUID {
+		t.Helper()
+		d, err := svc.Upload(ctx, reader, "asset.document",
+			Details{Title: "Garantija", Links: []LinkRef{{vault.Asset, laptop}, {vault.Employee, ana}}}, Upload{FileName: "w.pdf", Data: pdf})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return d.ID
+	}
+	requires := func(id uuid.UUID) (doc, link []string) {
+		t.Helper()
+		if err := app.QueryRow(ctx, `SELECT requires FROM vault.documents WHERE id = $1`, id).Scan(&doc); err != nil {
+			t.Fatal(err)
+		}
+		if err := app.QueryRow(ctx, `SELECT requires FROM vault.links WHERE document_id = $1 AND subject_kind = 'asset'`, id).Scan(&link); err != nil {
+			t.Fatal(err)
+		}
+		return doc, link
+	}
+	id := upload()
+	if doc, link := requires(id); len(doc) != 0 || len(link) != 0 {
+		t.Errorf("requires = %v, link %v; want none", doc, link)
+	}
+	up, err := os.ReadFile("../../db/migrations/0075_legacy_keys_gone.up.sql")
 	if err != nil {
 		t.Fatal(err)
 	}
-	var docReq, linkReq []string
-	if err := app.QueryRow(ctx, `SELECT requires FROM vault.documents WHERE id = $1`, d.ID).Scan(&docReq); err != nil {
+	down, err := os.ReadFile("../../db/migrations/0075_legacy_keys_gone.down.sql")
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := app.QueryRow(ctx, `SELECT requires FROM vault.links WHERE document_id = $1 AND subject_kind = 'asset'`, d.ID).Scan(&linkReq); err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Equal(docReq, []string{"equipment.read", "vault.read"}) || !slices.Equal(linkReq, []string{"equipment.read"}) {
-		t.Errorf("requires = %v, link %v", docReq, linkReq)
+	for range 2 {
+		if _, err := owner.Exec(ctx, string(down)); err != nil {
+			t.Fatal(err)
+		}
+		if doc, link := requires(id); !slices.Equal(doc, []string{"equipment.read", "vault.read"}) || !slices.Equal(link, []string{"equipment.read"}) {
+			t.Errorf("after down: requires = %v, link %v", doc, link)
+		}
+		if doc, link := storedLabels(t, app, id); !slices.Equal(doc, []string{vault.LabelEquipment, vault.LabelVault}) || !slices.Equal(link, []string{vault.LabelEquipment}) {
+			t.Errorf("after down: labels = %v, link %v", doc, link)
+		}
+		if _, err := owner.Exec(ctx, string(up)); err != nil {
+			t.Fatal(err)
+		}
+		id = upload() // accepted without requires again
 	}
 }
 
@@ -161,11 +195,19 @@ func TestPostgresVaultLabelsMigration(t *testing.T) {
 			}
 		}
 	}
+	// 0072's up made the CHECK strict again: 0075 relaxes it, as the database
+	// the code runs on has it.
+	relax, err := os.ReadFile("../../db/migrations/0075_legacy_keys_gone.up.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := owner.Exec(ctx, string(relax)); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // A render's blob sealed by the code before A11-2b has no labels: completing
-// it labels the document from its type and links. A new blob carries the
-// labels' old keys, for an API from before completing it after a rollback.
+// it labels the document from its type and links.
 func TestRenderBlobsBothWays(t *testing.T) {
 	old := pendingDocument{Document: Document{Type: "employment.contract"}, Links: []Link{{Kind: vault.Employee, ID: uuid.New()}}}
 	if err := relabel(&old); err != nil || !slices.Equal(old.Document.Labels, []string{vault.LabelEmployment}) {
@@ -173,10 +215,5 @@ func TestRenderBlobsBothWays(t *testing.T) {
 	}
 	if err := relabel(&pendingDocument{Document: Document{Type: "no.such"}}); err == nil {
 		t.Error("a blob of no type completed")
-	}
-	p := pendingDocument{Document: Document{Labels: []string{vault.LabelEmployment}}, Links: []Link{{Labels: []string{vault.LabelSIM}}}}
-	withLegacyKeys(&p)
-	if !slices.Equal(p.Document.Requires, []string{"vault.employment.read"}) || !slices.Equal(p.Links[0].Requires, []string{"sim_cards.read"}) {
-		t.Errorf("requires = %v, link %v", p.Document.Requires, p.Links[0].Requires)
 	}
 }

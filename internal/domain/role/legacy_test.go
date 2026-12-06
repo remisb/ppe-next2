@@ -7,6 +7,70 @@ import (
 	"github.com/remisb/foundation/kit"
 )
 
+// keysBeforeA11 is each permission's key before A11-1 renamed them to the
+// action grammar (foundation step P4), frozen: the code dropped them at A11-5a
+// (migration 0075), but a role's history in the audit log keeps them for good,
+// and the web reads that history through the same map (LEGACY_PERMISSIONS,
+// TestWebClientListsTheCatalogue). vault.employment.read kept its name.
+var keysBeforeA11 = map[Permission]Permission{
+	UsersRead:                  "users.read",
+	UsersManage:                "users.manage",
+	RolesManage:                "roles.manage",
+	DataExport:                 "data.export",
+	EmployeeProfilesRead:       "employee_profiles.read",
+	EmployeeProfilesManage:     "employee_profiles.manage",
+	EmployeeSizesRead:          "employee_sizes.read",
+	EmployeeSizesManage:        "employee_sizes.manage",
+	EmployeesDelete:            "employees.delete",
+	EmployeesMerge:             "employees.merge",
+	CatalogueManage:            "catalogue.manage",
+	ItemPricesManage:           "item_prices.manage",
+	ItemSetsRead:               "item_sets.read",
+	ItemSetsManage:             "item_sets.manage",
+	OrdersDelete:               "orders.delete",
+	AssetsManage:               "assets.manage",
+	SIMCardsRead:               "sim_cards.read",
+	SIMCardsManage:             "sim_cards.manage",
+	EquipmentRead:              "equipment.read",
+	PersonnelDocumentsRead:     "personnel.documents.read",
+	PersonnelDocumentsManage:   "personnel.documents.manage",
+	PersonnelPortraitsColorize: "personnel.portraits.colorize",
+	VaultRead:                  "vault.read",
+	VaultManage:                "vault.manage",
+	VaultEmploymentManage:      "vault.employment.manage",
+	SettingsManage:             "settings.manage",
+	MailTemplatesManage:        "mail_templates.manage",
+	DocumentTemplatesManage:    "document_templates.manage",
+	SuppliersManage:            "suppliers.manage",
+	CompaniesManage:            "companies.manage",
+	BackupsRead:                "backups.read",
+	AuditRead:                  "audit.read",
+	AuditExport:                "audit.export",
+	SecurityRead:               "security.read",
+	SystemRead:                 "system.read",
+	UsageRead:                  "usage.read",
+	AIUsageRead:                "ai_usage.read",
+	AppsManage:                 "apps.manage",
+	AppsPreview:                "apps.preview",
+	DashboardOverview:          "dashboard.overview",
+	DashboardManager:           "dashboard.manager",
+	DashboardEmployee:          "dashboard.employee",
+}
+
+// beforeA11 reads keys from before A11-1 as their permissions.
+func beforeA11(keys []string) []Permission {
+	now := make([]string, 0, len(keys))
+	for _, k := range keys {
+		for p, old := range keysBeforeA11 {
+			if string(old) == k {
+				k = string(p)
+			}
+		}
+		now = append(now, k)
+	}
+	return Known(now)
+}
+
 // The built-in roles as they were installed before A11-1, in the old keys.
 // Frozen: the rename must leave every role exactly the access it had.
 var builtinsBeforeA11 = map[string][]string{
@@ -35,7 +99,7 @@ var builtinsBeforeA11 = map[string][]string{
 }
 
 // Every built-in role holds after A11-1 exactly what it held before, read
-// through the legacy keys; and its stored keys still hold every old one.
+// through the keys before A11-1.
 func TestRenameKeepsEveryRolesAccess(t *testing.T) {
 	if len(builtinsBeforeA11) != len(BuiltinKeys()) {
 		t.Fatalf("%d frozen roles, %d built-in", len(builtinsBeforeA11), len(BuiltinKeys()))
@@ -43,14 +107,8 @@ func TestRenameKeepsEveryRolesAccess(t *testing.T) {
 	for _, key := range BuiltinKeys() {
 		old := builtinsBeforeA11[key]
 		now := BuiltinPermissions([]string{key})
-		if got := Known(old); !slices.Equal(got, now) {
+		if got := beforeA11(old); !slices.Equal(got, now) {
 			t.Errorf("%s: the old keys read as %v, the role holds %v", key, got, now)
-		}
-		stored := WithLegacy(now)
-		for _, k := range old {
-			if !slices.Contains(stored, k) {
-				t.Errorf("%s: %s is not stored, so code built before A11-1 would lose it", key, k)
-			}
 		}
 	}
 }
@@ -59,7 +117,7 @@ func TestRenameKeepsEveryRolesAccess(t *testing.T) {
 // vault.employment.read (which kept its name) has one; no old key is a new key.
 func TestLegacyMapIsOneToOne(t *testing.T) {
 	seen := map[Permission]Permission{}
-	for p, old := range legacy {
+	for p, old := range keysBeforeA11 {
 		if !IsKnown(string(p)) {
 			t.Errorf("legacy names %s, which is no permission", p)
 		}
@@ -72,7 +130,7 @@ func TestLegacyMapIsOneToOne(t *testing.T) {
 		}
 	}
 	for _, p := range catalogue {
-		if _, ok := legacy[p.Key]; ok == (p.Key == VaultEmploymentRead) {
+		if _, ok := keysBeforeA11[p.Key]; ok == (p.Key == VaultEmploymentRead) {
 			t.Errorf("%s: has a legacy key %v, want %v", p.Key, ok, p.Key != VaultEmploymentRead)
 		}
 	}
@@ -88,22 +146,11 @@ func TestKeysAreActions(t *testing.T) {
 	}
 }
 
-func TestWithLegacyReadsBack(t *testing.T) {
-	all := Known(Strings(func() []Permission {
-		var ps []Permission
-		for _, p := range catalogue {
-			ps = append(ps, p.Key)
+// Since A11-5a no key from before A11-1 is known, as a role's or a token's.
+func TestKeysBeforeA11AreUnknown(t *testing.T) {
+	for _, old := range keysBeforeA11 {
+		if IsKnown(string(old)) || len(Known([]string{string(old)})) != 0 {
+			t.Errorf("%s is still known", old)
 		}
-		return ps
-	}()))
-	with := WithLegacy(all)
-	if len(with) != len(all)+len(legacy) {
-		t.Errorf("WithLegacy gave %d keys, want %d", len(with), len(all)+len(legacy))
-	}
-	if got := Known(with); !slices.Equal(got, all) {
-		t.Errorf("Known(WithLegacy) = %v", got)
-	}
-	if Legacy(SIMCardsRead) != "sim_cards.read" || Legacy(VaultEmploymentRead) != "" {
-		t.Errorf("Legacy: %q, %q", Legacy(SIMCardsRead), Legacy(VaultEmploymentRead))
 	}
 }

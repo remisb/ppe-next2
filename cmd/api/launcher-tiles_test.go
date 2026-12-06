@@ -4,6 +4,7 @@ import (
 	"os"
 	"regexp"
 	"slices"
+	"sync"
 	"testing"
 
 	"github.com/remisb/applauncher/launcher"
@@ -49,19 +50,45 @@ func TestWebClientListsTheIcons(t *testing.T) {
 	}
 }
 
-// A11-4: the default tiles' audiences name the catalogue's keys, as migration
-// 0074 rewrote the stored ones. The registry keeps only its configured keys in
-// an audience it reads or saves, so until A11-5 each key before A11-1 is still
-// one: an old key written after the migration must not leave its tile showing
-// to everyone.
-func TestAudiencesUseTheActionKeys(t *testing.T) {
-	for _, p := range role.Catalogue() {
-		old := role.Legacy(p.Key)
-		if old == "" {
-			continue
+// keysBeforeA11 is each permission's key before A11-1, as migration 0071's
+// pairs name them: the code dropped them at A11-5a (0075), so the tests that
+// show they are refused read them here.
+func keysBeforeA11(t *testing.T) map[role.Permission]string {
+	t.Helper()
+	keysBeforeA11Once.Do(func() {
+		src, err := os.ReadFile("../../internal/db/migrations/0071_action_keys.up.sql")
+		if err != nil {
+			keysBeforeA11Err = err
+			return
 		}
-		if got := launcherConfig.Known([]string{string(old), string(p.Key)}); len(got) != 2 {
-			t.Errorf("an audience of %s and %s reads as %v", old, p.Key, got)
+		keysBeforeA11Map = map[role.Permission]string{}
+		for _, m := range regexp.MustCompile(`\('([^']+)', '([^']+)'\)`).FindAllSubmatch(src, -1) {
+			keysBeforeA11Map[role.Permission(m[2])] = string(m[1])
+		}
+	})
+	if keysBeforeA11Err != nil {
+		t.Fatal(keysBeforeA11Err)
+	}
+	if len(keysBeforeA11Map) != 42 {
+		t.Fatalf("0071 names %d pairs, want 42", len(keysBeforeA11Map))
+	}
+	return keysBeforeA11Map
+}
+
+var (
+	keysBeforeA11Once sync.Once
+	keysBeforeA11Map  map[role.Permission]string
+	keysBeforeA11Err  error
+)
+
+// A11-4 and A11-5a: the default tiles' audiences name the catalogue's keys,
+// and the registry knows no key from before A11-1: one in a stored audience
+// is dropped as unknown (0075 rewrote them all), and one in an audience saved
+// is refused.
+func TestAudiencesUseTheActionKeys(t *testing.T) {
+	for p, old := range keysBeforeA11(t) {
+		if got := launcherConfig.Known([]string{old, string(p)}); !slices.Equal(got, []string{string(p)}) {
+			t.Errorf("an audience of %s and %s reads as %v", old, p, got)
 		}
 	}
 	for _, d := range launcherTiles {

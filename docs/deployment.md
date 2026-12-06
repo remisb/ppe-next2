@@ -69,7 +69,8 @@ After a deploy, the API's log should hold no `"level":"ERROR"` line since it sta
 (`docker compose -p ppe-next2-prod logs --since 10m api | grep '"level":"ERROR"'`). One reading
 `a channel opens a build from before A11-3b` names an app and a channel still on a build that signs
 its users out every 15 minutes: point that channel at a newer version in Manage apps
-(`docs/specs/app-launcher.md`, "Channels").
+(`docs/specs/app-launcher.md`, "Channels"). One reading `a tile's audience names no permission the
+API knows` names a tile that shows to everyone (`docs/monitoring.md` says what to do).
 `make prod-build` stamps `git describe` into the binary (`API_COMMIT` → `-X main.commit`),
 shown by `/ready` and `make prod-ready`. Every prod service rotates its logs (`x-logging`, 5 × 10 MB).
 The uptime check of `https://<site>/ready` and the droplet's CPU/memory/disk alerts (DigitalOcean Insights, formerly Monitoring; memory and disk need `do-agent` on the droplet)

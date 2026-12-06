@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"io"
+	"log/slog"
 	"os"
 	"regexp"
 	"slices"
@@ -152,10 +154,11 @@ func TestPostgresAudienceKeysMigration(t *testing.T) {
 	admin, _ := api.userWith(t, role.KeyAdmin)
 
 	// Every key before A11-1, in the catalogue's order.
+	oldKeys := keysBeforeA11(t)
 	var every []string
 	for _, p := range role.Catalogue() {
-		if old := role.Legacy(p.Key); old != "" {
-			every = append(every, string(old))
+		if old := oldKeys[p.Key]; old != "" {
+			every = append(every, old)
 		}
 	}
 	cases := map[string][]string{
@@ -244,16 +247,16 @@ func TestPostgresAudienceKeysMigration(t *testing.T) {
 		return out
 	}
 	toNew := func(k string) string {
-		for _, p := range role.Catalogue() {
-			if string(role.Legacy(p.Key)) == k {
-				return string(p.Key)
+		for p, old := range oldKeys {
+			if old == k {
+				return string(p)
 			}
 		}
 		return k
 	}
 	toOld := func(k string) string {
-		if old := role.Legacy(role.Permission(k)); old != "" {
-			return string(old)
+		if old := oldKeys[role.Permission(k)]; old != "" {
+			return old
 		}
 		return k
 	}
@@ -301,7 +304,7 @@ func TestPostgresAudienceKeysMigration(t *testing.T) {
 		if w := role.Strings(func() []role.Permission {
 			var ps []role.Permission
 			for _, p := range role.Catalogue() {
-				if role.Legacy(p.Key) != "" {
+				if oldKeys[p.Key] != "" {
 					ps = append(ps, p.Key)
 				}
 			}
@@ -370,5 +373,48 @@ func TestPostgresAudienceKeysMigration(t *testing.T) {
 	}
 	if got, w := read()["aud-old"].anyOf, []string{"asset.sim.read", "asset.equipment.read"}; !slices.Equal(got, w) {
 		t.Errorf("a save during 0074: %v, want %v", got, w)
+	}
+}
+
+// Migration 0075 (A11-5a) rewrites an old key an API from before still wrote
+// into an audience during the deploy, as 0074 did: since then the registry
+// knows no old key, and an audience of old keys alone would read as everyone's.
+func TestPostgresLegacyKeysGoneFromAudiences(t *testing.T) {
+	_, pool := newPostgresAPI(t)
+	ctx := context.Background()
+	if _, err := pool.Exec(ctx, `
+		CREATE TEMP TABLE tile ON COMMIT DROP AS SELECT * FROM launcher.apps WHERE slug = 'help';
+		UPDATE tile SET id = gen_random_uuid(), slug = 'aud-straggler', position = position + 100000,
+			any_of = '{sim_cards.read,asset.sim.read,dashboard.manager}';
+		INSERT INTO launcher.apps SELECT * FROM tile;
+		UPDATE tile SET id = gen_random_uuid(), slug = 'aud-old-only', position = position + 1,
+			any_of = '{personnel.documents.manage}';
+		INSERT INTO launcher.apps SELECT * FROM tile;`); err != nil {
+		t.Fatal(err)
+	}
+	// Before 0075 the API's start-up names the tile of old keys alone, which
+	// shows to everyone; after it, none.
+	quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
+	if n := reportEmptiedAudiences(ctx, storedAudiences(pool), quiet); n != 1 {
+		t.Errorf("before 0075: %d audiences of no known key, want 1", n)
+	}
+	// Up alone: down would make the vault's CHECK strict again in this
+	// package's database.
+	up, err := os.ReadFile("../../internal/db/migrations/0075_legacy_keys_gone.up.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, string(up)); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	if err := pool.QueryRow(ctx, `SELECT any_of FROM launcher.apps WHERE slug = 'aud-straggler'`).Scan(&got); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"asset.sim.read", "dashboard.manager.read"}; !slices.Equal(got, want) {
+		t.Errorf("after 0075 %v, want %v", got, want)
+	}
+	if n := reportEmptiedAudiences(ctx, storedAudiences(pool), quiet); n != 0 {
+		t.Errorf("after 0075: %d audiences of no known key, want none", n)
 	}
 }
