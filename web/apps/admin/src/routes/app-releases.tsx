@@ -13,6 +13,7 @@ import { useLoad } from '@ppe/ui/lib/use-load'
 import { useEffect, useState } from 'react'
 
 import { t } from '@/i18n'
+import { channelRefusal } from '@/lib/apps'
 
 /**
  * A published app's versions and channels (ADR 0006, phase 3): which version
@@ -50,12 +51,17 @@ export function AppReleases({ app, timeZone, onChanged }: { app: LauncherApp; ti
   }
 
   const point = (name: string, version: AppVersion) =>
-    void action.run(async () => {
-      await client.apps.pointChannel(app.slug, name, { version: version.version })
-      releases.reload()
-      onChanged()
-      setDone(t.apps.channelMoved(channelName(name), version.version))
-    })
+    void action.run(
+      async () => {
+        await client.apps.pointChannel(app.slug, name, { version: version.version })
+        releases.reload()
+        onChanged()
+        setDone(t.apps.channelMoved(channelName(name), version.version))
+      },
+      {
+        mapError: (err) => channelRefusal(err, version.version),
+      },
+    )
 
   return (
     <DisclosureSection id="app-releases" title={t.apps.releases} count={versions.length || undefined} rememberAs="app-releases" className="mb-0">

@@ -21,7 +21,8 @@ import (
 )
 
 // browserRequest is a request as the web app sends it: an Origin, the
-// refresh cookie for the auth routes, a Bearer token for the rest.
+// refresh cookie for the auth routes, a Bearer token for the rest (as a
+// client that is not a browser sends it).
 type browserRequest struct {
 	token, cookie, origin string
 	body                  any
@@ -112,11 +113,11 @@ func TestSignInSetsRefreshCookie(t *testing.T) {
 	}
 }
 
-// Refresh swaps the cookie for the next one and returns a token for the same
-// sign-in, reading the account again; the cookie it replaced, used again at
-// once (a second tab), gets the current one. No cookie, a garbage one, or a
-// deactivated account is a 401 that clears the cookie.
-func TestRefreshWithCookie(t *testing.T) {
+// The exchange swaps the refresh cookie for the next one and a session cookie
+// on the same sign-in, reading the account again; the cookie it replaced, used
+// again at once, is refused without ending the sign-in. No cookie, a garbage
+// one, or a deactivated account is a 401 that clears the cookie.
+func TestExchangeWithCookie(t *testing.T) {
 	api := newTestAPI(t)
 	ctx := context.Background()
 	u, _ := api.userWith(t, role.KeyEmployee)
@@ -125,29 +126,28 @@ func TestRefreshWithCookie(t *testing.T) {
 	if _, err := api.svc.users.Update(ctx, u.ID, user.UpdateParams{Email: u.Email, Name: u.Name, RoleIDs: []uuid.UUID{role.EmployeeID, role.ManagerID}, IsActive: true}, api.admin.ID); err != nil {
 		t.Fatal(err)
 	}
-	rec := api.send(t, "POST", "/api/v1/auth/refresh", browserRequest{cookie: c1.Value, origin: appOrigin})
+	rec := api.send(t, "POST", "/api/v1/auth/session", browserRequest{cookie: c1.Value, origin: appOrigin})
 	if rec.Code != http.StatusOK || rec.Header().Get("Cache-Control") != "no-store" {
-		t.Fatalf("refresh = %d %s", rec.Code, rec.Body)
+		t.Fatalf("exchange = %d %s", rec.Code, rec.Body)
 	}
 	c2 := refreshCookieOf(rec)
 	if c2 == nil || c2.Value == c1.Value || !c2.HttpOnly {
-		t.Fatalf("refreshed cookie = %+v", c2)
+		t.Fatalf("exchanged refresh cookie = %+v", c2)
 	}
-	after, err := api.tokens.parse(decode[tokenJSON](t, rec.Body.Bytes()).AccessToken)
-	if err != nil {
-		t.Fatal(err)
+	if strings.Contains(rec.Body.String(), "access_token") {
+		t.Errorf("the exchange answers an access token: %s", rec.Body)
 	}
-	if after.sessionID() != first.sessionID() || !after.signedInAt().Equal(first.signedInAt()) || !slices.Contains(after.Perms, string(role.OrdersDelete)) {
-		t.Errorf("refreshed token: sid %v (was %v), auth_time %v (was %v), perms %v; want the new role's permissions", after.sessionID(), first.sessionID(), after.signedInAt(), first.signedInAt(), after.Perms)
+	got := decode[sessionResponse](t, rec.Body.Bytes())
+	if got.SessionID != first.sessionID().String() || !got.AuthTime.Truncate(time.Second).Equal(first.signedInAt()) || !slices.Contains(got.Permissions, string(role.OrdersDelete)) {
+		t.Errorf("exchanged sign-in: sid %v (was %v), auth_time %v (was %v), perms %v; want the new role's permissions", got.SessionID, first.sessionID(), got.AuthTime, first.signedInAt(), got.Permissions)
 	}
 
-	rec = api.send(t, "POST", "/api/v1/auth/refresh", browserRequest{cookie: c1.Value})
-	if c := refreshCookieOf(rec); rec.Code != http.StatusOK || c == nil || c.Value != c2.Value {
-		t.Errorf("the replaced cookie at once = %d, cookie %+v; want the current one", rec.Code, c)
+	if rec := api.send(t, "POST", "/api/v1/auth/session", browserRequest{cookie: c1.Value}); rec.Code != http.StatusUnauthorized {
+		t.Errorf("the replaced cookie at once = %d, want 401", rec.Code)
 	}
 
 	for name, cookie := range map[string]string{"no cookie": "", "garbage": "not-a-token"} {
-		rec := api.send(t, "POST", "/api/v1/auth/refresh", browserRequest{cookie: cookie})
+		rec := api.send(t, "POST", "/api/v1/auth/session", browserRequest{cookie: cookie})
 		if c := refreshCookieOf(rec); rec.Code != http.StatusUnauthorized || c == nil || c.MaxAge >= 0 {
 			t.Errorf("%s = %d, cookie %+v; want 401 clearing it", name, rec.Code, c)
 		}
@@ -156,19 +156,31 @@ func TestRefreshWithCookie(t *testing.T) {
 	if _, err := api.svc.users.Update(ctx, u.ID, user.UpdateParams{Email: u.Email, Name: u.Name, RoleIDs: []uuid.UUID{role.EmployeeID}, IsActive: false}, api.admin.ID); err != nil {
 		t.Fatal(err)
 	}
-	if rec := api.send(t, "POST", "/api/v1/auth/refresh", browserRequest{cookie: c2.Value}); rec.Code != http.StatusUnauthorized {
+	if rec := api.send(t, "POST", "/api/v1/auth/session", browserRequest{cookie: c2.Value}); rec.Code != http.StatusUnauthorized {
 		t.Errorf("deactivated = %d, want 401", rec.Code)
 	}
 }
 
-// Login, refresh and logout act on the cookie, so another site's page may not
+// A browser's cookie never mints an access token (A11-3c): the refresh route
+// is gone, so a script in a page cannot carry a Bearer token off. Only login
+// and reauth, both on the password, return one.
+func TestNoRefreshRoute(t *testing.T) {
+	api := newTestAPI(t)
+	_, _, c := api.login(t, "admin@example.com", "password123", true)
+	rec := api.send(t, "POST", "/api/v1/auth/refresh", browserRequest{cookie: c.Value, origin: appOrigin})
+	if rec.Code != http.StatusNotFound || strings.Contains(rec.Body.String(), "access_token") {
+		t.Errorf("POST /auth/refresh = %d %s, want 404", rec.Code, rec.Body)
+	}
+}
+
+// Login, the exchange and logout act on the cookie, so another site's page may not
 // call them: an Origin that is neither the app's nor the request's own host is
 // a 403.
 func TestCookieRoutesRefuseOtherSites(t *testing.T) {
 	api := newTestAPI(t)
 	_, _, c := api.login(t, "admin@example.com", "password123", true)
 	login := map[string]any{"email": "admin@example.com", "password": "password123"}
-	for _, path := range []string{"/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout"} {
+	for _, path := range []string{"/api/v1/auth/login", "/api/v1/auth/session", "/api/v1/auth/logout"} {
 		rec := api.send(t, "POST", path, browserRequest{cookie: c.Value, origin: "https://evil.example", body: login})
 		if rec.Code != http.StatusForbidden {
 			t.Errorf("%s from another site = %d, want 403", path, rec.Code)
@@ -186,7 +198,7 @@ func TestCookieRoutesRefuseOtherSites(t *testing.T) {
 }
 
 // Sign out ends the cookie's session and clears the cookie; the cookie no
-// longer refreshes. Signing out again is harmless.
+// longer exchanges. Signing out again is harmless.
 func TestLogout(t *testing.T) {
 	api := newTestAPI(t)
 	_, _, c := api.login(t, "admin@example.com", "password123", true)
@@ -194,8 +206,8 @@ func TestLogout(t *testing.T) {
 	if cleared := refreshCookieOf(rec); rec.Code != http.StatusNoContent || cleared == nil || cleared.MaxAge >= 0 {
 		t.Fatalf("logout = %d, cookie %+v", rec.Code, cleared)
 	}
-	if rec := api.send(t, "POST", "/api/v1/auth/refresh", browserRequest{cookie: c.Value}); rec.Code != http.StatusUnauthorized {
-		t.Errorf("refresh after sign-out = %d, want 401", rec.Code)
+	if rec := api.send(t, "POST", "/api/v1/auth/session", browserRequest{cookie: c.Value}); rec.Code != http.StatusUnauthorized {
+		t.Errorf("exchange after sign-out = %d, want 401", rec.Code)
 	}
 	for _, cookie := range []string{c.Value, ""} {
 		if rec := api.send(t, "POST", "/api/v1/auth/logout", browserRequest{cookie: cookie}); rec.Code != http.StatusNoContent {
@@ -295,8 +307,8 @@ func TestSignedInDevices(t *testing.T) {
 	if rec := api.send(t, "DELETE", "/api/v1/auth/sessions/"+phoneID, browserRequest{token: tok}); rec.Code != http.StatusNoContent {
 		t.Fatalf("sign out the phone = %d %s", rec.Code, rec.Body)
 	}
-	if rec := api.send(t, "POST", "/api/v1/auth/refresh", browserRequest{cookie: phone.Value}); rec.Code != http.StatusUnauthorized {
-		t.Errorf("the phone's refresh = %d, want 401", rec.Code)
+	if rec := api.send(t, "POST", "/api/v1/auth/session", browserRequest{cookie: phone.Value}); rec.Code != http.StatusUnauthorized {
+		t.Errorf("the phone's exchange = %d, want 401", rec.Code)
 	}
 	if rec := api.send(t, "DELETE", "/api/v1/auth/sessions", browserRequest{token: tok}); rec.Code != http.StatusNoContent {
 		t.Fatalf("sign out the others = %d", rec.Code)
@@ -304,11 +316,11 @@ func TestSignedInDevices(t *testing.T) {
 	if got := list(); len(got) != 1 || !got[0].Current {
 		t.Errorf("after signing out the others: %+v", got)
 	}
-	if rec := api.send(t, "POST", "/api/v1/auth/refresh", browserRequest{cookie: laptop.Value}); rec.Code != http.StatusUnauthorized {
-		t.Errorf("the laptop's refresh = %d, want 401", rec.Code)
+	if rec := api.send(t, "POST", "/api/v1/auth/session", browserRequest{cookie: laptop.Value}); rec.Code != http.StatusUnauthorized {
+		t.Errorf("the laptop's exchange = %d, want 401", rec.Code)
 	}
-	if rec := api.send(t, "POST", "/api/v1/auth/refresh", browserRequest{cookie: hereCookie.Value}); rec.Code != http.StatusOK {
-		t.Errorf("this device's refresh = %d, want 200", rec.Code)
+	if rec := api.send(t, "POST", "/api/v1/auth/session", browserRequest{cookie: hereCookie.Value}); rec.Code != http.StatusOK {
+		t.Errorf("this device's exchange = %d, want 200", rec.Code)
 	}
 }
 
@@ -320,7 +332,7 @@ func TestPasswordChangesEndSessions(t *testing.T) {
 	_, tok, here := api.login(t, u.Email, "password123", true)
 	_, _, elsewhere := api.login(t, u.Email, "password123", true)
 	refreshes := func(c *http.Cookie) bool {
-		rec := api.send(t, "POST", "/api/v1/auth/refresh", browserRequest{cookie: c.Value})
+		rec := api.send(t, "POST", "/api/v1/auth/session", browserRequest{cookie: c.Value})
 		if n := refreshCookieOf(rec); n != nil && rec.Code == http.StatusOK {
 			*c = *n
 		}

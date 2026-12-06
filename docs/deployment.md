@@ -65,6 +65,11 @@ when the Caddyfile or a snippet it imports (`deploy/caddy/*.caddy`; both mounted
 change to them alone changes no image) differs from the checkout's. Recreated with the API, Caddy refused connections from its stop until the
 API had started (about 9 s). `db` is recreated only when its config changes. `GET /health` is liveness only. The image's `HEALTHCHECK` runs `/api -healthcheck` (the
 binary probes its own `/ready`, as scratch has no curl); Docker shows but never acts on it.
+After a deploy, the API's log should hold no `"level":"ERROR"` line since it started
+(`docker compose -p ppe-next2-prod logs --since 10m api | grep '"level":"ERROR"'`). One reading
+`a channel opens a build from before A11-3b` names an app and a channel still on a build that signs
+its users out every 15 minutes: point that channel at a newer version in Manage apps
+(`docs/specs/app-launcher.md`, "Channels").
 `make prod-build` stamps `git describe` into the binary (`API_COMMIT` → `-X main.commit`),
 shown by `/ready` and `make prod-ready`. Every prod service rotates its logs (`x-logging`, 5 × 10 MB).
 The uptime check of `https://<site>/ready` and the droplet's CPU/memory/disk alerts (DigitalOcean Insights, formerly Monitoring; memory and disk need `do-agent` on the droplet)

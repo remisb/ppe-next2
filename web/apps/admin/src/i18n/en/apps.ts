@@ -85,6 +85,7 @@ export const apps = {
   versionActions: (version: string) => `More actions for ${version}`,
   makeChannel: (channel: string) => `Make ${channel}`,
   channelMoved: (channel: string, version: string) => `${channel} now opens ${version}.`,
+  versionTooOld: (version: string) => `${version} is too old to keep people signed in. Choose a newer version.`,
   seenByApp: 'Everyone who sees the app',
   seenByTesters: 'Testers',
   actionsColumn: 'Actions',

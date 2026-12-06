@@ -76,6 +76,10 @@ export interface PermissionInfo {
   requires: Permission[]
 }
 
+/**
+ * Login's and reauthenticate's answer. The access token is for clients that
+ * are not browsers (getToken); the apps use the session cookie set alongside.
+ */
 export interface LoginResponse {
   access_token: string
   token_type: 'Bearer'

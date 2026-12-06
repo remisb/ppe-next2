@@ -22,8 +22,9 @@ import (
 var errInvalidToken = errors.New("invalid token")
 
 // accessClaims is the JWT payload: sub is the user ID, perms the permissions
-// the user's roles granted when the token was issued (a refresh reads them
-// again, so a role change takes effect within minutes), sid the sign-in
+// the user's roles granted when the token was issued (a role change reaches a
+// token's holder when it signs in or confirms its password again, or the token
+// expires; sensitive routes read the roles now), sid the sign-in
 // (session) it was issued for, and auth_time when the password was last
 // entered in that sign-in, which sensitive actions check (requireRecentSignIn).
 type accessClaims struct {
@@ -33,7 +34,10 @@ type accessClaims struct {
 	jwt.RegisteredClaims
 }
 
-// tokens issues and verifies HS256 access tokens.
+// tokens issues and verifies HS256 access tokens: login and reauth return one,
+// for clients that are not browsers (the Go tests, a future mobile app), sent
+// as a Bearer header. The apps use the session cookie (authn.go); since A11-3c
+// no cookie mints an access token, so a script in a page cannot carry one off.
 type tokens struct {
 	secret []byte
 	issuer string
@@ -95,7 +99,7 @@ type liveSessions interface {
 // out, being signed out elsewhere or by an administrator, deactivation, a
 // password reset or deletion stops the access token within liveCheckEvery,
 // not when it expires. Permissions still come from the token: a role change
-// takes effect at the next refresh, as before.
+// takes effect with the next token (login or reauth) or at a sensitive route.
 type liveTokens struct {
 	tok      *tokens
 	sessions liveSessions
@@ -118,8 +122,7 @@ func newLiveTokens(tok *tokens, sessions liveSessions) *liveTokens {
 // sign-in live and its user's (the resolver's Bearer path, authn.go). A
 // database error other than "no such live session" lets the token through,
 // logged: its signature is proven, the handler needs the database anyway,
-// and a 401 would make every open app refresh and sign people out in a
-// database blip.
+// and a 401 would sign its client out in a database blip.
 func (l *liveTokens) check(ctx context.Context, raw string) (accessClaims, error) {
 	claims, err := l.tok.parse(raw)
 	if err != nil {

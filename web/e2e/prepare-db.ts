@@ -7,7 +7,7 @@
 //
 // Behind Caddy it also empties the published apps' folder, which starts empty
 // with the database: global setup publishes each app under a fixed version
-// (2026.01.01-e2e), and publishing keeps a version's folder that is already
+// (2027.01.01-e2e), and publishing keeps a version's folder that is already
 // there, so a folder left by an earlier run would serve that run's build. Its
 // contents go, not the folder: Caddy's container mounts it.
 //

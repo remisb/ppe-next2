@@ -16,15 +16,17 @@ import (
 )
 
 // A request's sign-in (A11-3, foundation step P6) comes one of two ways:
-//   - an Authorization: Bearer access token, as the apps sent it until
-//     A11-3b (and published apps pinned to an older build still do): its
-//     permissions are the token's;
-//   - the session cookie, a sign-in's opaque session token: its permissions
-//     are the user's roles' now (permCache).
+//   - the session cookie, a sign-in's opaque session token, as the apps send
+//     it since A11-3b: its permissions are the user's roles' now (permCache);
+//   - an Authorization: Bearer access token, for clients that are not
+//     browsers (the Go tests, a future mobile app): its permissions are the
+//     token's. Only login and reauth issue one, both on the password; since
+//     A11-3c no cookie mints one.
 //
 // An Authorization header, when there is one, alone decides: a request
-// carrying both is the access token's, so the apps that send it, which also
-// hold the cookie since login sets it, never need the CSRF header.
+// carrying both is the access token's, and needs no CSRF header: a page on
+// another site has no token to put in it, since a browser holds none and no
+// cookie mints one.
 
 // authn is who a request acts for, resolved once by requestContext.
 type authn struct {

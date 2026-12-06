@@ -1875,8 +1875,8 @@ func TestPostgresSuppliersHTTP(t *testing.T) {
 	}
 }
 
-// TestPostgresSessionsHTTP: a sign-in stored in user_sessions refreshes with
-// its cookie, rotating it; deactivating the account ends it.
+// TestPostgresSessionsHTTP: a sign-in stored in user_sessions exchanges its
+// refresh cookie, rotating it; deactivating the account ends it.
 func TestPostgresSessionsHTTP(t *testing.T) {
 	api, pool := newPostgresAPI(t)
 	ctx := context.Background()
@@ -1885,10 +1885,10 @@ func TestPostgresSessionsHTTP(t *testing.T) {
 	if rec := api.do(t, "GET", "/api/v1/auth/sessions", access, nil); rec.Code != http.StatusOK {
 		t.Fatalf("sessions with a fresh token = %d %s", rec.Code, rec.Body)
 	}
-	rec := api.send(t, "POST", "/api/v1/auth/refresh", browserRequest{cookie: c.Value, origin: appOrigin})
+	rec := api.send(t, "POST", "/api/v1/auth/session", browserRequest{cookie: c.Value, origin: appOrigin})
 	next := refreshCookieOf(rec)
 	if rec.Code != http.StatusOK || next == nil || next.Value == c.Value {
-		t.Fatalf("refresh = %d %s", rec.Code, rec.Body)
+		t.Fatalf("exchange = %d %s", rec.Code, rec.Body)
 	}
 	var generation int
 	if err := pool.QueryRow(ctx, `SELECT generation FROM user_sessions WHERE id = $1`, strings.Split(c.Value, ".")[0]).Scan(&generation); err != nil || generation != 2 {
@@ -1901,8 +1901,8 @@ func TestPostgresSessionsHTTP(t *testing.T) {
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM user_sessions WHERE user_id = $1 AND ended_at IS NULL`, u.ID).Scan(&live); err != nil || live != 0 {
 		t.Errorf("live sessions after deactivation = %d, %v", live, err)
 	}
-	if rec := api.send(t, "POST", "/api/v1/auth/refresh", browserRequest{cookie: next.Value}); rec.Code != http.StatusUnauthorized {
-		t.Errorf("refresh after deactivation = %d, want 401", rec.Code)
+	if rec := api.send(t, "POST", "/api/v1/auth/session", browserRequest{cookie: next.Value}); rec.Code != http.StatusUnauthorized {
+		t.Errorf("exchange after deactivation = %d, want 401", rec.Code)
 	}
 	// The access token issued before is not yet expired, but its sign-in
 	// ended: once the live check's window has passed it is refused too.
@@ -2578,53 +2578,53 @@ func TestPostgresPublishedAppsHTTP(t *testing.T) {
 		err := publishApp(ctx, api.svc, c, buildTar(t, files), &out)
 		return out.String(), err
 	}
-	if out, err := publish("sim-scan", "2026.11.04-aaa", "preview", scanSIMs); err != nil || !strings.Contains(out, "sim-scan 2026.11.04-aaa published (device), preview points at it") {
+	if out, err := publish("sim-scan", "2027.11.04-aaa", "preview", scanSIMs); err != nil || !strings.Contains(out, "sim-scan 2027.11.04-aaa published (device), preview points at it") {
 		t.Fatalf("publish = %q, %v", out, err)
 	}
-	if _, err := os.Stat(cfg.AppsDir + "/device/sim-scan/2026.11.04-aaa/assets/index.js"); err != nil {
+	if _, err := os.Stat(cfg.AppsDir + "/device/sim-scan/2027.11.04-aaa/assets/index.js"); err != nil {
 		t.Errorf("the files: %v", err)
 	}
-	if out, err := publish("sim-scan", "2026.11.04-aaa", "beta", scanSIMs); err != nil || !strings.Contains(out, "already published") {
+	if out, err := publish("sim-scan", "2027.11.04-aaa", "beta", scanSIMs); err != nil || !strings.Contains(out, "already published") {
 		t.Errorf("publish again = %q, %v", out, err)
 	}
 	// The published volume is not backed up: after a restore its folders may be
 	// gone while the database still names the versions. Publishing again puts
 	// the files back, also over a folder without index.html (a publish killed
 	// while moving it).
-	if err := os.RemoveAll(cfg.AppsDir + "/device/sim-scan/2026.11.04-aaa"); err != nil {
+	if err := os.RemoveAll(cfg.AppsDir + "/device/sim-scan/2027.11.04-aaa"); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(cfg.AppsDir+"/device/sim-scan/2026.11.04-aaa/assets", 0o755); err != nil {
+	if err := os.MkdirAll(cfg.AppsDir+"/device/sim-scan/2027.11.04-aaa/assets", 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if out, err := publish("sim-scan", "2026.11.04-aaa", "beta", scanSIMs); err != nil || !strings.Contains(out, "published again: its files were missing") {
+	if out, err := publish("sim-scan", "2027.11.04-aaa", "beta", scanSIMs); err != nil || !strings.Contains(out, "published again: its files were missing") {
 		t.Errorf("publish after the files were lost = %q, %v", out, err)
 	}
-	if _, err := os.Stat(cfg.AppsDir + "/device/sim-scan/2026.11.04-aaa/assets/index.js"); err != nil {
+	if _, err := os.Stat(cfg.AppsDir + "/device/sim-scan/2027.11.04-aaa/assets/index.js"); err != nil {
 		t.Errorf("the files put back: %v", err)
 	}
-	if _, err := publish("sim-scan", "2026.11.04-aaa", "", map[string]string{"index.html": "<head></head>", "ppe-app.json": `{"slug":"sim-scan"}`}); err == nil {
+	if _, err := publish("sim-scan", "2027.11.04-aaa", "", map[string]string{"index.html": "<head></head>", "ppe-app.json": `{"slug":"sim-scan"}`}); err == nil {
 		t.Error("a recorded version was published again with another profile")
 	}
 	evil := map[string]string{"../evil.js": "x", "index.html": "<head></head>", "ppe-app.json": `{"slug":"sim-scan"}`}
-	if _, err := publish("sim-scan", "2026.11.05-bad", "", evil); err == nil {
+	if _, err := publish("sim-scan", "2027.11.05-bad", "", evil); err == nil {
 		t.Error("a build writing outside its folder was published")
 	}
-	if _, err := publish("sim-scan", "2026.11.05-cap", "", map[string]string{"index.html": "<head></head>", "ppe-app.json": `{"slug":"sim-scan","capabilities":["usb"]}`}); err == nil {
+	if _, err := publish("sim-scan", "2027.11.05-cap", "", map[string]string{"index.html": "<head></head>", "ppe-app.json": `{"slug":"sim-scan","capabilities":["usb"]}`}); err == nil {
 		t.Error("an unknown capability was published")
 	}
-	if _, err := publish("sim-scan", "2026.11.05-nohead", "", map[string]string{"index.html": "<html><body></body></html>", "ppe-app.json": `{"slug":"sim-scan"}`}); err == nil ||
+	if _, err := publish("sim-scan", "2027.11.05-nohead", "", map[string]string{"index.html": "<html><body></body></html>", "ppe-app.json": `{"slug":"sim-scan"}`}); err == nil ||
 		!strings.Contains(err.Error(), "</head>") {
 		t.Errorf("a page with no </head> (it would run without its meta tags): %v", err)
 	}
-	if _, err := publish("crew", "2026.11.05-ccc", "", scanSIMs); err == nil {
+	if _, err := publish("crew", "2027.11.05-ccc", "", scanSIMs); err == nil {
 		t.Error("a linked site was published")
 	}
 	// A channel other than Stable, Beta or Preview is refused before any file is written or version recorded.
-	if _, err := publish("sim-scan", "2026.11.05-nov", "photos-first", scanSIMs); err == nil {
+	if _, err := publish("sim-scan", "2027.11.05-nov", "photos-first", scanSIMs); err == nil {
 		t.Error("a publish to a named channel succeeded (variants were removed)")
 	}
-	if _, err := os.Stat(cfg.AppsDir + "/device/sim-scan/2026.11.05-nov"); !os.IsNotExist(err) {
+	if _, err := os.Stat(cfg.AppsDir + "/device/sim-scan/2027.11.05-nov"); !os.IsNotExist(err) {
 		t.Errorf("a publish refused for its channel left files: %v", err)
 	}
 
@@ -2634,13 +2634,13 @@ func TestPostgresPublishedAppsHTTP(t *testing.T) {
 		"/apps/sim-scan/review/today":     "/apps/sim-scan/",
 		"/apps/sim-scan/preview/":         "/apps/sim-scan/preview/",
 		"/apps/sim-scan/beta/review":      "/apps/sim-scan/beta/",
-		"/apps/sim-scan/@2026.11.04-aaa/": "/apps/sim-scan/@2026.11.04-aaa/",
+		"/apps/sim-scan/@2027.11.04-aaa/": "/apps/sim-scan/@2027.11.04-aaa/",
 	} {
 		rec := get(path)
 		body := rec.Body.String()
-		if rec.Code != http.StatusOK || !strings.Contains(body, `src="/apps/files/device/sim-scan/2026.11.04-aaa/assets/index.js"`) ||
-			!strings.Contains(body, `href="/apps/files/device/sim-scan/2026.11.04-aaa/assets/index.css"`) ||
-			!strings.Contains(body, `<meta name="ppe-mount" content="`+mount+`">`) || !strings.Contains(body, `<meta name="ppe-version" content="2026.11.04-aaa">`) {
+		if rec.Code != http.StatusOK || !strings.Contains(body, `src="/apps/files/device/sim-scan/2027.11.04-aaa/assets/index.js"`) ||
+			!strings.Contains(body, `href="/apps/files/device/sim-scan/2027.11.04-aaa/assets/index.css"`) ||
+			!strings.Contains(body, `<meta name="ppe-mount" content="`+mount+`">`) || !strings.Contains(body, `<meta name="ppe-version" content="2027.11.04-aaa">`) {
 			t.Errorf("%s = %d %s", path, rec.Code, body)
 		}
 		if rec.Header().Get("Content-Security-Policy") != devicePolicy || rec.Header().Get("Permissions-Policy") != "camera=(self)" || rec.Header().Get("Cache-Control") != "no-cache" {
@@ -2657,7 +2657,7 @@ func TestPostgresPublishedAppsHTTP(t *testing.T) {
 	}
 
 	// A build with no capabilities gets the staff app's policy and no camera.
-	if _, err := publish("workwear", "2026.11.04-www", "", map[string]string{"index.html": "<head></head>", "ppe-app.json": `{"slug":"workwear","capabilities":[]}`}); err != nil {
+	if _, err := publish("workwear", "2027.11.04-www", "", map[string]string{"index.html": "<head></head>", "ppe-app.json": `{"slug":"workwear","capabilities":[]}`}); err != nil {
 		t.Fatal(err)
 	}
 	if rec := get("/apps/workwear/"); rec.Code != http.StatusOK || rec.Header().Get("Content-Security-Policy") != staffPolicy || rec.Header().Get("Permissions-Policy") != "" {
@@ -2694,15 +2694,21 @@ func TestPostgresPublishedAppsHTTP(t *testing.T) {
 	if rec := api.do(t, "GET", "/api/v1/apps/sim-scan/releases", admin, nil); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"profile":"device"`) {
 		t.Errorf("releases = %d %s", rec.Code, rec.Body)
 	}
-	if rec := api.do(t, "PUT", "/api/v1/apps/sim-scan/channels/photos-first", admin, map[string]any{"version": "2026.11.04-aaa"}); rec.Code != http.StatusBadRequest {
-		t.Errorf("a named channel = %d", rec.Code)
-	}
-	withAudience := map[string]any{"version": "2026.11.04-aaa", "any_of": []string{"assets.manage"}}
-	if rec := api.do(t, "PUT", "/api/v1/apps/sim-scan/channels/beta", admin, withAudience); rec.Code != http.StatusBadRequest {
-		t.Errorf("a channel with an audience of its own = %d", rec.Code)
-	}
-	if rec := api.do(t, "PUT", "/api/v1/apps/sim-scan/channels/beta", admin, map[string]any{"version": "2026.01.01-zzz"}); rec.Code != http.StatusBadRequest {
-		t.Errorf("an unpublished version = %d", rec.Code)
+	// Each refusal by its own reason; a build dated before A11-3b is refused
+	// first (refuseOldBuilds), so the test's own versions are dated after it.
+	for _, c := range []struct {
+		name, channel string
+		body          map[string]any
+		reason        string
+	}{
+		{"a named channel", "photos-first", map[string]any{"version": "2026.12.05-zzz"}, "name is not stable, beta or preview"},
+		{"a channel with an audience of its own", "beta", map[string]any{"version": "2026.12.05-zzz", "any_of": []string{"assets.manage"}}, "request.bad"},
+		{"an unpublished version", "beta", map[string]any{"version": "2026.12.05-zzz"}, "is not a published version"},
+		{"a build from before A11-3b", "beta", map[string]any{"version": "2026.11.04-old"}, "launcher.version_too_old"},
+	} {
+		if rec := api.do(t, "PUT", "/api/v1/apps/sim-scan/channels/"+c.channel, admin, c.body); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), c.reason) {
+			t.Errorf("%s = %d %s, want 400 %q", c.name, rec.Code, rec.Body, c.reason)
+		}
 	}
 	if seen, _ := channelsOf(manager); len(seen["sim-scan"]) != 1 {
 		t.Errorf("a manager (no tester) sees %+v", seen["sim-scan"])
@@ -2719,7 +2725,7 @@ func TestPostgresPublishedAppsHTTP(t *testing.T) {
 		req := httptest.NewRequest(method, path, bytes.NewReader(b))
 		req.Header.Set("Authorization", "Bearer "+tester)
 		req.Header.Set(appHeader, "sim-scan")
-		req.Header.Set(appVersionHeader, "2026.11.04-aaa")
+		req.Header.Set(appVersionHeader, "2027.11.04-aaa")
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, req)
 		return rec
@@ -2731,7 +2737,7 @@ func TestPostgresPublishedAppsHTTP(t *testing.T) {
 		t.Fatalf("an error from Scan SIMs = %d %s", rec.Code, rec.Body)
 	}
 	broken := map[string]any{"app": "sim-scan", "rating": "broken", "text": "The camera stays black", "device": "phone", "language": "en"}
-	if rec := api.do(t, "POST", "/api/v1/launcher/feedback", tester, broken); rec.Code != http.StatusCreated || !strings.Contains(rec.Body.String(), `"version":"2026.11.04-aaa"`) {
+	if rec := api.do(t, "POST", "/api/v1/launcher/feedback", tester, broken); rec.Code != http.StatusCreated || !strings.Contains(rec.Body.String(), `"version":"2027.11.04-aaa"`) {
 		t.Fatalf("feedback = %d %s", rec.Code, rec.Body)
 	}
 	if rec := api.do(t, "GET", "/api/v1/apps/sim-scan/trials", manager, nil); rec.Code != http.StatusForbidden {
@@ -2757,7 +2763,7 @@ func TestPostgresPublishedAppsHTTP(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &tr); err != nil || rec.Code != http.StatusOK || len(tr.Versions) != 1 {
 		t.Fatalf("Trials = %d %s", rec.Code, rec.Body)
 	}
-	if v := tr.Versions[0]; v.Version != "2026.11.04-aaa" || v.People != 1 || v.Days != 1 || v.ErrorKinds != 1 || v.Errors != 1 || v.Feedback.Broken != 1 ||
+	if v := tr.Versions[0]; v.Version != "2027.11.04-aaa" || v.People != 1 || v.Days != 1 || v.ErrorKinds != 1 || v.Errors != 1 || v.Feedback.Broken != 1 ||
 		!slices.ContainsFunc(v.Channels, func(c struct {
 			Name string `json:"name"`
 		}) bool {
@@ -2790,34 +2796,34 @@ func TestPostgresPublishedAppsHTTP(t *testing.T) {
 		return regexp.MustCompile(`ppe-version" content="([^"]+)"`).FindStringSubmatch(get("/apps/sim-scan/").Body.String())[1]
 	}
 	for i := 6; i <= 12; i++ {
-		if _, err := publish("sim-scan", fmt.Sprintf("2026.11.%02d-v%d", i, i), "preview", scanSIMs); err != nil {
+		if _, err := publish("sim-scan", fmt.Sprintf("2027.11.%02d-v%d", i, i), "preview", scanSIMs); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if got := stableIs(); got != "2026.11.12-v12" {
+	if got := stableIs(); got != "2027.11.12-v12" {
 		t.Errorf("Stable after a deploy = %s", got)
 	}
 	moved := httptest.NewRecorder()
 	req = httptest.NewRequest("GET", "/apps/sim-scan/", nil)
 	req.Header.Set("If-None-Match", etag)
 	handler.ServeHTTP(moved, req)
-	if moved.Code != http.StatusOK || moved.Header().Get("ETag") == etag || !strings.Contains(moved.Body.String(), "2026.11.12-v12") {
+	if moved.Code != http.StatusOK || moved.Header().Get("ETag") == etag || !strings.Contains(moved.Body.String(), "2027.11.12-v12") {
 		t.Errorf("the old ETag once Stable moved = %d %s", moved.Code, moved.Header().Get("ETag"))
 	}
 
-	// Pruning keeps what a channel opens (Beta's 2026.11.04-aaa) and the newest five.
+	// Pruning keeps what a channel opens (Beta's 2027.11.04-aaa) and the newest five.
 	var out bytes.Buffer
 	if err := pruneApps(ctx, api.svc, cfg, &out); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out.String(), "sim-scan 2026.11.06-v6 removed") || !strings.Contains(out.String(), "sim-scan 2026.11.07-v7 removed") ||
-		strings.Contains(out.String(), "2026.11.04-aaa") || strings.Contains(out.String(), "2026.11.08-v8") {
+	if !strings.Contains(out.String(), "sim-scan 2027.11.06-v6 removed") || !strings.Contains(out.String(), "sim-scan 2027.11.07-v7 removed") ||
+		strings.Contains(out.String(), "2027.11.04-aaa") || strings.Contains(out.String(), "2027.11.08-v8") {
 		t.Errorf("pruned %s", out.String())
 	}
-	if _, err := os.Stat(cfg.AppsDir + "/device/sim-scan/2026.11.06-v6"); !os.IsNotExist(err) {
+	if _, err := os.Stat(cfg.AppsDir + "/device/sim-scan/2027.11.06-v6"); !os.IsNotExist(err) {
 		t.Errorf("a pruned version's files: %v", err)
 	}
-	if rec := get("/apps/sim-scan/@2026.11.06-v6/"); rec.Code != http.StatusNotFound {
+	if rec := get("/apps/sim-scan/@2027.11.06-v6/"); rec.Code != http.StatusNotFound {
 		t.Errorf("a pruned version's address = %d", rec.Code)
 	}
 
@@ -2827,9 +2833,9 @@ func TestPostgresPublishedAppsHTTP(t *testing.T) {
 	old := time.Now().Add(-2 * time.Hour)
 	stray := map[string]time.Time{
 		"/.incoming/sim-scan-123":            old,
-		"/device/sim-scan/2026.10.01-gone":   old,
-		"/standard/size-helper/2026.10.01-x": old,
-		"/device/sim-scan/2026.10.02-fresh":  time.Now(),
+		"/device/sim-scan/2027.10.01-gone":   old,
+		"/standard/size-helper/2027.10.01-x": old,
+		"/device/sim-scan/2027.10.02-fresh":  time.Now(),
 		// An app's folder with nothing left in it, and one still being filled.
 		"/standard/retired-app":  old,
 		"/standard/new-app-here": time.Now(),
@@ -2852,7 +2858,7 @@ func TestPostgresPublishedAppsHTTP(t *testing.T) {
 			t.Errorf("%s gone = %v after pruning: %s", dir, gone, out.String())
 		}
 	}
-	for _, kept := range []string{"/device/sim-scan/2026.11.04-aaa/index.html", "/device/sim-scan/2026.11.12-v12/index.html"} {
+	for _, kept := range []string{"/device/sim-scan/2027.11.04-aaa/index.html", "/device/sim-scan/2027.11.12-v12/index.html"} {
 		if _, err := os.Stat(cfg.AppsDir + kept); err != nil {
 			t.Errorf("a recorded version's files after pruning: %v", err)
 		}
@@ -2866,7 +2872,7 @@ func TestPostgresPublishedAppsHTTP(t *testing.T) {
 	}
 	out.Reset()
 	err := pruneApps(ctx, api.svc, cfg, &out)
-	if err == nil || !strings.Contains(out.String(), "sim-scan: stable opens 2026.11.12-v12, whose files are missing; publish it again: make prod-publish APP=sim-scan REF=abc1234") {
+	if err == nil || !strings.Contains(out.String(), "sim-scan: stable opens 2027.11.12-v12, whose files are missing; publish it again: make prod-publish APP=sim-scan REF=abc1234") {
 		t.Errorf("prune with Stable's files missing = %v, %s", err, out.String())
 	}
 }

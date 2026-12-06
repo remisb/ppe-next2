@@ -10,5 +10,5 @@ import { apiEnv, caddyMode, publishBuild, publishedApps, repoRoot } from './env.
  */
 export default async function globalSetup() {
   execFileSync('go', ['run', './cmd/api', '-seed-admin'], { cwd: repoRoot, env: apiEnv(), stdio: 'inherit' })
-  if (caddyMode) for (const app of publishedApps) process.stdout.write(publishBuild(app.slug, '2026.01.01-e2e', 'preview'))
+  if (caddyMode) for (const app of publishedApps) process.stdout.write(publishBuild(app.slug, '2027.01.01-e2e', 'preview'))
 }

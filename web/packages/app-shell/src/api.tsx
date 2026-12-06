@@ -191,15 +191,15 @@ export function ApiProvider({ children, app, setLanguage, onSignOut, onSignedIn 
   const signIn = useCallback(
     async (email: string, password: string, keepSignedIn: boolean) => {
       // The server sets the cookies; the access token it also answers with is
-      // for published apps pinned to a build from before A11-3b.
+      // for clients that are not browsers, and used here only below.
       const login = await client.login(email, password, keepSignedIn)
       // Read as at start-up (readSession), so a read that fails once is not
       // taken for a wrong password; none at all means no cookie was kept.
       const res = await readSession(client)
       if (!res) {
         // The sign-in the login made can never be used: end it with the
-        // access token the login answered with (until A11-3c removes it), so
-        // it is not left among the user's devices.
+        // access token the login answered with, so it is not left among the
+        // user's devices.
         const sid = decodeToken(login.access_token)?.sid
         if (sid) {
           const once = createClient({ app, ...(appVersion ? { appVersion } : {}), getToken: () => login.access_token })

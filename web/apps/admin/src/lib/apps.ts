@@ -1,5 +1,5 @@
 import type { AppGroup, AppIcon, AppInput, AppKind, AppStage, AppTier, LauncherApp, NewAppInput, Permission } from '@ppe/api-client'
-import { APP_SLUG_PATTERN, RESERVED_APP_SLUGS, permissionOf, storedKeyOf } from '@ppe/api-client'
+import { APP_SLUG_PATTERN, ApiError, RESERVED_APP_SLUGS, permissionOf, storedKeyOf } from '@ppe/api-client'
 
 import { t } from '@/i18n'
 
@@ -117,4 +117,13 @@ export function moveTarget(order: readonly string[], slug: string, by: -1 | 1): 
   if (by === -1) return at === 0 ? null : order[at - 1]!
   if (at === order.length - 1) return null
   return order[at + 2] ?? ''
+}
+
+/**
+ * Make Stable, Beta or Preview's failure as Manage apps shows it: the API's
+ * refusal of a build too old to keep people signed in (cmd/api refuseOldBuilds,
+ * `launcher.version_too_old`) in the language in use, anything else as it is.
+ */
+export function channelRefusal(err: unknown, version: string): unknown {
+  return err instanceof ApiError && err.code === 'launcher.version_too_old' ? new Error(t.apps.versionTooOld(version)) : err
 }

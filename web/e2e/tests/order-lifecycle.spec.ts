@@ -4976,12 +4976,12 @@ test('Scan SIMs, published: a new version on Beta, chosen in App Launcher by a t
   test.skip(!caddyMode, 'published apps are served behind Caddy (E2E_WEB_SERVER=caddy)')
   test.skip(!runsApp('sim-scan'), 'Scan SIMs is not published (E2E_APPS)')
   // A second build, as make prod-publish publishes one: no channel points at it yet.
-  expect(publishBuild('sim-scan', '2026.01.02-e2e')).toContain('sim-scan 2026.01.02-e2e published (device)')
+  expect(publishBuild('sim-scan', '2027.01.02-e2e')).toContain('sim-scan 2027.01.02-e2e published (device)')
   await page.goto('/admin/apps/sim-scan')
   const pane = page.getByRole('article', { name: 'Scan SIMs' })
   await openSection(/^Versions and channels/)
-  await expect(pane.getByRole('row', { name: /2026\.01\.02-e2e/ })).toBeVisible()
-  await expect(pane.getByRole('row', { name: /2026\.01\.01-e2e/ })).toContainText('Stable')
+  await expect(pane.getByRole('row', { name: /2027\.01\.02-e2e/ })).toBeVisible()
+  await expect(pane.getByRole('row', { name: /2027\.01\.01-e2e/ })).toContainText('Stable')
 
   // Beta: the new version for testers to try beside Stable. Beta and Preview are for testers
   // (Testers, apps.preview), so the administrator is one for this step: set up in the database,
@@ -5003,10 +5003,10 @@ test('Scan SIMs, published: a new version on Beta, chosen in App Launcher by a t
     await permissionsSeen(page, ['launcher.app.preview', 'apps.preview'], on)
   }
   await asTester(true)
-  await pane.getByRole('button', { name: 'More actions for 2026.01.02-e2e' }).click()
+  await pane.getByRole('button', { name: 'More actions for 2027.01.02-e2e' }).click()
   await page.getByRole('menuitem', { name: 'Make Beta' }).click()
   await expect(page.getByRole('menu')).toHaveCount(0)
-  await expect(pane.getByRole('status').filter({ hasText: 'now opens' })).toHaveText('Beta now opens 2026.01.02-e2e.')
+  await expect(pane.getByRole('status').filter({ hasText: 'now opens' })).toHaveText('Beta now opens 2027.01.02-e2e.')
   await expect(pane.getByRole('listitem').filter({ hasText: /^Beta/ })).toContainText('Testers')
 
   // App Launcher: Versions offers Stable, Beta and Preview; the choice is kept and the tile says so.
@@ -5023,7 +5023,7 @@ test('Scan SIMs, published: a new version on Beta, chosen in App Launcher by a t
   await tile.click()
   await expect(page).toHaveURL(/\/apps\/sim-scan\/beta\/$/)
   await expect(page.getByRole('heading', { name: 'Scan SIMs' })).toBeVisible()
-  await expect(page.getByRole('status').filter({ hasText: 'You are using Beta' })).toContainText('2026.01.02-e2e')
+  await expect(page.getByRole('status').filter({ hasText: 'You are using Beta' })).toContainText('2027.01.02-e2e')
   // A link to Scan SIMs' own address, from another app or a bookmark, opens the chosen channel on the same screen.
   await page.goto('/apps/sim-scan/find')
   await expect(page).toHaveURL(/\/apps\/sim-scan\/beta\/find$/)
@@ -5038,7 +5038,7 @@ test('Scan SIMs, published: a new version on Beta, chosen in App Launcher by a t
   // Trials: Beta's version, opened above, counts its one person and the channel opening it.
   await page.goto('/admin/apps/sim-scan')
   await openSection(/^Trials/)
-  const tried = pane.getByRole('region', { name: /^Trials/ }).getByRole('row', { name: /2026\.01\.02-e2e/ })
+  const tried = pane.getByRole('region', { name: /^Trials/ }).getByRole('row', { name: /2027\.01\.02-e2e/ })
   await expect(tried).toContainText('Beta')
   await expect(tried.getByRole('cell').nth(1)).toHaveText(/^1/)
   await asTester(false)
@@ -5053,8 +5053,8 @@ test('Scan SIMs, published: a new version on Beta, chosen in App Launcher by a t
   await openSection(/^Versions and channels/)
   await pane.getByRole('checkbox', { name: /Stable follows deploys/ }).check()
   await expect(pane.getByRole('checkbox', { name: /Stable follows deploys/ })).toBeChecked()
-  expect(publishBuild('sim-scan', '2026.01.03-e2e', 'preview')).toContain('2026.01.03-e2e published')
-  expect(await (await page.request.get('/apps/sim-scan/')).text()).toContain('content="2026.01.03-e2e"')
+  expect(publishBuild('sim-scan', '2027.01.03-e2e', 'preview')).toContain('2027.01.03-e2e published')
+  expect(await (await page.request.get('/apps/sim-scan/')).text()).toContain('content="2027.01.03-e2e"')
   await page.reload()
   await openSection(/^Versions and channels/)
   await pane.getByRole('checkbox', { name: /Stable follows deploys/ }).uncheck()
@@ -5064,7 +5064,7 @@ test('Scan SIMs, published: a new version on Beta, chosen in App Launcher by a t
   const stableOpens = async () => /name="ppe-version" content="([^"]+)"/.exec(await (await page.request.get('/apps/sim-scan/')).text())?.[1]
   await page.goto('/admin/apps/sim-scan')
   await openSection(/^Versions and channels/)
-  for (const version of ['2026.01.02-e2e', '2026.01.01-e2e']) {
+  for (const version of ['2027.01.02-e2e', '2027.01.01-e2e']) {
     await pane.getByRole('button', { name: `More actions for ${version}` }).click()
     await page.getByRole('menuitem', { name: 'Make Stable' }).click()
     // The menu closes before the next one opens (two menus' items would both match).
@@ -5111,7 +5111,7 @@ test('no screen broke the Content-Security-Policy', async () => {
   // Behind Caddy (E2E_WEB_SERVER=caddy, as in CI) every step above ran under the policy.
   if (process.env['E2E_WEB_SERVER'] === 'caddy') {
     // Scan SIMs' page comes from the API, its files from Caddy, each with the device profile's policy, and one policy each.
-    const worker = '/apps/files/device/sim-scan/2026.01.01-e2e/readers/worker.min.js'
+    const worker = '/apps/files/device/sim-scan/2027.01.01-e2e/readers/worker.min.js'
     const scanSIMs = runsApp('sim-scan') ? ['/apps/sim-scan/', '/apps/sim-scan/find', worker] : []
     for (const path of ['/', '/admin/', '/admin/users', '/apps/', ...scanSIMs]) {
       const res = await page.request.get(path)

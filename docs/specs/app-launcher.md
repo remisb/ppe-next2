@@ -206,7 +206,21 @@ tests and build, and is then removed.
   alone may see. **No new channel feature until a second published app needs one**: per-user
   choices, Stable follows deploys and Trials serve Scan SIMs alone; review their use by
   2027-02-05 and remove what is unused. An app's own screen may not be named `stable`, `beta`
-  or `preview` (`/apps/<slug>/<name>/` opens a channel first).
+  or `preview` (`/apps/<slug>/<name>/` opens a channel first). **Never point a channel at a
+  build from before 2026-12-02** (A11-3b, commit `7aa7f15f`): such a build renews its access
+  token through `POST /auth/refresh`, gone since A11-3c, so it signs its user out 15 minutes
+  after each sign-in. Judge a build by its commit (`launcher.versions.commit` descends from
+  `7aa7f15f`), not its publish date: an old commit published again is dated the day it was.
+  The channel route refuses one (400 `launcher.version_too_old`, `refuseOldBuilds` in
+  `cmd/api/launcher-routes.go`), and so does `api -publish-app -channel` (`make prod-publish
+  CHANNEL=`), by its version's commit date, before 2026.12.02, or `2026.12.02-34ddec4ff0b3`. That
+  rule knows main's history only: a branch build committed on or after 2026-12-02 without
+  A11-3b in it passes, so check such a build's commit by hand (`git merge-base --is-ancestor
+  7aa7f15f <commit>`) before giving it a channel. A kept version's address still loads an old build. A channel already on such a build is
+  named in an error in the API's log each time it starts serving (`reportOldChannels`); move it in Manage apps.
+  Locally too: a development database with an app published before 2026-12-02 logs it at every
+  `make run` until that channel opens a newer build (Manage apps, or `make publish-app APP=<slug>
+  CHANNEL=<channel>`).
 - **Profiles.** The manifest names its profile: `standard` (the staff app's policy) or `device`
   (Scan SIMs' policy: WebAssembly, workers from its own files, the camera). Builds from before
   name capabilities instead (`wasm`, `workers`, `camera`; none means `standard`, any `device`),
