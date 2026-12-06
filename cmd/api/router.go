@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"slices"
 
+	"github.com/remisb/foundation/kit"
 	"github.com/remisb/ppe-next2/internal/domain/role"
 	"github.com/remisb/ppe-next2/internal/platform/errtext"
 )
@@ -61,7 +62,9 @@ func authed(h http.Handler, perms ...role.Permission) http.Handler {
 			http.Error(w, "forbidden: insufficient role", http.StatusForbidden)
 			return
 		}
-		h.ServeHTTP(w, r)
+		// The services that ask access themselves (the role service's
+		// writes) act as the request's own principal.
+		h.ServeHTTP(w, r.WithContext(kit.WithPrincipal(r.Context(), principalOf(r))))
 	})
 }
 

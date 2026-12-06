@@ -18,8 +18,11 @@ Loaded when Claude works on Go or SQL files. The binding rules for domain servic
   `rt.public`, `rt.authenticated` (any signed-in user) or `rt.restricted(pattern, h,
   role.CatalogueManage)`, which apply muxstack `Authenticator`/`Authorizer` and record the rule.
   A route requires one **permission** from the catalogue in `internal/domain/role`
-  (`permission.go`); roles are bundles of permissions (built-ins in `builtin.go`), and the
-  token's `perms` claim carries what the user's roles allow.
+  (`permission.go`); roles are bundles of permissions (built-ins in `builtin.go`). A request's
+  permissions are its user's grants in the foundation's `access` now (A12-2b, `cmd/api/authn.go`),
+  by cookie or token alike: the token's `perms` claim is information only. `access` is the API's
+  `kit.Authorizer` (`authorizerFrom(ctx)` in handlers); `internal/platform/authz` is only the
+  domains' default and their unit tests'.
   Handlers get the actor with `actorID(r)` (`cmd/api/auth.go`).
 - **Composition**: `buildRouter()` in `cmd/api/main.go` mounts every
   `register<Name>Routes(rt, svc)`; `run()` builds the `services` struct.

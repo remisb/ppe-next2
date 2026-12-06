@@ -23,6 +23,7 @@ import (
 	"github.com/remisb/muxstack/middleware"
 
 	"github.com/remisb/applauncher/launcher"
+	accessmod "github.com/remisb/foundation/access"
 	"github.com/remisb/foundation/jobs"
 	"github.com/remisb/foundation/kit"
 	"github.com/remisb/ppe-next2/internal/aiusage"
@@ -102,7 +103,7 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 		logger.Warn("no API_AUTH_KEY: refresh tokens and the sign-in email hash use keys derived from API_JWT_SECRET (docs/monitoring.md)")
 	}
 	// Roles live in the foundation's access module (A12-2a).
-	acc, err := role.NewAccess(pool, cfg.RecentSignIn, kit.SystemClock())
+	acc, err := role.NewAccess(pool, cfg.RecentSignIn, kit.SystemClock(), authorization())
 	if err != nil {
 		return err
 	}
@@ -131,7 +132,7 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 		loc, cfg.ConfirmTTL, cfg.AuditRetention,
 		sessions,
 		security.NewService(security.NewPostgresStore(pool), securityConfig(cfg), security.WithLocation(loc)),
-		roles,
+		roles, acc,
 		user.NewService(user.NewPostgresRepository(pool, role.NewGrants(acc, time.Now)), user.WithSessions(sessions),
 			user.WithRoles(roles), user.WithGuardRole(role.AdminID)),
 		employee.NewPostgresRepository(pool),
@@ -319,9 +320,9 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 // services are the domain services the API exposes.
 type services struct {
 	sessions *session.Service
-	// perms are the permissions of users signed in by the session cookie,
-	// read live from their roles (authn.go); role and user writes forget them.
-	perms     *permCache
+	// access is the foundation's access (A12-2b): every request's
+	// permissions (authn.go) and every access question (the Authorizer).
+	access    *accessmod.Service
 	security  *security.Service
 	roles     *role.Service
 	users     *user.Service
@@ -372,15 +373,15 @@ type services struct {
 
 // newServices builds every service from its repository and wires the
 // cross-domain adapters in checkers.go.
-func newServices(loc *time.Location, confirmTTL, auditRetention time.Duration, sessions *session.Service, sec *security.Service, roles *role.Service, users *user.Service, employees employee.Repository, photos employeephoto.Repository, items catalogue.Repository, suppliers supplier.Repository, companies company.Repository, sets itemset.Repository, orders order.Repository, assets asset.Repository, store files.Store, codes asset.Sealer, board dashboard.Repository, prefs settings.Repository, templates mailtemplate.Repository, apps launcher.Repository, backups backup.Repository, trail audit.Store, sys system.Store, use usage.Store, pool *pgxpool.Pool) services {
+func newServices(loc *time.Location, confirmTTL, auditRetention time.Duration, sessions *session.Service, sec *security.Service, roles *role.Service, acc *accessmod.Service, users *user.Service, employees employee.Repository, photos employeephoto.Repository, items catalogue.Repository, suppliers supplier.Repository, companies company.Repository, sets itemset.Repository, orders order.Repository, assets asset.Repository, store files.Store, codes asset.Sealer, board dashboard.Repository, prefs settings.Repository, templates mailtemplate.Repository, apps launcher.Repository, backups backup.Repository, trail audit.Store, sys system.Store, use usage.Store, pool *pgxpool.Pool) services {
 	metrics := monitor.NewMetrics(pool)
 	s := services{
 		sessions:  sessions,
-		perms:     newPermCache(roles),
+		access:    acc,
 		security:  sec,
 		roles:     roles,
 		users:     users,
-		assets:    asset.NewService(assets, asset.WithLocation(loc), asset.WithSealer(codes), asset.WithAuthorizer(authorizer)),
+		assets:    asset.NewService(assets, asset.WithLocation(loc), asset.WithSealer(codes), asset.WithAuthorizer(acc)),
 		suppliers: supplier.NewService(suppliers),
 		companies: company.NewService(companies),
 		dashboard: dashboard.NewService(board, dashboard.WithLocation(loc)),
@@ -397,9 +398,9 @@ func newServices(loc *time.Location, confirmTTL, auditRetention time.Duration, s
 		usage:     usage.NewService(use, usage.WithLocation(loc)),
 	}
 	asset.WithMailer(assetMailer{templates: s.templates, settings: s.settings, companies: s.companies, users: s.users})(s.assets)
-	s.employees = employee.NewService(employees, employee.WithHoldings(s.assets), employee.WithCompanies(employeeCompanies{s.companies}), employee.WithAuthorizer(authorizer))
+	s.employees = employee.NewService(employees, employee.WithHoldings(s.assets), employee.WithCompanies(employeeCompanies{s.companies}), employee.WithAuthorizer(acc))
 	s.photos = employeephoto.NewService(photos, employeephoto.WithFiles(store))
-	s.catalogue = catalogue.NewService(items, catalogue.WithSuppliers(catalogueSuppliers{s.suppliers}), catalogue.WithAuthorizer(authorizer))
+	s.catalogue = catalogue.NewService(items, catalogue.WithSuppliers(catalogueSuppliers{s.suppliers}), catalogue.WithAuthorizer(acc))
 	s.itemSets = itemset.NewService(sets, catalogueChecker{s.catalogue})
 	s.orders = order.NewService(orders, order.Readers{
 		Employees: orderEmployees{s.employees},
@@ -417,7 +418,7 @@ func buildRouter(cfg config, svc services, tok *tokens) *router {
 	}))
 	rt.public("GET /ready", readyHandler(svc.ready))
 	registerAuthRoutes(rt, svc, tok, cfg)
-	sensitive := requireSensitive(tok, cfg.RecentSignIn, svc.roles, svc.perms)
+	sensitive := requireSensitive(tok, cfg.RecentSignIn)
 	registerSecurityRoutes(rt, svc, sensitive)
 	registerUserRoutes(rt, svc.users, tok, sensitive)
 	registerRoleRoutes(rt, svc.roles, sensitive)
@@ -468,7 +469,7 @@ func routes(cfg config, svc services, tok *tokens, logger *slog.Logger) http.Han
 		// Before Logger and the rate limiters, which read the client it resolves.
 		middleware.ClientIP(middleware.ClientIPConfig{TrustedProxies: cfg.TrustedProxies}),
 		requestContext(&resolver{
-			live: newLiveTokens(tok, svc.sessions), sessions: svc.sessions, perms: svc.perms,
+			live: newLiveTokens(tok, svc.sessions), sessions: svc.sessions, access: svc.access,
 			cookies: sessionCookie{secure: strings.HasPrefix(cfg.PublicBaseURL, "https://")}, timeout: cfg.RequestTimeout,
 		}, svc.launcher.IsApp),
 		middleware.Logger(logger),

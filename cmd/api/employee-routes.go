@@ -51,7 +51,7 @@ func registerEmployeeRoutes(rt *router, employees *employee.Service) {
 // employeeMask is which of an employee's field groups the request's user may
 // see, as the Authorizer masks them. Should it fail, every group is hidden.
 func employeeMask(r *http.Request) kit.FieldMask {
-	m, err := authorizer.Mask(r.Context(), principalOf(r), employee.ResourceType)
+	m, err := authorizerFrom(r.Context()).Mask(r.Context(), principalOf(r), employee.ResourceType)
 	if err != nil {
 		return hideAll{}
 	}

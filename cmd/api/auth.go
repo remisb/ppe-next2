@@ -181,7 +181,6 @@ func (l *liveTokens) forget(sid uuid.UUID) {
 }
 
 // permissions are the token's known permissions.
-func (c accessClaims) permissions() []role.Permission { return role.Known(c.Perms) }
 
 // signedInAt is when the token's user last entered their password (auth_time);
 // zero without it, which no recent-sign-in check accepts.
@@ -232,7 +231,7 @@ func (c accessClaims) sessionID() uuid.UUID {
 // answers it. Routes need one permission each (router); this is for what a
 // route shows depending on more.
 func holds(r *http.Request, p role.Permission) bool {
-	return authorizer.Anywhere(r.Context(), principalOf(r), kit.Action(p))
+	return authorizerFrom(r.Context()).Anywhere(r.Context(), principalOf(r), kit.Action(p))
 }
 
 // actorID returns the signed-in user's ID: the request's sign-in, by access

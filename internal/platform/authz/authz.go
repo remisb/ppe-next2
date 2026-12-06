@@ -1,8 +1,9 @@
-// Package authz is PPE's kit.Authorizer until the foundation's access takes
-// over (A11-3, with server sessions). It answers from the actions a
-// principal carries, Principal.Actions: the permissions of the user's roles
-// as the access token holds them, every grant on the tenant root. It knows no
-// domain: the field groups it masks are configured (Config).
+// Package authz is the domains' default kit.Authorizer and the one their
+// unit tests use. The API's is the foundation's access since A12-2b, which
+// answers from the user's grants. This one answers from the actions a
+// principal carries, Principal.Actions, every grant on the tenant root, so a
+// test states what its principal may do. It knows no domain: the field
+// groups it masks are configured (Config).
 //
 // Its rules are the foundation's access.Service's, so the domains ask the
 // same questions of it as they will of that one:

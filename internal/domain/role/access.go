@@ -71,12 +71,28 @@ func Registry() (*kit.Registry, error) {
 // grants what one holds), a recent sign-in within recent for step-up, and a
 // role's permissions needing their requirements. Its changes go on the
 // audit trail at clock's time.
-func NewAccess(pool *pgxpool.Pool, recent time.Duration, clock kit.Clock) (*access.Service, error) {
+func NewAccess(pool *pgxpool.Pool, recent time.Duration, clock kit.Clock, opts ...AccessOption) (*access.Service, error) {
+	return NewAccessOver(accesspg.New(pool), users{pool}, audit.Auditor{Now: clock.Now}, recent, clock, opts...)
+}
+
+// AccessOption adds to access's configuration what PPE's other packages
+// declare: the employee's field groups, the vault's labels (A12-2b).
+type AccessOption func(*access.Config)
+
+// WithAuthorization gives access the field groups Mask hides and the labels
+// Check requires, as the API's authorizer.
+func WithAuthorization(fields map[string]map[string]kit.Action, labels map[string]kit.Action) AccessOption {
+	return func(c *access.Config) { c.Fields, c.Labels = fields, labels }
+}
+
+// NewAccessOver is NewAccess over another repository, principals and
+// auditor: the API's tests run it in memory (roletest.MemAccess).
+func NewAccessOver(repo access.Repository, principals access.Principals, auditor kit.Auditor, recent time.Duration, clock kit.Clock, opts ...AccessOption) (*access.Service, error) {
 	reg, err := Registry()
 	if err != nil {
 		return nil, err
 	}
-	return access.NewService(accesspg.New(pool), audit.Auditor{Now: clock.Now}, clock, access.Config{
+	cfg := access.Config{
 		Registry: reg,
 		Builtins: accessBuiltins(),
 		Grants:   access.GrantPolicy{Read: kit.Action(UsersRead), Grant: kit.Action(UsersManage), Manage: kit.Action(RolesManage)},
@@ -84,8 +100,12 @@ func NewAccess(pool *pgxpool.Pool, recent time.Duration, clock kit.Clock) (*acce
 			return !p.AuthTime.IsZero() && now.Sub(p.AuthTime) <= recent
 		},
 		ValidateRole: validateActions,
-		Principals:   users{pool},
-	})
+		Principals:   principals,
+	}
+	for _, o := range opts {
+		o(&cfg)
+	}
+	return access.NewService(repo, auditor, clock, cfg)
 }
 
 // accessBuiltins are the built-in roles as access declares them.
@@ -173,12 +193,21 @@ func EnsureBuiltins(ctx context.Context, acc *access.Service) error {
 
 var system = kit.Principal{Kind: kit.PrincipalSystem, Tenant: kit.DefaultTenant}
 
-// actorPrincipal is actor as access sees it: a user acting with their own
-// grants (no action ceiling), who signed in recently. PPE vouches for that:
-// every route that changes roles or a user's roles is sensitive
-// (requireSensitive), so its actor has signed in within API_RECENT_SIGN_IN,
-// and this package keeps its own rules before access's. A12-2b passes the
-// request's own principal instead.
+// principalFor is actor as access sees it: the request's own principal
+// (kit.PrincipalFrom, set by the API's router since A12-2b) when it is the
+// actor's, with its real sign-in time; else actorPrincipal.
+func principalFor(ctx context.Context, actor uuid.UUID, now time.Time) kit.Principal {
+	if p, ok := kit.PrincipalFrom(ctx); ok && p.Kind == kit.PrincipalUser && p.UserID == actor {
+		return p
+	}
+	return actorPrincipal(actor, now)
+}
+
+// actorPrincipal is actor as access sees it outside a request (the seed,
+// tests): a user acting with their own grants (no action ceiling), who
+// signed in recently. PPE vouches for that: every route that changes roles
+// or a user's roles is sensitive (requireSensitive), and a request passes
+// its own principal (principalFor).
 func actorPrincipal(actor uuid.UUID, now time.Time) kit.Principal {
 	return kit.Principal{
 		Kind: kit.PrincipalUser, ID: actor, UserID: actor, Tenant: kit.DefaultTenant,
@@ -221,7 +250,7 @@ func (a *AccessRepository) Create(ctx context.Context, r Role, _ *audit.Event) (
 	if r.CreatedByUserID == nil {
 		return uuid.Nil, fieldError("actor", "is required")
 	}
-	stored, err := a.acc.CreateRole(ctx, actorPrincipal(*r.CreatedByUserID, a.now()), access.RoleParams{
+	stored, err := a.acc.CreateRole(ctx, principalFor(ctx, *r.CreatedByUserID, a.now()), access.RoleParams{
 		Name: r.Name, Description: r.Description, Actions: actionsOf(r.Permissions),
 	})
 	if err != nil {
@@ -268,7 +297,7 @@ func (a *AccessRepository) List(ctx context.Context) ([]Role, error) {
 // UPDATE did: two edits of one role at once each check the state they read,
 // and the later write wins. No one gains a permission by it (access checks
 // containment in its own write), and role edits are an administrator's,
-// rare and by few; A12-2b, where access decides requests, can serialise them.
+// rare and by few. Serialising them needs a lock access does not offer yet.
 func (a *AccessRepository) Update(ctx context.Context, id uuid.UUID, m Mutation) (Role, error) {
 	cur, err := a.Get(ctx, id)
 	if err != nil {
@@ -283,16 +312,26 @@ func (a *AccessRepository) Update(ctx context.Context, id uuid.UUID, m Mutation)
 		if next.DeletedByUserID == nil {
 			return Role{}, fieldError("actor", "is required")
 		}
-		return next, translateAccess(a.acc.DeleteRole(ctx, actorPrincipal(*next.DeletedByUserID, a.now()), id), &cur)
+		return next, translateAccess(a.acc.DeleteRole(ctx, principalFor(ctx, *next.DeletedByUserID, a.now()), id), &cur)
 	case next.UpdatedByUserID == nil:
 		return Role{}, fieldError("actor", "is required")
 	}
-	if _, err := a.acc.UpdateRole(ctx, actorPrincipal(*next.UpdatedByUserID, a.now()), id, access.RoleParams{
+	if _, err := a.acc.UpdateRole(ctx, principalFor(ctx, *next.UpdatedByUserID, a.now()), id, access.RoleParams{
 		Name: next.Name, Description: next.Description, Actions: actionsOf(next.Permissions),
 	}); err != nil {
 		return Role{}, translateAccess(err, &cur)
 	}
 	return next, nil
+}
+
+// HeldBy is what access holds for user (every grant, cached by their
+// version), those the catalogue knows: role.Service.PermissionsOf over access.
+func (a *AccessRepository) HeldBy(ctx context.Context, user uuid.UUID) ([]Permission, error) {
+	actions, err := a.acc.Held(ctx, kit.Principal{Kind: kit.PrincipalUser, ID: user, UserID: user, Tenant: kit.DefaultTenant, Caps: kit.CapsFull})
+	if err != nil {
+		return nil, err
+	}
+	return permissionsOf(actions), nil
 }
 
 // Permissions are those of the roles among ids, in catalogue order.
@@ -409,7 +448,7 @@ var ErrLastGuardian = errors.New("role: the last administrator")
 // SetRoles makes roleIDs user's roles, in tx, as actor (who may be user,
 // editing their own account).
 func (g *Grants) SetRoles(ctx context.Context, tx pgx.Tx, actor, user uuid.UUID, roleIDs []uuid.UUID) error {
-	_, _, err := g.acc.SetRolesIn(ctx, tx, actorPrincipal(actor, g.now()), kit.PrincipalUser, user, roleIDs)
+	_, _, err := g.acc.SetRolesIn(ctx, tx, principalFor(ctx, actor, g.now()), kit.PrincipalUser, user, roleIDs)
 	return grantError(err)
 }
 

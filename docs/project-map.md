@@ -131,8 +131,8 @@ Access is by **permission** (ADR 0002): a fixed catalogue in `internal/domain/ro
 since A12-2a (schema `access`, migration 0077; `roles`, `role_permissions` and `user_roles` from
 migration 0022 kept frozen until A12-2c; spec `docs/specs/role-service.md`). The built-in
 Administrator, Manager and Employee reproduce the old three roles; administrators add and
-change others on Roles & permissions. The token's `perms` claim carries what the user's
-roles allow. The keys are actions, `<module>.<resource>.<verb>`, since A11-1 (migration
+change others on Roles & permissions. A request may do what its user's grants in `access` allow
+now (A12-2b); the token's `perms` claim is information only. The keys are actions, `<module>.<resource>.<verb>`, since A11-1 (migration
 0071; the keys before it lived beside the new ones until A11-5a, migration 0075, and are kept
 only in recorded history: `docs/specs/role-service.md`). A fourth built-in, **Equipment Assignments** (migration 0032), alone grants
 `asset.equipment.read`: Equipment & Furniture and who holds each item are hidden from everyone
@@ -342,15 +342,16 @@ time by an advisory lock), its runs recorded in `upkeep_runs` and run in the API
 `audit.Auditor`, which writes a foundation module's events into `audit_events` as `audit.Insert` does; App Launcher records
 through it (`docs/specs/audit-service.md`, "The foundation's modules"). Its `access` (A12-2a) stores the roles, their
 permissions and users' roles in schema `access` (migration 0077, the module's tables), behind `role.Service`
-(`role.NewAccess`, `AccessRepository`, `role.Grants`; `docs/specs/role-service.md`); `internal/platform/authz` stays
-the authorizer until A12-2b. One stays
+(`role.NewAccess`, `AccessRepository`, `role.Grants`; `docs/specs/role-service.md`), and since A12-2b it is the API's
+`kit.Authorizer` and every request's permissions: the user's grants now, by cookie or token (`cmd/api/authn.go`), the
+route gate and the domains asking it, given the employee's field groups and the vault's labels (`authorization`). One stays
 in `internal/platform/sealedtable`, which knows no domain and speaks no HTTP (depguard `platform-is-generic`): a table of
 sealed values keyed by a UUID as `api -rewrap` (`sealbox.Rewrap`) reads and writes it. `internal/platform/authz`
-(A11-2) is PPE's `kit.Authorizer`: it answers the domains' access questions (an asset kind's read and write, the
-employee's field groups `profile` and `size`, prices, and the Document Vault's labels, A11-2b) from the request's
-permissions, every grant on the tenant root; `cmd/api/authz.go` configures it and builds each request's `kit.Principal`
-(`principalOf`). **Sign-in** (A11-3a): a request is signed in by its access token or, without an `Authorization`
-header, by the session cookie, its permissions then read live from the user's roles (`cmd/api/authn.go`,
+(A11-2) was PPE's `kit.Authorizer` until A12-2b; it stays as the domains' default and their unit tests' authorizer,
+answering from a principal's actions (`TestCheckDeniesAsAccessDoes` keeps it alike to `access`); `cmd/api/authz.go`
+builds each request's `kit.Principal` (`principalOf`: the user, no action ceiling). **Sign-in** (A11-3a): a request is
+signed in by its access token or, without an `Authorization` header, by the session cookie, its permissions either
+way the user's grants now (A12-2b; `cmd/api/authn.go`,
 `docs/specs/session-service.md`, "The session cookie"); the apps use the cookie since A11-3b (`@ppe/app-shell`'s
 `readSession`, "Web app" there), and since A11-3c no cookie mints an access token (`/auth/refresh` is gone): the
 access token, from login and reauth only, is for clients that are not browsers (the Go tests, a possible mobile app). The foundation's `identity` comes at P7, onto its own tables, using the `kit/apperr` and `kit.Auditor` above

@@ -132,8 +132,8 @@ the Caddy mode and the published apps: `.claude/rules/e2e.md`.
   reference host `remisb/launcher-demo`).
 - `github.com/remisb/foundation` (private, required at a tag, read as applauncher is): PPE uses its
   `links`, `kit.Hash`, `retention`, `jobs`, since A11-6 `kit/apperr`, since A11-7 `kit.Auditor`
-  (`audit.Auditor`) and since A12-2a `access`, which stores the roles (`docs/project-map.md`, "Platform
-  packages"); it becomes the authorizer at A12-2b, its `identity` comes at A12-4 and its `launcher` after
+  (`audit.Auditor`), since A12-2a `access`, which stores the roles, and since A12-2b answers every request's
+  permissions as the authorizer (`docs/project-map.md`, "Platform packages"); its `identity` comes at A12-4 and its `launcher` after
   A12 (its `docs/review/11-ppe-migration.md`).
 - `docs/domain-service-contract.md` — binding rules for every Go domain service. Read it
   before touching `internal/domain/` or `cmd/api/`.

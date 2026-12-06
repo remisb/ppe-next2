@@ -53,7 +53,6 @@ var errorStatusCases = []struct {
 	{"errTooManyAttempts", errTooManyAttempts, http.StatusTooManyRequests},
 	{"errCrossOrigin", errCrossOrigin, http.StatusForbidden},
 	{"errRecentSignInRequired", errRecentSignInRequired, http.StatusForbidden},
-	{"errPermissionWithdrawn", errPermissionWithdrawn, http.StatusForbidden},
 	{"user.ErrNotPermitted", user.ErrNotPermitted, http.StatusForbidden},
 	{"role.ErrNotPermitted", role.ErrNotPermitted, http.StatusForbidden},
 	{"asset.ErrNotPermitted", asset.ErrNotPermitted, http.StatusForbidden},

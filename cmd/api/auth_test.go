@@ -65,7 +65,7 @@ func TestTokenRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := role.Strings(granted)
-	if c.Subject != u.ID.String() || !slices.Equal(role.Strings(c.permissions()), want) {
+	if c.Subject != u.ID.String() || !slices.Equal(role.Strings(claimPermissions(c)), want) {
 		t.Errorf("claims = %+v, want permissions %v", c, want)
 	}
 }
@@ -141,8 +141,8 @@ func TestTokenDropsUnknownPermissions(t *testing.T) {
 	// orders.delete is order.order.delete's key before A11-1, unknown since
 	// A11-5a: a token issued before carries both and keeps its permission by
 	// the new one.
-	if !slices.Equal(role.Strings(c.permissions()), []string{"order.order.delete"}) {
-		t.Errorf("permissions = %v, want [order.order.delete]: unknown keys dropped, a key from before A11-1 among them", role.Strings(c.permissions()))
+	if !slices.Equal(role.Strings(claimPermissions(c)), []string{"order.order.delete"}) {
+		t.Errorf("permissions = %v, want [order.order.delete]: unknown keys dropped, a key from before A11-1 among them", role.Strings(claimPermissions(c)))
 	}
 }
 
@@ -160,8 +160,8 @@ func TestTokenWithOnlyRolesGrantsNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(role.Strings(c.permissions())) != 0 {
-		t.Errorf("permissions = %v, want none", role.Strings(c.permissions()))
+	if len(role.Strings(claimPermissions(c))) != 0 {
+		t.Errorf("permissions = %v, want none", role.Strings(claimPermissions(c)))
 	}
 }
 
@@ -219,7 +219,7 @@ func TestLiveTokens(t *testing.T) {
 			if err != nil && !errors.Is(err, errInvalidToken) {
 				t.Errorf("error %v, want errInvalidToken (the 401 echoes it)", err)
 			}
-			if tc.ok && (claims.Subject != u.ID.String() || !slices.Contains(role.Strings(claims.permissions()), string(role.UsersRead))) {
+			if tc.ok && (claims.Subject != u.ID.String() || !slices.Contains(role.Strings(claimPermissions(claims)), string(role.UsersRead))) {
 				t.Errorf("claims = %+v", claims)
 			}
 		})
@@ -259,3 +259,8 @@ func TestLiveTokens(t *testing.T) {
 		}
 	})
 }
+
+// claimPermissions is the token's perms claim as the catalogue knows it: the
+// claim is information only since A12-2b (a request's permissions are its
+// user's grants), so only these tests read it, to check what login issues.
+func claimPermissions(c accessClaims) []role.Permission { return role.Known(c.Perms) }

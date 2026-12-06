@@ -47,8 +47,8 @@ func newVault(svc services, repo vaultdoc.Repository, store files.Store, keys *s
 		// Personnel files' identity documents, listed beside an employee's (phase 7).
 		opts = append(opts, vaultdoc.WithIdentityDocuments(vaultIdentity{svc.documents}))
 	}
-	// The one Authorizer, which knows the vault's labels (authz.go).
-	opts = append(opts, vaultdoc.WithAuthorizer(authorizer))
+	// The one Authorizer, access, which knows the vault's labels (authz.go).
+	opts = append(opts, vaultdoc.WithAuthorizer(svc.access))
 	v := vaultdoc.NewService(repo, subjects, opts...)
 	archiver := vaultArchiver{v}
 	if svc.assets != nil {

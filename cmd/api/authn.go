@@ -5,11 +5,11 @@ import (
 	"errors"
 	"net/http"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/google/uuid"
 
+	"github.com/remisb/foundation/kit"
 	"github.com/remisb/foundation/kit/apperr"
 	"github.com/remisb/ppe-next2/internal/domain/role"
 	"github.com/remisb/ppe-next2/internal/domain/session"
@@ -17,11 +17,15 @@ import (
 
 // A request's sign-in (A11-3, foundation step P6) comes one of two ways:
 //   - the session cookie, a sign-in's opaque session token, as the apps send
-//     it since A11-3b: its permissions are the user's roles' now (permCache);
+//     it since A11-3b;
 //   - an Authorization: Bearer access token, for clients that are not
-//     browsers (the Go tests, a future mobile app): its permissions are the
-//     token's. Only login and reauth issue one, both on the password; since
-//     A11-3c no cookie mints one.
+//     browsers (the Go tests, a future mobile app). Only login and reauth
+//     issue one, both on the password; since A11-3c no cookie mints one.
+//
+// Either way its permissions are the user's grants now, as the foundation's
+// access holds them (A12-2b): access caches each user's by a version every
+// change bumps, so a role given or taken reaches the next request, a token's
+// too. The token's perms claim is information only.
 //
 // An Authorization header, when there is one, alone decides: a request
 // carrying both is the access token's, and needs no CSRF header: a page on
@@ -89,11 +93,18 @@ type sessionTokens interface {
 	ByToken(ctx context.Context, raw string) (session.Session, error)
 }
 
+// requestAccess is what a request asks of the foundation's access: its
+// user's permissions, and every access question after (the Authorizer).
+type requestAccess interface {
+	kit.Authorizer
+	Held(ctx context.Context, p kit.Principal) ([]kit.Action, error)
+}
+
 // resolver resolves a request's sign-in.
 type resolver struct {
 	live     *liveTokens
 	sessions sessionTokens
-	perms    *permCache
+	access   requestAccess
 	cookies  sessionCookie
 	// timeout bounds the lookups (API_REQUEST_TIMEOUT): resolve runs in
 	// requestContext, before the Timeout middleware, so a stuck database
@@ -119,7 +130,7 @@ func (rs *resolver) resolve(r *http.Request) (authn, error) {
 			return authn{}, err
 		}
 		id, _ := uuid.Parse(c.Subject) // parse has checked it
-		return authn{UserID: id, SessionID: c.sessionID(), AuthTime: c.signedInAt(), Perms: c.permissions()}, nil
+		return rs.held(r.Context(), authn{UserID: id, SessionID: c.sessionID(), AuthTime: c.signedInAt()})
 	}
 	raw := rs.cookies.value(r)
 	if raw == "" || rs.sessions == nil {
@@ -132,77 +143,25 @@ func (rs *resolver) resolve(r *http.Request) (authn, error) {
 	if err != nil {
 		return authn{}, err
 	}
-	perms, err := rs.perms.of(r.Context(), s.UserID)
+	return rs.held(r.Context(), authn{UserID: s.UserID, SessionID: s.ID, AuthTime: s.AuthenticatedAt, ByCookie: true})
+}
+
+// held is a with its user's permissions now: their grants in access, those
+// the catalogue knows, in its order. access reads the user's version on each
+// call (here, and again in each domain Check, Filter or Mask): a query or a
+// few per signed-in request, accepted at PPE's size; one Held per request
+// passed down would save them, should it matter.
+func (rs *resolver) held(ctx context.Context, a authn) (authn, error) {
+	actions, err := rs.access.Held(ctx, a.principal())
 	if err != nil {
 		return authn{}, err
 	}
-	return authn{UserID: s.UserID, SessionID: s.ID, AuthTime: s.AuthenticatedAt, Perms: perms, ByCookie: true}, nil
-}
-
-// permsLive is how long a user's permissions, read from their roles, serve a
-// session cookie's requests before they are read again: a role change reaches
-// a signed-in user within it (permCache.forget drops them at once in this
-// process), where an access token kept the old ones until it was renewed.
-const permsLive = 5 * time.Second
-
-// rolePermissions is what permCache reads.
-type rolePermissions interface {
-	PermissionsOf(ctx context.Context, userID uuid.UUID) ([]role.Permission, error)
-}
-
-// permCache is the permissions of the users signed in by cookie, each read
-// at most every permsLive.
-type permCache struct {
-	roles rolePermissions
-	now   func() time.Time
-
-	mu   sync.Mutex
-	seen map[uuid.UUID]permsSeen
-}
-
-type permsSeen struct {
-	perms []role.Permission
-	at    time.Time
-}
-
-func newPermCache(roles rolePermissions) *permCache {
-	return &permCache{roles: roles, now: time.Now, seen: map[uuid.UUID]permsSeen{}}
-}
-
-// of is userID's permissions now, from their roles.
-func (c *permCache) of(ctx context.Context, userID uuid.UUID) ([]role.Permission, error) {
-	c.mu.Lock()
-	s, ok := c.seen[userID]
-	c.mu.Unlock()
-	if ok && c.now().Sub(s.at) < permsLive {
-		return s.perms, nil
+	keys := make([]string, len(actions))
+	for i, act := range actions {
+		keys[i] = string(act)
 	}
-	perms, err := c.roles.PermissionsOf(ctx, userID)
-	if err != nil {
-		return nil, err
-	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	now := c.now()
-	if len(c.seen) >= 1024 {
-		for id, x := range c.seen {
-			if now.Sub(x.at) >= permsLive {
-				delete(c.seen, id)
-			}
-		}
-	}
-	c.seen[userID] = permsSeen{perms: perms, at: now}
-	return perms, nil
-}
-
-// forget drops every user's permissions: a role or a user's roles changed.
-func (c *permCache) forget() {
-	if c == nil {
-		return
-	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	clear(c.seen)
+	a.Perms = role.Known(keys)
+	return a, nil
 }
 
 // sessionCookie is the session token's cookie: __Host-ppe_session over https

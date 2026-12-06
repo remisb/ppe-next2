@@ -271,7 +271,8 @@ func (h *templateHandler) forGenerate(w http.ResponseWriter, r *http.Request) {
 	for _, t := range list {
 		ty, ok := vault.TypeOf(t.Type)
 		v, published := t.Published()
-		if !ok || !published || t.Retired || !authorizer.Anywhere(r.Context(), reader, kit.Action(ty.Read)) || !authorizer.Anywhere(r.Context(), reader, kit.Action(ty.Manage)) {
+		z := authorizerFrom(r.Context())
+		if !ok || !published || t.Retired || !z.Anywhere(r.Context(), reader, kit.Action(ty.Read)) || !z.Anywhere(r.Context(), reader, kit.Action(ty.Manage)) {
 			continue
 		}
 		out = append(out, generatable{ID: t.ID, Type: t.Type, Name: t.Name, Language: t.Language, Version: v.Number, Asked: v.Asked})
