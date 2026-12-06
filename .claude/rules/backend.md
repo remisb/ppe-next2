@@ -55,12 +55,14 @@ Loaded when Claude works on Go or SQL files. The binding rules for domain servic
 - **Service owns policy** (validation, UUIDs, timestamps via `WithClock`);
   **repository is dumb** except translating storage errors to sentinels
   (`pgx.ErrNoRows`→`ErrNotFound`, `23505`→conflict, `23503` on actor FK→`ErrActorNotFound`).
-- **Errors**: every answered sentinel is `apperr.New(kind, code, msg)` (`internal/apperr`: still
-  matched by `errors.Is` on the sentinel, and on its kind, such as `apperr.Conflict`); `fieldError`
+- **Errors**: every answered sentinel is `apperr.New(kind, code, msg)` (the foundation's
+  `kit/apperr`: matched by `errors.Is` on the sentinel, by code, and its kind read with
+  `apperr.KindOf`); `fieldError`
   wraps `ErrInvalid`. `writeError` (`cmd/api/http.go`) alone maps **kinds** to statuses
   (`kindStatuses`; `ErrActorNotFound` is `Unauthenticated`); unknown errors → logged, opaque 500 with the
   request's `reference`, and put on System's error list. JSON errors are `{"error": "...", "code":
-  "supplier.code_taken"}` (no code on a 401, which reads "unauthenticated", or a 500).
+  "supplier.code_taken"}` (no code on a 401, which reads "unauthenticated", or a 500); the text
+  is the detail, never kit/apperr's `code: detail` (`internal/platform/errtext`, also for a job's last error and a command's output; `testdata/error-bodies.txt`).
 - **Actor attribution**: user ID comes from the JWT `sub`, passed explicitly
   (`Create(ctx, params, actorID)`); `uuid.Nil` is `ErrInvalid`. Request structs use
   `decodeJSON` (`DisallowUnknownFields`), so `id`, timestamps and actor fields are rejected.

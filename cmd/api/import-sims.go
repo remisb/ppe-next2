@@ -16,6 +16,7 @@ import (
 	"github.com/remisb/ppe-next2/internal/domain/asset"
 	"github.com/remisb/ppe-next2/internal/domain/employee"
 	"github.com/remisb/ppe-next2/internal/domain/user"
+	"github.com/remisb/ppe-next2/internal/platform/errtext"
 )
 
 // importComment is on each imported assignment: the card was held before the
@@ -90,7 +91,7 @@ func importSIMs(ctx context.Context, svc services, cfg config, out io.Writer) er
 	}
 	res, err := svc.assets.ImportSIMs(ctx, p, actor.ID)
 	if row := (*asset.ImportRowError)(nil); errors.As(err, &row) {
-		return fmt.Errorf("%s, line %d (SIM %s): %w; nothing imported", name, rows[row.Index].Line, *rows[row.Index].SIM.SimNo, row.Err)
+		return fmt.Errorf("%s, line %d (SIM %s): %s; nothing imported", name, rows[row.Index].Line, *rows[row.Index].SIM.SimNo, errtext.Of(row.Err))
 	}
 	if err != nil {
 		return err

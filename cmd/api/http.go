@@ -12,9 +12,10 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/remisb/applauncher/launcher"
-	"github.com/remisb/ppe-next2/internal/apperr"
+	"github.com/remisb/foundation/kit/apperr"
 	"github.com/remisb/ppe-next2/internal/audit"
 	"github.com/remisb/ppe-next2/internal/personnel/mrz"
+	"github.com/remisb/ppe-next2/internal/platform/errtext"
 )
 
 const maxBodyBytes = 1 << 20
@@ -48,72 +49,101 @@ func writeErrorMessage(w http.ResponseWriter, status int, msg string) {
 	writeJSON(w, status, map[string]string{"error": msg})
 }
 
-// kindStatuses maps each error kind (internal/apperr, and a module's own) to its status. Every
-// sentinel a domain answers is declared with apperr.New and one kind, so a new
-// sentinel needs no entry here. Checked in order with errors.Is: a chain holding
-// two kinded errors answers the first kind listed.
-var kindStatuses = []struct {
-	kind   error
-	status int
-}{
-	{apperr.Forbidden, http.StatusForbidden},
+// kindStatuses maps each error kind (the foundation's kit/apperr, A11-6) to its
+// status. Every sentinel a domain answers is declared with apperr.New and one
+// kind, so a new sentinel needs no entry here. A chain answers the kind of its
+// outermost kit/apperr error (apperr.KindOf); none in PPE holds two.
+var kindStatuses = map[apperr.Kind]int{
+	apperr.Forbidden: http.StatusForbidden,
 	// The actor comes from a verified token, so an unknown actor is an
 	// authentication problem, not a bad request: every ErrActorNotFound is
 	// apperr.Unauthenticated.
-	{apperr.Unauthenticated, http.StatusUnauthorized},
-	{apperr.NotFound, http.StatusNotFound},
-	{apperr.TooLarge, http.StatusRequestEntityTooLarge},
-	{apperr.UnsupportedType, http.StatusUnsupportedMediaType},
-	{apperr.Unavailable, http.StatusServiceUnavailable},
-	{apperr.Conflict, http.StatusConflict},
-	{apperr.Gone, http.StatusGone},
-	{apperr.Unprocessable, http.StatusUnprocessableEntity},
-	{apperr.TooMany, http.StatusTooManyRequests},
-	{apperr.Invalid, http.StatusBadRequest},
-	{apperr.BadRequest, http.StatusBadRequest},
-	// App Launcher's (github.com/remisb/applauncher, ADR 0009): its own kinds,
-	// as the module knows no host's.
+	apperr.Unauthenticated: http.StatusUnauthorized,
+	apperr.NotFound:        http.StatusNotFound,
+	apperr.TooLarge:        http.StatusRequestEntityTooLarge,
+	apperr.UnsupportedType: http.StatusUnsupportedMediaType,
+	apperr.Unavailable:     http.StatusServiceUnavailable,
+	apperr.Conflict:        http.StatusConflict,
+	apperr.Gone:            http.StatusGone,
+	apperr.Unprocessable:   http.StatusUnprocessableEntity,
+	apperr.TooMany:         http.StatusTooManyRequests,
+	apperr.Invalid:         http.StatusBadRequest,
+	apperr.BadRequest:      http.StatusBadRequest,
+}
+
+// launcherKinds are App Launcher's own kinds (github.com/remisb/applauncher,
+// ADR 0009), as the module knows no host's, until the foundation's launcher
+// replaces it. Checked with errors.Is after kindStatuses.
+var launcherKinds = []struct {
+	kind   error
+	status int
+}{
 	{launcher.KindUnauthenticated, http.StatusUnauthorized},
 	{launcher.KindNotFound, http.StatusNotFound},
 	{launcher.KindConflict, http.StatusConflict},
 	{launcher.KindInvalid, http.StatusBadRequest},
 }
 
+// statusOf is the status err is answered with, and false for an error no
+// kind names (a 500).
+func statusOf(err error) (int, bool) {
+	if s, ok := kindStatuses[apperr.KindOf(err)]; ok {
+		return s, true
+	}
+	for _, m := range launcherKinds {
+		if errors.Is(err, m.kind) {
+			return m.status, true
+		}
+	}
+	return 0, false
+}
+
+// codeOf is err's stable code: its kit/apperr error's, or applauncher's (a
+// Code method); "" for none.
+func codeOf(err error) string {
+	if e, ok := apperr.As(err); ok {
+		return e.Code
+	}
+	var c interface{ Code() string }
+	if errors.As(err, &c) {
+		return c.Code()
+	}
+	return ""
+}
+
 // writeError is the only place errors become status codes. Unauthenticated
 // responses get a fixed message; anything unrecognised is logged and returned
 // as an opaque 500 so storage details never reach the client.
 func writeError(w http.ResponseWriter, r *http.Request, err error) {
-	for _, m := range kindStatuses {
-		if errors.Is(err, m.kind) {
-			body := errorBody{Error: err.Error(), Code: apperr.CodeOf(err)}
-			if m.status == http.StatusUnauthorized {
-				// Which check failed is not the caller's to know.
-				body = errorBody{Error: "unauthenticated"}
-			}
-			// A conflict with an existing record names it, so the app can open it.
-			var existing interface{ ExistingID() uuid.UUID }
-			if errors.As(err, &existing) {
-				body.ExistingID = existing.ExistingID().String()
-			}
-			// A duplicate identity document says which kind; an MRZ the API
-			// refuses lists its problems as codes, never what was read.
-			var conflict interface{ Conflict() string }
-			if errors.As(err, &conflict) {
-				body.Conflict = conflict.Conflict()
-			}
-			var problems interface{ MRZProblems() []mrz.Issue }
-			if errors.As(err, &problems) {
-				body.Problems = problems.MRZProblems()
-			}
-			// A refused row of a batch is named by its index.
-			var row interface{ RowIndex() int }
-			if errors.As(err, &row) {
-				i := row.RowIndex()
-				body.Index = &i
-			}
-			writeJSON(w, m.status, body)
-			return
+	if status, ok := statusOf(err); ok {
+		body := errorBody{Error: errtext.Of(err), Code: codeOf(err)}
+		if status == http.StatusUnauthorized {
+			// Which check failed is not the caller's to know.
+			body = errorBody{Error: "unauthenticated"}
 		}
+		// A conflict with an existing record names it, so the app can open it.
+		var existing interface{ ExistingID() uuid.UUID }
+		if errors.As(err, &existing) {
+			body.ExistingID = existing.ExistingID().String()
+		}
+		// A duplicate identity document says which kind; an MRZ the API
+		// refuses lists its problems as codes, never what was read.
+		var conflict interface{ Conflict() string }
+		if errors.As(err, &conflict) {
+			body.Conflict = conflict.Conflict()
+		}
+		var problems interface{ MRZProblems() []mrz.Issue }
+		if errors.As(err, &problems) {
+			body.Problems = problems.MRZProblems()
+		}
+		// A refused row of a batch is named by its index.
+		var row interface{ RowIndex() int }
+		if errors.As(err, &row) {
+			i := row.RowIndex()
+			body.Index = &i
+		}
+		writeJSON(w, status, body)
+		return
 	}
 	// The client went away while the request was handled: nothing failed.
 	if errors.Is(err, context.Canceled) && r.Context().Err() != nil {

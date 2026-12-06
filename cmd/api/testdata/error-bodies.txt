@@ -1,0 +1,328 @@
+errBadRequest 400 {"error":"malformed request","code":"request.bad"}
+errBadRequest 400 {"error":"malformed request: x","code":"request.bad"}
+errTooManyAttempts 429 {"error":"too many failed sign-ins for this account; try again later","code":"auth.too_many_attempts"}
+errTooManyAttempts 429 {"error":"too many failed sign-ins for this account; try again later: x","code":"auth.too_many_attempts"}
+errCrossOrigin 403 {"error":"cross-origin request refused","code":"request.cross_origin"}
+errCrossOrigin 403 {"error":"cross-origin request refused: x","code":"request.cross_origin"}
+errRecentSignInRequired 403 {"error":"recent sign-in required","code":"auth.recent_sign_in_required"}
+errRecentSignInRequired 403 {"error":"recent sign-in required: x","code":"auth.recent_sign_in_required"}
+errPermissionWithdrawn 403 {"error":"forbidden: your roles no longer allow this","code":"auth.permission_withdrawn"}
+errPermissionWithdrawn 403 {"error":"forbidden: your roles no longer allow this: x","code":"auth.permission_withdrawn"}
+user.ErrNotPermitted 403 {"error":"you cannot manage permissions you do not have","code":"user.not_permitted"}
+user.ErrNotPermitted 403 {"error":"you cannot manage permissions you do not have: x","code":"user.not_permitted"}
+role.ErrNotPermitted 403 {"error":"you cannot grant permissions you do not have","code":"role.not_permitted"}
+role.ErrNotPermitted 403 {"error":"you cannot grant permissions you do not have: x","code":"role.not_permitted"}
+asset.ErrNotPermitted 403 {"error":"Equipment \u0026 Furniture needs the Equipment Assignments role","code":"asset.not_permitted"}
+asset.ErrNotPermitted 403 {"error":"Equipment \u0026 Furniture needs the Equipment Assignments role: x","code":"asset.not_permitted"}
+asset.ErrSIMsNotPermitted 403 {"error":"SIM cards need the permission See SIM Cards","code":"asset.sims_not_permitted"}
+asset.ErrSIMsNotPermitted 403 {"error":"SIM cards need the permission See SIM Cards: x","code":"asset.sims_not_permitted"}
+asset.ErrMayNotChange 403 {"error":"your roles do not allow changing this kind of asset","code":"asset.may_not_change"}
+asset.ErrMayNotChange 403 {"error":"your roles do not allow changing this kind of asset: x","code":"asset.may_not_change"}
+catalogue.ErrNotPermitted 403 {"error":"not permitted to change item prices","code":"catalogue.not_permitted"}
+catalogue.ErrNotPermitted 403 {"error":"not permitted to change item prices: x","code":"catalogue.not_permitted"}
+employee.ErrNotPermitted 403 {"error":"adding and editing employees needs Manage employee profiles","code":"employee.not_permitted"}
+employee.ErrNotPermitted 403 {"error":"adding and editing employees needs Manage employee profiles: x","code":"employee.not_permitted"}
+vaultdoc.ErrForbidden 403 {"error":"you may not change documents of this type","code":"vault_document.forbidden"}
+vaultdoc.ErrForbidden 403 {"error":"you may not change documents of this type: x","code":"vault_document.forbidden"}
+errUnauthenticated 401 {"error":"unauthenticated"}
+errUnauthenticated 401 {"error":"unauthenticated"}
+user.ErrInvalidCredentials 401 {"error":"unauthenticated"}
+user.ErrInvalidCredentials 401 {"error":"unauthenticated"}
+user.ErrActorNotFound 401 {"error":"unauthenticated"}
+user.ErrActorNotFound 401 {"error":"unauthenticated"}
+session.ErrInvalidToken 401 {"error":"unauthenticated"}
+session.ErrInvalidToken 401 {"error":"unauthenticated"}
+employee.ErrActorNotFound 401 {"error":"unauthenticated"}
+employee.ErrActorNotFound 401 {"error":"unauthenticated"}
+catalogue.ErrActorNotFound 401 {"error":"unauthenticated"}
+catalogue.ErrActorNotFound 401 {"error":"unauthenticated"}
+supplier.ErrActorNotFound 401 {"error":"unauthenticated"}
+supplier.ErrActorNotFound 401 {"error":"unauthenticated"}
+vaultdoc.ErrActorNotFound 401 {"error":"unauthenticated"}
+vaultdoc.ErrActorNotFound 401 {"error":"unauthenticated"}
+vaulttemplate.ErrActorNotFound 401 {"error":"unauthenticated"}
+vaulttemplate.ErrActorNotFound 401 {"error":"unauthenticated"}
+share.ErrActorNotFound 401 {"error":"unauthenticated"}
+share.ErrActorNotFound 401 {"error":"unauthenticated"}
+company.ErrActorNotFound 401 {"error":"unauthenticated"}
+company.ErrActorNotFound 401 {"error":"unauthenticated"}
+itemset.ErrActorNotFound 401 {"error":"unauthenticated"}
+itemset.ErrActorNotFound 401 {"error":"unauthenticated"}
+order.ErrActorNotFound 401 {"error":"unauthenticated"}
+order.ErrActorNotFound 401 {"error":"unauthenticated"}
+settings.ErrActorNotFound 401 {"error":"unauthenticated"}
+settings.ErrActorNotFound 401 {"error":"unauthenticated"}
+mailtemplate.ErrActorNotFound 401 {"error":"unauthenticated"}
+mailtemplate.ErrActorNotFound 401 {"error":"unauthenticated"}
+launcher.ErrActorNotFound 401 {"error":"unauthenticated"}
+launcher.ErrActorNotFound 401 {"error":"unauthenticated"}
+role.ErrActorNotFound 401 {"error":"unauthenticated"}
+role.ErrActorNotFound 401 {"error":"unauthenticated"}
+asset.ErrActorNotFound 401 {"error":"unauthenticated"}
+asset.ErrActorNotFound 401 {"error":"unauthenticated"}
+employeephoto.ErrActorNotFound 401 {"error":"unauthenticated"}
+employeephoto.ErrActorNotFound 401 {"error":"unauthenticated"}
+document.ErrActorNotFound 401 {"error":"unauthenticated"}
+document.ErrActorNotFound 401 {"error":"unauthenticated"}
+scan.ErrActorNotFound 401 {"error":"unauthenticated"}
+scan.ErrActorNotFound 401 {"error":"unauthenticated"}
+user.ErrNotFound 404 {"error":"user not found","code":"user.not_found"}
+user.ErrNotFound 404 {"error":"user not found: x","code":"user.not_found"}
+role.ErrNotFound 404 {"error":"role not found","code":"role.not_found"}
+role.ErrNotFound 404 {"error":"role not found: x","code":"role.not_found"}
+session.ErrNotFound 404 {"error":"session not found","code":"session.not_found"}
+session.ErrNotFound 404 {"error":"session not found: x","code":"session.not_found"}
+employee.ErrNotFound 404 {"error":"employee not found","code":"employee.not_found"}
+employee.ErrNotFound 404 {"error":"employee not found: x","code":"employee.not_found"}
+employee.ErrEmploymentNotFound 404 {"error":"employment not found","code":"employee.employment_not_found"}
+employee.ErrEmploymentNotFound 404 {"error":"employment not found: x","code":"employee.employment_not_found"}
+catalogue.ErrNotFound 404 {"error":"catalogue item not found","code":"catalogue.not_found"}
+catalogue.ErrNotFound 404 {"error":"catalogue item not found: x","code":"catalogue.not_found"}
+supplier.ErrNotFound 404 {"error":"supplier not found","code":"supplier.not_found"}
+supplier.ErrNotFound 404 {"error":"supplier not found: x","code":"supplier.not_found"}
+vaultdoc.ErrNotFound 404 {"error":"document not found","code":"vault_document.not_found"}
+vaultdoc.ErrNotFound 404 {"error":"document not found: x","code":"vault_document.not_found"}
+vaulttemplate.ErrNotFound 404 {"error":"document template not found","code":"document_template.not_found"}
+vaulttemplate.ErrNotFound 404 {"error":"document template not found: x","code":"document_template.not_found"}
+vaultdoc.ErrSubjectNotFound 404 {"error":"linked record not found","code":"vault_document.subject_not_found"}
+vaultdoc.ErrSubjectNotFound 404 {"error":"linked record not found: x","code":"vault_document.subject_not_found"}
+share.ErrNotFound 404 {"error":"shared link not found","code":"share.not_found"}
+share.ErrNotFound 404 {"error":"shared link not found: x","code":"share.not_found"}
+company.ErrNotFound 404 {"error":"company not found","code":"company.not_found"}
+company.ErrNotFound 404 {"error":"company not found: x","code":"company.not_found"}
+catalogue.ErrPictureNotFound 404 {"error":"catalogue picture not found","code":"catalogue.picture_not_found"}
+catalogue.ErrPictureNotFound 404 {"error":"catalogue picture not found: x","code":"catalogue.picture_not_found"}
+itemset.ErrNotFound 404 {"error":"item set not found","code":"item_set.not_found"}
+itemset.ErrNotFound 404 {"error":"item set not found: x","code":"item_set.not_found"}
+order.ErrNotFound 404 {"error":"order not found","code":"order.not_found"}
+order.ErrNotFound 404 {"error":"order not found: x","code":"order.not_found"}
+order.ErrEmployeeNotFound 404 {"error":"employee not found","code":"order.employee_not_found"}
+order.ErrEmployeeNotFound 404 {"error":"employee not found: x","code":"order.employee_not_found"}
+order.ErrItemSetNotFound 404 {"error":"item set not found","code":"order.item_set_not_found"}
+order.ErrItemSetNotFound 404 {"error":"item set not found: x","code":"order.item_set_not_found"}
+audit.ErrNotFound 404 {"error":"not found","code":"audit.not_found"}
+audit.ErrNotFound 404 {"error":"not found: x","code":"audit.not_found"}
+mailtemplate.ErrNotFound 404 {"error":"mail template not found","code":"mail_template.not_found"}
+mailtemplate.ErrNotFound 404 {"error":"mail template not found: x","code":"mail_template.not_found"}
+launcher.ErrNotFound 404 {"error":"app not found","code":"launcher.not_found"}
+launcher.ErrNotFound 404 {"error":"app not found: x","code":"launcher.not_found"}
+asset.ErrNotFound 404 {"error":"asset not found","code":"asset.not_found"}
+asset.ErrNotFound 404 {"error":"asset not found: x","code":"asset.not_found"}
+asset.ErrEmployeeNotFound 404 {"error":"employee not found","code":"asset.employee_not_found"}
+asset.ErrEmployeeNotFound 404 {"error":"employee not found: x","code":"asset.employee_not_found"}
+asset.ErrNoForm 404 {"error":"this assignment has no form","code":"asset.no_form"}
+asset.ErrNoForm 404 {"error":"this assignment has no form: x","code":"asset.no_form"}
+asset.ErrAssignmentNotFound 404 {"error":"assignment not found","code":"asset.assignment_not_found"}
+asset.ErrAssignmentNotFound 404 {"error":"assignment not found: x","code":"asset.assignment_not_found"}
+asset.ErrFileTooLarge 413 {"error":"a signed copy may be at most 10 MB","code":"asset.file_too_large"}
+asset.ErrFileTooLarge 413 {"error":"a signed copy may be at most 10 MB: x","code":"asset.file_too_large"}
+vaultdoc.ErrTooLarge 413 {"error":"the file is too large","code":"vault_document.too_large"}
+vaultdoc.ErrTooLarge 413 {"error":"the file is too large: x","code":"vault_document.too_large"}
+asset.ErrFileType 415 {"error":"a signed copy must be a PDF, JPEG or PNG file","code":"asset.file_type"}
+asset.ErrFileType 415 {"error":"a signed copy must be a PDF, JPEG or PNG file: x","code":"asset.file_type"}
+vaultdoc.ErrFileType 415 {"error":"the file must be a PDF, JPEG or PNG","code":"vault_document.file_type"}
+vaultdoc.ErrFileType 415 {"error":"the file must be a PDF, JPEG or PNG: x","code":"vault_document.file_type"}
+asset.ErrNoStorage 503 {"error":"file storage is not set up, so signed copies cannot be kept","code":"asset.no_storage"}
+asset.ErrNoStorage 503 {"error":"file storage is not set up, so signed copies cannot be kept: x","code":"asset.no_storage"}
+vaultdoc.ErrNoStorage 503 {"error":"file storage is not set up, so documents cannot be kept","code":"vault_document.no_storage"}
+vaultdoc.ErrNoStorage 503 {"error":"file storage is not set up, so documents cannot be kept: x","code":"vault_document.no_storage"}
+vaultdoc.ErrNotConfigured 503 {"error":"sealed documents cannot be kept or opened: the vault's key (API_VAULT_KEY) is not set up","code":"vault_document.not_configured"}
+vaultdoc.ErrNotConfigured 503 {"error":"sealed documents cannot be kept or opened: the vault's key (API_VAULT_KEY) is not set up: x","code":"vault_document.not_configured"}
+asset.ErrNoSIMCodes 404 {"error":"no PIN and PUK are recorded for this SIM","code":"asset.no_sim_codes"}
+asset.ErrNoSIMCodes 404 {"error":"no PIN and PUK are recorded for this SIM: x","code":"asset.no_sim_codes"}
+asset.ErrSIMCodesUnavailable 503 {"error":"PIN and PUK cannot be kept or shown: the API has no API_SIM_CODES_KEY","code":"asset.sim_codes_unavailable"}
+asset.ErrSIMCodesUnavailable 503 {"error":"PIN and PUK cannot be kept or shown: the API has no API_SIM_CODES_KEY: x","code":"asset.sim_codes_unavailable"}
+employeephoto.ErrNotFound 404 {"error":"employee photo not found","code":"employee_photo.not_found"}
+employeephoto.ErrNotFound 404 {"error":"employee photo not found: x","code":"employee_photo.not_found"}
+employeephoto.ErrEmployeeNotFound 404 {"error":"employee not found","code":"employee_photo.employee_not_found"}
+employeephoto.ErrEmployeeNotFound 404 {"error":"employee not found: x","code":"employee_photo.employee_not_found"}
+employeephoto.ErrFileTooLarge 413 {"error":"photo is too large","code":"employee_photo.file_too_large"}
+employeephoto.ErrFileTooLarge 413 {"error":"photo is too large: x","code":"employee_photo.file_too_large"}
+employeephoto.ErrFileType 415 {"error":"photo must be a JPEG or PNG image","code":"employee_photo.file_type"}
+employeephoto.ErrFileType 415 {"error":"photo must be a JPEG or PNG image: x","code":"employee_photo.file_type"}
+employeephoto.ErrNoStorage 503 {"error":"file storage is not set up","code":"employee_photo.no_storage"}
+employeephoto.ErrNoStorage 503 {"error":"file storage is not set up: x","code":"employee_photo.no_storage"}
+document.ErrNotFound 404 {"error":"identity document not found","code":"identity_document.not_found"}
+document.ErrNotFound 404 {"error":"identity document not found: x","code":"identity_document.not_found"}
+document.ErrEmployeeNotFound 404 {"error":"employee not found","code":"identity_document.employee_not_found"}
+document.ErrEmployeeNotFound 404 {"error":"employee not found: x","code":"identity_document.employee_not_found"}
+document.ErrScanNotFound 404 {"error":"scan not found","code":"identity_document.scan_not_found"}
+document.ErrScanNotFound 404 {"error":"scan not found: x","code":"identity_document.scan_not_found"}
+document.ErrCopyTooLarge 413 {"error":"a document copy is too large","code":"identity_document.copy_too_large"}
+document.ErrCopyTooLarge 413 {"error":"a document copy is too large: x","code":"identity_document.copy_too_large"}
+document.ErrCopyNotJPEG 415 {"error":"a document copy must be a JPEG of at most 2400 px","code":"identity_document.copy_not_jpeg"}
+document.ErrCopyNotJPEG 415 {"error":"a document copy must be a JPEG of at most 2400 px: x","code":"identity_document.copy_not_jpeg"}
+document.ErrNotConfigured 503 {"error":"personnel files are not configured","code":"identity_document.not_configured"}
+document.ErrNotConfigured 503 {"error":"personnel files are not configured: x","code":"identity_document.not_configured"}
+scan.ErrNotFound 404 {"error":"scan not found","code":"scan.not_found"}
+scan.ErrNotFound 404 {"error":"scan not found: x","code":"scan.not_found"}
+scan.ErrTooManyPages 413 {"error":"a scan has at most 10 pages","code":"scan.too_many_pages"}
+scan.ErrTooManyPages 413 {"error":"a scan has at most 10 pages: x","code":"scan.too_many_pages"}
+scan.ErrPageTooLarge 413 {"error":"a scanned page is too large","code":"scan.page_too_large"}
+scan.ErrPageTooLarge 413 {"error":"a scanned page is too large: x","code":"scan.page_too_large"}
+scan.ErrPageNotJPEG 415 {"error":"a scanned page must be a JPEG of at most 2400 px","code":"scan.page_not_jpeg"}
+scan.ErrPageNotJPEG 415 {"error":"a scanned page must be a JPEG of at most 2400 px: x","code":"scan.page_not_jpeg"}
+scan.ErrNotConfigured 503 {"error":"personnel files are not configured","code":"scan.not_configured"}
+scan.ErrNotConfigured 503 {"error":"personnel files are not configured: x","code":"scan.not_configured"}
+aiusage.ErrNoSecretsKey 503 {"error":"the server has no API_SECRETS_KEY to seal the key with","code":"ai.no_secrets_key"}
+aiusage.ErrNoSecretsKey 503 {"error":"the server has no API_SECRETS_KEY to seal the key with: x","code":"ai.no_secrets_key"}
+aiusage.ErrNoKey 409 {"error":"no OpenAI key is saved","code":"ai.no_key"}
+aiusage.ErrNoKey 409 {"error":"no OpenAI key is saved: x","code":"ai.no_key"}
+aiusage.ErrKeyUnopenable 409 {"error":"the saved OpenAI key does not open","code":"ai.key_unopenable"}
+aiusage.ErrKeyUnopenable 409 {"error":"the saved OpenAI key does not open: x","code":"ai.key_unopenable"}
+aiusage.ErrBudgetSpent 429 {"error":"this month's AI budget is spent","code":"ai.budget_spent"}
+aiusage.ErrBudgetSpent 429 {"error":"this month's AI budget is spent: x","code":"ai.budget_spent"}
+aiusage.ErrNoPrices 409 {"error":"the AI model has no prices in Settings","code":"ai.no_prices"}
+aiusage.ErrNoPrices 409 {"error":"the AI model has no prices in Settings: x","code":"ai.no_prices"}
+colour.ErrOff 409 {"error":"AI colour photos are off in Settings","code":"colour.off"}
+colour.ErrOff 409 {"error":"AI colour photos are off in Settings: x","code":"colour.off"}
+colour.ErrTooOften 429 {"error":"too many colour photos in the last hour","code":"colour.too_often"}
+colour.ErrTooOften 429 {"error":"too many colour photos in the last hour: x","code":"colour.too_often"}
+colour.ErrNotPortrait 415 {"error":"the portrait must be a JPEG of at most 2 MB and 2400 px","code":"colour.not_portrait"}
+colour.ErrNotPortrait 415 {"error":"the portrait must be a JPEG of at most 2 MB and 2400 px: x","code":"colour.not_portrait"}
+errKeyRefused 400 {"error":"OpenAI refused this key; it was not saved","code":"ai.key_refused"}
+errKeyRefused 400 {"error":"OpenAI refused this key; it was not saved: x","code":"ai.key_refused"}
+errBuildTooOld 400 {"error":"this version was built before 2026-12-02 and can no longer stay signed in; choose a newer one","code":"launcher.version_too_old"}
+errBuildTooOld 400 {"error":"this version was built before 2026-12-02 and can no longer stay signed in; choose a newer one: x","code":"launcher.version_too_old"}
+user.ErrEmailTaken 409 {"error":"email already in use","code":"user.email_taken"}
+user.ErrEmailTaken 409 {"error":"email already in use: x","code":"user.email_taken"}
+user.ErrLastAdministrator 409 {"error":"at least one active user must keep the Administrator role","code":"user.last_administrator"}
+user.ErrLastAdministrator 409 {"error":"at least one active user must keep the Administrator role: x","code":"user.last_administrator"}
+role.ErrNameTaken 409 {"error":"role name already in use","code":"role.name_taken"}
+role.ErrNameTaken 409 {"error":"role name already in use: x","code":"role.name_taken"}
+launcher.ErrSlugTaken 409 {"error":"app slug already in use","code":"launcher.slug_taken"}
+launcher.ErrSlugTaken 409 {"error":"app slug already in use: x","code":"launcher.slug_taken"}
+role.ErrInUse 409 {"error":"role is held by users","code":"role.in_use"}
+role.ErrInUse 409 {"error":"role is held by users: x","code":"role.in_use"}
+role.ErrBuiltIn 409 {"error":"the built-in Administrator role cannot be changed or deleted","code":"role.built_in"}
+role.ErrBuiltIn 409 {"error":"the built-in Administrator role cannot be changed or deleted: x","code":"role.built_in"}
+employee.ErrCodeTaken 409 {"error":"employee code already in use","code":"employee.code_taken"}
+employee.ErrCodeTaken 409 {"error":"employee code already in use: x","code":"employee.code_taken"}
+catalogue.ErrNameTaken 409 {"error":"catalogue item name already in use","code":"catalogue.name_taken"}
+catalogue.ErrNameTaken 409 {"error":"catalogue item name already in use: x","code":"catalogue.name_taken"}
+supplier.ErrCodeTaken 409 {"error":"supplier code already in use","code":"supplier.code_taken"}
+supplier.ErrCodeTaken 409 {"error":"supplier code already in use: x","code":"supplier.code_taken"}
+vaultdoc.ErrLocked 409 {"error":"this document is kept by the app and cannot be changed this way","code":"vault_document.locked"}
+vaultdoc.ErrLocked 409 {"error":"this document is kept by the app and cannot be changed this way: x","code":"vault_document.locked"}
+vaultdoc.ErrHeld 409 {"error":"the document is under a Legal Hold","code":"vault_document.held"}
+vaultdoc.ErrHeld 409 {"error":"the document is under a Legal Hold: x","code":"vault_document.held"}
+vaultdoc.ErrStale 409 {"error":"the values changed since the preview: preview again","code":"vault_document.stale"}
+vaultdoc.ErrStale 409 {"error":"the values changed since the preview: preview again: x","code":"vault_document.stale"}
+vaulttemplate.ErrNameTaken 409 {"error":"another template of this type has that name","code":"document_template.name_taken"}
+vaulttemplate.ErrNameTaken 409 {"error":"another template of this type has that name: x","code":"document_template.name_taken"}
+vaulttemplate.ErrNotPublished 409 {"error":"the template has no published version","code":"document_template.not_published"}
+vaulttemplate.ErrNotPublished 409 {"error":"the template has no published version: x","code":"document_template.not_published"}
+vaulttemplate.ErrNoStorage 503 {"error":"document template: file storage is not set up","code":"document_template.no_storage"}
+vaulttemplate.ErrNoStorage 503 {"error":"document template: file storage is not set up: x","code":"document_template.no_storage"}
+vaulttemplate.ErrFileType 415 {"error":"document template: the file is not a Word document (.docx)","code":"document_template.file_type"}
+vaulttemplate.ErrFileType 415 {"error":"document template: the file is not a Word document (.docx): x","code":"document_template.file_type"}
+vaulttemplate.ErrTooLarge 413 {"error":"document template: the DOCX is too large","code":"document_template.too_large"}
+vaulttemplate.ErrTooLarge 413 {"error":"document template: the DOCX is too large: x","code":"document_template.too_large"}
+vaultdoc.ErrRenderFailed 422 {"error":"vault: the document could not be converted to PDF","code":"vault_document.render_failed"}
+vaultdoc.ErrRenderFailed 422 {"error":"vault: the document could not be converted to PDF: x","code":"vault_document.render_failed"}
+vaultdoc.ErrSealed 409 {"error":"a sealed document opens only with a recent sign-in, through POST","code":"vault_document.sealed"}
+vaultdoc.ErrSealed 409 {"error":"a sealed document opens only with a recent sign-in, through POST: x","code":"vault_document.sealed"}
+company.ErrCodeTaken 409 {"error":"company code already in use","code":"company.code_taken"}
+company.ErrCodeTaken 409 {"error":"company code already in use: x","code":"company.code_taken"}
+company.ErrDefaultTaken 409 {"error":"another company is the default","code":"company.default_taken"}
+company.ErrDefaultTaken 409 {"error":"another company is the default: x","code":"company.default_taken"}
+company.ErrIsDefault 409 {"error":"the default company cannot be deleted","code":"company.is_default"}
+company.ErrIsDefault 409 {"error":"the default company cannot be deleted: x","code":"company.is_default"}
+company.ErrInUse 409 {"error":"company employs people","code":"company.in_use"}
+company.ErrInUse 409 {"error":"company employs people: x","code":"company.in_use"}
+itemset.ErrNameTaken 409 {"error":"item set name already in use","code":"item_set.name_taken"}
+itemset.ErrNameTaken 409 {"error":"item set name already in use: x","code":"item_set.name_taken"}
+order.ErrPriceMissing 409 {"error":"catalogue item has no accounting price or service period","code":"order.price_missing"}
+order.ErrPriceMissing 409 {"error":"catalogue item has no accounting price or service period: x","code":"order.price_missing"}
+order.ErrItemUnavailable 409 {"error":"catalogue item is not available","code":"order.item_unavailable"}
+order.ErrItemUnavailable 409 {"error":"catalogue item is not available: x","code":"order.item_unavailable"}
+order.ErrNotOrdered 409 {"error":"order is not in ORDERED status","code":"order.not_ordered"}
+order.ErrNotOrdered 409 {"error":"order is not in ORDERED status: x","code":"order.not_ordered"}
+employee.ErrHoldsAssets 409 {"error":"employee holds company assets","code":"employee.holds_assets"}
+employee.ErrHoldsAssets 409 {"error":"employee holds company assets: x","code":"employee.holds_assets"}
+employee.ErrMergePersonnel 409 {"error":"the employee removed has identity documents; keep that record instead","code":"employee.merge_personnel"}
+employee.ErrMergePersonnel 409 {"error":"the employee removed has identity documents; keep that record instead: x","code":"employee.merge_personnel"}
+employee.ErrBothEmployed 409 {"error":"both employees are employed now","code":"employee.both_employed"}
+employee.ErrBothEmployed 409 {"error":"both employees are employed now: x","code":"employee.both_employed"}
+employee.ErrEmployed 409 {"error":"employee is employed already","code":"employee.employed"}
+employee.ErrEmployed 409 {"error":"employee is employed already: x","code":"employee.employed"}
+employee.ErrEnded 409 {"error":"employment has ended already","code":"employee.ended"}
+employee.ErrEnded 409 {"error":"employment has ended already: x","code":"employee.ended"}
+employee.ErrOverlap 409 {"error":"employment overlaps another","code":"employee.overlap"}
+employee.ErrOverlap 409 {"error":"employment overlaps another: x","code":"employee.overlap"}
+asset.ErrInventoryNoTaken 409 {"error":"inventory number already used","code":"asset.inventory_no_taken"}
+asset.ErrInventoryNoTaken 409 {"error":"inventory number already used: x","code":"asset.inventory_no_taken"}
+asset.ErrSIMNoTaken 409 {"error":"SIM number already registered","code":"asset.sim_no_taken"}
+asset.ErrSIMNoTaken 409 {"error":"SIM number already registered: x","code":"asset.sim_no_taken"}
+asset.ErrAlreadyGiven 409 {"error":"asset already given to another employee","code":"asset.already_given"}
+asset.ErrAlreadyGiven 409 {"error":"asset already given to another employee: x","code":"asset.already_given"}
+asset.ErrBlocked 409 {"error":"SIM is blocked: have the provider unblock it and set it Active first","code":"asset.blocked"}
+asset.ErrBlocked 409 {"error":"SIM is blocked: have the provider unblock it and set it Active first: x","code":"asset.blocked"}
+asset.ErrNotGiven 409 {"error":"asset is not given to anyone","code":"asset.not_given"}
+asset.ErrNotGiven 409 {"error":"asset is not given to anyone: x","code":"asset.not_given"}
+asset.ErrAlreadyMarked 409 {"error":"asset is already marked as not returned","code":"asset.already_marked"}
+asset.ErrAlreadyMarked 409 {"error":"asset is already marked as not returned: x","code":"asset.already_marked"}
+asset.ErrFormChanged 409 {"error":"the form changed after it was printed","code":"asset.form_changed"}
+asset.ErrFormChanged 409 {"error":"the form changed after it was printed: x","code":"asset.form_changed"}
+document.ErrDuplicate 409 {"error":"identity document conflict","code":"identity_document.duplicate"}
+document.ErrDuplicate 409 {"error":"identity document conflict: x","code":"identity_document.duplicate"}
+document.ErrEmployeeCodeTaken 409 {"error":"employee code already in use","code":"identity_document.employee_code_taken"}
+document.ErrEmployeeCodeTaken 409 {"error":"employee code already in use: x","code":"identity_document.employee_code_taken"}
+order.ErrLinkExpired 410 {"error":"confirmation link expired or revoked; request a new link","code":"order.link_expired"}
+order.ErrLinkExpired 410 {"error":"confirmation link expired or revoked; request a new link: x","code":"order.link_expired"}
+share.ErrGone 410 {"error":"shared link is no longer available","code":"share.gone"}
+share.ErrGone 410 {"error":"shared link is no longer available: x","code":"share.gone"}
+user.ErrInvalid 400 {"error":"invalid user","code":"user.invalid"}
+user.ErrInvalid 400 {"error":"invalid user: x","code":"user.invalid"}
+role.ErrInvalid 400 {"error":"invalid role","code":"role.invalid"}
+role.ErrInvalid 400 {"error":"invalid role: x","code":"role.invalid"}
+session.ErrInvalid 400 {"error":"invalid session","code":"session.invalid"}
+session.ErrInvalid 400 {"error":"invalid session: x","code":"session.invalid"}
+employee.ErrInvalid 400 {"error":"invalid employee","code":"employee.invalid"}
+employee.ErrInvalid 400 {"error":"invalid employee: x","code":"employee.invalid"}
+employee.ErrCompanyNotFound 400 {"error":"company not found","code":"employee.company_not_found"}
+employee.ErrCompanyNotFound 400 {"error":"company not found: x","code":"employee.company_not_found"}
+catalogue.ErrInvalid 400 {"error":"invalid catalogue item","code":"catalogue.invalid"}
+catalogue.ErrInvalid 400 {"error":"invalid catalogue item: x","code":"catalogue.invalid"}
+supplier.ErrInvalid 400 {"error":"invalid supplier","code":"supplier.invalid"}
+supplier.ErrInvalid 400 {"error":"invalid supplier: x","code":"supplier.invalid"}
+vaultdoc.ErrInvalid 400 {"error":"invalid document","code":"vault_document.invalid"}
+vaultdoc.ErrInvalid 400 {"error":"invalid document: x","code":"vault_document.invalid"}
+vaulttemplate.ErrInvalid 400 {"error":"invalid document template","code":"document_template.invalid"}
+vaulttemplate.ErrInvalid 400 {"error":"invalid document template: x","code":"document_template.invalid"}
+share.ErrInvalid 400 {"error":"invalid shared link","code":"share.invalid"}
+share.ErrInvalid 400 {"error":"invalid shared link: x","code":"share.invalid"}
+company.ErrInvalid 400 {"error":"invalid company","code":"company.invalid"}
+company.ErrInvalid 400 {"error":"invalid company: x","code":"company.invalid"}
+itemset.ErrInvalid 400 {"error":"invalid item set","code":"item_set.invalid"}
+itemset.ErrInvalid 400 {"error":"invalid item set: x","code":"item_set.invalid"}
+itemset.ErrUnknownItem 400 {"error":"item set references an unknown catalogue item","code":"item_set.unknown_item"}
+itemset.ErrUnknownItem 400 {"error":"item set references an unknown catalogue item: x","code":"item_set.unknown_item"}
+order.ErrInvalid 400 {"error":"invalid order","code":"order.invalid"}
+order.ErrInvalid 400 {"error":"invalid order: x","code":"order.invalid"}
+dashboard.ErrInvalid 400 {"error":"dashboard: invalid request","code":"dashboard.invalid"}
+dashboard.ErrInvalid 400 {"error":"dashboard: invalid request: x","code":"dashboard.invalid"}
+settings.ErrInvalid 400 {"error":"invalid settings","code":"settings.invalid"}
+settings.ErrInvalid 400 {"error":"invalid settings: x","code":"settings.invalid"}
+mailtemplate.ErrInvalid 400 {"error":"invalid mail template","code":"mail_template.invalid"}
+mailtemplate.ErrInvalid 400 {"error":"invalid mail template: x","code":"mail_template.invalid"}
+launcher.ErrInvalid 400 {"error":"invalid app","code":"launcher.invalid"}
+launcher.ErrInvalid 400 {"error":"invalid app: x","code":"launcher.invalid"}
+audit.ErrInvalid 400 {"error":"invalid audit filter","code":"audit.invalid"}
+audit.ErrInvalid 400 {"error":"invalid audit filter: x","code":"audit.invalid"}
+security.ErrInvalid 400 {"error":"invalid security request","code":"security.invalid"}
+security.ErrInvalid 400 {"error":"invalid security request: x","code":"security.invalid"}
+asset.ErrInvalid 400 {"error":"invalid asset","code":"asset.invalid"}
+asset.ErrInvalid 400 {"error":"invalid asset: x","code":"asset.invalid"}
+employeephoto.ErrInvalid 400 {"error":"invalid employee photo","code":"employee_photo.invalid"}
+employeephoto.ErrInvalid 400 {"error":"invalid employee photo: x","code":"employee_photo.invalid"}
+document.ErrInvalid 400 {"error":"invalid identity document","code":"identity_document.invalid"}
+document.ErrInvalid 400 {"error":"invalid identity document: x","code":"identity_document.invalid"}
+scan.ErrInvalid 400 {"error":"invalid scan","code":"scan.invalid"}
+scan.ErrInvalid 400 {"error":"invalid scan: x","code":"scan.invalid"}
+aiusage.ErrInvalid 400 {"error":"invalid AI settings","code":"ai.invalid"}
+aiusage.ErrInvalid 400 {"error":"invalid AI settings: x","code":"ai.invalid"}
+system.ErrNotFound 404 {"error":"not found","code":"system.not_found"}
+system.ErrNotFound 404 {"error":"not found: x","code":"system.not_found"}
+system.ErrInvalid 400 {"error":"invalid system request","code":"system.invalid"}
+system.ErrInvalid 400 {"error":"invalid system request: x","code":"system.invalid"}

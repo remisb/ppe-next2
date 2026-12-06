@@ -61,7 +61,10 @@ func (z *Authorizer) Anywhere(_ context.Context, p kit.Principal, a kit.Action) 
 }
 
 // Check is nil when p may do a to r; Forbidden when p may read r's kind but
-// not do a; NotFound otherwise.
+// not do a; NotFound otherwise. Its NotFound's code is <type>.not_found, so
+// an employee's is employee.ErrNotFound's, which kit/apperr matches by code:
+// the domains read only Can, Filter and Mask, so no Check error reaches an
+// errors.Is or an answer (A11-6).
 func (z *Authorizer) Check(_ context.Context, p kit.Principal, a kit.Action, r kit.Resource) error {
 	if p.Kind == kit.PrincipalSystem {
 		return nil

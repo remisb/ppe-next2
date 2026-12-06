@@ -3,16 +3,18 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"flag"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"regexp"
 	"strings"
 	"testing"
 
 	"github.com/remisb/applauncher/launcher"
+	"github.com/remisb/foundation/kit/apperr"
 	"github.com/remisb/ppe-next2/internal/aiusage"
-	"github.com/remisb/ppe-next2/internal/apperr"
 	"github.com/remisb/ppe-next2/internal/audit"
 	"github.com/remisb/ppe-next2/internal/domain/asset"
 	"github.com/remisb/ppe-next2/internal/domain/catalogue"
@@ -39,7 +41,8 @@ import (
 )
 
 // errorStatusCases is every sentinel the API answers with its status, as the
-// ordered errorStatuses table had them before error kinds (internal/apperr).
+// ordered errorStatuses table had them before error kinds (PPE's own apperr,
+// the foundation's kit/apperr since A11-6).
 // It guards the move to kinds: no status may change.
 var errorStatusCases = []struct {
 	name   string
@@ -218,7 +221,7 @@ func TestErrorCodes(t *testing.T) {
 	codeShape := regexp.MustCompile(`^[a-z][a-z_]*\.[a-z][a-z0-9_]*$`)
 	seen := map[string]string{}
 	for _, tc := range errorStatusCases {
-		code := apperr.CodeOf(tc.err)
+		code := codeOf(tc.err)
 		if !codeShape.MatchString(code) {
 			t.Errorf("%s: code %q", tc.name, code)
 		}
@@ -249,7 +252,8 @@ func TestErrorCodes(t *testing.T) {
 }
 
 // TestErrorStatusesUnchanged answers each sentinel, bare and wrapped as
-// fieldError wraps it, through writeError and checks its status and message.
+// fieldError wraps it, through writeError and checks its status (its text:
+// TestErrorBodiesUnchanged).
 func TestErrorStatusesUnchanged(t *testing.T) {
 	for _, tc := range errorStatusCases {
 		for _, err := range []error{tc.err, fmt.Errorf("%w: x", tc.err)} {
@@ -259,17 +263,92 @@ func TestErrorStatusesUnchanged(t *testing.T) {
 				t.Errorf("%s (%v): status %d, want %d", tc.name, err, rec.Code, tc.status)
 				continue
 			}
-			var body errorBody
-			if jerr := json.Unmarshal(rec.Body.Bytes(), &body); jerr != nil {
-				t.Fatalf("%s: body %q: %v", tc.name, rec.Body.String(), jerr)
-			}
-			want := err.Error()
-			if tc.status == http.StatusUnauthorized {
-				want = "unauthenticated"
-			}
-			if body.Error != want {
-				t.Errorf("%s: error %q, want %q", tc.name, body.Error, want)
-			}
 		}
+	}
+}
+
+// updateErrorBodies rewrites testdata/error-bodies.txt from the code: only
+// for a deliberate change of what the API answers.
+var updateErrorBodies = flag.Bool("update-error-bodies", false, "rewrite testdata/error-bodies.txt")
+
+// TestErrorBodiesUnchanged: every sentinel's answer, bare and wrapped as
+// fieldError wraps it, is byte for byte what the API answered before its
+// errors moved to the foundation's kit/apperr (A11-6): status, text and code.
+// testdata/error-bodies.txt was written by the code before the move. kit/apperr's
+// Error() reads "code: detail"; the answer keeps the detail alone, as the web
+// shows the text to people and compares some (recent sign-in required).
+func TestErrorBodiesUnchanged(t *testing.T) {
+	var got strings.Builder
+	for _, tc := range errorStatusCases {
+		for _, err := range []error{tc.err, fmt.Errorf("%w: x", tc.err)} {
+			rec := httptest.NewRecorder()
+			writeError(rec, httptest.NewRequest(http.MethodGet, "/", nil), err)
+			fmt.Fprintf(&got, "%s %d %s", tc.name, rec.Code, rec.Body.String())
+		}
+	}
+	const golden = "testdata/error-bodies.txt"
+	if *updateErrorBodies {
+		if err := os.MkdirAll("testdata", 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(golden, []byte(got.String()), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	want, err := os.ReadFile(golden)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantLines, gotLines := strings.Split(string(want), "\n"), strings.Split(got.String(), "\n")
+	if len(wantLines) != len(gotLines) {
+		t.Errorf("%d answers, want %d", len(gotLines), len(wantLines))
+	}
+	for i := range min(len(wantLines), len(gotLines)) {
+		if wantLines[i] != gotLines[i] {
+			t.Errorf("answer %d:\n got  %s\n want %s", i, gotLines[i], wantLines[i])
+		}
+	}
+}
+
+// TestRouterUnauthenticatedText: the router's own 401s (no sign-in, an ended
+// or unknown one) keep their text, as before A11-6: errUnauthenticated is a
+// kit/apperr error, whose Error() reads "code: detail".
+func TestRouterUnauthenticatedText(t *testing.T) {
+	h := authed(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Error("served without a sign-in") }))
+	for _, c := range []struct {
+		name string
+		res  *authnResult
+		want string
+	}{
+		{"no sign-in", nil, "missing or malformed authorization header\n"},
+		{"an ended sign-in", &authnResult{err: errUnauthenticated}, "unauthorized: unauthenticated\n"},
+		{"a bad token", &authnResult{err: errInvalidToken}, "unauthorized: invalid token\n"},
+	} {
+		r := httptest.NewRequest(http.MethodGet, "/", nil)
+		if c.res != nil {
+			r = r.WithContext(withAuthn(r.Context(), *c.res))
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, r)
+		if rec.Code != http.StatusUnauthorized || rec.Body.String() != c.want {
+			t.Errorf("%s: %d %q, want 401 %q", c.name, rec.Code, rec.Body.String(), c.want)
+		}
+	}
+}
+
+// TestEveryKindHasAStatus: every kind kit/apperr defines, those a later
+// foundation version adds included (named until String reads "internal"),
+// has its status here, so no sentinel of a new kind is answered as a 500.
+func TestEveryKindHasAStatus(t *testing.T) {
+	n := 0
+	for k := apperr.Kind(1); k.String() != "internal"; k++ {
+		if _, ok := kindStatuses[k]; !ok {
+			t.Errorf("kit/apperr's kind %s has no status in kindStatuses", k)
+		}
+		n++
+	}
+	if n < 12 {
+		t.Errorf("read %d kinds, want at least kit/apperr v0.12.0's 12", n)
 	}
 }

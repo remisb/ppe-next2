@@ -10,8 +10,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/remisb/foundation/kit/apperr"
 	"github.com/remisb/ppe-next2/internal/aiusage"
-	"github.com/remisb/ppe-next2/internal/apperr"
 )
 
 // Make Colour Photo (AI) (FR-12, ADR 0007 decision 7): the grey portrait

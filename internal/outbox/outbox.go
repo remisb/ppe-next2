@@ -20,6 +20,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/remisb/ppe-next2/internal/platform/errtext"
 )
 
 // Channel is what Insert notifies and the worker listens on.
@@ -168,7 +170,7 @@ func (q *Queue) Done(ctx context.Context, j Job) error {
 // once its attempts are spent or the error is Permanent. Only a code and a
 // short message are kept, never text from a file.
 func (q *Queue) Fail(ctx context.Context, j Job, cause error) error {
-	msg := strings.ToValidUTF8(cause.Error(), "")
+	msg := strings.ToValidUTF8(errtext.Of(cause), "")
 	if len(msg) > 500 {
 		msg = strings.ToValidUTF8(msg[:500], "")
 	}

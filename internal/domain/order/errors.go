@@ -3,7 +3,7 @@ package order
 import (
 	"fmt"
 
-	"github.com/remisb/ppe-next2/internal/apperr"
+	"github.com/remisb/foundation/kit/apperr"
 )
 
 var (

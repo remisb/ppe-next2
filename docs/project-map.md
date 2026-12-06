@@ -328,14 +328,16 @@ publish writes a recorded version's files again when they are missing (a restore
 
 
 **Platform packages** (foundation review P2 and P3, `remisb/foundation` `docs/review/11-ppe-migration.md`): one
-implementation of a feature several domains use. Four come from `github.com/remisb/foundation` (private, required at a tag,
+implementation of a feature several domains use. Five come from `github.com/remisb/foundation` (private, required at a tag, v0.12.0,
 fetched as `GOPRIVATE` with the same read token as `dbbackup`; `docs/deployment.md`), the same code and the same tests
 as PPE had: `links` (`NewToken`, `HashToken` only, never its Service or tables): public link tokens (an order's
 confirmation link, a Share Link) and the hash stored in their place. `kit.Encode` and `kit.Hash`: the one canonical-JSON
 SHA-256 every kept record is hashed with (Items Given Record, assignment form, template body, generated document); its
 encoding is part of stored data. `retention`: the one rule for when the Vault's documents and Personnel files are due
 (`docs/privacy/document-retention-policy.md`). `jobs`: the hourly upkeep's runner (named tasks in order, one process at a
-time by an advisory lock), its runs recorded in `upkeep_runs` and run in the API or the worker (`API_UPKEEP`). One stays
+time by an advisory lock), its runs recorded in `upkeep_runs` and run in the API or the worker (`API_UPKEEP`). And
+`kit/apperr` (A11-6): every error the API answers, with a kind and a stable code (`docs/domain-service-contract.md`,
+"Errors"), its text read by `internal/platform/errtext` (the detail, never `code: detail`). One stays
 in `internal/platform/sealedtable`, which knows no domain and speaks no HTTP (depguard `platform-is-generic`): a table of
 sealed values keyed by a UUID as `api -rewrap` (`sealbox.Rewrap`) reads and writes it. `internal/platform/authz`
 (A11-2) is PPE's `kit.Authorizer`: it answers the domains' access questions (an asset kind's read and write, the

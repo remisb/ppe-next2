@@ -60,6 +60,8 @@ github.com/remisb/dbbackup/postgres v0.1.0 h1:hOmquCK4khVJR0554veKMzKJXw+GlwBTsz
 github.com/remisb/dbbackup/postgres v0.1.0/go.mod h1:0XEMkpCV0AjzsdDmx9hALc0oj7DzOqMqrY5Dp0sV3wA=
 github.com/remisb/foundation v0.11.0 h1:+BDKcCTHeEpvP/1x1sUuUp1RIISqEhXR0mRDL8UoXqc=
 github.com/remisb/foundation v0.11.0/go.mod h1:Svprk70dzNtoDq1Ls/KICtpxdHASOy72Y7igFxsyPFc=
+github.com/remisb/foundation v0.12.0 h1:FOVhnpC9x2RJ0fQsxJyanNQJquxMtNLZ/V9sesslfdw=
+github.com/remisb/foundation v0.12.0/go.mod h1:Svprk70dzNtoDq1Ls/KICtpxdHASOy72Y7igFxsyPFc=
 github.com/remisb/go-error-trace v0.0.0-20260607132049-e609dc64ad9a h1:m0/xtahHsTHGpjzyMzRfGFhIVHDPANga2ho9MszFw64=
 github.com/remisb/go-error-trace v0.0.0-20260607132049-e609dc64ad9a/go.mod h1:yndulbmGrRyzod2i/me1OuiB5DdjuZQVUh70SXmb0fU=
 github.com/remisb/muxstack v0.1.1 h1:8uAxI77nF6ZvRVkECoSkm+s+2dgFoaM4x5a1ETxvjWc=

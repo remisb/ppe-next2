@@ -49,21 +49,24 @@ Each domain exports `ErrNotFound`, `ErrInvalid`, and any domain-specific conflic
 so they wrap `ErrInvalid` and name the offending input. Wrap with `%w` when adding
 context; callers match with `errors.Is`.
 
-Every sentinel the API answers is declared with **`internal/apperr`**, which gives it a
-**kind** and a stable **code** and keeps the domain's own message:
+Every sentinel the API answers is declared with the foundation's **`kit/apperr`**
+(`github.com/remisb/foundation/kit/apperr`, since A11-6), which gives it a **kind** and a
+stable **code** and keeps the domain's own message as its detail:
 
 ```go
 ErrCodeTaken = apperr.New(apperr.Conflict, "supplier.code_taken", "supplier code already in use")
 ```
 
-The package variable stays the sentinel (`errors.Is(err, supplier.ErrCodeTaken)`), and the
-error also matches its kind (`errors.Is(err, apperr.Conflict)`), through `%w` wrapping too.
-The code is `<area>.<name>` in snake case (`order.price_missing`, `asset.sim_no_taken`),
-unique and never changed once released: apps may branch on it. `apperr` imports no domain
-and no `net/http`. A sentinel that is not `apperr`'s is a 500 like any unnamed error.
+The package variable stays the sentinel (`errors.Is(err, supplier.ErrCodeTaken)`, which
+kit/apperr matches by code, so codes must be unique), and the kind is read with
+`apperr.KindOf(err)`, through `%w` wrapping too. The code is `<area>.<name>` in snake case
+(`order.price_missing`, `asset.sim_no_taken`), unique and never changed once released: apps may
+branch on it. `apperr` imports no domain and no `net/http`. A sentinel that is not `apperr`'s
+is a 500 like any unnamed error.
 
-`writeError` (`cmd/api/http.go`) is the *only* place errors become status codes, by kind
-(`kindStatuses`, checked in this order); a new sentinel needs no entry there:
+`writeError` (`cmd/api/http.go`) is the *only* place errors become status codes, by the kind of
+the chain's outermost kit/apperr error (`kindStatuses`; App Launcher's own four kinds after it,
+`launcherKinds`, until the launcher swap); a new sentinel needs no entry there:
 
 | Kind | Status | For |
 | --- | --- | --- |
@@ -82,9 +85,13 @@ and no `net/http`. A sentinel that is not `apperr`'s is a 500 like any unnamed e
 | anything else | 500 | detail logged, opaque body with the request's `reference` |
 
 The body is `{"error": "<message>", "code": "<code>"}` plus the extras an error offers
-(`existing_id`, `index`, `conflict`, `problems`). A 401 answers `{"error": "unauthenticated"}`
+(`existing_id`, `index`, `conflict`, `problems`). The message is the error's detail with
+whatever wraps it (`errtext.Of`, `internal/platform/errtext`, which a job's last error and a command's output use too: kit/apperr's `Error()` reads `code: detail`, the answer never
+does; the web shows it and compares some). A 401 answers `{"error": "unauthenticated"}`
 alone, whatever failed, and a 500 has no code. `cmd/api/http_errors_test.go` pins every
-sentinel's status and code; add a new one there.
+sentinel's status and code, and `testdata/error-bodies.txt` every answer byte for byte, as
+the code before A11-6 wrote it; add a new sentinel there (and rerun with
+`-update-error-bodies`).
 
 Never let a storage error reach the client.
 

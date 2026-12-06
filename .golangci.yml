@@ -72,10 +72,6 @@ linters:
       # Test setup ignores errors it would only t.Fatal on a moment later anyway.
       - path: _test\.go
         linters: [errcheck]
-      # Kinds read as apperr.NotFound, apperr.Conflict; the domains' sentinels keep ErrFoo.
-      - path: internal/apperr/apperr\.go
-        text: ST1012
-        linters: [staticcheck]
 
 formatters:
   enable:
