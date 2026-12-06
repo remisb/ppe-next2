@@ -89,9 +89,10 @@ func InsertAll(ctx context.Context, db Execer, evs []Event) error {
 	return nil
 }
 
-// nullJSON keeps an absent side as SQL NULL rather than the JSON literal null.
+// nullJSON keeps an absent side, nil or empty, as SQL NULL rather than the
+// JSON literal null.
 func nullJSON(b json.RawMessage) any {
-	if b == nil {
+	if len(b) == 0 {
 		return nil
 	}
 	return []byte(b)
