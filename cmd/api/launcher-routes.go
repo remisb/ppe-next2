@@ -18,6 +18,7 @@ import (
 
 	"github.com/remisb/applauncher/launcher"
 	"github.com/remisb/applauncher/launcherhttp"
+	"github.com/remisb/foundation/kit"
 	"github.com/remisb/foundation/kit/apperr"
 	"github.com/remisb/ppe-next2/internal/audit"
 	"github.com/remisb/ppe-next2/internal/domain/role"
@@ -177,14 +178,22 @@ func can(r *http.Request) func(string) bool {
 // registry's transaction, with the request's ID, sign-in and app.
 type launcherAudit struct{}
 
-// Record inserts evs with tx.
+// Record writes evs with tx through the foundation's kit.Auditor (A11-7):
+// an event's user is a user principal, none the system. A user of uuid.Nil
+// names no one, and Record refuses it.
 func (launcherAudit) Record(ctx context.Context, tx pgx.Tx, evs []launcher.Event) error {
+	out := make([]kit.Event, 0, len(evs))
 	for _, ev := range evs {
-		if err := audit.Insert(ctx, tx, audit.Event(ev)); err != nil {
-			return err
+		actor := kit.Principal{Kind: kit.PrincipalSystem}
+		if ev.ActorUserID != nil {
+			actor = kit.Principal{Kind: kit.PrincipalUser, ID: *ev.ActorUserID, UserID: *ev.ActorUserID}
 		}
+		out = append(out, kit.Event{
+			ID: ev.ID, Actor: actor, Name: ev.Event, EntityType: ev.EntityType, EntityID: ev.EntityID,
+			At: ev.OccurredAt, Before: ev.Before, After: ev.After,
+		})
 	}
-	return nil
+	return audit.Auditor{}.Record(ctx, tx, out...)
 }
 
 // launcherUserNames names feedback's senders by their accounts; a removed

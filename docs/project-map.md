@@ -337,7 +337,9 @@ encoding is part of stored data. `retention`: the one rule for when the Vault's 
 (`docs/privacy/document-retention-policy.md`). `jobs`: the hourly upkeep's runner (named tasks in order, one process at a
 time by an advisory lock), its runs recorded in `upkeep_runs` and run in the API or the worker (`API_UPKEEP`). And
 `kit/apperr` (A11-6): every error the API answers, with a kind and a stable code (`docs/domain-service-contract.md`,
-"Errors"), its text read by `internal/platform/errtext` (the detail, never `code: detail`). One stays
+"Errors"), its text read by `internal/platform/errtext` (the detail, never `code: detail`). Its `kit.Auditor` (A11-7) is
+`audit.Auditor`, which writes a foundation module's events into `audit_events` as `audit.Insert` does; App Launcher records
+through it (`docs/specs/audit-service.md`, "The foundation's modules"). One stays
 in `internal/platform/sealedtable`, which knows no domain and speaks no HTTP (depguard `platform-is-generic`): a table of
 sealed values keyed by a UUID as `api -rewrap` (`sealbox.Rewrap`) reads and writes it. `internal/platform/authz`
 (A11-2) is PPE's `kit.Authorizer`: it answers the domains' access questions (an asset kind's read and write, the
@@ -347,7 +349,7 @@ permissions, every grant on the tenant root; `cmd/api/authz.go` configures it an
 header, by the session cookie, its permissions then read live from the user's roles (`cmd/api/authn.go`,
 `docs/specs/session-service.md`, "The session cookie"); the apps use the cookie since A11-3b (`@ppe/app-shell`'s
 `readSession`, "Web app" there), and since A11-3c no cookie mints an access token (`/auth/refresh` is gone): the
-access token, from login and reauth only, is for clients that are not browsers (the Go tests, a possible mobile app). The foundation's `identity` comes at P7, onto its own tables, with `kit/apperr` and `kit.Auditor`
+access token, from login and reauth only, is for clients that are not browsers (the Go tests, a possible mobile app). The foundation's `identity` comes at P7, onto its own tables, using the `kit/apperr` and `kit.Auditor` above
 (`remisb/foundation` `docs/review/decisions/D-15-ppe-identity.md`). Its `launcher` replaces `applauncher` only after A12
 (decided 2026-12-06): it serves published apps from an origin of its own, signed in by `identity`, and has no Stable
 follows deploys or Trials yet; A11-4 moved only the tiles' audiences to the permission keys.

@@ -34,6 +34,33 @@ request_id, session_id, source)`:
   reads them from the context the repository writes with. **Domain services never read
   them**; they only pass their context on.
 
+### The foundation's modules (`kit.Auditor`)
+
+A module of `github.com/remisb/foundation` records its changes through `kit.Auditor`
+(`Record(ctx, tx, events...)`). PPE's is `audit.Auditor` (A11-7, `internal/audit/auditor.go`):
+it writes each `kit.Event` into `audit_events` with `audit.Insert`, so the row, its seal, the
+purge and the Audit log are those of any other event. The foundation's own `auditpg` is not
+used: it writes another table.
+
+- **Its transaction:** `Record` needs the change's transaction and refuses none (`nil`), so an
+  event still exists exactly when its change committed. Events are written in order; the first
+  that fails stops it, with Postgres's error wrapped (a 23503 still reaches the repository's
+  `translate`).
+- **What it refuses**, before writing any of the batch, as the foundation's own Auditor does: a
+  name that is not `<module>.<event>`, no entity type, no actor (`Principal.Kind` empty); and a
+  user's, API token's or app token's principal with no user behind it, or a principal kind
+  `kit` does not name.
+- **The actor:** `actor_user_id` is the principal's **user** (`Principal.UserID`): a
+  session's user, an API or app token's owner; for a user principal without `UserID`, its own
+  `ID`. It is never a token's or a service's `ID`. A system or service principal records none.
+- **The rest:** `Name` is `event` and `At` is `occurred_at`; a missing id gets a new one and a
+  missing time the Auditor's clock's (`Auditor.Now`), else the current time in UTC to the
+  microsecond. An empty `before` or `after`, or the JSON literal `null`, is NULL. `request_id`, `session_id` and `source` come from the request's context, as for
+  `Insert`, so an event recorded outside a request reads `system`.
+- **Who uses it:** App Launcher (`cmd/api/launcher-routes.go`, `launcherAudit`) records its
+  `app.*` events through it; PPE's own domains keep calling `audit.Insert`. A module's event
+  names still go into `audit.Events()` and `AUDIT_EVENTS`.
+
 ### Events
 
 The catalogue is `audit.Events()` (`internal/audit/events.go`), in the Audit log filter's
