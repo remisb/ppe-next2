@@ -109,16 +109,6 @@ export const LEGACY_PERMISSIONS: Readonly<Record<string, Permission>> = {
   'dashboard.employee': 'dashboard.employee.read',
 }
 
-/**
- * The key p is stored by while the keys before A11-1 are accepted: its old
- * key, which an API built before the rename reads too (App Launcher's
- * audiences; storedKey in cmd/api). A11-5 makes it p itself.
- */
-export function storedKeyOf(p: Permission): string {
-  for (const [old, now] of Object.entries(LEGACY_PERMISSIONS)) if (now === p) return old
-  return p
-}
-
 /** The permission key names, read through its legacy key, or undefined. */
 export function permissionOf(key: string): Permission | undefined {
   if (isPermission(key)) return key

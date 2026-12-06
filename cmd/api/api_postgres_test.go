@@ -2451,6 +2451,8 @@ func TestPostgresLauncherHTTP(t *testing.T) {
 		t.Errorf("the employee role sees %v", got)
 	}
 
+	// By an old key, as an Administration tab from before A11-4 sends it: still
+	// the tile's audience until A11-5 (permissionKeys).
 	poc := map[string]any{"slug": "size-helper", "kind": "app", "group": "workwear", "icon": "flask", "color": "#a33a7c",
 		"href": "https://size.example.org/", "tier": "linked", "stage": "poc",
 		"names":  map[string]string{"en": "Size Helper", "lt": "Dydžių pagalbininkas", "ru": "Помощник по размерам"},
@@ -2474,8 +2476,8 @@ func TestPostgresLauncherHTTP(t *testing.T) {
 	if rec := api.do(t, "PUT", "/api/v1/apps/size-helper", admin, poc); rec.Code != http.StatusOK {
 		t.Fatalf("update = %d %s", rec.Code, rec.Body)
 	}
-	if !slices.Contains(slugsOf(manager), "size-helper") {
-		t.Errorf("a pilot is seen by its audience: %v", slugsOf(manager))
+	if !slices.Contains(slugsOf(manager), "size-helper") || slices.Contains(slugsOf(staff), "size-helper") {
+		t.Errorf("a pilot is seen by its audience: manager %v, employee %v", slugsOf(manager), slugsOf(staff))
 	}
 	if rec := api.do(t, "POST", "/api/v1/apps/size-helper/move", admin, map[string]any{"before": "workwear"}); rec.Code != http.StatusOK || slugsOf(manager)[0] != "size-helper" {
 		t.Errorf("move = %d, order %v", rec.Code, slugsOf(manager))

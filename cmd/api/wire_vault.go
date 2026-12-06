@@ -546,16 +546,6 @@ func assetLabelOf(k asset.Kind) string {
 	return vault.LabelEquipment
 }
 
-// storedKey is p as App Launcher stores it in a tile's audience while the
-// keys before A11-1 are accepted: its old key, which code built before the
-// rename reads too, so neither the deploy nor a rollback changes stored data.
-func storedKey(p role.Permission) string {
-	if old := role.Legacy(p); old != "" {
-		return string(old)
-	}
-	return string(p)
-}
-
 // assetSight is the permission that shows assets of kind k.
 func assetSight(k asset.Kind) role.Permission {
 	if k == asset.KindSIM {

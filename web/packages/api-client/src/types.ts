@@ -1768,7 +1768,7 @@ export interface AppInput {
   tier: AppTier
   stage: AppStage
   names: AppNames
-  /** By the keys a tile's audience is stored by (storedKeyOf) while the keys before A11-1 are accepted. */
+  /** By the permission keys (A11-4); one before A11-1 is still read as its permission until A11-5 (permissionOf). */
   any_of: string[]
 }
 

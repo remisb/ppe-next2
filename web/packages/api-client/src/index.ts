@@ -13,7 +13,7 @@ export {
 } from './security.ts'
 export { ApiError, NetworkError } from './errors.ts'
 export { decodeToken, isTokenExpired, type TokenClaims } from './auth.ts'
-export { LEGACY_PERMISSIONS, PERMISSIONS, isPermission, permissionOf, storedKeyOf, type Permission } from './permissions.ts'
+export { LEGACY_PERMISSIONS, PERMISSIONS, isPermission, permissionOf, type Permission } from './permissions.ts'
 export type * from './types.ts'
 export { PHOTO_USES, type PhotoUse } from './photo-uses.ts'
 export { AI_OPERATIONS } from './ai.ts'

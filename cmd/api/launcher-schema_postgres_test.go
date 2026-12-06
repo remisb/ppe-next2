@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -16,6 +17,7 @@ import (
 	"github.com/remisb/applauncher/launcher"
 
 	"github.com/remisb/ppe-next2/internal/db/dbtest"
+	"github.com/remisb/ppe-next2/internal/domain/role"
 )
 
 // This site's migrations (0042 to 0068) and App Launcher's own
@@ -136,5 +138,237 @@ func TestWebClientKeepsTheSlugRule(t *testing.T) {
 	}
 	if !slices.Equal(web, launcher.ReservedSlugs) {
 		t.Errorf("app-slugs.ts reserves %v, the API %v", web, launcher.ReservedSlugs)
+	}
+}
+
+// Migration 0074 (A11-4) rewrites every tile's audience from the keys before
+// A11-1 to the catalogue's: in the audience's order, once each, and keeping a
+// key it does not know; its down migration writes the old keys back. Both run
+// twice. A database the code before A11-4 left (the down migration's) then
+// holds nothing EnsureDefaults changes: no tile written, no event recorded.
+func TestPostgresAudienceKeysMigration(t *testing.T) {
+	api, pool := newPostgresAPI(t) // EnsureDefaults has run, with the catalogue's keys
+	ctx := context.Background()
+	admin, _ := api.userWith(t, role.KeyAdmin)
+
+	// Every key before A11-1, in the catalogue's order.
+	var every []string
+	for _, p := range role.Catalogue() {
+		if old := role.Legacy(p.Key); old != "" {
+			every = append(every, string(old))
+		}
+	}
+	cases := map[string][]string{
+		"aud-old":     {"sim_cards.read"},
+		"aud-new":     {"asset.sim.read"},
+		"aud-mix":     {"dashboard.overview", "asset.sim.read", "dashboard.manager"},
+		"aud-both":    {"apps.manage", "launcher.app.admin", "users.read"},
+		"aud-unknown": {"size.helper", "equipment.read", "vault.employment.read"},
+		"aud-empty":   {},
+		"aud-every":   every,
+	}
+	for slug, anyOf := range cases {
+		// A copy of the Help tile, which no audience limits.
+		if _, err := pool.Exec(ctx, `
+			CREATE TEMP TABLE tile ON COMMIT DROP AS SELECT * FROM launcher.apps WHERE slug = 'help';
+			UPDATE tile SET id = gen_random_uuid(), slug = '`+slug+`', position = position + 100000 + (SELECT count(*) FROM launcher.apps);
+			INSERT INTO launcher.apps SELECT * FROM tile;`); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := pool.Exec(ctx, `UPDATE launcher.apps SET any_of = $2 WHERE slug = $1`, slug, anyOf); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// One an administrator changed, which must stay theirs.
+	if _, err := pool.Exec(ctx, `UPDATE launcher.apps SET updated_by_user_id = $1 WHERE slug = 'aud-mix'`, admin.ID); err != nil {
+		t.Fatal(err)
+	}
+	// Each case as 0074 must leave it, spelled out, the generic rule aside.
+	want := map[string][]string{
+		"aud-old":     {"asset.sim.read"},
+		"aud-new":     {"asset.sim.read"},
+		"aud-mix":     {"dashboard.overview.read", "asset.sim.read", "dashboard.manager.read"},
+		"aud-both":    {"launcher.app.admin", "identity.user.read"},
+		"aud-unknown": {"size.helper", "asset.equipment.read", "vault.employment.read"},
+		"aud-empty":   {},
+	}
+	up, err := os.ReadFile("../../internal/db/migrations/0074_audience_keys.up.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	down, err := os.ReadFile("../../internal/db/migrations/0074_audience_keys.down.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	type state struct {
+		anyOf     []string
+		updatedAt time.Time
+		updatedBy *uuid.UUID
+	}
+	read := func() map[string]state {
+		t.Helper()
+		rows, err := pool.Query(ctx, `SELECT slug, any_of, updated_at, updated_by_user_id FROM launcher.apps`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]state{}
+		for rows.Next() {
+			var slug string
+			var s state
+			if err := rows.Scan(&slug, &s.anyOf, &s.updatedAt, &s.updatedBy); err != nil {
+				t.Fatal(err)
+			}
+			out[slug] = s
+		}
+		if err := rows.Err(); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	events := func() int {
+		t.Helper()
+		var n int
+		if err := pool.QueryRow(ctx, `SELECT count(*) FROM audit_events WHERE event LIKE 'app.%'`).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	// rename maps each key by to, keeping the first of two that become one.
+	rename := func(keys []string, to func(string) string) []string {
+		out := []string{}
+		for _, k := range keys {
+			if k = to(k); !slices.Contains(out, k) {
+				out = append(out, k)
+			}
+		}
+		return out
+	}
+	toNew := func(k string) string {
+		for _, p := range role.Catalogue() {
+			if string(role.Legacy(p.Key)) == k {
+				return string(p.Key)
+			}
+		}
+		return k
+	}
+	toOld := func(k string) string {
+		if old := role.Legacy(role.Permission(k)); old != "" {
+			return string(old)
+		}
+		return k
+	}
+
+	written := read() // as the code since A11-4 writes them, the cases as staged
+	for _, d := range launcherTiles {
+		if want := launcherConfig.Known(d.AnyOf); !slices.Equal(written[d.Slug].anyOf, want) {
+			t.Errorf("default %s stored %v, want %v", d.Slug, written[d.Slug].anyOf, want)
+		}
+	}
+	for range 2 {
+		if _, err := pool.Exec(ctx, string(down)); err != nil {
+			t.Fatal(err)
+		}
+		before := read() // as the code before A11-4 left them
+		for slug, s := range before {
+			if want := rename(written[slug].anyOf, toOld); !slices.Equal(s.anyOf, want) {
+				t.Errorf("%s: after down %v, want %v", slug, s.anyOf, want)
+			}
+		}
+		if _, err := pool.Exec(ctx, string(up)); err != nil {
+			t.Fatal(err)
+		}
+		after := read()
+		if len(after) != len(before) {
+			t.Fatalf("%d tiles after, %d before", len(after), len(before))
+		}
+		for slug, s := range after {
+			if w := rename(before[slug].anyOf, toNew); !slices.Equal(s.anyOf, w) {
+				t.Errorf("%s: after up %v, want %v", slug, s.anyOf, w)
+			}
+			if !s.updatedAt.Equal(before[slug].updatedAt) || (s.updatedBy == nil) != (before[slug].updatedBy == nil) ||
+				s.updatedBy != nil && *s.updatedBy != *before[slug].updatedBy {
+				t.Errorf("%s: the migration changed updated_at or updated_by_user_id", slug)
+			}
+		}
+		if by := after["aud-mix"].updatedBy; by == nil || *by != admin.ID {
+			t.Errorf("aud-mix: updated_by_user_id %v after up, want %s", by, admin.ID)
+		}
+		for slug, w := range want {
+			if !slices.Equal(after[slug].anyOf, w) {
+				t.Errorf("%s: after up %v, want %v", slug, after[slug].anyOf, w)
+			}
+		}
+		if w := role.Strings(func() []role.Permission {
+			var ps []role.Permission
+			for _, p := range role.Catalogue() {
+				if role.Legacy(p.Key) != "" {
+					ps = append(ps, p.Key)
+				}
+			}
+			return ps
+		}()); !slices.Equal(after["aud-every"].anyOf, w) {
+			t.Errorf("a tile of every old key: after up %v, want %v", after["aud-every"].anyOf, w)
+		}
+
+		// The API starting on the migrated database changes no default tile.
+		n := events()
+		if err := launcher.NewPostgresRepository(pool, launcherConfig, launcherAudit{}).EnsureDefaults(ctx, launcherTiles); err != nil {
+			t.Fatal(err)
+		}
+		if got := events(); got != n {
+			t.Errorf("EnsureDefaults after 0074 recorded %d events", got-n)
+		}
+		for slug, s := range read() {
+			if !s.updatedAt.Equal(after[slug].updatedAt) || !slices.Equal(s.anyOf, after[slug].anyOf) {
+				t.Errorf("EnsureDefaults after 0074 wrote %s", slug)
+			}
+		}
+	}
+
+	// A save the API from before commits while 0074 waits for its row (the
+	// deploy's window) is rewritten as saved, not overwritten by the audience
+	// the migration read first.
+	if _, err := pool.Exec(ctx, string(down)); err != nil {
+		t.Fatal(err)
+	}
+	save, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = save.Rollback(ctx) }()
+	if _, err := save.Exec(ctx, `UPDATE launcher.apps SET any_of = '{sim_cards.read,equipment.read}' WHERE slug = 'aud-old'`); err != nil {
+		t.Fatal(err)
+	}
+	var saver int
+	if err := save.QueryRow(ctx, `SELECT pg_backend_pid()`).Scan(&saver); err != nil {
+		t.Fatal(err)
+	}
+	migrated := make(chan error, 1)
+	go func() {
+		_, err := pool.Exec(ctx, string(up))
+		migrated <- err
+	}()
+	for waited := 0; ; waited++ {
+		var n int
+		if err := pool.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity
+			WHERE datname = current_database() AND $1 = ANY(pg_blocking_pids(pid))`, saver).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		if n > 0 {
+			break
+		}
+		if waited == 500 {
+			t.Fatal("the migration never waited for the saved row")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if err := save.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-migrated; err != nil {
+		t.Fatal(err)
+	}
+	if got, w := read()["aud-old"].anyOf, []string{"asset.sim.read", "asset.equipment.read"}; !slices.Equal(got, w) {
+		t.Errorf("a save during 0074: %v, want %v", got, w)
 	}
 }

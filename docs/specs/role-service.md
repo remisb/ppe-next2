@@ -23,7 +23,8 @@ rename keeps working, during the deploy and after a rollback with no down migrat
   and deleted nothing, and `writePermissions` writes both (`WithLegacy`).
 - The access token's `perms` carries both, too.
 - `Known` reads either key as the permission, and so does the web's `permissionOf`.
-- The vault's `requires` and App Launcher's tile audiences keep storing the old keys (`storedKey`).
+- The vault's `requires` keeps storing the old keys beside its labels (A11-2b). App Launcher's tile audiences
+  are stored by the new keys since A11-4 (migration 0074), and the registry still reads an old one.
 - A role's history in the audit log keeps the old keys for good.
 
 Every role keeps exactly its access, pinned by four tests:
@@ -31,9 +32,10 @@ Every role keeps exactly its access, pinned by four tests:
 - `TestRoutePolicy`, with a token holding only the legacy key and one holding only the new key;
 - `TestPostgresActionKeysMigration` and `TestPostgresEditedRoleKeepsLegacyKeys`.
 
-A11-5 deletes the old keys from `role_permissions`, the token and `Known`. It waits until
-three things are done: the vault's `requires` are labels (A11-2b, done: `requires` is only written beside them, and A11-5 drops it), the launcher is the
-foundation's (A11-4), and no published app's channel points at a build from before A11-1. A permission may require others (`identity.user.write` and `access.role.write` need
+A11-5 deletes the old keys from `role_permissions`, the token and `Known`, and from App Launcher's
+`permissionKeys`, after rewriting any old key left in an audience (as 0074 did). It waits until
+three things are done: the vault's `requires` are labels (A11-2b, done: `requires` is only written beside them, and A11-5 drops it), tile audiences are
+stored by the new keys (A11-4, done: the swap to the foundation's launcher waits until after A12), and no published app's channel points at a build from before A11-1. A permission may require others (`identity.user.write` and `access.role.write` need
 `identity.user.read`); a role holding one without its requirements is refused (400, naming them).
 
 Routes and the built-in roles' permissions: `docs/specs/user-service.md#permissions`.
