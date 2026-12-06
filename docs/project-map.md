@@ -127,8 +127,9 @@ while its session is live (`liveTokens`, checked at most every 5 s); refresh tok
 the optional `API_AUTH_KEY` (else from `API_JWT_SECRET`), the old refresh key kept as a previous one until
 `API_AUTH_LEGACY_REFRESH=off` (`authKeys`).
 Access is by **permission** (ADR 0002): a fixed catalogue in `internal/domain/role`
-(`permission.go`), bundled into **roles** that are rows (migration 0022: `roles`,
-`role_permissions`, `user_roles`; spec `docs/specs/role-service.md`). The built-in
+(`permission.go`), bundled into **roles** that live in the foundation's `access` module
+since A12-2a (schema `access`, migration 0077; `roles`, `role_permissions` and `user_roles` from
+migration 0022 kept frozen until A12-2c; spec `docs/specs/role-service.md`). The built-in
 Administrator, Manager and Employee reproduce the old three roles; administrators add and
 change others on Roles & permissions. The token's `perms` claim carries what the user's
 roles allow. The keys are actions, `<module>.<resource>.<verb>`, since A11-1 (migration
@@ -328,7 +329,7 @@ publish writes a recorded version's files again when they are missing (a restore
 
 
 **Platform packages** (foundation review P2 and P3, `remisb/foundation` `docs/review/11-ppe-migration.md`): one
-implementation of a feature several domains use. Five come from `github.com/remisb/foundation` (private, required at a tag, v0.12.0,
+implementation of a feature several domains use. Five come from `github.com/remisb/foundation` (private, required at a tag, v0.13.0,
 fetched as `GOPRIVATE` with the same read token as `dbbackup`; `docs/deployment.md`), the same code and the same tests
 as PPE had: `links` (`NewToken`, `HashToken` only, never its Service or tables): public link tokens (an order's
 confirmation link, a Share Link) and the hash stored in their place. `kit.Encode` and `kit.Hash`: the one canonical-JSON
@@ -339,7 +340,10 @@ time by an advisory lock), its runs recorded in `upkeep_runs` and run in the API
 `kit/apperr` (A11-6): every error the API answers, with a kind and a stable code (`docs/domain-service-contract.md`,
 "Errors"), its text read by `internal/platform/errtext` (the detail, never `code: detail`). Its `kit.Auditor` (A11-7) is
 `audit.Auditor`, which writes a foundation module's events into `audit_events` as `audit.Insert` does; App Launcher records
-through it (`docs/specs/audit-service.md`, "The foundation's modules"). One stays
+through it (`docs/specs/audit-service.md`, "The foundation's modules"). Its `access` (A12-2a) stores the roles, their
+permissions and users' roles in schema `access` (migration 0077, the module's tables), behind `role.Service`
+(`role.NewAccess`, `AccessRepository`, `role.Grants`; `docs/specs/role-service.md`); `internal/platform/authz` stays
+the authorizer until A12-2b. One stays
 in `internal/platform/sealedtable`, which knows no domain and speaks no HTTP (depguard `platform-is-generic`): a table of
 sealed values keyed by a UUID as `api -rewrap` (`sealbox.Rewrap`) reads and writes it. `internal/platform/authz`
 (A11-2) is PPE's `kit.Authorizer`: it answers the domains' access questions (an asset kind's read and write, the

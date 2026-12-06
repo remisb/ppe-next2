@@ -131,18 +131,19 @@ func TestPostgresSessionsAndReview(t *testing.T) {
 	ana := insertUser(t, pool, "Ana", now.Add(-200*24*time.Hour), &recent)
 	bo := insertUser(t, pool, "Bo", now.Add(-200*24*time.Hour), nil)
 	if _, err := pool.Exec(ctx, `
-		INSERT INTO roles (id, key, name, created_at, updated_at) VALUES
-			('a0e1d000-0000-4000-8000-000000000001', 'admin', 'Administrator', now(), now());
-		INSERT INTO roles (id, name, created_at, updated_at, created_by_user_id, updated_by_user_id) VALUES
-			('b0000000-0000-4000-8000-000000000001', 'Storekeeper', now(), now(), '`+ana.String()+`', '`+ana.String()+`'),
-			('b0000000-0000-4000-8000-000000000002', 'Unused', now(), now(), '`+ana.String()+`', '`+ana.String()+`');
-		INSERT INTO role_permissions VALUES
+		TRUNCATE access.grants, access.role_actions, access.roles, access.versions;
+		INSERT INTO access.roles (id, key, name, builtin, guarded, created_at, updated_at) VALUES
+			('a0e1d000-0000-4000-8000-000000000001', 'admin', 'Administrator', true, true, now(), now());
+		INSERT INTO access.roles (id, name, created_at, updated_at) VALUES
+			('b0000000-0000-4000-8000-000000000001', 'Storekeeper', now(), now()),
+			('b0000000-0000-4000-8000-000000000002', 'Unused', now(), now());
+		INSERT INTO access.role_actions VALUES
 			('a0e1d000-0000-4000-8000-000000000001', 'identity.user.write'),
 			('a0e1d000-0000-4000-8000-000000000001', 'audit.event.read'),
 			('b0000000-0000-4000-8000-000000000001', 'audit.event.read');
-		INSERT INTO user_roles VALUES
-			('`+ana.String()+`', 'a0e1d000-0000-4000-8000-000000000001'),
-			('`+ana.String()+`', 'b0000000-0000-4000-8000-000000000001');`); err != nil {
+		INSERT INTO access.grants (id, principal_kind, principal_id, role_id, scope_type, scope_id, granted_at) VALUES
+			(gen_random_uuid(), 'user', '`+ana.String()+`', 'a0e1d000-0000-4000-8000-000000000001', 'tenant', '00000000-0000-0000-0000-000000000001', now()),
+			(gen_random_uuid(), 'user', '`+ana.String()+`', 'b0000000-0000-4000-8000-000000000001', 'tenant', '00000000-0000-0000-0000-000000000001', now());`); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := pool.Exec(ctx, `

@@ -58,8 +58,6 @@ export interface Role {
   user_count: number
   created_at: string
   updated_at: string
-  created_by_user_id: string | null
-  updated_by_user_id: string | null
 }
 
 /** POST /api/v1/roles and PUT /api/v1/roles/{id} (a full replace). */

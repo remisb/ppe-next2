@@ -7,7 +7,7 @@ type Area string
 
 // The areas; areas below lists the entity types each covers.
 const (
-	AreaUsers     Area = "users"     // users and roles
+	AreaUsers     Area = "users"     // users and roles (access's roles and grants since A12-2a)
 	AreaEmployees Area = "employees" // employees, their merges, photos and identity documents, kept scans and shared links
 	AreaCatalogue Area = "catalogue" // items, their pictures and suppliers
 	AreaItemSets  Area = "item_sets"
@@ -37,7 +37,7 @@ var areas = []struct {
 	area     Area
 	entities []string
 }{
-	{AreaUsers, []string{"user", "role"}},
+	{AreaUsers, []string{"user", "role", "access.role", "access.grant"}},
 	{AreaEmployees, []string{"employee", "personnel_scan", "share"}},
 	{AreaCatalogue, []string{"catalogue_item", "catalogue_picture", "supplier"}},
 	{AreaItemSets, []string{"item_set"}},
@@ -57,6 +57,8 @@ var events = []string{
 	"user.created", "user.updated", "user.roles_changed", "user.activated", "user.deactivated",
 	"user.password_changed", "user.password_reset", "user.deleted",
 	"role.created", "role.updated", "role.deleted",
+	"access.role_created", "access.role_updated", "access.role_deleted", "access.builtin_synced",
+	"access.grant_added", "access.grant_removed",
 	"employee.created", "employee.updated", "employee.sizes_changed", "employee.deleted",
 	"employee.merged", "employee.merged_away", "employee.marked_distinct",
 	"employee.employed", "employee.employment_changed", "employee.employment_ended", "employee.employment_removed",

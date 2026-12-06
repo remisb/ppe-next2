@@ -19,8 +19,6 @@ const role = (id: string, key: Role['key'], name: string, permissions: Role['per
   user_count: users,
   created_at: '',
   updated_at: '',
-  created_by_user_id: null,
-  updated_by_user_id: null,
 })
 const manager = role('r-manager', 'manager', 'Manager', ['identity.user.read', 'order.order.delete'], 3)
 const people = role('r-people', null, 'People', ['identity.user.write'], 1)

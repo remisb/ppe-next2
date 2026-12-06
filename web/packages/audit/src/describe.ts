@@ -101,7 +101,10 @@ const fields: [key: keyof AuditText['fields'], format: Format][] = [
   ['active', 'bool'],
   ['is_active', 'bool'],
   ['role_ids', 'roles'],
+  // A role's and a grant's changes as access records them (A12-2a): its actions are permissions.
+  ['role_id', 'roles'],
   ['permissions', 'permissions'],
+  ['actions', 'permissions'],
   ['lines', 'lines'],
   ['orders', 'count'],
   ['assignments', 'count'],
@@ -240,6 +243,14 @@ const hidden = new Set([
   'supplier_id',
   'employment_id',
   'company_id',
+  // access's role and grant snapshots: who and where, which the record names, and a built-in's code fields.
+  'guarded',
+  'requires_mfa',
+  'assignable_on',
+  'principal_kind',
+  'principal_id',
+  'scope_type',
+  'scope_id',
 ])
 
 /** Events from before migration 0021 hold the accounting price under this key. */
@@ -321,6 +332,7 @@ function format(value: unknown, how: Format, options: DescribeOptions): string |
     case 'simCodes':
       return t.simCodes[String(value)] ?? String(value)
     case 'roles':
+      if (typeof value === 'string') return options.roleName?.(value) ?? value
       if (!Array.isArray(value)) return String(value)
       if (value.length === 0) return t.none
       return options.roleName ? value.map((id) => options.roleName!(String(id)) ?? String(id)).join(', ') : t.roles(value.length)

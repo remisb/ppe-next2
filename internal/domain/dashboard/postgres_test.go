@@ -10,6 +10,7 @@ import (
 
 	"github.com/remisb/ppe-next2/internal/db/dbtest"
 	"github.com/remisb/ppe-next2/internal/domain/role"
+	"github.com/remisb/ppe-next2/internal/domain/role/roletest"
 )
 
 // pgData is the fixture shared by the dashboard tests.
@@ -46,11 +47,15 @@ func seedPG(t *testing.T) pgData {
 	exec(`INSERT INTO users (id, email, name, password_hash, created_at, updated_at, created_by_user_id, updated_by_user_id)
 		VALUES ($1, 'a@example.com', 'Admin', 'x', now(), now(), $1, $1),
 		       ($2, 'm@example.com', 'Manager', 'x', now(), now(), $1, $1)`, admin, manager)
-	// The truncation reaches roles through their actor keys.
-	if err := role.EnsureBuiltins(ctx, pool); err != nil {
+	// Roles and grants live in access, which the truncation does not reach.
+	if err := roletest.Reset(ctx, pool); err != nil {
 		t.Fatal(err)
 	}
-	exec(`INSERT INTO user_roles (user_id, role_id) VALUES ($1, $3), ($2, $4)`, admin, manager, role.AdminID, role.ManagerID)
+	for who, r := range map[uuid.UUID]uuid.UUID{admin: role.AdminID, manager: role.ManagerID} {
+		if err := roletest.SeedGrants(ctx, pool, who, r); err != nil {
+			t.Fatal(err)
+		}
+	}
 
 	ona, jonas, gone := uuid.New(), uuid.New(), uuid.New()
 	// Ona has every size; Jonas has no shoe size; gone is deleted.

@@ -98,11 +98,14 @@ the e2e setup puts the pictures' size groups back. Order lines keep their own.
 An item also has an optional purchase price (migration 0021), snapshotted on order lines
 but shown on no order or record. The app labels the accounting price "Price"; the record's
 `unit_price_cents` key holds it and never changes, because it is part of the document hash.
-Users hold roles only through `user_roles` (no `users.roles` column since 0022); the
-built-in roles have fixed ids (`role.AdminID` …), Administrator is never changed or
-deleted, and at least one active user always holds it (checked after each user write under
-an advisory lock). `TRUNCATE users CASCADE` also empties `roles` (actor keys), so Postgres
-tests and e2e setup call `role.EnsureBuiltins` after it (`-seed-admin` does).
+Users hold roles as tenant-wide grants in the foundation's `access` module (schema
+`access`, A12-2a, migration 0077; `roles`, `role_permissions` and `user_roles` stay frozen
+until A12-2c); the built-in roles have fixed ids (`role.AdminID` …), Administrator is never
+changed or deleted, and at least one active user always holds it (`access`'s guard). No key
+ties `access`'s tables to `users`, so `TRUNCATE users CASCADE` leaves them: Postgres tests call
+`roletest.Reset` after it (empties them and puts the built-ins back) and e2e's `prepareDatabase`
+truncates them (the API puts the built-ins back at start-up). Fixtures give roles with
+`roletest.SeedGrants` (e2e: `giveRoleSQL`), which bumps the user's access version.
 A manager may
 soft-delete an order (`DELETE /api/v1/orders/{id}`, `order.order.delete`, the built-in Manager's, migration 0015), so
 every query over `orders`, the dashboards' included, must filter `deleted_at IS NULL`; the

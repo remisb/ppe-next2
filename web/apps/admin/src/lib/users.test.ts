@@ -13,8 +13,6 @@ const role = (id: string, key: Role['key'], name: string, permissions: Role['per
   user_count: 0,
   created_at: '',
   updated_at: '',
-  created_by_user_id: null,
-  updated_by_user_id: null,
 })
 
 // As GET /api/v1/roles lists them: the built-ins first, then by name.

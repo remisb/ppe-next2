@@ -182,11 +182,11 @@ func newMemRoles(users *memRepo) *memRoles {
 	return m
 }
 
-func (m *memRoles) Create(_ context.Context, r role.Role, _ *audit.Event) error {
+func (m *memRoles) Create(_ context.Context, r role.Role, _ *audit.Event) (uuid.UUID, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.roles[r.ID] = r
-	return nil
+	return r.ID, nil
 }
 
 func (m *memRoles) Get(_ context.Context, id uuid.UUID) (role.Role, error) {

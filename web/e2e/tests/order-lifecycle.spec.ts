@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { type Browser, type BrowserContext, type Download, type Page, chromium, devices as deviceProfiles, expect, test } from '@playwright/test'
 import pg from 'pg'
 
-import { admin, apiEnv, caddyMode, dbDSN, openAIPort, publishBuild, repoRoot, runsApp, webURL } from '../env.ts'
+import { admin, apiEnv, caddyMode, dbDSN, giveRoleSQL, openAIPort, publishBuild, repoRoot, runsApp, takeRoleSQL, webURL } from '../env.ts'
 import { unzipStored } from '../../packages/ui/src/lib/table-export.ts'
 import { mrzOf, specimenDocuments } from '../fixtures/documents/specimens.ts'
 
@@ -4456,10 +4456,7 @@ test('Import Documents: a passport and an ID card read from photos, checked and 
   const db = new pg.Client({ connectionString: dbDSN })
   await db.connect()
   try {
-    await db.query(`INSERT INTO user_roles (user_id, role_id) SELECT id, $2 FROM users WHERE email = $1 ON CONFLICT DO NOTHING`, [
-      admin.email,
-      'a0e1d000-0000-4000-8000-000000000006',
-    ])
+    await db.query(giveRoleSQL, [admin.email, 'a0e1d000-0000-4000-8000-000000000006'])
   } finally {
     await db.end()
   }
@@ -4616,11 +4613,8 @@ test('Import Documents, live: the camera reads a passport held inside its frame,
   const db = new pg.Client({ connectionString: dbDSN })
   await db.connect()
   try {
-    await db.query(
-      `WITH u AS (SELECT id FROM users WHERE email = $1), gone AS (DELETE FROM user_roles WHERE user_id = (SELECT id FROM u))
-       INSERT INTO user_roles (user_id, role_id) SELECT id, $2 FROM u ON CONFLICT DO NOTHING`,
-      [clerk.email, 'a0e1d000-0000-4000-8000-000000000006'],
-    )
+    await db.query(takeRoleSQL, [clerk.email, null])
+    await db.query(giveRoleSQL, [clerk.email, 'a0e1d000-0000-4000-8000-000000000006'])
   } finally {
     await db.end()
   }
@@ -4692,18 +4686,16 @@ test('Import Documents, AI colour photo: Settings → AI with a key, a portrait 
     const db = new pg.Client({ connectionString: dbDSN })
     await db.connect()
     try {
-      await db.query(`INSERT INTO user_roles (user_id, role_id) SELECT id, $2 FROM users WHERE email = $1 ON CONFLICT DO NOTHING`, [
-        admin.email,
-        'a0e1d000-0000-4000-8000-000000000006',
-      ])
-      await db.query(
-        `WITH u AS (SELECT id FROM users WHERE email = $1),
-              r AS (INSERT INTO roles (id, name, created_at, updated_at, created_by_user_id, updated_by_user_id)
-                    SELECT gen_random_uuid(), 'AI colour photos', now(), now(), id, id FROM u RETURNING id),
-              p AS (INSERT INTO role_permissions (role_id, permission) SELECT id, 'personnel.portrait.colorize' FROM r)
-         INSERT INTO user_roles (user_id, role_id) SELECT u.id, r.id FROM u, r`,
-        [admin.email],
-      )
+      await db.query(giveRoleSQL, [admin.email, 'a0e1d000-0000-4000-8000-000000000006'])
+      const colour = (
+        await db.query(
+          `WITH r AS (INSERT INTO access.roles (id, name, created_at, updated_at)
+                    VALUES (gen_random_uuid(), 'AI colour photos', now(), now()) RETURNING id),
+                p AS (INSERT INTO access.role_actions (role_id, action) SELECT id, 'personnel.portrait.colorize' FROM r)
+           SELECT id FROM r`,
+        )
+      ).rows[0].id
+      await db.query(giveRoleSQL, [admin.email, colour])
     } finally {
       await db.end()
     }
@@ -4855,10 +4847,7 @@ test('Scan Documents: read first, the printed names offered, then the person fou
   await db.connect()
   try {
     // Personnel Documents (role.PersonnelID), and the employees a document may belong to: one alike, two of one person.
-    await db.query(`INSERT INTO user_roles (user_id, role_id) SELECT id, $2 FROM users WHERE email = $1 ON CONFLICT DO NOTHING`, [
-      admin.email,
-      'a0e1d000-0000-4000-8000-000000000006',
-    ])
+    await db.query(giveRoleSQL, [admin.email, 'a0e1d000-0000-4000-8000-000000000006'])
     for (const [first, last, code] of [
       ['Migle Ona', 'Zukauskaite-Bandomoji', 'DS-1'],
       ['Petras', 'Bandomasis', 'DS-2'],
@@ -4991,12 +4980,7 @@ test('Scan SIMs, published: a new version on Beta, chosen in App Launcher by a t
     await db.connect()
     try {
       const testers = 'a0e1d000-0000-4000-8000-000000000005' // role.TestersID
-      await db.query(
-        on
-          ? `INSERT INTO user_roles (user_id, role_id) SELECT id, $2 FROM users WHERE email = $1 ON CONFLICT DO NOTHING`
-          : `DELETE FROM user_roles WHERE role_id = $2 AND user_id = (SELECT id FROM users WHERE email = $1)`,
-        [admin.email, testers],
-      )
+      await db.query(on ? giveRoleSQL : takeRoleSQL, [admin.email, testers])
     } finally {
       await db.end()
     }
