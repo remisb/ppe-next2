@@ -376,7 +376,7 @@ func TestPostgresAudienceKeysMigration(t *testing.T) {
 	}
 }
 
-// Migration 0075 (A11-5a) rewrites an old key an API from before still wrote
+// Migrations 0075 (A11-5a) and 0076 (A11-5b) rewrite an old key an API from before still wrote
 // into an audience during the deploy, as 0074 did: since then the registry
 // knows no old key, and an audience of old keys alone would read as everyone's.
 func TestPostgresLegacyKeysGoneFromAudiences(t *testing.T) {
@@ -416,5 +416,26 @@ func TestPostgresLegacyKeysGoneFromAudiences(t *testing.T) {
 	}
 	if n := reportEmptiedAudiences(ctx, storedAudiences(pool), quiet); n != 0 {
 		t.Errorf("after 0075: %d audiences of no known key, want none", n)
+	}
+
+	// 0076 (A11-5b) sweeps them again: one written after 0075 by the API
+	// from before is rewritten too.
+	if _, err := pool.Exec(ctx, `UPDATE launcher.apps SET any_of = '{personnel.documents.manage,vault.read}' WHERE slug = 'aud-old-only'`); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{"0076_requires_gone.down.sql", "0076_requires_gone.up.sql"} {
+		sql, err := os.ReadFile("../../internal/db/migrations/" + f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := pool.Exec(ctx, string(sql)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := pool.QueryRow(ctx, `SELECT any_of FROM launcher.apps WHERE slug = 'aud-old-only'`).Scan(&got); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"personnel.document.write", "vault.document.read"}; !slices.Equal(got, want) {
+		t.Errorf("after 0076 %v, want %v", got, want)
 	}
 }

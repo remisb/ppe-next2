@@ -22,7 +22,7 @@ A11-4 (0074). **A11-5a removed them** (migration 0075, 2026-12-06): it deleted e
 keys (every role kept exactly its access, by the new ones) and rewrote any left in an audience,
 and since then `Known`, the token, App Launcher's `permissionKeys` and the web know the catalogue's
 keys alone: a role or an audience naming an old key is refused (400), and a token carrying one
-reads it as unknown. The vault no longer writes `requires`; A11-5b drops the column. A role's
+reads it as unknown. The vault no longer writes `requires`, and A11-5b dropped it (migration 0076), with its trigger and `labels_of`; 0076 also sweeps the old keys again, for any the API from before wrote while A11-5a deployed. A11 is finished. A role's
 history in the audit log keeps the old keys for good (its events are sealed): Administration's
 Audit log reads them through `LEGACY_PERMISSIONS`, which `TestWebClientListsTheCatalogue` keeps
 equal to the tests' frozen copy (`keysBeforeA11`, `legacy_test.go`).
