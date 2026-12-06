@@ -1,4 +1,4 @@
-import { ApiError, type Client, type Permission, type SessionResponse, permissionOf } from '@ppe/api-client'
+import { ApiError, type Client, type Permission, type SessionResponse, isPermission } from '@ppe/api-client'
 import type { Lang } from '@ppe/i18n'
 
 /*
@@ -25,12 +25,11 @@ export interface Session {
 }
 
 /**
- * The session the server's answer describes, in language. A key from before
- * A11-1 counts as the permission it was renamed to; one the client does not
- * know is left out.
+ * The session the server's answer describes, in language. A permission key
+ * the client does not know is left out.
  */
 export function sessionFrom(res: SessionResponse, language: Lang = 'en'): Session {
-  const permissions: ReadonlySet<Permission> = new Set(res.permissions.map(permissionOf).filter((p): p is Permission => p !== undefined))
+  const permissions: ReadonlySet<Permission> = new Set(res.permissions.filter(isPermission))
   return {
     userId: res.user.id,
     name: res.user.name,

@@ -85,8 +85,8 @@ func TestOnlyTestersSeeAppsInTesting(t *testing.T) {
 }
 
 func TestKnownAndBuiltinPermissions(t *testing.T) {
-	if got := Known([]string{"orders.delete", "nope", "users.read", "orders.delete"}); !slices.Equal(got, []Permission{UsersRead, OrdersDelete}) {
-		t.Errorf("Known = %v: want catalogue order, no unknown keys, no duplicates", got)
+	if got := Known([]string{"order.order.delete", "nope", "orders.delete", "identity.user.read", "order.order.delete"}); !slices.Equal(got, []Permission{UsersRead, OrdersDelete}) {
+		t.Errorf("Known = %v: want catalogue order, no unknown keys (one from before A11-1 included), no duplicates", got)
 	}
 	got := BuiltinPermissions([]string{KeyEmployee, KeyManager, "superuser"})
 	want := Known(Strings(append(BuiltinPermissions([]string{KeyManager}), DashboardEmployee)))
@@ -118,7 +118,8 @@ func TestWebClientListsTheCatalogue(t *testing.T) {
 	if !slices.Equal(web, want) {
 		t.Errorf("permissions.ts lists %v, the catalogue %v", web, want)
 	}
-	// And the same legacy keys (A11-1): LEGACY_PERMISSIONS old → new.
+	// And the same keys before A11-1 (keysBeforeA11), by which it reads a
+	// role's recorded history: LEGACY_PERMISSIONS old → new.
 	block := regexp.MustCompile(`(?s)LEGACY_PERMISSIONS: [^=]*= \{(.*?)\n\}`).FindSubmatch(src)
 	if block == nil {
 		t.Fatal("no LEGACY_PERMISSIONS in permissions.ts")
@@ -127,8 +128,8 @@ func TestWebClientListsTheCatalogue(t *testing.T) {
 	for _, m := range regexp.MustCompile(`'([^']+)': '([^']+)'`).FindAllSubmatch(block[1], -1) {
 		webLegacy[Permission(m[2])] = Permission(m[1])
 	}
-	if !maps.Equal(webLegacy, legacy) {
-		t.Errorf("permissions.ts's LEGACY_PERMISSIONS %v, legacy.go %v", webLegacy, legacy)
+	if !maps.Equal(webLegacy, keysBeforeA11) {
+		t.Errorf("permissions.ts's LEGACY_PERMISSIONS %v, keysBeforeA11 %v", webLegacy, keysBeforeA11)
 	}
 }
 

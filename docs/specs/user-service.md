@@ -121,8 +121,7 @@ when the password was last entered in it (a token without one counts from its `i
 algorithm is pinned; `exp` is required; a non-UUID subject is rejected. Permissions are read
 from the token without a DB lookup, except on the sensitive routes (a request signed in by the
 session cookie reads them from the user's roles, `docs/specs/session-service.md`); unknown keys are
-dropped, a key before A11-1 is read as its permission, and every token carries each
-permission's legacy key beside it for one release (`docs/specs/role-service.md`), and a token issued before `perms` existed (it carried role names, `roles`) is
+dropped, a key from before A11-1 among them since A11-5a (`docs/specs/role-service.md`), and a token issued before `perms` existed (it carried role names, `roles`) is
 granted those built-in roles' installed permissions until it expires.
 
 The access token is for clients that are not browsers (the Go tests, a possible mobile app);

@@ -1,4 +1,4 @@
-import { AUDIT_AREAS, AUDIT_EVENTS, type AuditArea, type AuditEntry, type AuditVerification, type MailTemplateKey, permissionOf } from '@ppe/api-client'
+import { AUDIT_AREAS, AUDIT_EVENTS, type AuditArea, type AuditEntry, type AuditVerification, type MailTemplateKey } from '@ppe/api-client'
 import { useApi, useSession } from '@ppe/app-shell'
 import { type DescribeOptions, ChangeDetail, areaLabel, auditText, auditTitle, changedBy, sourceLabel } from '@ppe/audit'
 import { staffHref } from '@ppe/routing'
@@ -28,6 +28,7 @@ import { Download, ExternalLink, ShieldAlert, ShieldCheck, X } from 'lucide-reac
 import { type FormEvent, type ReactNode, useMemo, useState } from 'react'
 
 import { t } from '@/i18n'
+import { recordedPermissionLabel } from '@/lib/roles'
 import { type AuditFilter, type Route, linkTo } from '@/lib/router'
 import { roleName } from '@/lib/users'
 
@@ -115,11 +116,7 @@ export function AuditPage({ route, navigate }: { route: AuditRoute; navigate: (t
     const byId = new Map((roles.data ?? []).map((r) => [r.id, roleName(r)]))
     return {
       roleName: (id) => byId.get(id),
-      // A role's history keeps the keys before A11-1: read them as their permissions.
-      permissionLabel: (key) => {
-        const p = permissionOf(key)
-        return p ? t.roles.permission[p].label : undefined
-      },
+      permissionLabel: recordedPermissionLabel,
     }
   }, [roles.data])
 

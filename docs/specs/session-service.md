@@ -206,7 +206,7 @@ request again at once after `reauth` and reads the new `auth_time` after it. The
 reads the sign-in again every 5 minutes, when the tab is shown and when the device is back
 online, so a changed role shows its controls and an ended sign-in signs out; a request
 refused with 401 reads it once (`readSession`) and is sent again. The session's
-permissions are the answer's, a key from before A11-1 read as its new one. Sign out tells
+permissions are the answer's, a key the client does not know left out. Sign out tells
 the browser's other tabs over a BroadcastChannel, and so does Sign in, so a tab still open
 for someone else reads at once who it now acts for; a tab that finds another user signed in
 reloads, so nothing its screen held for the previous one is kept under the new one. Keep me signed in starts ticked

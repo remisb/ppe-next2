@@ -6,8 +6,8 @@
 - **Builds on:** [ADR 0001](0001-modular-monolith-with-bounded-contexts.md), item 6 and Frontend
 - **Note (A11-1, 2026-12-01):** the permission keys were renamed to the foundation's action
   grammar `<module>.<resource>.<verb>` (`users.read` became `identity.user.read`, and so on), and
-  the old keys are accepted for one release. Each key's old name is in `internal/domain/role/legacy.go`,
-  and the rules are in `docs/specs/role-service.md`. Below, the keys are as they were when this was written.
+  the old keys were accepted until A11-5a removed them (migration 0075). Each key's old name is in
+  migration 0071, and the rules are in `docs/specs/role-service.md`. Below, the keys are as they were when this was written.
 
 ## Context
 

@@ -5,7 +5,7 @@
  * before sending, which the API makes again.
  */
 import type { Permission, VaultDetails, VaultDocument, VaultLink, VaultLinkRef, VaultSubjectKind, VaultIdentityRow, VaultType, VaultVerification, VaultVersion } from '@ppe/api-client'
-import { permissionOf } from '@ppe/api-client'
+import { isPermission } from '@ppe/api-client'
 
 import { t } from '@/i18n'
 import type { Route } from '@/lib/router'
@@ -76,8 +76,7 @@ export function linkRoute(link: Pick<VaultLink, 'kind' | 'id'>, from?: string): 
  */
 export function canHold(type: Pick<VaultType, 'manage' | 'retention'> | undefined, can: (permission: Permission) => boolean): boolean {
   if (!type || type.retention.rule === 'keep' || type.retention.rule === 'forever') return false
-  // The vault's types name their permissions by the keys before A11-1.
-  return can((type.manage && permissionOf(type.manage)) || 'vault.document.write')
+  return can(isPermission(type.manage) ? type.manage : 'vault.document.write')
 }
 
 /**
@@ -174,7 +173,7 @@ export function draftProblems(
  */
 export function uploadTypes(types: readonly VaultType[], can: (p: string) => boolean, given: readonly VaultSubjectKind[]): VaultType[] {
   return types.filter(
-    (ty) => !ty.source && ty.manage !== '' && ty.origins.includes('uploaded') && can(permissionOf(ty.manage) ?? ty.manage) && ty.must.every((k) => k === 'employee' || given.includes(k)),
+    (ty) => !ty.source && ty.manage !== '' && ty.origins.includes('uploaded') && can(ty.manage) && ty.must.every((k) => k === 'employee' || given.includes(k)),
   )
 }
 

@@ -14,28 +14,25 @@ foundation's grammar, `TestKeysAreActions`), names what it grants (never a role)
 changes: a retired permission is removed by a migration that deletes its rows.
 `role_permissions` checks only a key's shape; the API drops keys the code does not know.
 
-**The keys before A11-1** (foundation step P4) are each permission's legacy key
-(`legacy.go`; the web's `LEGACY_PERMISSIONS`, which the same test checks). For one release
-they live beside the new ones, so an API, a web bundle or a published app built before the
-rename keeps working, during the deploy and after a rollback with no down migration:
+**The keys before A11-1** (foundation step P4) lived beside the new ones until A11-5a,
+so an API, a web bundle or a published app built before the rename kept working: migration 0071
+added each role's new key beside its old one, the access token carried both, `Known` and the web
+read either, the vault's `requires` kept them beside its labels (A11-2b) and tile audiences until
+A11-4 (0074). **A11-5a removed them** (migration 0075, 2026-12-06): it deleted each role's old
+keys (every role kept exactly its access, by the new ones) and rewrote any left in an audience,
+and since then `Known`, the token, App Launcher's `permissionKeys` and the web know the catalogue's
+keys alone: a role or an audience naming an old key is refused (400), and a token carrying one
+reads it as unknown. The vault no longer writes `requires`; A11-5b drops the column. A role's
+history in the audit log keeps the old keys for good (its events are sealed): Administration's
+Audit log reads them through `LEGACY_PERMISSIONS`, which `TestWebClientListsTheCatalogue` keeps
+equal to the tests' frozen copy (`keysBeforeA11`, `legacy_test.go`).
 
-- `role_permissions` holds both. Migration 0071 added each role's new key beside its old one
-  and deleted nothing, and `writePermissions` writes both (`WithLegacy`).
-- The access token's `perms` carries both, too.
-- `Known` reads either key as the permission, and so does the web's `permissionOf`.
-- The vault's `requires` keeps storing the old keys beside its labels (A11-2b). App Launcher's tile audiences
-  are stored by the new keys since A11-4 (migration 0074), and the registry still reads an old one.
-- A role's history in the audit log keeps the old keys for good.
+Every role keeps exactly its access, pinned by `TestRenameKeepsEveryRolesAccess` (against a
+frozen copy of the built-ins before the rename) and `TestPostgresLegacyKeysGone` (0075 down and
+up); `TestRoutePolicy` refuses a token holding only a key from before A11-1, and
+`TestKeysBeforeA11AreUnknown` and `TestPostgresRolesStoreTheKeysAlone` pin the rest.
 
-Every role keeps exactly its access, pinned by four tests:
-- `TestRenameKeepsEveryRolesAccess`, against a frozen copy of the built-ins before the rename;
-- `TestRoutePolicy`, with a token holding only the legacy key and one holding only the new key;
-- `TestPostgresActionKeysMigration` and `TestPostgresEditedRoleKeepsLegacyKeys`.
-
-A11-5 deletes the old keys from `role_permissions`, the token and `Known`, and from App Launcher's
-`permissionKeys`, after rewriting any old key left in an audience (as 0074 did). It waits until
-three things are done: the vault's `requires` are labels (A11-2b, done: `requires` is only written beside them, and A11-5 drops it), tile audiences are
-stored by the new keys (A11-4, done: the swap to the foundation's launcher waits until after A12), and no published app's channel points at a build from before A11-1. A permission may require others (`identity.user.write` and `access.role.write` need
+A permission may require others (`identity.user.write` and `access.role.write` need
 `identity.user.read`); a role holding one without its requirements is refused (400, naming them).
 
 Routes and the built-in roles' permissions: `docs/specs/user-service.md#permissions`.

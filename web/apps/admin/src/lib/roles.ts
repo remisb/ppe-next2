@@ -1,5 +1,5 @@
 import type { Permission, PermissionInfo, Role } from '@ppe/api-client'
-import { permissionOf } from '@ppe/api-client'
+import { isPermission, permissionOf } from '@ppe/api-client'
 
 import { t } from '@/i18n'
 
@@ -81,8 +81,17 @@ export function permissionLabel(p: Permission): string {
   return t.roles.permission[p].label
 }
 
-/** A key as an app's audience stores it, a key before A11-1 read as its permission; else the key itself. */
-export function audienceLabel(key: string): string {
+/**
+ * A permission key as the audit log recorded it: its permission's label, or
+ * undefined. A role's history keeps the keys before A11-1 for good, so those
+ * read as the permissions they were renamed to.
+ */
+export function recordedPermissionLabel(key: string): string | undefined {
   const p = permissionOf(key)
-  return p ? permissionLabel(p) : key
+  return p ? permissionLabel(p) : undefined
+}
+
+/** A key as an app's audience stores it: its permission's label, or the key itself when the client does not know it. */
+export function audienceLabel(key: string): string {
+  return isPermission(key) ? permissionLabel(key) : key
 }

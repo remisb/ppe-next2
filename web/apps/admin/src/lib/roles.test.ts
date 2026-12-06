@@ -1,7 +1,7 @@
 import type { PermissionInfo } from '@ppe/api-client'
 import { describe, expect, it } from 'vitest'
 
-import { draftOf, grouped, neededBy, togglePermission, validateRole } from './roles'
+import { audienceLabel, draftOf, grouped, neededBy, recordedPermissionLabel, togglePermission, validateRole } from './roles'
 
 // As GET /api/v1/permissions lists them (a part).
 const catalogue: PermissionInfo[] = [
@@ -37,5 +37,18 @@ describe('roles', () => {
     expect(validateRole({ ...draftOf(undefined), name: ' ' }).name).toBeDefined()
     expect(validateRole({ ...draftOf(undefined), name: 'x'.repeat(101) }).name).toBeDefined()
     expect(validateRole({ ...draftOf(undefined), name: 'Storekeeper' })).toEqual({})
+  })
+})
+
+describe('recorded keys', () => {
+  it('reads a key the audit log recorded, one from before A11-1 included, as its permission', () => {
+    expect(recordedPermissionLabel('identity.user.write')).toBe(recordedPermissionLabel('users.manage'))
+    expect(recordedPermissionLabel('users.manage')).toBeTruthy()
+    expect(recordedPermissionLabel('no.such.key')).toBeUndefined()
+  })
+
+  it('labels an audience by its permission keys alone; another key shows as it is', () => {
+    expect(audienceLabel('identity.user.write')).toBe(recordedPermissionLabel('identity.user.write'))
+    expect(audienceLabel('users.manage')).toBe('users.manage')
   })
 })

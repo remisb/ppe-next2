@@ -3399,7 +3399,7 @@ async function throughLauncher(p: Page, workwear = 'Workwear & Equipment') {
  * Waits until the API sees a role given or taken in the database rather than through the API:
  * it reads a signed-in user's permissions from their roles at most every 5 seconds (permsLive,
  * cmd/api/authn.go; a change through the API is seen at once). held: whether p's sign-in should
- * now hold any of keys (a permission's key and its key before A11-1). Not signed in, there is
+ * now hold any of keys. Not signed in, there is
  * nothing to wait for: the sign-in reads them afresh.
  */
 async function permissionsSeen(p: Page, keys: string[], held = true) {
@@ -4463,7 +4463,7 @@ test('Import Documents: a passport and an ID card read from photos, checked and 
   } finally {
     await db.end()
   }
-  await permissionsSeen(page, ['personnel.document.write', 'personnel.documents.manage'])
+  await permissionsSeen(page, ['personnel.document.write'])
   await page.reload()
 
   // A passport, for an employee made from it: one photo of its data page, read twice in the browser.
@@ -4873,7 +4873,7 @@ test('Scan Documents: read first, the printed names offered, then the person fou
   } finally {
     await db.end()
   }
-  await permissionsSeen(page, ['personnel.document.write', 'personnel.documents.manage'])
+  await permissionsSeen(page, ['personnel.document.write'])
   await page.goto('/apps/docs-scan/')
   // Signed in by the steps before; run alone (-g), it signs in here.
   if (await page.getByRole('heading', { name: 'Sign in' }).isVisible({ timeout: 5_000 }).catch(() => false)) {
@@ -5000,7 +5000,7 @@ test('Scan SIMs, published: a new version on Beta, chosen in App Launcher by a t
     } finally {
       await db.end()
     }
-    await permissionsSeen(page, ['launcher.app.preview', 'apps.preview'], on)
+    await permissionsSeen(page, ['launcher.app.preview'], on)
   }
   await asTester(true)
   await pane.getByRole('button', { name: 'More actions for 2027.01.02-e2e' }).click()

@@ -7,7 +7,8 @@ import "slices"
 
 // Permission is the key of one thing a role may allow, an action
 // "<module>.<resource>.<verb>" (the foundation's grammar, since A11-1; the
-// keys before it are legacy.go's). Keys name what they grant, never a role.
+// keys before it went at A11-5a, kept only in recorded history). Keys name
+// what they grant, never a role.
 // They are stored in role_permissions and carried in the access token's perms
 // claim, so a key never changes: a retired permission is removed by a
 // migration and a new key added.
@@ -166,44 +167,22 @@ func Catalogue() []Info {
 	return out
 }
 
-// IsKnown reports whether key is a permission in the catalogue, by its key or
-// its legacy key.
+// IsKnown reports whether key is a permission in the catalogue. A key from
+// before A11-1 is not one since A11-5a (migration 0075).
 func IsKnown(key string) bool {
-	return slices.ContainsFunc(catalogue, func(p Info) bool { return string(p.Key) == key || isLegacyOf(key, p.Key) })
+	return slices.ContainsFunc(catalogue, func(p Info) bool { return string(p.Key) == key })
 }
 
-// Known keeps the keys that are in the catalogue, a legacy key read as its
-// permission, in catalogue order and without duplicates, so equal sets compare
-// and store identically.
+// Known keeps the keys that are in the catalogue, in catalogue order and
+// without duplicates, so equal sets compare and store identically.
 func Known(keys []string) []Permission {
 	out := make([]Permission, 0, len(keys))
 	for _, p := range catalogue {
-		if slices.ContainsFunc(keys, func(k string) bool { return k == string(p.Key) || isLegacyOf(k, p.Key) }) {
+		if slices.Contains(keys, string(p.Key)) {
 			out = append(out, p.Key)
 		}
 	}
 	return out
-}
-
-// Legacy is p's key before A11-1, or "" when it kept its name.
-func Legacy(p Permission) Permission { return legacy[p] }
-
-// WithLegacy returns perms as strings followed by their legacy keys, as the
-// access token carries them and role_permissions stores them while the old
-// keys are accepted: code built before A11-1 finds its own keys there.
-func WithLegacy(perms []Permission) []string {
-	out := Strings(perms)
-	for _, p := range perms {
-		if old := legacy[p]; old != "" {
-			out = append(out, string(old))
-		}
-	}
-	return out
-}
-
-func isLegacyOf(key string, p Permission) bool {
-	old, ok := legacy[p]
-	return ok && string(old) == key
 }
 
 // Strings returns perms as strings, for the token and the database.

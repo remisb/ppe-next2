@@ -132,8 +132,8 @@ Access is by **permission** (ADR 0002): a fixed catalogue in `internal/domain/ro
 Administrator, Manager and Employee reproduce the old three roles; administrators add and
 change others on Roles & permissions. The token's `perms` claim carries what the user's
 roles allow. The keys are actions, `<module>.<resource>.<verb>`, since A11-1 (migration
-0071; the keys before it are `legacy.go`'s, stored and carried beside the new ones for one
-release: `docs/specs/role-service.md`; App Launcher's tile audiences name the new keys since A11-4, migration 0074). A fourth built-in, **Equipment Assignments** (migration 0032), alone grants
+0071; the keys before it lived beside the new ones until A11-5a, migration 0075, and are kept
+only in recorded history: `docs/specs/role-service.md`). A fourth built-in, **Equipment Assignments** (migration 0032), alone grants
 `asset.equipment.read`: Equipment & Furniture and who holds each item are hidden from everyone
 else, administrators included (the Authorizer; the API answers 404 for such an item). Migration 0038 split two
 permissions off wider access, granting them to every role that had it: **See Item Sets**

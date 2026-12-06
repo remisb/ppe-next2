@@ -11,8 +11,8 @@ const answer = (permissions: string[] = []): SessionResponse => ({
 })
 
 describe('sessionFrom', () => {
-  it('reads the user, the sign-in and its permissions, a key from before A11-1 as its new one', () => {
-    const s = sessionFrom(answer(['catalogue.item.write', 'users.manage', 'no.such.key']), 'lt')
+  it('reads the user, the sign-in and its permissions, leaving out a key it does not know', () => {
+    const s = sessionFrom(answer(['catalogue.item.write', 'identity.user.write', 'users.manage', 'no.such.key']), 'lt')
     expect(s).toMatchObject({ userId: 'u1', name: 'Ona', language: 'lt', sessionId: 's1', authTime: '2026-12-02T09:00:00Z' })
     expect(s.can('catalogue.item.write')).toBe(true)
     expect(s.can('identity.user.write')).toBe(true)

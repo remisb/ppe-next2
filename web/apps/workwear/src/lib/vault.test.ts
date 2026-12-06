@@ -83,9 +83,10 @@ describe('canHold', () => {
     expect(canHold(type('other', []), manager)).toBe(false)
     expect(canHold(invoice, () => false)).toBe(false)
     expect(canHold(undefined, manager)).toBe(false)
-    // A type sent by an API from before A11-2b names its keys before A11-1.
-    const old = { ...type('invoice', [], 'vault.manage'), retention: { rule: 'after_document_date', months: 120 } } as VaultType
-    expect(canHold(old, manager)).toBe(true)
+    // A type naming no permission the client knows falls back to vault.document.write.
+    const unknown = { ...type('invoice', [], 'vault.manage'), retention: { rule: 'after_document_date', months: 120 } } as VaultType
+    expect(canHold(unknown, (p) => p === 'vault.document.write')).toBe(true)
+    expect(canHold(unknown, (p) => p !== 'vault.document.write')).toBe(false)
   })
 })
 

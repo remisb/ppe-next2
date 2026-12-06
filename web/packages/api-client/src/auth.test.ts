@@ -16,12 +16,9 @@ describe('decodeToken', () => {
     })
     expect(decodeToken(token({ sub: 'u1', exp: 100 }))).toEqual({ sub: 'u1', perms: [], exp: 100 })
   })
-  it('reads a key before A11-1 as its permission, once', () => {
-    // As tokens carry them while the old keys are accepted, and as a token
-    // issued before the rename carries only the old ones.
-    expect(decodeToken(token({ sub: 'u1', perms: ['asset.sim.read', 'sim_cards.read', 'orders.delete'], exp: 100 }))?.perms).toEqual([
+  it('keeps the permission keys it knows, once; a key from before A11-1 is not one', () => {
+    expect(decodeToken(token({ sub: 'u1', perms: ['asset.sim.read', 'sim_cards.read', 'orders.delete', 'asset.sim.read'], exp: 100 }))?.perms).toEqual([
       'asset.sim.read',
-      'order.order.delete',
     ])
   })
   it('rejects malformed tokens', () => {

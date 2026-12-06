@@ -129,7 +129,7 @@ func TestTokenDropsUnknownPermissions(t *testing.T) {
 	now := time.Now()
 	tok := testTokens(now)
 	raw := signClaims(t, jwt.SigningMethodHS256, []byte(testSecret), accessClaims{
-		Perms: []string{"orders.delete", "everything", "USERS.READ"},
+		Perms: []string{"order.order.delete", "orders.delete", "everything", "IDENTITY.USER.READ"},
 		RegisteredClaims: jwt.RegisteredClaims{
 			Subject: uuid.NewString(), Issuer: "ppe-next2", ExpiresAt: jwt.NewNumericDate(now.Add(time.Minute)),
 		},
@@ -138,10 +138,11 @@ func TestTokenDropsUnknownPermissions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// orders.delete is order.order.delete's legacy key (A11-1): a token
-	// issued before the rename keeps its permission.
+	// orders.delete is order.order.delete's key before A11-1, unknown since
+	// A11-5a: a token issued before carries both and keeps its permission by
+	// the new one.
 	if !slices.Equal(role.Strings(c.permissions()), []string{"order.order.delete"}) {
-		t.Errorf("permissions = %v, want [order.order.delete]: unknown keys dropped, a legacy key read as its permission", role.Strings(c.permissions()))
+		t.Errorf("permissions = %v, want [order.order.delete]: unknown keys dropped, a key from before A11-1 among them", role.Strings(c.permissions()))
 	}
 }
 

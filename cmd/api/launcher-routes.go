@@ -7,11 +7,14 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/remisb/applauncher/launcher"
 	"github.com/remisb/applauncher/launcherhttp"
@@ -115,10 +118,55 @@ func reportOldChannels(ctx context.Context, apps appReleases, logger *slog.Logge
 	return n
 }
 
+// storedAudiences reads each tile's audience as launcher.apps stores it, the
+// retired ones left out, before the registry leaves out the keys it does not
+// know.
+func storedAudiences(pool *pgxpool.Pool) func(context.Context) (map[string][]string, error) {
+	return func(ctx context.Context) (map[string][]string, error) {
+		rows, err := pool.Query(ctx, `SELECT slug, any_of FROM launcher.apps WHERE cardinality(any_of) > 0 AND stage <> 'retired'`)
+		if err != nil {
+			return nil, err
+		}
+		out := map[string][]string{}
+		var slug string
+		var anyOf []string
+		if _, err := pgx.ForEachRow(rows, []any{&slug, &anyOf}, func() error {
+			out[slug] = slices.Clone(anyOf)
+			return nil
+		}); err != nil {
+			return nil, err
+		}
+		return out, nil
+	}
+}
+
+// reportEmptiedAudiences logs an error (which the post-deploy check counts),
+// when the API starts serving, for each tile whose stored audience names keys
+// but none the catalogue has: the registry leaves them out, so the tile shows
+// to everyone. An Administration tab from before A11-4, saving on the API from
+// before while A11-5a deployed, could store one after migration 0075's
+// rewrite. It returns how many it found; a failure to read is logged and stops
+// nothing.
+func reportEmptiedAudiences(ctx context.Context, read func(context.Context) (map[string][]string, error), logger *slog.Logger) int {
+	audiences, err := read(ctx)
+	if err != nil {
+		logger.Warn("could not check the tiles' audiences", slog.Any("error", err))
+		return 0
+	}
+	n := 0
+	for _, slug := range slices.Sorted(maps.Keys(audiences)) {
+		if len(role.Known(audiences[slug])) == 0 {
+			n++
+			logger.Error("a tile's audience names no permission the API knows, so it shows to everyone; rewrite its keys from before A11-1 (migration 0075's UPDATE) or set its audience in Manage apps",
+				slog.String("app", slug), slog.Any("any_of", audiences[slug]))
+		}
+	}
+	return n
+}
+
 // can is what the request's token grants, as the registry asks it.
 func can(r *http.Request) func(string) bool {
-	// An app's audience may name a key before A11-1 (launcher.apps.any_of
-	// keeps what was stored): Known reads it as its permission.
+	// Known leaves out a key the catalogue does not have.
 	return func(p string) bool {
 		ps := role.Known([]string{p})
 		return len(ps) == 1 && holds(r, ps[0])

@@ -145,11 +145,10 @@ func insertLinks(ctx context.Context, tx pgx.Tx, id uuid.UUID, links []Link, at 
 		if labels == nil {
 			labels = []string{}
 		}
-		// requires is the labels as stored before A11-2b, for an API from before.
 		if _, err := tx.Exec(ctx, `
-			INSERT INTO vault.links (document_id, subject_kind, subject_id, employee_id, label, labels, requires, locked, created_at, created_by_user_id)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-			id, l.Kind, l.ID, employee, l.Label, labels, vault.LegacyKeys(labels), l.Locked, at, actor); err != nil {
+			INSERT INTO vault.links (document_id, subject_kind, subject_id, employee_id, label, labels, locked, created_at, created_by_user_id)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+			id, l.Kind, l.ID, employee, l.Label, labels, l.Locked, at, actor); err != nil {
 			return err
 		}
 	}
@@ -227,11 +226,11 @@ func createDocument(ctx context.Context, tx pgx.Tx, d Document, links []Link, ev
 	{
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO vault.documents (id, type, type_words, title, number, document_date, valid_from, valid_until, origin,
-				sealed, labels, requires, created_at, created_by_user_id, updated_at, updated_by_user_id, title_sealed, template_id, template_version)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $19, $12, $13, $14, $15, $16, $17, $18)`,
+				sealed, labels, created_at, created_by_user_id, updated_at, updated_by_user_id, title_sealed, template_id, template_version)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
 			d.ID, d.Type, t.Words, d.Title, d.Number, d.DocumentDate, d.ValidFrom, d.ValidUntil, d.Origin,
 			d.Sealed, d.Labels, d.CreatedAt, d.CreatedByUserID, d.UpdatedAt, d.UpdatedByUserID, d.TitleSealed,
-			d.TemplateID, d.TemplateVersion, vault.LegacyKeys(d.Labels)); err != nil {
+			d.TemplateID, d.TemplateVersion); err != nil {
 			return err
 		}
 		if d.Sealed {
@@ -281,10 +280,10 @@ func (r *PostgresRepository) Update(ctx context.Context, id uuid.UUID, m Mutatio
 		if _, err := tx.Exec(ctx, `
 			UPDATE vault.documents SET title = $2, document_date = $3, valid_from = $4, valid_until = $5, labels = $6,
 				updated_at = $7, updated_by_user_id = $8, deleted_at = $9, deleted_by_user_id = $10, title_sealed = $11,
-				hold_until = $12, hold_reason = $13, requires = $14
+				hold_until = $12, hold_reason = $13
 			WHERE id = $1`,
 			id, n.Title, n.DocumentDate, n.ValidFrom, n.ValidUntil, n.Labels, n.UpdatedAt, n.UpdatedByUserID,
-			n.DeletedAt, n.DeletedByUserID, n.TitleSealed, n.HoldUntil, n.HoldReason, vault.LegacyKeys(n.Labels)); err != nil {
+			n.DeletedAt, n.DeletedByUserID, n.TitleSealed, n.HoldUntil, n.HoldReason); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `DELETE FROM vault.links WHERE document_id = $1`, id); err != nil {
@@ -687,11 +686,11 @@ func (r *PostgresRepository) AddSourced(ctx context.Context, d Document, m Versi
 	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `
 			INSERT INTO vault.documents (id, type, type_words, title, document_date, origin, source_kind, source_id, sealed,
-				labels, requires, created_at, created_by_user_id, updated_at, updated_by_user_id, number)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, false, $9, $13, $10, $11, $10, $11, $12)
+				labels, created_at, created_by_user_id, updated_at, updated_by_user_id, number)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, false, $9, $10, $11, $10, $11, $12)
 			ON CONFLICT (source_kind, source_id) DO NOTHING`,
 			d.ID, d.Type, t.Words, d.Title, d.DocumentDate, d.Origin, d.SourceKind, d.SourceID, d.Labels, d.CreatedAt, d.CreatedByUserID,
-			d.Number, vault.LegacyKeys(d.Labels))
+			d.Number)
 		if err != nil {
 			return err
 		}

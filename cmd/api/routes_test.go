@@ -1461,13 +1461,13 @@ func TestRoutePolicy(t *testing.T) {
 						only = api.tokenAs(t, employmentClerk, p)
 					}
 					check("only "+string(p), only, true)
-					// A11-1: a token from before the rename (its legacy key
-					// alone) and one with the new key alone both get in.
+					// A11-5a: a token carrying the permission's key before
+					// A11-1 alone is refused; one with its key alone gets in.
 					if rule.audience != "personnel" && rule.audience != "employment" {
-						if old := role.Legacy(p); old != "" {
-							check("only the legacy "+string(old), api.tokenWithKeys(t, string(old)), true)
+						if old := keysBeforeA11(t)[p]; old != "" {
+							check("only the key before A11-1 "+old, api.tokenWithKeys(t, old), false)
 						}
-						check("only the new "+string(p), api.tokenWithKeys(t, string(p)), true)
+						check("only the key "+string(p), api.tokenWithKeys(t, string(p)), true)
 					}
 				}
 			} else {

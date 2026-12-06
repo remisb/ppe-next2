@@ -49,10 +49,6 @@ type Document struct {
 	// Labels classify the document for access (vault.Labels): its type's and
 	// its links'. A reader sees it holding every label's action.
 	Labels []string `json:"-"`
-	// Requires is Labels as stored before A11-2b (vault.LegacyKeys): the
-	// repository writes it beside them, and a render's sealed blob carries
-	// it, so an API from before reads the document as it did. A11-5 drops it.
-	Requires []string `json:"-"`
 	// RetainUntil is the day the retention rule removes a sealed document
 	// (shredded); nil while it cannot be known (still employed) or never.
 	RetainUntil *string `json:"retain_until"`
@@ -131,10 +127,8 @@ type Link struct {
 	ID     uuid.UUID         `json:"id"`
 	Label  string            `json:"label"`
 	Locked bool              `json:"locked"`
-	// Labels are the subject's (an asset's kind) and Requires them as stored
-	// before A11-2b, as Document's.
-	Labels   []string `json:"-"`
-	Requires []string `json:"-"`
+	// Labels are the subject's (an asset's kind).
+	Labels []string `json:"-"`
 }
 
 // LinkRef names a subject: the links a request asks for.

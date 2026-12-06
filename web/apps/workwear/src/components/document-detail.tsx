@@ -1,5 +1,5 @@
 import type { VaultDocument, VaultType, VaultVerification, VaultVersion } from '@ppe/api-client'
-import { permissionOf } from '@ppe/api-client'
+import { isPermission } from '@ppe/api-client'
 import { useApi, useSession } from '@ppe/app-shell'
 import { RecordChanges } from '@ppe/audit'
 import { formatBytes } from '@ppe/backups'
@@ -123,8 +123,7 @@ function DocumentBody({
       },
       { confirm: t.vault.removeQuestion(displayTitle(d)) },
     )
-  // The vault's types name their permissions by the keys before A11-1.
-  const manage = session.can((type?.manage !== undefined && permissionOf(type.manage)) || 'vault.document.write')
+  const manage = session.can(type?.manage !== undefined && isPermission(type.manage) ? type.manage : 'vault.document.write')
   const readAgain = (v: VaultVersion) =>
     void action.run(async () => {
       await client.vault.readAgain(d.id, v.number)

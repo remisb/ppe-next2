@@ -60,7 +60,7 @@ func TestPrincipalOfARequestIsItsUser(t *testing.T) {
 	}
 	sub, sid := uuid.New(), uuid.New()
 	r := httptest.NewRequest("GET", "/", nil)
-	r = r.WithContext(withAuthn(r.Context(), authnResult{a: authn{UserID: sub, SessionID: sid, Perms: role.Known([]string{"sim_cards.read"}), ByCookie: true}}))
+	r = r.WithContext(withAuthn(r.Context(), authnResult{a: authn{UserID: sub, SessionID: sid, Perms: role.Known([]string{"asset.sim.read"}), ByCookie: true}}))
 	p := principalOf(r)
 	if p.Kind != kit.PrincipalUser || p.UserID != sub || p.SessionID != sid || !slices.Equal(p.Actions, []kit.Action{kit.Action(role.SIMCardsRead)}) {
 		t.Errorf("principal = %+v", p)

@@ -152,8 +152,7 @@ func securityFilter(r *http.Request) (security.Filter, error) {
 }
 
 // knownReview is review with each user's permissions read through role.Known:
-// role_permissions holds each key before A11-1 beside its new key for one
-// release, and the review lists each permission once, by its key now, sorted.
+// the review lists each permission the code knows once, sorted.
 func knownReview(review security.Review) security.Review {
 	for i := range review.Users {
 		keys := role.Strings(role.Known(review.Users[i].Permissions))
