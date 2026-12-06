@@ -1,7 +1,7 @@
 package dashboard
 
 import (
-	"github.com/remisb/ppe-next2/internal/apperr"
+	"github.com/remisb/foundation/kit/apperr"
 )
 
 // ErrInvalid is returned for a request the dashboards cannot answer, such as

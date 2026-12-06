@@ -13,7 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/remisb/foundation/kit"
-	"github.com/remisb/ppe-next2/internal/apperr"
+	"github.com/remisb/foundation/kit/apperr"
 	"github.com/remisb/ppe-next2/internal/docpdf"
 	"github.com/remisb/ppe-next2/internal/files"
 	"github.com/remisb/ppe-next2/internal/vault"

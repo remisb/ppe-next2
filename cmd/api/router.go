@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/remisb/ppe-next2/internal/domain/role"
+	"github.com/remisb/ppe-next2/internal/platform/errtext"
 )
 
 // access is a route's authorization rule. perm empty with public false means
@@ -44,9 +45,9 @@ func authed(h http.Handler, perms ...role.Permission) http.Handler {
 		if !ok {
 			switch err := authnErr(r.Context()); {
 			case errors.Is(err, errNoSignIn):
-				http.Error(w, err.Error(), http.StatusUnauthorized)
+				http.Error(w, errtext.Of(err), http.StatusUnauthorized)
 			case errors.Is(err, errUnauthenticated), errors.Is(err, errInvalidToken):
-				http.Error(w, "unauthorized: "+err.Error(), http.StatusUnauthorized)
+				http.Error(w, "unauthorized: "+errtext.Of(err), http.StatusUnauthorized)
 			default:
 				writeError(w, r, err)
 			}
