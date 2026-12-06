@@ -75,7 +75,7 @@ func TestTokenRejections(t *testing.T) {
 	tok := testTokens(now)
 	valid := func() accessClaims {
 		return accessClaims{
-			Perms: []string{"orders.delete"},
+			Perms: []string{"order.order.delete"},
 			RegisteredClaims: jwt.RegisteredClaims{
 				Subject:   uuid.NewString(),
 				Issuer:    "ppe-next2",

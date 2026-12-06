@@ -2711,7 +2711,7 @@ func TestPostgresPublishedAppsHTTP(t *testing.T) {
 		reason        string
 	}{
 		{"a named channel", "photos-first", map[string]any{"version": "2026.12.05-zzz"}, "name is not stable, beta or preview"},
-		{"a channel with an audience of its own", "beta", map[string]any{"version": "2026.12.05-zzz", "any_of": []string{"assets.manage"}}, "request.bad"},
+		{"a channel with an audience of its own", "beta", map[string]any{"version": "2026.12.05-zzz", "any_of": []string{"asset.equipment.write"}}, "request.bad"},
 		{"an unpublished version", "beta", map[string]any{"version": "2026.12.05-zzz"}, "is not a published version"},
 		{"a build from before A11-3b", "beta", map[string]any{"version": "2026.11.04-old"}, "launcher.version_too_old"},
 	} {
