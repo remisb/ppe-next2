@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -12,31 +13,47 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/remisb/ppe-next2/internal/audit"
+	"github.com/remisb/ppe-next2/internal/domain/role"
 )
 
-// PostgresRepository stores users in the users table (migration 0001) and the
-// roles each holds in user_roles (migration 0022).
+// PostgresRepository stores users in the users table (migration 0001); the
+// roles each holds are grants in the foundation's access module (A12-2a,
+// migration 0077), written through Grants in the user's transaction.
 type PostgresRepository struct {
-	pool *pgxpool.Pool
+	pool   *pgxpool.Pool
+	grants Grants
 }
 
 var _ Repository = (*PostgresRepository)(nil)
 
-// NewPostgresRepository is the user repository over pool.
-func NewPostgresRepository(pool *pgxpool.Pool) *PostgresRepository {
-	return &PostgresRepository{pool: pool}
+// Grants keeps users' roles: role.Grants, over access.
+type Grants interface {
+	// SetRoles makes roleIDs user's roles in tx, as actor (who may be user,
+	// editing their own account). It refuses, with role's sentinels, an
+	// unknown role, a role actor may not grant, and taking Administrator from
+	// its last active holder.
+	SetRoles(ctx context.Context, tx pgx.Tx, actor, user uuid.UUID, roleIDs []uuid.UUID) error
+	// Bootstrap gives the first administrator their roles, as the system.
+	Bootstrap(ctx context.Context, tx pgx.Tx, user uuid.UUID, roleIDs []uuid.UUID) error
+	// KeepsGuard refuses (role.ErrLastGuardian) when user, about to stop
+	// acting, is the last active Administrator.
+	KeepsGuard(ctx context.Context, tx pgx.Tx, user uuid.UUID) error
 }
 
-// userColumns reads a user with the live roles they hold, in id order.
+// NewPostgresRepository is the user repository over pool, keeping roles with
+// grants.
+func NewPostgresRepository(pool *pgxpool.Pool, grants Grants) *PostgresRepository {
+	return &PostgresRepository{pool: pool, grants: grants}
+}
+
+// userColumns reads a user with the roles they hold by a live tenant-wide
+// grant, in id order.
 const userColumns = `id, email, name, password_hash,
-	coalesce((SELECT array_agg(ur.role_id ORDER BY ur.role_id::text) FROM user_roles ur
-		JOIN roles r ON r.id = ur.role_id AND r.deleted_at IS NULL WHERE ur.user_id = users.id), '{}'),
+	coalesce((SELECT array_agg(g.role_id ORDER BY g.role_id::text) FROM access.grants g
+		WHERE g.principal_kind = 'user' AND g.principal_id = users.id AND g.scope_type = 'tenant'
+			AND (g.expires_at IS NULL OR g.expires_at > now())), '{}'),
 	is_active, language,
 	created_at, updated_at, deleted_at, created_by_user_id, updated_by_user_id, deleted_by_user_id`
-
-// guardLock serialises the writes that could remove the last administrator,
-// so two at once cannot each see the other's administrator still there.
-const guardLock = 0x0022_0001
 
 // scanUser reads a row of userColumns, times in UTC; no row is ErrNotFound.
 func scanUser(row pgx.Row) (User, error) {
@@ -69,54 +86,60 @@ func (r *PostgresRepository) Create(ctx context.Context, u User, ev audit.Event)
 			u.CreatedAt, u.UpdatedAt, u.CreatedByUserID, u.UpdatedByUserID); err != nil {
 			return err
 		}
-		if err := writeRoles(ctx, tx, u.ID, u.RoleIDs); err != nil {
+		// A user attributed to themselves is the first administrator
+		// (Service.Bootstrap): no one holds a role to give them yet.
+		if u.CreatedByUserID == u.ID {
+			if err := roleError(r.grants.Bootstrap(ctx, tx, u.ID, u.RoleIDs)); err != nil {
+				return err
+			}
+		} else if err := r.setRoles(ctx, tx, u.CreatedByUserID, u.ID, u.RoleIDs); err != nil {
 			return err
 		}
 		return audit.Insert(ctx, tx, ev)
 	}))
 }
 
-// writeRoles replaces the roles user id holds. Each must be a live role,
-// locked FOR SHARE so it cannot be deleted before this commits.
-func writeRoles(ctx context.Context, tx pgx.Tx, id uuid.UUID, roleIDs []uuid.UUID) error {
-	var live int
-	if err := tx.QueryRow(ctx, `SELECT count(*) FROM (SELECT 1 FROM roles WHERE id = ANY($1) AND deleted_at IS NULL FOR SHARE) held`,
-		roleIDs).Scan(&live); err != nil {
-		return err
+// setRoles makes roleIDs user's roles in tx, as actor. access serialises
+// the writes that could leave no active Administrator (its guard lock).
+func (r *PostgresRepository) setRoles(ctx context.Context, tx pgx.Tx, actor, user uuid.UUID, roleIDs []uuid.UUID) error {
+	if actor == uuid.Nil {
+		return fieldError("actor", "is required")
 	}
-	if live != len(roleIDs) {
-		return fieldError("role_ids", "contains unknown role")
-	}
-	if _, err := tx.Exec(ctx, `DELETE FROM user_roles WHERE user_id = $1`, id); err != nil {
-		return err
-	}
-	_, err := tx.Exec(ctx, `INSERT INTO user_roles (user_id, role_id) SELECT $1, unnest($2::uuid[])`, id, roleIDs)
-	return err
+	return roleError(r.grants.SetRoles(ctx, tx, actor, user, roleIDs))
 }
 
-// keepGuard fails with ErrLastAdministrator when no active, live user holds
-// role guard any more. Call it after the write, under guardLock.
-func keepGuard(ctx context.Context, tx pgx.Tx, guard uuid.UUID) error {
+// sameIDs reports whether a and b hold the same ids, in any order.
+func sameIDs(a, b []uuid.UUID) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for _, id := range a {
+		if !slices.Contains(b, id) {
+			return false
+		}
+	}
+	return true
+}
+
+// keepGuard refuses, when there is a guard, to leave it with no active
+// holder now that user stops acting (deactivated or deleted).
+func (r *PostgresRepository) keepGuard(ctx context.Context, tx pgx.Tx, guard, user uuid.UUID) error {
 	if guard == uuid.Nil {
 		return nil
 	}
-	var held bool
-	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM users u JOIN user_roles ur ON ur.user_id = u.id
-		WHERE ur.role_id = $1 AND u.is_active AND u.deleted_at IS NULL)`, guard).Scan(&held); err != nil {
-		return err
-	}
-	if !held {
+	return roleError(r.grants.KeepsGuard(ctx, tx, user))
+}
+
+// roleError maps the role package's refusals onto this package's.
+func roleError(err error) error {
+	switch {
+	case errors.Is(err, role.ErrLastGuardian):
 		return ErrLastAdministrator
+	case errors.Is(err, role.ErrUnknownRole):
+		return fieldError("role_ids", "contains unknown role")
+	case errors.Is(err, role.ErrNotPermitted):
+		return ErrNotPermitted
 	}
-	return nil
-}
-
-// lockGuard takes guardLock for the transaction, when there is a guard.
-func lockGuard(ctx context.Context, tx pgx.Tx, guard uuid.UUID) error {
-	if guard == uuid.Nil {
-		return nil
-	}
-	_, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, guardLock)
 	return err
 }
 
@@ -151,13 +174,10 @@ func (r *PostgresRepository) List(ctx context.Context) ([]User, error) {
 	return out, rows.Err()
 }
 
-// Update writes the user, their roles and evs under guardLock, then checks
-// the guard.
+// Update writes the user, their roles and evs; a deactivated user must not be
+// the guard's last active holder.
 func (r *PostgresRepository) Update(ctx context.Context, u User, guard uuid.UUID, evs []audit.Event) error {
 	return translate(pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
-		if err := lockGuard(ctx, tx, guard); err != nil {
-			return err
-		}
 		tag, err := tx.Exec(ctx, `
 			UPDATE users SET email = $2, name = $3, is_active = $4, updated_at = $5, updated_by_user_id = $6
 			WHERE id = $1 AND deleted_at IS NULL`,
@@ -165,13 +185,25 @@ func (r *PostgresRepository) Update(ctx context.Context, u User, guard uuid.UUID
 		if err := affectedOne(tag, err); err != nil {
 			return err
 		}
-		if err := writeRoles(ctx, tx, u.ID, u.RoleIDs); err != nil {
+		// Roles unchanged (a name or email edit): access is left alone, so the
+		// edit does not wait on its guard lock.
+		var held []uuid.UUID
+		if err := tx.QueryRow(ctx, `SELECT coalesce(array_agg(role_id), '{}') FROM access.grants
+			WHERE principal_kind = 'user' AND principal_id = $1 AND scope_type = 'tenant'
+				AND (expires_at IS NULL OR expires_at > now())`, u.ID).Scan(&held); err != nil {
 			return err
 		}
-		if err := audit.InsertAll(ctx, tx, evs); err != nil {
-			return err
+		if !sameIDs(held, u.RoleIDs) {
+			if err := r.setRoles(ctx, tx, u.UpdatedByUserID, u.ID, u.RoleIDs); err != nil {
+				return err
+			}
 		}
-		return keepGuard(ctx, tx, guard)
+		if !u.IsActive {
+			if err := r.keepGuard(ctx, tx, guard, u.ID); err != nil {
+				return err
+			}
+		}
+		return audit.InsertAll(ctx, tx, evs)
 	}))
 }
 
@@ -200,11 +232,11 @@ func (r *PostgresRepository) writeOne(ctx context.Context, ev audit.Event, sql s
 	}))
 }
 
-// Delete soft-deletes the user and writes ev under guardLock, then checks the
-// guard.
+// Delete soft-deletes the user and writes ev; the user must not be the
+// guard's last active holder. Their grants stay, counting for nothing.
 func (r *PostgresRepository) Delete(ctx context.Context, id uuid.UUID, at time.Time, by uuid.UUID, guard uuid.UUID, ev audit.Event) error {
 	return translate(pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
-		if err := lockGuard(ctx, tx, guard); err != nil {
+		if err := r.keepGuard(ctx, tx, guard, id); err != nil {
 			return err
 		}
 		tag, err := tx.Exec(ctx, `
@@ -213,10 +245,7 @@ func (r *PostgresRepository) Delete(ctx context.Context, id uuid.UUID, at time.T
 		if err := affectedOne(tag, err); err != nil {
 			return err
 		}
-		if err := audit.Insert(ctx, tx, ev); err != nil {
-			return err
-		}
-		return keepGuard(ctx, tx, guard)
+		return audit.Insert(ctx, tx, ev)
 	}))
 }
 
@@ -240,10 +269,7 @@ func translate(err error) error {
 	switch pgErr.Code {
 	case "23505": // unique_violation: users_email_live_idx
 		return ErrEmailTaken
-	case "23503": // foreign_key_violation: an actor column names no user, or user_roles a role
-		if pgErr.ConstraintName == "user_roles_role_id_fkey" {
-			return fieldError("role_ids", "contains unknown role")
-		}
+	case "23503": // foreign_key_violation: an actor column names no user
 		return ErrActorNotFound
 	case "23514": // check_violation: the service validates first, so this is a bug
 		return fmt.Errorf("%w: %s", ErrInvalid, pgErr.ConstraintName)

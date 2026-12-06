@@ -16,8 +16,9 @@ type Mutation func(cur Role) (Role, *audit.Event, error)
 // Repository stores roles with their permissions. Implementations translate
 // storage errors to this package's sentinels and never validate.
 type Repository interface {
-	// Create writes r, its permissions and ev; a live role's name is ErrNameTaken.
-	Create(ctx context.Context, r Role, ev *audit.Event) error
+	// Create writes r, its permissions and ev, and answers the id it is
+	// stored under; a live role's name is ErrNameTaken.
+	Create(ctx context.Context, r Role, ev *audit.Event) (uuid.UUID, error)
 	// Get is the live role with its permissions and user count, or ErrNotFound.
 	Get(ctx context.Context, id uuid.UUID) (Role, error)
 	// List returns live roles: built-ins first (BuiltinKeys' order), then by name.

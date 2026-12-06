@@ -128,9 +128,11 @@ func (s *Service) Create(ctx context.Context, p Params, actor uuid.UUID) (Role, 
 	if err != nil {
 		return Role{}, err
 	}
-	if err := s.repo.Create(ctx, r, ev); err != nil {
+	id, err := s.repo.Create(ctx, r, ev)
+	if err != nil {
 		return Role{}, err
 	}
+	r.ID = id
 	return r, nil
 }
 

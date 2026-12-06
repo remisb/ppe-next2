@@ -1,9 +1,28 @@
 # Role service
 
 Roles and the permissions they bundle. Package `internal/domain/role`, routes in
-`cmd/api/role-routes.go`, tables from migration `0022_roles_permissions`. Users hold roles
-through `user_roles` (the user service writes it). The screen is Roles & permissions in
-Administration (`web/apps/admin`, `/admin/roles`).
+`cmd/api/role-routes.go`. The screen is Roles & permissions in Administration
+(`web/apps/admin`, `/admin/roles`).
+
+**Storage: the foundation's `access` module** (A12-2a, migration 0077). Roles, their
+permissions and each user's roles live in schema `access` (`access.roles`, `role_actions`,
+`grants`, `versions`: the module's tables, copied by 0077, `TestPostgresAccessSchemaIsTheModules`
+keeping the copy the module's). A user's role is a tenant-wide grant. `role.NewAccess` builds the
+`access.Service` (`access.go`):
+- the seven built-ins (`accessBuiltins`): Administrator locked and guarded, the others `Editable`
+  (their permissions seeded once, then an administrator's);
+- PPE's granting rule (`GrantPolicy`: `identity.user.read` reads roles, `identity.user.write` gives
+  them, `access.role.write` grants any);
+- a recent sign-in within `API_RECENT_SIGN_IN` for step-up (`Recent`);
+- a role's permissions needing their requirements (`ValidateRole`);
+- `users` as its `Principals` (active, and live: `LivePrincipals`).
+
+`role.Service` keeps its API and rules; `AccessRepository` stores through `access.Service`, as the
+actor (`actorPrincipal`: the route already checked a recent sign-in, `requireSensitive`; A12-2b
+passes the request's principal), and maps `access`'s answers onto this package's codes
+(`translateAccess`, `TestTranslateAccess`). The user service gives roles through `role.Grants`
+(`SetRolesIn` in the user's transaction). `roles`, `role_permissions` and `user_roles` (migration
+0022) stay one release, frozen (no writes by `ppe_app`), for a rollback; A12-2c drops them.
 
 ## Permissions
 
@@ -48,13 +67,15 @@ Routes and the built-in roles' permissions: `docs/specs/user-service.md#permissi
 | `permissions` | Known keys, in catalogue order |
 | `locked` | Derived: true on Administrator |
 | `user_count` | Derived: live users holding the role |
-| actor + timestamp columns | Per the domain contract; NULL actors only on built-ins |
+| `created_at`, `updated_at` | Timestamps; who changed a role is on its audit events (access keeps no actor columns) |
 
 ## Rules
 
 - **Built-in roles** exist in every database (migration 0022; Equipment Assignments 0032,
-  Testers 0042, Personnel Documents 0048; `role.EnsureBuiltins` puts
-  them back after a test or e2e run empties the tables, and `-seed-admin` calls it).
+  Testers 0042, Personnel Documents 0048, Employment Documents 0062; copied into `access` by 0077).
+  The API puts missing ones back at start-up (`role.EnsureBuiltins`, which keeps Administrator's
+  permissions the code's and leaves the others' as administrators set them); Postgres tests
+  empty them with `roletest.Reset`, e2e's `prepareDatabase` by truncating them.
   Installed, the first three reproduce the access the three fixed roles gave (`builtin.go`;
   `TestSeededRolesKeepPolicy`, `TestPostgresBuiltinsMatchCode`), less Equipment & Furniture.
 - **Splitting a permission off** keeps every role's access: the migration that adds it grants
@@ -86,17 +107,21 @@ Routes and the built-in roles' permissions: `docs/specs/user-service.md#permissi
   can always manage users and roles. The other built-ins keep their names and descriptions
   (the apps translate them by key; 400) and cannot be deleted (400); their permissions can
   change.
-- A role a live user holds is not deleted (409); deletion is soft, and frees the name.
+- A role a live user holds is not deleted (409); `access` deletes it outright (with the grants
+  of deleted users), which frees the name. The Audit log names a deleted role from its last event.
 - **No escalation.** Only whoever holds `access.role.write` grants any permission. Anyone else
   adds, changes, gives or takes away only permissions they hold themselves
   (`role.MayGrant`, 403). No one takes `identity.user.write` or `access.role.write` from themselves,
   through a role they hold (400) or their own roles (user service).
 - Changes reach users at their next token refresh (minutes); the routes that manage users
   and roles also check the actor's current permissions in the database (below).
-- Audit, in the same transaction: `role.created`, `role.updated` (when something changed),
-  `role.deleted`, each with `{name, description, permissions}` before and after.
-- Concurrency: an update or delete locks the role `FOR UPDATE` and reads its user count
-  under the lock; giving a user a role locks it `FOR SHARE`, so the two serialise.
+- Audit, in the same transaction, recorded by `access` since A12-2a: `access.role_created`,
+  `access.role_updated` (when something changed), `access.role_deleted` (entity `access.role`, with
+  `{name, description, actions}`), `access.builtin_synced`, and a user's roles as
+  `access.grant_added`/`access.grant_removed` (entity `access.grant`). `role.created`, `role.updated`
+  and `role.deleted` are the history from before.
+- Concurrency: a role deleted while someone gives it answers 409 (the grant's key to the role);
+  giving and taking roles runs under `access`'s guard lock.
 
 ## Access
 

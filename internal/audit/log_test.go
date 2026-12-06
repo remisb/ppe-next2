@@ -32,7 +32,7 @@ func TestFilterResolve(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(q.EntityTypes, []string{"user", "role"}) || q.Limit != DefaultPageSize {
+	if !slices.Equal(q.EntityTypes, []string{"user", "role", "access.role", "access.grant"}) || q.Limit != DefaultPageSize {
 		t.Errorf("query = %+v", q)
 	}
 	// Calendar days in the organisation's timezone: midnight there, the end exclusive.

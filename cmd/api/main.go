@@ -24,6 +24,7 @@ import (
 
 	"github.com/remisb/applauncher/launcher"
 	"github.com/remisb/foundation/jobs"
+	"github.com/remisb/foundation/kit"
 	"github.com/remisb/ppe-next2/internal/aiusage"
 	"github.com/remisb/ppe-next2/internal/audit"
 	"github.com/remisb/ppe-next2/internal/db"
@@ -100,7 +101,12 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 	if cfg.AuthKey == "" {
 		logger.Warn("no API_AUTH_KEY: refresh tokens and the sign-in email hash use keys derived from API_JWT_SECRET (docs/monitoring.md)")
 	}
-	roles := role.NewService(role.NewPostgresRepository(pool))
+	// Roles live in the foundation's access module (A12-2a).
+	acc, err := role.NewAccess(pool, cfg.RecentSignIn, kit.SystemClock())
+	if err != nil {
+		return err
+	}
+	roles := role.NewService(role.NewAccessRepository(acc, time.Now))
 	store, err := files.Open(cfg.FilesTarget, cfg.FilesAccessKey, cfg.FilesSecretKey)
 	if err != nil {
 		return err
@@ -126,7 +132,7 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 		sessions,
 		security.NewService(security.NewPostgresStore(pool), securityConfig(cfg), security.WithLocation(loc)),
 		roles,
-		user.NewService(user.NewPostgresRepository(pool), user.WithSessions(sessions),
+		user.NewService(user.NewPostgresRepository(pool, role.NewGrants(acc, time.Now)), user.WithSessions(sessions),
 			user.WithRoles(roles), user.WithGuardRole(role.AdminID)),
 		employee.NewPostgresRepository(pool),
 		employeephoto.NewPostgresRepository(pool),
@@ -185,6 +191,11 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 	svc.vault = newVault(svc, vaultdoc.NewPostgresRepository(pool), store, vaultKeys, loc)
 	svc.shares = share.NewService(share.NewPostgresRepository(pool))
 	svc.outbox = outbox.NewQueue(pool)
+	// The built-in roles, put back should the roles have been emptied, and
+	// Administrator's permissions kept the code's.
+	if err := role.EnsureBuiltins(ctx, acc); err != nil {
+		return fmt.Errorf("built-in roles: %w", err)
+	}
 	// App Launcher's default tiles, put back should the registry have been
 	// emptied, and its apps' slugs, which tell requests' apps apart.
 	if err := apps.EnsureDefaults(ctx, launcherTiles); err != nil {
@@ -209,7 +220,7 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 		return rewrapKeys(ctx, cfg, pool, svc.assets, os.Stdout)
 	}
 	if cfg.SeedAdmin {
-		return seedAdmin(ctx, pool, svc.users, cfg, logger)
+		return seedAdmin(ctx, svc.users, cfg, logger)
 	}
 	if cfg.SeedDemo {
 		return seedDemo(ctx, pool, svc.users, cfg, loc, logger)
@@ -557,12 +568,10 @@ func openDB(ctx context.Context, cfg config) (*pgxpool.Pool, error) {
 }
 
 // seedAdmin creates the first admin, holding the built-in Administrator role
-// (put back first, should the roles have been emptied). Running it again once
-// the email exists is a no-op, so it is safe in a deploy script.
-func seedAdmin(ctx context.Context, pool *pgxpool.Pool, users *user.Service, cfg config, logger *slog.Logger) error {
-	if err := role.EnsureBuiltins(ctx, pool); err != nil {
-		return err
-	}
+// (run puts the built-ins back first, should the roles have been emptied).
+// Running it again once the email exists is a no-op, so it is safe in a
+// deploy script.
+func seedAdmin(ctx context.Context, users *user.Service, cfg config, logger *slog.Logger) error {
 	u, err := users.Bootstrap(ctx, cfg.SeedUserEmail, cfg.SeedUserName, cfg.SeedUserPassword, []uuid.UUID{role.AdminID})
 	if errors.Is(err, user.ErrEmailTaken) {
 		logger.Info("seed admin already exists", slog.String("email", cfg.SeedUserEmail))

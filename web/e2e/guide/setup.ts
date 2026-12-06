@@ -60,9 +60,9 @@ FROM a, (VALUES
   ('b0e1d000-0000-4000-8000-0000000000a1', 'ruta.vaitkiene@example.com', 'Rūta Vaitkienė', 'lt', '3 hours'),
   ('b0e1d000-0000-4000-8000-0000000000a2', 'igor.petrov@example.com', 'Igor Petrov', 'ru', '1 day')
 ) v(id, email, name, language, ago);
-INSERT INTO user_roles (user_id, role_id)
-VALUES ('b0e1d000-0000-4000-8000-0000000000a1', 'a0e1d000-0000-4000-8000-000000000002'),
-       ('b0e1d000-0000-4000-8000-0000000000a2', 'a0e1d000-0000-4000-8000-000000000002');
+INSERT INTO access.grants (id, principal_kind, principal_id, role_id, scope_type, scope_id, granted_at)
+VALUES (gen_random_uuid(), 'user', 'b0e1d000-0000-4000-8000-0000000000a1', 'a0e1d000-0000-4000-8000-000000000002', 'tenant', '00000000-0000-0000-0000-000000000001', now()),
+       (gen_random_uuid(), 'user', 'b0e1d000-0000-4000-8000-0000000000a2', 'a0e1d000-0000-4000-8000-000000000002', 'tenant', '00000000-0000-0000-0000-000000000001', now());
 
 -- Weekdays mostly, each person missing some; the administrator in Administration now and then.
 WITH days AS (

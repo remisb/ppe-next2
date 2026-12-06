@@ -16,7 +16,7 @@ const (
 )
 
 // Role is a named bundle of permissions that users hold. A built-in role has
-// a Key and no creating actor; Administrator, the built-in admin, is Locked.
+// a Key; Administrator, the built-in admin, is Locked.
 type Role struct {
 	ID          uuid.UUID    `json:"id"`
 	Key         *string      `json:"key"`
@@ -26,13 +26,16 @@ type Role struct {
 	// Locked is derived: Administrator cannot be changed or deleted.
 	Locked bool `json:"locked"`
 	// UserCount is derived: the live users who hold the role.
-	UserCount       int        `json:"user_count"`
-	CreatedAt       time.Time  `json:"created_at"`
-	UpdatedAt       time.Time  `json:"updated_at"`
-	DeletedAt       *time.Time `json:"deleted_at,omitempty"`
-	CreatedByUserID *uuid.UUID `json:"created_by_user_id"`
-	UpdatedByUserID *uuid.UUID `json:"updated_by_user_id"`
-	DeletedByUserID *uuid.UUID `json:"deleted_by_user_id,omitempty"`
+	UserCount int       `json:"user_count"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+	// The change being written: who makes it, and a deletion. access keeps
+	// neither on the role (it records them as events), so they are not
+	// answered.
+	DeletedAt       *time.Time `json:"-"`
+	CreatedByUserID *uuid.UUID `json:"-"`
+	UpdatedByUserID *uuid.UUID `json:"-"`
+	DeletedByUserID *uuid.UUID `json:"-"`
 }
 
 // Builtin reports whether the role is one every installation has.

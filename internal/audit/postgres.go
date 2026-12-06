@@ -29,7 +29,8 @@ func NewPostgresStore(pool *pgxpool.Pool) *PostgresStore { return &PostgresStore
 // order is named by its record number, as order.FormatRecordNumber writes it,
 // an asset by its inventory number, and a catalogue picture by its icon and a
 // mail template by its use case's key, which the apps translate, and an App
-// Launcher tile by its English name, and a document by its title.
+// Launcher tile by its English name, and a document by its title. A role
+// given or taken (access.grant) is named "role → user".
 const entityLabel = `CASE a.entity_type
 		WHEN 'employee' THEN (SELECT x.first_name || ' ' || x.last_name FROM employees x WHERE x.id = a.entity_id)
 		WHEN 'catalogue_item' THEN (SELECT x.name FROM catalogue_items x WHERE x.id = a.entity_id)
@@ -40,7 +41,11 @@ const entityLabel = `CASE a.entity_type
 		WHEN 'order' THEN (SELECT 'WE-' || CASE WHEN x.record_seq < 1000000 THEN lpad(x.record_seq::text, 6, '0')
 			ELSE x.record_seq::text END FROM orders x WHERE x.id = a.entity_id)
 		WHEN 'user' THEN (SELECT x.name FROM users x WHERE x.id = a.entity_id)
-		WHEN 'role' THEN (SELECT x.name FROM roles x WHERE x.id = a.entity_id)
+		WHEN 'role' THEN ` + roleLabel + `
+		WHEN 'access.role' THEN ` + roleLabel + `
+		WHEN 'access.grant' THEN coalesce((SELECT x.name FROM access.roles x
+			WHERE x.id = (coalesce(a.after, a.before) ->> 'role_id')::uuid), '?') || ' → ' || coalesce((SELECT x.name FROM users x
+			WHERE x.id = (coalesce(a.after, a.before) ->> 'principal_id')::uuid), '?')
 		WHEN 'asset' THEN (SELECT x.inventory_no FROM assets x WHERE x.id = a.entity_id)
 		WHEN 'mail_template' THEN (SELECT x.key FROM mail_templates x WHERE x.id = a.entity_id)
 		WHEN 'app' THEN (SELECT x.names ->> 'en' FROM launcher.apps x WHERE x.id = a.entity_id)
@@ -48,8 +53,16 @@ const entityLabel = `CASE a.entity_type
 		WHEN 'document_template' THEN (SELECT x.name FROM vault.templates x WHERE x.id = a.entity_id)
 	END`
 
-// entityDeleted is whether the record is soft-deleted now; false for the
-// types that are never deleted.
+// roleLabel names a role (entity "role" before A12-2a, "access.role" since):
+// its name in access, or, once deleted (access deletes a role outright), the
+// name its latest event recorded.
+const roleLabel = `coalesce((SELECT x.name FROM access.roles x WHERE x.id = a.entity_id),
+			(SELECT coalesce(e.after ->> 'name', e.before ->> 'name') FROM audit_events e
+				WHERE e.entity_type IN ('role', 'access.role') AND e.entity_id = a.entity_id
+				ORDER BY e.occurred_at DESC, e.id DESC LIMIT 1))`
+
+// entityDeleted is whether the record is deleted now (soft-deleted, or a
+// role gone from access); false for the types that are never deleted.
 const entityDeleted = `coalesce(CASE a.entity_type
 		WHEN 'employee' THEN (SELECT x.deleted_at IS NOT NULL FROM employees x WHERE x.id = a.entity_id)
 		WHEN 'catalogue_item' THEN (SELECT x.deleted_at IS NOT NULL FROM catalogue_items x WHERE x.id = a.entity_id)
@@ -58,7 +71,8 @@ const entityDeleted = `coalesce(CASE a.entity_type
 		WHEN 'item_set' THEN (SELECT x.deleted_at IS NOT NULL FROM item_sets x WHERE x.id = a.entity_id)
 		WHEN 'order' THEN (SELECT x.deleted_at IS NOT NULL FROM orders x WHERE x.id = a.entity_id)
 		WHEN 'user' THEN (SELECT x.deleted_at IS NOT NULL FROM users x WHERE x.id = a.entity_id)
-		WHEN 'role' THEN (SELECT x.deleted_at IS NOT NULL FROM roles x WHERE x.id = a.entity_id)
+		WHEN 'role' THEN NOT EXISTS (SELECT 1 FROM access.roles x WHERE x.id = a.entity_id)
+		WHEN 'access.role' THEN NOT EXISTS (SELECT 1 FROM access.roles x WHERE x.id = a.entity_id)
 		WHEN 'asset' THEN (SELECT x.deleted_at IS NOT NULL FROM assets x WHERE x.id = a.entity_id)
 		WHEN 'vault_document' THEN (SELECT x.deleted_at IS NOT NULL FROM vault.documents x WHERE x.id = a.entity_id)
 	END, false)`

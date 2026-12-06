@@ -116,8 +116,10 @@ for i in $(seq 1 60); do
 done
 
 say "row counts, restored beside live (changes made since the backup explain a difference)"
-counts="SELECT table_name, (xpath('/row/n/text()', query_to_xml(format('SELECT count(*) AS n FROM %I', table_name), false, true, '')))[1]::text
-	FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY 1"
+# public's tables by name, and access's (roles and grants since A12-2a) as access.<table>.
+counts="SELECT CASE table_schema WHEN 'public' THEN table_name ELSE table_schema || '.' || table_name END,
+	(xpath('/row/n/text()', query_to_xml(format('SELECT count(*) AS n FROM %I.%I', table_schema, table_name), false, true, '')))[1]::text
+	FROM information_schema.tables WHERE table_schema IN ('public', 'access') AND table_type = 'BASE TABLE' ORDER BY 1"
 restored=$(docker exec "$DB" psql -U ppe2 -d ppe2 -At -F ' ' -c "$counts")
 live=$(env -i PATH="$PATH" HOME="$HOME" DOCKER_HOST="${DOCKER_HOST:-}" docker compose -f docker-compose.prod.yml --env-file "$ENV_FILE" \
 	exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -F " " -c "$1"' _ "$counts" </dev/null)

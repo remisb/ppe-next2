@@ -83,5 +83,14 @@ REVOKE DELETE ON outbox.jobs FROM ppe_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON outbox.workers TO ppe_app;
 REVOKE EXECUTE ON FUNCTION outbox.purge_jobs(TIMESTAMPTZ, TIMESTAMPTZ) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION outbox.purge_jobs(TIMESTAMPTZ, TIMESTAMPTZ) TO ppe_app;
+-- Roles and grants (the foundation's access module, A12-2a, migration 0077),
+-- in its own schema: the same DML (roles are changed and deleted, grants
+-- added and revoked, versions bumped, by the service).
+GRANT USAGE ON SCHEMA access TO ppe_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA access TO ppe_app;
+ALTER DEFAULT PRIVILEGES IN SCHEMA access GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ppe_app;
+-- The tables roles lived in before 0077 stay one release, frozen: read by
+-- nothing in A12-2a, kept for a rollback to A11-7; A12-2c drops them.
+REVOKE INSERT, UPDATE, DELETE ON roles, role_permissions, user_roles FROM ppe_app;
 -- Other sessions' state on System (connections, the oldest transaction).
 GRANT pg_read_all_stats TO ppe_app;

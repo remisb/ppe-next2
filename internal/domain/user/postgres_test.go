@@ -11,9 +11,11 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/remisb/foundation/kit"
 	"github.com/remisb/ppe-next2/internal/audit"
 	"github.com/remisb/ppe-next2/internal/db/dbtest"
 	"github.com/remisb/ppe-next2/internal/domain/role"
+	"github.com/remisb/ppe-next2/internal/domain/role/roletest"
 )
 
 // newTestPool connects to the package's database, dbtest.DSN, skipping when it is unset so
@@ -34,8 +36,8 @@ func newTestPool(t *testing.T) *pgxpool.Pool {
 	if _, err := pool.Exec(ctx, `SET LOCAL ppe.allow_truncate = on; TRUNCATE users CASCADE`); err != nil {
 		t.Fatalf("truncate: %v", err)
 	}
-	// The truncation reaches roles through their actor keys.
-	if err := role.EnsureBuiltins(ctx, pool); err != nil {
+	// Roles and grants live in access, which the truncation does not reach.
+	if err := roletest.Reset(ctx, pool); err != nil {
 		t.Fatalf("built-in roles: %v", err)
 	}
 	return pool
@@ -50,8 +52,12 @@ func newPostgresService(t *testing.T) (*Service, User) {
 func newPostgresServiceAndPool(t *testing.T) (*Service, User, *pgxpool.Pool) {
 	t.Helper()
 	pool := newTestPool(t)
-	roles := role.NewService(role.NewPostgresRepository(pool))
-	svc := NewService(NewPostgresRepository(pool), WithHasher(fakeHash, fakeVerify), WithRoles(roles), WithGuardRole(role.AdminID))
+	acc, err := role.NewAccess(pool, 12*time.Hour, kit.SystemClock())
+	if err != nil {
+		t.Fatal(err)
+	}
+	roles := role.NewService(role.NewAccessRepository(acc, time.Now))
+	svc := NewService(NewPostgresRepository(pool, role.NewGrants(acc, time.Now)), WithHasher(fakeHash, fakeVerify), WithRoles(roles), WithGuardRole(role.AdminID))
 	admin, err := svc.Bootstrap(context.Background(), "admin@example.com", "Admin", "password123", adminRoles)
 	if err != nil {
 		t.Fatalf("bootstrap: %v", err)
@@ -109,11 +115,16 @@ func TestPostgresUniqueEmailAmongLiveRows(t *testing.T) {
 
 // The repository turns an actor key naming no user into ErrActorNotFound.
 func TestPostgresUnknownActor(t *testing.T) {
-	repo := NewPostgresRepository(newTestPool(t))
+	pool := newTestPool(t)
+	acc, err := role.NewAccess(pool, 12*time.Hour, kit.SystemClock())
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo := NewPostgresRepository(pool, role.NewGrants(acc, time.Now))
 	now := time.Now().UTC()
 	id, ghost := uuid.New(), uuid.New()
 	ev, _ := audit.New(uuid.New(), &ghost, EventCreated, "user", id, now, nil, nil)
-	err := repo.Create(context.Background(), User{
+	err = repo.Create(context.Background(), User{
 		ID: id, Email: "x@example.com", Name: "X", PasswordHash: "h", RoleIDs: employeeRoles, IsActive: true,
 		Language: LangEnglish, CreatedAt: now, UpdatedAt: now, CreatedByUserID: ghost, UpdatedByUserID: ghost,
 	}, ev)
@@ -197,8 +208,8 @@ func TestPostgresLastAdministratorUnderConcurrency(t *testing.T) {
 		t.Fatalf("results %v: want one demotion and one refusal", errs)
 	}
 	var admins, events int
-	if err := pool.QueryRow(ctx, `SELECT count(*) FROM user_roles ur JOIN users u ON u.id = ur.user_id
-		WHERE ur.role_id = $1 AND u.is_active AND u.deleted_at IS NULL`, role.AdminID).Scan(&admins); err != nil {
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM access.grants g JOIN users u ON u.id = g.principal_id
+		WHERE g.role_id = $1 AND u.is_active AND u.deleted_at IS NULL`, role.AdminID).Scan(&admins); err != nil {
 		t.Fatal(err)
 	}
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM audit_events WHERE event = $1`, EventRolesChanged).Scan(&events); err != nil {

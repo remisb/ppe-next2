@@ -142,7 +142,7 @@ func (s *PostgresStore) Read(ctx context.Context, w Window) (Report, error) {
 
 		// By role, every live role, a person counted under each role they hold.
 		byRole := map[uuid.UUID]int{}
-		if err := eachRow(ctx, tx, `SELECT id, key, name FROM roles WHERE deleted_at IS NULL ORDER BY key NULLS LAST, lower(name)`, nil,
+		if err := eachRow(ctx, tx, `SELECT id, key, name FROM access.roles ORDER BY key NULLS LAST, lower(name)`, nil,
 			func(row pgx.Rows) error {
 				var role Role
 				if err := row.Scan(&role.ID, &role.Key, &role.Name); err != nil {
@@ -154,8 +154,10 @@ func (s *PostgresStore) Read(ctx context.Context, w Window) (Report, error) {
 			}); err != nil {
 			return err
 		}
-		if err := eachRow(ctx, tx, `SELECT a.day, ur.role_id, count(DISTINCT a.user_id) FROM user_activity a
-			JOIN user_roles ur ON ur.user_id = a.user_id WHERE a.day >= $1::date GROUP BY 1, 2`,
+		if err := eachRow(ctx, tx, `SELECT a.day, g.role_id, count(DISTINCT a.user_id) FROM user_activity a
+			JOIN access.grants g ON g.principal_kind = 'user' AND g.principal_id = a.user_id AND g.scope_type = 'tenant'
+				AND (g.expires_at IS NULL OR g.expires_at > now())
+			WHERE a.day >= $1::date GROUP BY 1, 2`,
 			[]any{first}, func(row pgx.Rows) error {
 				var day time.Time
 				var id uuid.UUID

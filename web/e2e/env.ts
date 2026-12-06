@@ -90,12 +90,33 @@ const resetPictures = `UPDATE catalogue_pictures SET size_group = CASE
   ELSE 'NONE' END`
 
 /**
+ * Gives the user with email ($1) the role ($2), straight in the access module's
+ * tables (A12-2a), and bumps their access version as access.Service does.
+ */
+export const giveRoleSQL = `WITH u AS (SELECT id FROM users WHERE email = $1),
+  g AS (INSERT INTO access.grants (id, principal_kind, principal_id, role_id, scope_type, scope_id, granted_at)
+    SELECT gen_random_uuid(), 'user', u.id, $2::uuid, 'tenant', '00000000-0000-0000-0000-000000000001', now() FROM u
+    ON CONFLICT DO NOTHING)
+INSERT INTO access.versions (principal_kind, principal_id, version) SELECT 'user', id, 1 FROM u
+ON CONFLICT (principal_kind, principal_id) DO UPDATE SET version = access.versions.version + 1`
+
+/** Takes the role ($2) from the user with email ($1); $2 null takes every role. */
+export const takeRoleSQL = `WITH u AS (SELECT id FROM users WHERE email = $1),
+  g AS (DELETE FROM access.grants WHERE principal_kind = 'user' AND principal_id = (SELECT id FROM u)
+    AND ($2::uuid IS NULL OR role_id = $2::uuid))
+INSERT INTO access.versions (principal_kind, principal_id, version) SELECT 'user', id, 1 FROM u
+ON CONFLICT (principal_kind, principal_id) DO UPDATE SET version = access.versions.version + 1`
+
+/**
  * Empties the test database (the trails' TRUNCATE guard asks for the flag),
  * resets the catalogue pictures, and lets ppe_app sign in with the test password.
+ * Roles and grants live in the access module's tables, which no key ties to
+ * users: they are emptied too, and the API puts the built-in roles back at
+ * start-up (-seed-admin included).
  */
 export async function prepareDatabase(query: (sql: string) => Promise<unknown>, ...more: string[]): Promise<void> {
   await query(
-    `BEGIN; SET LOCAL ppe.allow_truncate = on; TRUNCATE users, audit_seals, audit_purges, asset_number_counters, vault.document_number_counters, outbox.jobs, outbox.workers CASCADE; ${resetPictures}; ${more.join('; ')}${more.length ? ';' : ''} COMMIT`,
+    `BEGIN; SET LOCAL ppe.allow_truncate = on; TRUNCATE users, audit_seals, audit_purges, asset_number_counters, vault.document_number_counters, outbox.jobs, outbox.workers, access.grants, access.role_actions, access.roles, access.versions CASCADE; ${resetPictures}; ${more.join('; ')}${more.length ? ';' : ''} COMMIT`,
   )
   await allowAppRole(query)
 }

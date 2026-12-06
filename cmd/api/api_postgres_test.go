@@ -24,6 +24,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/remisb/applauncher/launcher"
+	"github.com/remisb/foundation/kit"
 	"github.com/remisb/ppe-next2/internal/audit"
 	"github.com/remisb/ppe-next2/internal/db"
 	"github.com/remisb/ppe-next2/internal/db/dbtest"
@@ -38,6 +39,7 @@ import (
 	"github.com/remisb/ppe-next2/internal/domain/mailtemplate"
 	"github.com/remisb/ppe-next2/internal/domain/order"
 	"github.com/remisb/ppe-next2/internal/domain/role"
+	"github.com/remisb/ppe-next2/internal/domain/role/roletest"
 	"github.com/remisb/ppe-next2/internal/domain/session"
 	"github.com/remisb/ppe-next2/internal/domain/settings"
 	"github.com/remisb/ppe-next2/internal/domain/share"
@@ -82,8 +84,9 @@ func newPostgresAPI(t *testing.T) (*testAPI, *pgxpool.Pool) {
 	if _, err := pool.Exec(ctx, `SET LOCAL ppe.allow_truncate = on; TRUNCATE users, audit_seals, audit_purges, asset_number_counters, vault.document_number_counters, outbox.jobs, outbox.workers CASCADE`); err != nil {
 		t.Fatal(err)
 	}
-	// The truncation reaches roles and App Launcher's tiles through their actor keys.
-	if err := role.EnsureBuiltins(ctx, pool); err != nil {
+	// The truncation reaches App Launcher's tiles through their actor keys;
+	// roles and grants live in access, which it does not reach.
+	if err := roletest.Reset(ctx, pool); err != nil {
 		t.Fatal(err)
 	}
 	if err := launcher.NewPostgresRepository(pool, launcherConfig, launcherAudit{}).EnsureDefaults(ctx, launcherTiles); err != nil {
@@ -93,13 +96,17 @@ func newPostgresAPI(t *testing.T) (*testAPI, *pgxpool.Pool) {
 	pool = dbtest.AppPool(t, owner, dsn)
 	fastHash := user.WithHasher(func(p string) (string, error) { return "h:" + p, nil }, func(h, p string) bool { return h == "h:"+p })
 	sessions := session.NewService(session.NewPostgresRepository(pool), sessionKey(testSecret), sessionLimits(testConfig()))
-	roles := role.NewService(role.NewPostgresRepository(pool))
+	acc, err := role.NewAccess(pool, testConfig().RecentSignIn, kit.SystemClock())
+	if err != nil {
+		t.Fatal(err)
+	}
+	roles := role.NewService(role.NewAccessRepository(acc, time.Now))
 	svc := newServices(
 		time.UTC, time.Hour, 0,
 		sessions,
 		security.NewService(security.NewPostgresStore(pool), securityConfig(testConfig())),
 		roles,
-		user.NewService(user.NewPostgresRepository(pool), fastHash, user.WithSessions(sessions),
+		user.NewService(user.NewPostgresRepository(pool, role.NewGrants(acc, time.Now)), fastHash, user.WithSessions(sessions),
 			user.WithRoles(roles), user.WithGuardRole(role.AdminID)),
 		employee.NewPostgresRepository(pool),
 		employeephoto.NewPostgresRepository(pool),
@@ -1951,7 +1958,7 @@ func TestPostgresRolesHTTP(t *testing.T) {
 		t.Errorf("delete a held role = %d", rec.Code)
 	}
 	var events int
-	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM audit_events WHERE entity_type = 'role' AND entity_id = $1`, store.ID).Scan(&events); err != nil || events != 1 {
+	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM audit_events WHERE entity_type = 'access.role' AND entity_id = $1 AND event = $2`, store.ID, role.EventAccessRoleCreated).Scan(&events); err != nil || events != 1 {
 		t.Errorf("role events = %d, %v", events, err)
 	}
 }

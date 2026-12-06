@@ -41,19 +41,19 @@ func (f *fakeRepo) withCount(r Role) Role {
 	return r
 }
 
-func (f *fakeRepo) Create(_ context.Context, r Role, ev *audit.Event) error {
+func (f *fakeRepo) Create(_ context.Context, r Role, ev *audit.Event) (uuid.UUID, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for _, x := range f.roles {
 		if !x.Deleted() && strings.EqualFold(x.Name, r.Name) {
-			return ErrNameTaken
+			return uuid.Nil, ErrNameTaken
 		}
 	}
 	f.roles[r.ID] = r
 	if ev != nil {
 		f.events = append(f.events, *ev)
 	}
-	return nil
+	return r.ID, nil
 }
 
 func (f *fakeRepo) Get(_ context.Context, id uuid.UUID) (Role, error) {

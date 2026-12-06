@@ -68,11 +68,15 @@ func TestPostgresReport(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := owner.Exec(ctx, `
-		INSERT INTO roles (id, key, name, created_at, updated_at) VALUES ('a0e1d000-0000-4000-8000-000000000003', 'employee', 'Employee', now(), now())
+		INSERT INTO access.roles (id, key, name, builtin, created_at, updated_at) VALUES ('a0e1d000-0000-4000-8000-000000000003', 'employee', 'Employee', true, now(), now())
 		ON CONFLICT DO NOTHING`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := owner.Exec(ctx, `INSERT INTO user_roles VALUES ($1, 'a0e1d000-0000-4000-8000-000000000003')`, ona); err != nil {
+	if _, err := owner.Exec(ctx, `DELETE FROM access.grants WHERE principal_kind = 'user' AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = principal_id)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := owner.Exec(ctx, `INSERT INTO access.grants (id, principal_kind, principal_id, role_id, scope_type, scope_id, granted_at)
+		VALUES (gen_random_uuid(), 'user', $1, 'a0e1d000-0000-4000-8000-000000000003', 'tenant', '00000000-0000-0000-0000-000000000001', now())`, ona); err != nil {
 		t.Fatal(err)
 	}
 	for _, a := range []string{"workwear", "workwear", "admin"} {

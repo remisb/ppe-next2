@@ -2,7 +2,8 @@
 
 Accounts that sign in to the API. Package `internal/domain/user`, routes in
 `cmd/api/user-routes.go` and `cmd/api/auth-routes.go`, table from migration `0001_users`;
-the roles each holds are in `user_roles` (migration 0022, roles: `docs/specs/role-service.md`).
+the roles each holds are tenant-wide grants in the foundation's `access` module (A12-2a, migration
+0077; roles: `docs/specs/role-service.md`), given through `role.Grants` in the user's transaction.
 The Users screen is in Administration (`/admin/users`): status tabs with counts (All, Active,
 Inactive) and a role filter, both in its address (`/admin/users?status=inactive&role=<id>`), so
 a role's user count on Roles & permissions opens its users; the search stays on the screen.
@@ -103,8 +104,9 @@ sign-in"). Sessions are ended through the `user.Sessions` interface (`WithSessio
 No one deactivates or deletes their own account, or takes `identity.user.write` or `access.role.write`
 from themselves through their roles (400). At least one active, live user always holds
 Administrator: a demotion, deactivation or deletion that would leave none is refused (409
-`ErrLastAdministrator`; the check runs after the write under an advisory lock, so two
-administrators demoting each other at once cannot both succeed). Unless the actor holds
+`ErrLastAdministrator`; `access` checks it under its guard lock, on a demotion
+(`SetRolesIn`) and before a deactivation or deletion (`KeepsGuardians`), so two administrators
+demoting each other at once cannot both succeed). Unless the actor holds
 `access.role.write`, they give or take away only roles whose permissions they hold, and manage
 (edit, reset, delete) only users whose roles grant nothing beyond theirs (403), so a user
 who manages users cannot take over an administrator's account. The user service asks the

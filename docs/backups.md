@@ -214,7 +214,9 @@ apart from it. It never touches the deployment's database:
 4. It runs the API's `-verify-audit`, connected as `ppe_app`, which checks the Audit log
    against its seals.
 5. It starts the API on the restored copy as `ppe_app`, until `GET /ready` answers.
-6. It prints every table's row count beside the deployment's.
+6. It prints every table's row count beside the deployment's: `public`'s tables by name, and the
+   `access` schema's as `access.<table>`, which hold the roles, their permissions and every
+   user's roles since A12-2a (`access.roles`, `access.role_actions`, `access.grants`, `access.versions`).
 7. It ends with `drill: PASSED` or `drill: FAILED: <why>`, and removes everything it started
    either way.
 

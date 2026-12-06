@@ -1,0 +1,69 @@
+package role
+
+import (
+	"errors"
+	"testing"
+
+	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/remisb/foundation/access"
+	"github.com/remisb/foundation/kit/apperr"
+)
+
+// Every answer access can give is this package's, so the API's answers keep
+// their codes and texts (TestErrorBodiesUnchanged pins them).
+func TestTranslateAccess(t *testing.T) {
+	locked, editable := &Role{Locked: true}, &Role{Locked: false}
+	gate := apperr.New(apperr.NotFound, "not_found", "not found")
+	invalid := apperr.Invalidf("access.invalid", "name", "must be 1 to 100 characters")
+	for name, tc := range map[string]struct {
+		err  error
+		cur  *Role
+		want error
+	}{
+		"no such role":            {access.ErrRoleNotFound, nil, ErrNotFound},
+		"name taken":              {access.ErrRoleNameTaken, nil, ErrNameTaken},
+		"in use":                  {access.ErrRoleInUse, editable, ErrInUse},
+		"Administrator":           {access.ErrBuiltin, locked, ErrBuiltIn},
+		"another built-in":        {access.ErrBuiltin, editable, ErrInvalid},
+		"containment":             {access.ErrContainment, nil, ErrNotPermitted},
+		"step-up":                 {access.ErrStepUp, nil, ErrNotPermitted},
+		"the last guardian":       {access.ErrLastGuardian, nil, ErrNotPermitted},
+		"the gate":                {gate, nil, ErrNotPermitted},
+		"access's validation":     {invalid, nil, ErrInvalid},
+		"this package's own rule": {fieldError("permissions", "need x"), nil, ErrInvalid},
+	} {
+		if got := translateAccess(tc.err, tc.cur); !errors.Is(got, tc.want) {
+			t.Errorf("%s: %v, want %v", name, got, tc.want)
+		}
+	}
+	if translateAccess(nil, nil) != nil {
+		t.Error("nil")
+	}
+	other := errors.New("storage down")
+	if got := translateAccess(other, nil); got != other {
+		t.Errorf("an unknown error = %v, want it as it is", got)
+	}
+}
+
+func TestGrantError(t *testing.T) {
+	fk := &pgconn.PgError{Code: "23503", ConstraintName: "grants_role_id_fkey"}
+	for name, tc := range map[string]struct {
+		err  error
+		want error
+	}{
+		"the last guardian": {access.ErrLastGuardian, ErrLastGuardian},
+		"no such role":      {access.ErrRoleNotFound, ErrUnknownRole},
+		"a role deleted":    {fk, ErrUnknownRole},
+		"containment":       {access.ErrContainment, ErrNotPermitted},
+		"step-up":           {access.ErrStepUp, ErrNotPermitted},
+		"the gate":          {apperr.New(apperr.NotFound, "not_found", "not found"), ErrNotPermitted},
+	} {
+		if got := grantError(tc.err); !errors.Is(got, tc.want) {
+			t.Errorf("%s: %v, want %v", name, got, tc.want)
+		}
+	}
+	if grantError(nil) != nil {
+		t.Error("nil")
+	}
+}

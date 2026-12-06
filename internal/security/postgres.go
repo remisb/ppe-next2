@@ -142,11 +142,14 @@ func (s *PostgresStore) Review(ctx context.Context, now time.Time) (ReviewData, 
 		SELECT u.id, u.name, u.email, u.is_active, u.created_at, u.last_sign_in_at,
 			(SELECT count(*) FROM user_sessions s
 				WHERE s.user_id = u.id AND s.ended_at IS NULL AND s.expires_at > $1 AND s.idle_expires_at > $1),
-			coalesce((SELECT array_agg(r.id ORDER BY r.key NULLS LAST, r.name) FROM user_roles ur
-				JOIN roles r ON r.id = ur.role_id AND r.deleted_at IS NULL WHERE ur.user_id = u.id), '{}'),
-			coalesce((SELECT array_agg(DISTINCT rp.permission ORDER BY rp.permission) FROM user_roles ur
-				JOIN roles r ON r.id = ur.role_id AND r.deleted_at IS NULL
-				JOIN role_permissions rp ON rp.role_id = r.id WHERE ur.user_id = u.id), '{}')
+			coalesce((SELECT array_agg(r.id ORDER BY r.key NULLS LAST, r.name) FROM access.grants g
+				JOIN access.roles r ON r.id = g.role_id
+				WHERE g.principal_kind = 'user' AND g.principal_id = u.id AND g.scope_type = 'tenant'
+					AND (g.expires_at IS NULL OR g.expires_at > $1)), '{}'),
+			coalesce((SELECT array_agg(DISTINCT ra.action ORDER BY ra.action) FROM access.grants g
+				JOIN access.role_actions ra ON ra.role_id = g.role_id
+				WHERE g.principal_kind = 'user' AND g.principal_id = u.id AND g.scope_type = 'tenant'
+					AND (g.expires_at IS NULL OR g.expires_at > $1)), '{}')
 		FROM users u
 		WHERE u.deleted_at IS NULL
 		ORDER BY lower(u.name), u.id`, now)
@@ -174,10 +177,11 @@ func (s *PostgresStore) Review(ctx context.Context, now time.Time) (ReviewData, 
 
 	rows, err = s.pool.Query(ctx, `
 		SELECT r.id, r.key, r.name, EXISTS (
-			SELECT 1 FROM user_roles ur JOIN users u ON u.id = ur.user_id AND u.deleted_at IS NULL
-			WHERE ur.role_id = r.id)
-		FROM roles r WHERE r.deleted_at IS NULL
-		ORDER BY r.key NULLS LAST, lower(r.name)`)
+			SELECT 1 FROM access.grants g JOIN users u ON u.id = g.principal_id AND u.deleted_at IS NULL
+			WHERE g.role_id = r.id AND g.principal_kind = 'user' AND g.scope_type = 'tenant'
+				AND (g.expires_at IS NULL OR g.expires_at > $1))
+		FROM access.roles r
+		ORDER BY r.key NULLS LAST, lower(r.name)`, now)
 	if err != nil {
 		return out, err
 	}
