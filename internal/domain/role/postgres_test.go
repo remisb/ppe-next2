@@ -195,7 +195,7 @@ func sorted(keys []string) []string {
 
 // Migration 0075 (A11-5a) deletes every role's keys from before A11-1, built-in
 // or not, and nothing else; its down migration puts each back beside its new
-// key, as 0071 left them. Both run twice.
+// key, as 0071 left them; 0076 (A11-5b) deletes them again.
 func TestPostgresLegacyKeysGone(t *testing.T) {
 	pool := newTestPool(t)
 	ctx := context.Background()
@@ -239,27 +239,52 @@ func TestPostgresLegacyKeysGone(t *testing.T) {
 			t.Errorf("role %s stores %v, want its permissions' keys alone", id, keys)
 		}
 	}
-	for range 2 {
-		if _, err := pool.Exec(ctx, string(down)); err != nil {
+	up76, err := os.ReadFile("../../db/migrations/0076_requires_gone.up.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	down76, err := os.ReadFile("../../db/migrations/0076_requires_gone.down.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	exec := func(sql []byte) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, string(sql)); err != nil {
 			t.Fatal(err)
 		}
+	}
+	// 0075 down needs 0076's requires back first. The second pass runs 0076
+	// up straight after 0075 down, as its sweep would meet a role the A11-4
+	// API wrote while A11-5a deployed (old keys, the strict CHECK): it deletes
+	// the old keys and leaves the labels-only CHECK.
+	for _, alone := range []bool{false, true} {
+		exec(down76)
+		exec(down)
 		before := rolePermissions(t, pool) // as the code before A11-5a wrote them
 		for id, keys := range now {
 			if want := withOld(keys); !slices.Equal(before[id], want) {
 				t.Errorf("role %s: after down %v, want %v", id, before[id], want)
 			}
 		}
-		if _, err := pool.Exec(ctx, string(up)); err != nil {
-			t.Fatal(err)
+		if !alone {
+			exec(up)
 		}
+		exec(up76)
 		after := rolePermissions(t, pool)
 		if len(after) != len(now) {
 			t.Fatalf("%d roles after, %d before", len(after), len(now))
 		}
 		for id, keys := range now {
 			if !slices.Equal(after[id], keys) {
-				t.Errorf("role %s: after 0075 %v, want %v", id, after[id], keys)
+				t.Errorf("role %s: after 0076 alone %v: %v, want %v", id, alone, after[id], keys)
 			}
+		}
+		var check string
+		if err := pool.QueryRow(ctx, `SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'documents_labelled'`).Scan(&check); err != nil {
+			t.Fatalf("0076 alone %v: the documents' CHECK: %v", alone, err)
+		}
+		if check != "CHECK ((cardinality(labels) > 0))" {
+			t.Errorf("0076 alone %v: the documents' CHECK is %s", alone, check)
 		}
 	}
 }

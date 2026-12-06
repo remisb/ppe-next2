@@ -94,8 +94,7 @@ vault's routes show them to readers who also have `vault.document.read`.
 | `parent_id` | an annex's contract |
 | `template_id`, `template_version` | for generated documents (phase 3) |
 | `sealed` | copied from the type when created |
-| `labels` | `text[]`, the document's classification for access (A11-2b, migration 0072): its type's label (`vault`, or `employment`) and each link's (`asset.sim`, `asset.equipment`); GIN-indexed. A reader sees it holding every label's action, as the Authorizer answers it (`vault.Labels`: `vault` needs `vault.document.read`, `employment` `vault.employment.read`, `asset.sim` `asset.sim.read`, `asset.equipment` `asset.equipment.read`); a label not mapped denies |
-| `requires` | `text[]`, the labels as stored before A11-2b (`vault.read`, `vault.employment.read`, `sim_cards.read`, `equipment.read`); the code no longer writes it (A11-5a, migration 0075: `'{}'` on new rows, and the CHECK asks for labels alone). A trigger still labels a row an API from before writes with `requires` alone (a deploy, a rollback, `vault.move_signed_copies`), and 0075's down fills `requires` from the labels. A11-5b drops it |
+| `labels` | `text[]`, the document's classification for access (A11-2b, migration 0072): its type's label (`vault`, or `employment`) and each link's (`asset.sim`, `asset.equipment`); GIN-indexed. A reader sees it holding every label's action, as the Authorizer answers it (`vault.Labels`: `vault` needs `vault.document.read`, `employment` `vault.employment.read`, `asset.sim` `asset.sim.read`, `asset.equipment` `asset.equipment.read`); a label not mapped denies. A CHECK refuses a document without labels (0075). The keys stored before A11-2b (`requires`) went at A11-5b (migration 0076), and `vault.move_signed_copies` writes labels since then |
 | `type_words` | the type's names in English, Lithuanian and Russian (`vault.Type.Words`), for search |
 | `search` | `tsvector`, weighted (Search below) |
 | `retain_until` | computed from the type's rule (phase 2); null while it cannot be (employment not ended) or for `Keep`/`Forever` |
@@ -139,7 +138,7 @@ What a document is about. `subject_kind` is one of `employee`, `company`, `emplo
 made. `employee_id` is also set (a foreign key to `employees`, the shared kernel) for an employee
 link, so a merge can move it. `label` is the subject's name (an employee's full name, a company's
 or supplier's name, an asset's inventory number and name or phone number), for the list and
-search; `labels` the labels its kind needs (an equipment item's `asset.equipment`), (`requires` as on documents). `locked`
+search; `labels` the labels its kind needs (an equipment item's `asset.equipment`). `locked`
 links are set by generation, archiving or the migration and cannot be removed by a user. Primary
 key (`document_id`, `subject_kind`, `subject_id`).
 
