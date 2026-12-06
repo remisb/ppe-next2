@@ -16,7 +16,7 @@ holds the test database's lock (CLAUDE.md, "One e2e run at a time").
 The web server is Vite by default. With `E2E_WEB_SERVER=caddy` (which CI uses), it serves
 the `pnpm build` output through `deploy/Caddyfile`, the production proxy config. That mode
 needs `caddy` on your `PATH`, or `make e2e-caddy`, which runs it from Docker (`E2E_CADDY=docker`).
-In it, global setup publishes each published app's fresh build as `2026.01.01-e2e` into a temp folder
+In it, global setup publishes each published app's fresh build as `2027.01.01-e2e` (dated after A11-3b: the channel route refuses older builds) into a temp folder
 (`ppe-next2-e2e-published`), which `prepare-db.ts` empties first, as it empties the database. CI pins the Caddy version and its SHA-512 checksum in
 `ci.yml`, so a Caddy upgrade must update both, and `web/Dockerfile`'s `CADDY_VERSION`, the
 production image's (`TestWebImageRunsCIsCaddy` keeps them equal).

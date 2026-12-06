@@ -43,10 +43,14 @@ type authHandler struct {
 
 // registerAuthRoutes mounts sign-in and the signed-in devices.
 //
-// A sign-in is a session (internal/domain/session) whose refresh token lives
-// in an HttpOnly cookie scoped to /api/v1/auth (auth-cookie.go); the API's
-// other routes take the short access token as a Bearer header. login, refresh
-// and logout are public because the cookie, not a token, says who is asking.
+// A sign-in is a session (internal/domain/session). The apps carry it in the
+// HttpOnly session cookie (authn.go, A11-3). The short access token that login
+// and reauth also return is for clients that are not browsers (tests, a future
+// mobile app), sent as a Bearer header; a browser's cookie never mints one. The
+// refresh cookie, scoped to /api/v1/auth (auth-cookie.go), is kept only for the
+// exchange (POST /auth/session) of browsers signed in before A11-3a. login,
+// logout and the exchange are public because a cookie or the password, not a
+// token, says who is asking.
 //
 // Two limits slow password guessing, at login and when the password is
 // confirmed again (reauth). Every attempt counts against the client address
@@ -67,7 +71,6 @@ func registerAuthRoutes(rt *router, svc services, tokens *tokens, cfg config) {
 		KeyFunc:             middleware.ClientAddr,
 	})
 	rt.public("POST /api/v1/auth/login", middleware.Chain(http.HandlerFunc(h.login), limiter))
-	rt.public("POST /api/v1/auth/refresh", http.HandlerFunc(h.refresh))
 	rt.public("POST /api/v1/auth/logout", http.HandlerFunc(h.logout))
 	rt.authenticated("POST /api/v1/auth/reauth", limiter(http.HandlerFunc(h.reauth)).ServeHTTP)
 	rt.authenticated("GET /api/v1/auth/session", h.currentSession)
@@ -85,6 +88,9 @@ type loginRequest struct {
 	KeepSignedIn bool `json:"keep_signed_in"`
 }
 
+// loginResponse is login's and reauth's answer. The access token in it is for
+// clients that are not browsers (tests, a future mobile app); the apps ignore it
+// and use the session cookie set alongside.
 type loginResponse struct {
 	AccessToken string    `json:"access_token"`
 	TokenType   string    `json:"token_type"`
@@ -218,43 +224,6 @@ func (h *authHandler) exchange(w http.ResponseWriter, r *http.Request) {
 	h.cookies.set(w, refresh, s, h.tokens.now())
 	h.session.set(w, token, s, h.tokens.now())
 	h.writeSession(w, u, s.ID, s.AuthenticatedAt, perms)
-}
-
-// refresh swaps the refresh cookie for the next one and a new access token,
-// so a signed-in browser stays signed in without the password: across closed
-// tabs, reloads and a sleeping device, until the session's limits. It reads
-// the account again: a deactivated or deleted user is refused, and role
-// changes take effect. Any refusal clears the cookie and is a 401.
-func (h *authHandler) refresh(w http.ResponseWriter, r *http.Request) {
-	if !h.cookies.sameOrigin(r) {
-		writeError(w, r, errCrossOrigin)
-		return
-	}
-	c, err := r.Cookie(refreshCookie)
-	if err != nil {
-		h.refuse(w, r)
-		return
-	}
-	s, token, err := h.sessions.Refresh(r.Context(), c.Value, seen(r))
-	if errors.Is(err, session.ErrInvalidToken) {
-		h.refuse(w, r)
-		return
-	}
-	if err != nil {
-		writeError(w, r, err)
-		return
-	}
-	u, err := h.users.Get(r.Context(), s.UserID)
-	if errors.Is(err, user.ErrNotFound) || (err == nil && !u.IsActive) {
-		h.refuse(w, r)
-		return
-	}
-	if err != nil {
-		writeError(w, r, err)
-		return
-	}
-	h.cookies.set(w, token, s, h.tokens.now())
-	h.writeToken(w, r, u, s)
 }
 
 // refuse clears the refresh and session cookies and answers 401.
@@ -484,7 +453,7 @@ var errPermissionWithdrawn = apperr.New(apperr.Forbidden, "auth.permission_withd
 // besides the permission in the token (the route's Authorizer), the password
 // must have been entered recently (requireRecentSignIn), and the user's roles
 // must still grant perm now, read from the database, so a demoted
-// administrator is refused at once rather than at their next refresh. A
+// administrator is refused at once rather than when their token expires. A
 // sensitive write (roles, users and their roles among them) drops the
 // session cookies' cached permissions (perms), so it reaches them at once.
 func requireSensitive(tok *tokens, maxAge time.Duration, roles *role.Service, perms *permCache) func(role.Permission, http.HandlerFunc) http.HandlerFunc {

@@ -83,6 +83,7 @@ export const apps: AppsText = {
   versionActions: (version) => `Daugiau veiksmų: ${version}`,
   makeChannel: (channel) => `Padaryti: ${channel}`,
   channelMoved: (channel, version) => `${channel} dabar atidaro ${version}.`,
+  versionTooOld: (version) => `${version} per sena, kad išlaikytų prisijungimą. Pasirinkite naujesnę versiją.`,
   seenByApp: 'Visi, kurie mato programą',
   seenByTesters: 'Bandytojai',
   actionsColumn: 'Veiksmai',

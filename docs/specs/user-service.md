@@ -80,7 +80,7 @@ Everything else a signed-in user does needs no permission.
 | Route | Access | Kind |
 | --- | --- | --- |
 | `POST /api/v1/auth/login` | public, rate-limited per client IP (from `X-Forwarded-For` only when the peer is in `API_TRUSTED_PROXIES`) and per email for failed attempts (see Login) | body `{email, password, keep_signed_in}`; returns `{access_token, token_type, expires_in, expires_at, user}` and sets the refresh cookie |
-| `POST /api/v1/auth/refresh`, `/logout`, `/reauth`, `GET`/`DELETE /api/v1/auth/sessions[/{id}]` | see `docs/specs/session-service.md` | sign-ins: the refresh cookie, signing out, confirming the password, signed-in devices |
+| `GET`/`POST /api/v1/auth/session`, `/logout`, `/reauth`, `GET`/`DELETE /api/v1/auth/sessions[/{id}]` | see `docs/specs/session-service.md` | sign-ins: the session cookie and the exchange, signing out, confirming the password, signed-in devices |
 | `GET /api/v1/users/me` | any authenticated user | 401 if the token's user was deleted |
 | `PUT /api/v1/users/me/password` | any authenticated user | body `{current_password, new_password}`; signs the user out on their other devices |
 | `PUT /api/v1/users/me/language` | any authenticated user | body `{language}` (`en`, `lt` or `ru`, else 400); returns the user. No one sets another user's language |
@@ -119,14 +119,16 @@ user's roles allow (read from the database at sign-in and every refresh), `sid` 
 sign-in (session) it was issued for, `auth_time` =
 when the password was last entered in it (a token without one counts from its `iat`). The
 algorithm is pinned; `exp` is required; a non-UUID subject is rejected. Permissions are read
-from the token without a DB lookup, except on the sensitive routes; unknown keys are
+from the token without a DB lookup, except on the sensitive routes (a request signed in by the
+session cookie reads them from the user's roles, `docs/specs/session-service.md`); unknown keys are
 dropped, a key before A11-1 is read as its permission, and every token carries each
 permission's legacy key beside it for one release (`docs/specs/role-service.md`), and a token issued before `perms` existed (it carried role names, `roles`) is
 granted those built-in roles' installed permissions until it expires.
 
-A new access token comes from the HttpOnly refresh cookie at `POST /api/v1/auth/refresh`,
-which reads the account again, so a deactivated or deleted user is refused and a role change
-takes effect at the next refresh. How long a sign-in lasts (12 hours, or with Keep me signed
+The access token is for clients that are not browsers (the Go tests, a possible mobile app);
+the apps are signed in by the session cookie. Only login and reauth issue one: since A11-3c no
+cookie mints an access token (`POST /api/v1/auth/refresh` is gone), so a role change reaches a
+token with the next one, and the sensitive routes read the roles again. How long a sign-in lasts (12 hours, or with Keep me signed
 in 30 days and 14 days idle) and what ends it is in `docs/specs/session-service.md`.
 
 Authentication and permission checks use `muxstack/middleware.Authenticator` and

@@ -151,6 +151,7 @@ Without the agent, those alerts never fire.
 | No answer at all | is the droplet up (DigitalOcean console)? `make prod-ps`: is `caddy` or `api` restarting? |
 | Disk above 80 % | `df -h`, `docker system df`; old images (`docker image prune`), the build cache (`make prod-prune-cache`, which keeps the newest `PROD_BUILD_CACHE`; a full `docker builder prune` makes the next deploy's build about ten minutes), the `backups` volume ([backups.md](backups.md)) |
 | Memory above 85 % | `docker stats --no-stream`; which container grew |
+| `a channel opens a build from before A11-3b` in the API's log (at start) | the line names the app, channel and version: that build renews through the removed `/auth/refresh`, so its users are signed out 15 minutes after each sign-in. Administration → Manage apps → the app → Versions and channels: make a version from 2026-12-02 or later that channel's ([app-launcher.md](specs/app-launcher.md), "Channels") |
 | `security events purge failed` in the API's log | the hourly purge of sign-in records older than `API_AUTH_EVENTS_RETENTION` ([security-service.md](specs/security-service.md)) could not run; the error says why. It tries again within the hour. |
 | Someone reports being signed out, or many failed sign-ins | Administration → Security: Sign-ins shows each attempt with its address, and a copied sign-in with what to do |
 | Someone quotes a reference ("Reference: 9f2c1a7e") | `make prod-logs \| grep 9f2c1a7e` gives the request's lines; System → Errors has the error with its stack |

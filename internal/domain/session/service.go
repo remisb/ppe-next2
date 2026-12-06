@@ -129,8 +129,9 @@ func (s *Service) idleUntil(cur Session, now time.Time) time.Time {
 	return cur.ExpiresAt
 }
 
-// Refresh takes the browser's refresh token and returns the session with the
-// token to keep. The current token is replaced by the next one. The one it
+// Refresh takes a refresh token and returns the session with the token to
+// keep. Since A11-3c no route calls it (the exchange uses refresh with a
+// session token); it is kept, with its tests, until refresh tokens go. The current token is replaced by the next one. The one it
 // replaced, within RotationGrace, gets the current token again. Any other
 // token whose mac checks out is a copy used after it was replaced, so the
 // session ends (ReasonReused). Every refusal is ErrInvalidToken.

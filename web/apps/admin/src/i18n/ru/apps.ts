@@ -83,6 +83,7 @@ export const apps: AppsText = {
   versionActions: (version) => `Другие действия: ${version}`,
   makeChannel: (channel) => `Сделать: ${channel}`,
   channelMoved: (channel, version) => `${channel} теперь открывает ${version}.`,
+  versionTooOld: (version) => `${version} слишком старая, чтобы сохранять вход. Выберите более новую версию.`,
   seenByApp: 'Все, кто видит приложение',
   seenByTesters: 'Тестировщики',
   actionsColumn: 'Действия',

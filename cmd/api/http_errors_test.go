@@ -138,6 +138,7 @@ var errorStatusCases = []struct {
 	{"colour.ErrTooOften", colour.ErrTooOften, http.StatusTooManyRequests},
 	{"colour.ErrNotPortrait", colour.ErrNotPortrait, http.StatusUnsupportedMediaType},
 	{"errKeyRefused", errKeyRefused, http.StatusBadRequest},
+	{"errBuildTooOld", errBuildTooOld, http.StatusBadRequest},
 	{"user.ErrEmailTaken", user.ErrEmailTaken, http.StatusConflict},
 	{"user.ErrLastAdministrator", user.ErrLastAdministrator, http.StatusConflict},
 	{"role.ErrNameTaken", role.ErrNameTaken, http.StatusConflict},

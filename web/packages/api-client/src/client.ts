@@ -163,8 +163,11 @@ export interface ClientOptions {
   /** A published app's version (X-PPE-App-Version), which System's error list records. */
   appVersion?: string
   /**
-   * A bearer token to send, or null. The apps leave it out: since A11-3b a
-   * sign-in is the session cookie, which a same-origin fetch sends itself.
+   * A bearer token to send, or null: for clients that are not browsers (tests,
+   * a future mobile app), with the access token login or reauthenticate
+   * returned. The apps leave it out: since A11-3b a sign-in is the session
+   * cookie, which a same-origin fetch sends itself, and since A11-3c no cookie
+   * yields an access token.
    */
   getToken?: () => string | null
   /**
@@ -196,7 +199,8 @@ type Method = 'GET' | 'POST' | 'PUT' | 'DELETE'
 /**
  * How a request handles refusals. The sign-in routes answer with the cookie,
  * not the token, so their 401 neither renews nor signs out: login's is a wrong
- * password, refresh's means signed out, which the caller handles.
+ * password, the session's and the exchange's mean signed out, which the caller
+ * handles.
  */
 interface Handling {
   renew: boolean
@@ -313,8 +317,6 @@ export function createClient(options: ClientOptions) {
     /** Sign in; the server also sets the refresh cookie, outliving the browser with keepSignedIn. */
     login: (email: string, password: string, keepSignedIn: boolean) =>
       request<LoginResponse>('POST', '/api/v1/auth/login', { email, password, keep_signed_in: keepSignedIn }, signInRoute),
-    /** A new access token from the refresh cookie, which it replaces; 401 when signed out (no cookie, ended or expired). */
-    refresh: () => request<LoginResponse>('POST', '/api/v1/auth/refresh', undefined, signInRoute),
     /** The sign-in this browser holds by its session cookie (A11-3); 401 when there is none. */
     session: () => request<SessionResponse>('GET', '/api/v1/auth/session', undefined, signInRoute),
     /** Trade the refresh cookie for a session cookie on the same sign-in, so no one signs in again; 401 when there is none. */

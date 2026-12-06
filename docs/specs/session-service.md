@@ -1,7 +1,7 @@
 # Session service
 
-Sign-ins: one session per sign-in on one browser, which holds it as an HttpOnly refresh
-cookie. Package `internal/domain/session`, routes in `cmd/api/auth-routes.go` and
+Sign-ins: one session per sign-in on one browser, which holds it as the HttpOnly session
+cookie (A11-3); the refresh cookie remains only for the exchange of sign-ins made before. Package `internal/domain/session`, routes in `cmd/api/auth-routes.go` and
 `cmd/api/auth-cookie.go`, table from migration `0020_user_sessions`. The user service
 (`docs/specs/user-service.md`) owns accounts and passwords; this one owns how long a
 sign-in lasts and how it ends.
@@ -49,10 +49,14 @@ live session moves to it at its next refresh. It goes with `API_AUTH_LEGACY_REFR
 `API_AUTH_KEY`) once the longest session has passed (`API_SESSION_KEEP_MAX_AGE`, 30 days). A new `API_JWT_SECRET` now signs everyone out
 only without `API_AUTH_KEY`.
 
-Each refresh moves the generation on and the browser gets the next token (rotation). The
-token just replaced is accepted for `RotationGrace` (2 minutes) and answered with the
-current one, unchanged: a second tab that refreshed at the same moment, or a reply lost on
-a phone's network, does not end the sign-in. Any other token with a valid mac is a copy used
+Since A11-3c the exchange (`POST /auth/session`) is the only route that refreshes
+(`Service.Refresh` stays, for the tests and a later step). Each refresh moves the generation
+on and the browser gets the next token (rotation). The
+token just replaced, used within `RotationGrace` (2 minutes), does not end the sign-in (a
+second tab that refreshed at the same moment, or a reply lost on a phone's network):
+`Service.Refresh` answers it with the current one, unchanged, and the exchange refuses it
+without ending anything, since a copy traded for a session cookie would never meet the reuse
+check; the app's tabs take turns, so they do not meet it either. Any other token with a valid mac is a copy used
 after it was replaced, so the session ends (`reused`), for the holder of the current token
 too (RFC 9700 §4.14: refresh token rotation with reuse detection).
 
@@ -73,8 +77,7 @@ too (RFC 9700 §4.14: refresh token rotation with reuse detection).
 | --- | --- | --- |
 | `POST /api/v1/auth/login` | public, rate-limited (see the user service) | body `{email, password, keep_signed_in}`; sets the refresh cookie and the session cookie, returns the access token and user |
 | `GET /api/v1/auth/session` | any authenticated user | the request's sign-in, `{user, permissions, session_id, auth_time}`, permissions as the user's roles allow now; `no-store` |
-| `POST /api/v1/auth/session` | public (the refresh cookie) | the exchange: a sign-in held by its refresh cookie gets a session cookie, answered as `GET`. It is a refresh (reuse detection unchanged): both cookies are set again, and the refresh token it replaced, used after the grace, ends the sign-in, session cookie included. Every refusal is a 401 that clears both cookies |
-| `POST /api/v1/auth/refresh` | public (the cookie) | rotates the cookie, returns a new access token and the user; reads the account again (new roles apply, a deactivated or deleted user is refused). Every refusal is a 401 that clears the cookie |
+| `POST /api/v1/auth/session` | public (the refresh cookie) | the exchange: a sign-in held by its refresh cookie gets a session cookie, answered as `GET`. It is a refresh (reuse detection unchanged): both cookies are set again, and the refresh token it replaced, used after the grace, ends the sign-in, session cookie included; within the grace it is refused without ending it. It reads the account again (new roles apply, a deactivated or deleted user is refused). Every refusal is a 401 that clears both cookies |
 | `POST /api/v1/auth/logout` | public (the cookies) | ends the session the refresh cookie, else the session cookie, belongs to; clears both; always 204 |
 | `POST /api/v1/auth/reauth` | any authenticated user, rate-limited like login | body `{password}`; a wrong one is a 400 naming `password` (not a 401, which would sign the app out) and counts against the email limit; returns an access token with `auth_time` now, and gives the session cookie a new token. 401 if the session has ended |
 | `GET /api/v1/auth/sessions` | any authenticated user | the user's live sessions, last used first, `current` marking the token's own |
@@ -86,7 +89,7 @@ The cookie `ppe_refresh` is `HttpOnly`, `SameSite=Strict`, `Path=/api/v1/auth`, 
 so every browser keeps it on localhost). With Keep me signed in it carries `Max-Age` up to
 the absolute limit; without, none, so it ends with the browser.
 
-Login, refresh and logout refuse (403) a request whose `Origin` is neither the app's own
+Login, the exchange and logout refuse (403) a request whose `Origin` is neither the app's own
 (`API_PUBLIC_BASE_URL`, `API_ALLOWED_ORIGINS`) nor the host it was sent to; browsers send
 `Origin` with every POST. SameSite already keeps the cookie off other sites' requests; this
 also stops another site signing a browser in to an account of its choosing. The Vite dev
@@ -113,8 +116,9 @@ nothing; a reused token writes `refresh_reused`.
 
 The user service calls `user.Sessions.EndAll` (answered by the session
 service itself, `cmd/api/main.go`) after the change is written. An access token already issued
-stops within seconds (below); the next refresh is refused. A role change needs no ending: it
-reaches the user at their next refresh.
+stops within seconds (below), and so does the session cookie. A role change needs no ending: a
+request signed in by the session cookie reads the roles live; an access token keeps its own
+until it expires or a new one is issued.
 
 ## The session cookie (A11-3, foundation step P6)
 
@@ -126,16 +130,25 @@ exchange (`POST /auth/session`) gives it to a sign-in made before, logout and ev
 it. One rule (`sessionCookie`, `cmd/api/authn.go`) sets, reads and clears it.
 
 `requestContext` resolves every request's sign-in once (`authn`): **by its access token when it
-sends an `Authorization` header** (that alone decides, so the apps that send it, which hold the
-cookie too, are unchanged), **else by the session cookie** (`Service.ByToken`: the sign-in live,
+sends an `Authorization` header** (that alone decides), **else by the session cookie** (`Service.ByToken`: the sign-in live,
 its permissions read from the user's roles, cached 5 s per user and dropped at once by a sensitive
 write such as a role or user change). A session used by its cookie slides: used again a minute or
 more later, its `last_used_at` and idle limit move to now, as a refresh moved them. A request
 signed in by the cookie with an unsafe method needs the header `X-Requested-With` (403
 `auth.csrf_header_missing`); one with an access token, and every public route, does not.
 
-Until A11-3c both ways work: the apps use the cookie since A11-3b, and a published app pinned
-to an older build keeps its access token. A11-3c removes the access token and `/auth/refresh`.
+Since A11-3c the two ways have separate users. The apps use the session cookie (since A11-3b).
+The access token, sent as `Authorization: Bearer`, is for clients that are not browsers: the Go
+tests, and a possible mobile app, which will get a refresh of its own with the refresh token in
+the body rather than a cookie. Only login and reauth issue one, both on the password; **a
+browser's cookie never yields an access token**: `POST /auth/refresh`, which traded the refresh
+cookie for one, is gone (a 404), so a script running in a page cannot carry a token off to use
+elsewhere. The refresh cookie stays only for the exchange, for browsers signed in before A11-3a,
+until the longest session from then has passed (about 2027-01-01).
+
+App builds from before A11-3b (2026-12-02) renewed their access token through
+`/auth/refresh`: after A11-3c such a build signs its user out 15 minutes after each sign-in.
+App Launcher must not offer one on any channel ("Channels" in `docs/specs/app-launcher.md`).
 
 ## Access tokens need a live session
 
@@ -145,12 +158,11 @@ signature and expiry, that the token's `sid` names a live session of the token's
 so Sign out, a device signed out elsewhere or by an administrator, deactivation, a password
 reset or change, and deletion stop the access token within 5 seconds instead of at its expiry
 (up to `API_JWT_TTL`). A token without `sid`, or whose session is ended, expired, unknown or
-another user's, is a 401, which the apps answer by refreshing, which is refused, so the person
-signs in again. A database error other than "not found" lets the signed token through, logged
+another user's, is a 401, so its client signs in again. A database error other than "not found" lets the signed token through, logged
 ("access token accepted without its session checked"): the handler needs the database anyway,
 and a 401 would sign everyone out in a database blip. Permissions still come from the token: a
-role change takes effect at the next refresh; a request signed in by the session cookie reads
-them live (above).
+role change reaches it with the next token (login or reauth), and the sensitive routes read the
+roles again (below); a request signed in by the session cookie reads them live (above).
 
 ## Recent sign-in
 
@@ -185,7 +197,7 @@ no one signs in again (`readSession`). Tabs take turns at that under a Web Lock
 (`withRefreshLock`, the name `workwear.refresh` that older builds' refresh took): each asks
 `GET` again first, since the tab before may have got the cookie, so no two tabs spend the
 same refresh cookie. Sign in reads the sign-in as start-up does after `login` (the access
-token it still answers with is for older builds); none at all means the browser kept no
+token it also answers with is for clients that are not browsers, and used only as follows); none at all means the browser kept no
 cookie, which Sign in says (not "wrong password"), after ending the sign-in the login made
 with the access token it answered with (`DELETE /auth/sessions/{id}`), so it is not left
 among the user's devices; that route records it as `ended_elsewhere`, which the security log

@@ -1,15 +1,21 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"io"
+	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/remisb/applauncher/launcher"
 	"github.com/remisb/applauncher/launcherhttp"
+	"github.com/remisb/ppe-next2/internal/apperr"
 	"github.com/remisb/ppe-next2/internal/audit"
 	"github.com/remisb/ppe-next2/internal/domain/role"
 	"github.com/remisb/ppe-next2/internal/domain/user"
@@ -23,12 +29,90 @@ import (
 func registerLauncherRoutes(rt *router, svc *launcher.Service, use *usage.Service, errs *system.Service) {
 	host := launcherhttp.Host{Actor: actorID, Can: can, Decode: decodeJSON, Write: writeJSON, Error: writeError}
 	for _, r := range launcherhttp.Routes(svc, host, launcherTrials{use: use, errors: errs}, string(role.AppsManage)) {
+		if r.Pattern == "PUT /api/v1/apps/{slug}/channels/{name}" {
+			r.Handler = refuseOldBuilds(r.Handler)
+		}
 		if r.Permission == "" {
 			rt.authenticated(r.Pattern, r.Handler)
 		} else {
 			rt.restricted(r.Pattern, r.Handler, role.Permission(r.Permission))
 		}
 	}
+}
+
+// errBuildTooOld refuses pointing a channel at a build from before A11-3b
+// (commit 7aa7f15f, 2026-12-02): such a build renews its access token through
+// POST /auth/refresh, gone since A11-3c, so it would sign its users out 15
+// minutes after each sign-in.
+var errBuildTooOld = apperr.New(apperr.Invalid, "launcher.version_too_old", "this version was built before 2026-12-02 and can no longer stay signed in; choose a newer one")
+
+// buildTooOld reports whether version (YYYY.MM.DD-<commit>, its commit's
+// date and hash: the Makefile's app_version) was built from a commit before
+// A11-3b. Every commit dated before 2026.12.02 is; of main's commits that day,
+// only 34ddec4ff0b3 is. It knows main's history only: a build from a branch
+// committed on or after 2026-12-02 without A11-3b in it passes, so check such
+// a build's commit by hand (git merge-base --is-ancestor 7aa7f15f <commit>).
+func buildTooOld(version string) bool {
+	return len(version) >= 10 && version[:10] < "2026.12.02" || version == "2026.12.02-34ddec4ff0b3"
+}
+
+// refuseOldBuilds wraps Manage apps' channel route so no channel is
+// pointed at a build too old to stay signed in (buildTooOld); anything else
+// passes through. api -publish-app -channel checks the same (publishApp).
+func refuseOldBuilds(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBodyBytes))
+		if err != nil {
+			writeError(w, r, errBadRequest)
+			return
+		}
+		var req struct {
+			Version string `json:"version"`
+		}
+		if json.Unmarshal(body, &req) == nil && buildTooOld(strings.TrimSpace(req.Version)) {
+			writeError(w, r, errBuildTooOld)
+			return
+		}
+		r.Body = io.NopCloser(bytes.NewReader(body))
+		next(w, r)
+	}
+}
+
+// appReleases is what reportOldChannels needs of the registry.
+type appReleases interface {
+	List(ctx context.Context) ([]launcher.App, error)
+	Releases(ctx context.Context, slug string) ([]launcher.Version, []launcher.Channel, error)
+}
+
+// reportOldChannels logs an error (which the post-deploy check counts), when
+// the API starts serving, for each channel still pointing at a build too old
+// to stay signed in (buildTooOld): the guards
+// stop only new moves, and such a channel signs its users out 15 minutes
+// after each sign-in until it is moved (docs/specs/app-launcher.md,
+// "Channels"). It returns how many it found; a failure to read is logged and
+// stops nothing.
+func reportOldChannels(ctx context.Context, apps appReleases, logger *slog.Logger) int {
+	list, err := apps.List(ctx)
+	if err != nil {
+		logger.Warn("could not check the channels' builds", slog.Any("error", err))
+		return 0
+	}
+	n := 0
+	for _, a := range list {
+		_, channels, err := apps.Releases(ctx, a.Slug)
+		if err != nil {
+			logger.Warn("could not check the channels' builds", slog.String("app", a.Slug), slog.Any("error", err))
+			continue
+		}
+		for _, c := range channels {
+			if buildTooOld(c.Version) {
+				n++
+				logger.Error("a channel opens a build from before A11-3b, which signs its users out 15 minutes after each sign-in; point it at a newer version in Manage apps",
+					slog.String("app", a.Slug), slog.String("channel", c.Name), slog.String("version", c.Version))
+			}
+		}
+	}
+	return n
 }
 
 // can is what the request's token grants, as the registry asks it.

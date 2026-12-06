@@ -977,7 +977,6 @@ var policy = map[string]rule{
 	"GET /health":                       {"", "public"},
 	"GET /ready":                        {"", "public"},
 	"POST /api/v1/auth/login":           {"", "public"},
-	"POST /api/v1/auth/refresh":         {"", "public"},
 	"POST /api/v1/auth/logout":          {"", "public"},
 	"POST /api/v1/auth/reauth":          {"", "any"},
 	"GET /api/v1/auth/sessions":         {"", "any"},

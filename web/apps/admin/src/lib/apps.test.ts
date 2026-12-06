@@ -1,7 +1,8 @@
+import { ApiError } from '@ppe/api-client'
 import { tile } from '@ppe/launcher/testing'
 import { describe, expect, it } from 'vitest'
 
-import { SWATCHES, draftOf, inputOf, moveTarget, newInputOf, readableOnWhite, slugFrom, validateApp } from './apps'
+import { SWATCHES, channelRefusal, draftOf, inputOf, moveTarget, newInputOf, readableOnWhite, slugFrom, validateApp } from './apps'
 
 const filled = () => {
   const d = draftOf(undefined)
@@ -78,5 +79,16 @@ describe('moveTarget', () => {
     expect(moveTarget(order, 'c', 1)).toBe('')
     expect(moveTarget(order, 'a', -1)).toBeNull()
     expect(moveTarget(order, 'd', 1)).toBeNull()
+  })
+})
+
+describe('channelRefusal', () => {
+  it('words the refusal of a build too old in the language in use, and leaves other failures as they are', () => {
+    const tooOld = new ApiError(400, 'this version was built before 2026-12-02 …', undefined, undefined, undefined, { code: 'launcher.version_too_old' })
+    expect((channelRefusal(tooOld, '2026.11.15-1c7b93137634') as Error).message).toBe(
+      '2026.11.15-1c7b93137634 is too old to keep people signed in. Choose a newer version.',
+    )
+    const other = new ApiError(400, 'version is not a published version', undefined, undefined, undefined, { code: 'launcher.invalid' })
+    expect(channelRefusal(other, '2026.12.05-x')).toBe(other)
   })
 })
