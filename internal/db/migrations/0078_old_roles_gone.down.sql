@@ -1,6 +1,7 @@
 -- Back to the tables as 0077 froze them, in their last shape (0022 to
 -- 0076) but for two CHECKs widened to what access accepts (any built-in key,
--- digits in an action), filled from access: every role with its actions, every user's
+-- digits in an action; roles_key_known keeps its name, which older downs
+-- drop it by), filled from access: every role with its actions, every user's
 -- unexpired tenant-wide grants. What access does not keep cannot come back:
 -- roles deleted since 0077, and who made or last changed a role. A custom
 -- role's created_by_user_id and updated_by_user_id, which a CHECK requires,

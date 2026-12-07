@@ -397,7 +397,8 @@ func TestPostgresRolesMigrate(t *testing.T) {
 	exec(string(down78))
 	var differ int
 	if err := pool.QueryRow(ctx, `WITH live AS (SELECT principal_id, role_id FROM access.grants
-		WHERE principal_kind = 'user' AND scope_type = 'tenant' AND (expires_at IS NULL OR expires_at > now()))
+		WHERE principal_kind = 'user' AND scope_type = 'tenant' AND (expires_at IS NULL OR expires_at > now())
+			AND principal_id IN (SELECT id FROM users))
 	SELECT
 		(SELECT count(*) FROM (SELECT id, key, name, description, created_at, updated_at FROM access.roles
 			EXCEPT SELECT id, key, name, description, created_at, updated_at FROM roles) x)

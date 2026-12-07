@@ -33,7 +33,7 @@ A fixed catalogue in code (`permission.go`: key, group, requirements), in displa
 (`TestWebClientListsTheCatalogue`). A key is an action, `<module>.<resource>.<verb>` (the
 foundation's grammar, `TestKeysAreActions`), names what it grants (never a role) and never
 changes: a retired permission is removed by a migration that deletes its rows.
-`role_permissions` checks only a key's shape; the API drops keys the code does not know.
+`access.role_actions` checks only a key's shape; the API drops keys the code does not know.
 
 **The keys before A11-1** (foundation step P4) lived beside the new ones until A11-5a,
 so an API, a web bundle or a published app built before the rename kept working: migration 0071

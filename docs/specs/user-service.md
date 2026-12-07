@@ -16,7 +16,7 @@ a role's user count on Roles & permissions opens its users; the search stays on 
 | `email` | Required; one bare address with a dot in its domain, at most 254 (`internal/email`, the rule users, suppliers and SIM providers share); stored lowercase; unique among live users (case-insensitive) |
 | `name` | Required, ≤ 200 chars |
 | `password_hash` | bcrypt; never serialised (`json:"-"`) |
-| `role_ids` | Non-empty set of live roles (`user_roles`); de-duplicated, in id order. A user may do what any of them allows (see Permissions) |
+| `role_ids` | Non-empty set of live roles (the user's tenant-wide grants in `access`); de-duplicated, in id order. A user may do what any of them allows (see Permissions) |
 | `is_active` | Inactive users cannot log in |
 | `language` | Interface language: `en` (default for every new account), `lt` or `ru` (migration 0016). Each user sets their own; the staff app follows it on every device |
 | `last_sign_in_at` | The last successful sign-in (migration 0024), set with the session; not in the user's JSON. Read by the access review |
