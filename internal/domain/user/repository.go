@@ -37,7 +37,7 @@ type Repository interface {
 	// SetLanguage sets a live user's interface language, or ErrNotFound.
 	SetLanguage(ctx context.Context, id uuid.UUID, lang string, at time.Time, by uuid.UUID, ev audit.Event) error
 	// Delete soft-deletes a live user and writes ev, or is ErrNotFound; their
-	// user_roles rows stay.
+	// grants in access stay.
 	Delete(ctx context.Context, id uuid.UUID, at time.Time, by uuid.UUID, guard uuid.UUID, ev audit.Event) error
 }
 

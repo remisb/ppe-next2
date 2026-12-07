@@ -25,7 +25,7 @@ type User struct {
 	Email        string    `json:"email"`
 	Name         string    `json:"name"`
 	PasswordHash string    `json:"-"`
-	// RoleIDs are the roles the user holds (user_roles), in id order.
+	// RoleIDs are the roles the user holds (tenant-wide grants in access), in id order.
 	RoleIDs  []uuid.UUID `json:"role_ids"`
 	IsActive bool        `json:"is_active"`
 	// Language is the user's interface language (LangEnglish, LangLithuanian or

@@ -378,8 +378,9 @@ func TestPostgresRolesMigrate(t *testing.T) {
 		t.Errorf("EnsureBuiltins after 0077 synced %d built-ins: the copy differs from the code", after-before)
 	}
 
-	// 0078 drops the tables; its down rebuilds them from access, every live
-	// role with its permissions and every grant, and up drops them again.
+	// 0078 drops the tables; its down rebuilds them from access, every role
+	// with its permissions and every unexpired tenant-wide user grant, and up
+	// drops them again.
 	up78, err := os.ReadFile("../../db/migrations/0078_old_roles_gone.up.sql")
 	if err != nil {
 		t.Fatal(err)
@@ -395,13 +396,17 @@ func TestPostgresRolesMigrate(t *testing.T) {
 	}
 	exec(string(down78))
 	var differ int
-	if err := pool.QueryRow(ctx, `SELECT
-		(SELECT count(*) FROM (SELECT id, name FROM access.roles EXCEPT SELECT id, name FROM roles) x)
-		+ (SELECT count(*) FROM (SELECT id, name FROM roles EXCEPT SELECT id, name FROM access.roles) x)
+	if err := pool.QueryRow(ctx, `WITH live AS (SELECT principal_id, role_id FROM access.grants
+		WHERE principal_kind = 'user' AND scope_type = 'tenant' AND (expires_at IS NULL OR expires_at > now()))
+	SELECT
+		(SELECT count(*) FROM (SELECT id, key, name, description, created_at, updated_at FROM access.roles
+			EXCEPT SELECT id, key, name, description, created_at, updated_at FROM roles) x)
+		+ (SELECT count(*) FROM (SELECT id, key, name, description, created_at, updated_at FROM roles
+			EXCEPT SELECT id, key, name, description, created_at, updated_at FROM access.roles) x)
 		+ (SELECT count(*) FROM (SELECT role_id, action FROM access.role_actions EXCEPT SELECT role_id, permission FROM role_permissions) x)
 		+ (SELECT count(*) FROM (SELECT role_id, permission FROM role_permissions EXCEPT SELECT role_id, action FROM access.role_actions) x)
-		+ (SELECT count(*) FROM (SELECT principal_id, role_id FROM access.grants WHERE principal_kind = 'user' EXCEPT SELECT user_id, role_id FROM user_roles) x)
-		+ (SELECT count(*) FROM (SELECT user_id, role_id FROM user_roles EXCEPT SELECT principal_id, role_id FROM access.grants) x)`).Scan(&differ); err != nil || differ != 0 {
+		+ (SELECT count(*) FROM (SELECT principal_id, role_id FROM live EXCEPT SELECT user_id, role_id FROM user_roles) x)
+		+ (SELECT count(*) FROM (SELECT user_id, role_id FROM user_roles EXCEPT SELECT principal_id, role_id FROM live) x)`).Scan(&differ); err != nil || differ != 0 {
 		t.Errorf("after 0078 down the old tables differ from access in %d rows, %v", differ, err)
 	}
 }

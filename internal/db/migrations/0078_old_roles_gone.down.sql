@@ -1,9 +1,10 @@
 -- Back to the tables as 0077 froze them, in their last shape (0022 to
 -- 0076), filled from access: every role with its actions, every user's
--- tenant-wide grants. What access does not keep cannot come back: roles
--- deleted since 0077, and who made or last changed a role. A custom role's
--- created_by_user_id and updated_by_user_id, which a CHECK requires, are the
--- longest-standing live Administrator's (else any live user's).
+-- unexpired tenant-wide grants. What access does not keep cannot come back:
+-- roles deleted since 0077, and who made or last changed a role. A custom
+-- role's created_by_user_id and updated_by_user_id, which a CHECK requires,
+-- are the longest-standing live Administrator's (else the first live user's,
+-- else the first user's, deleted or not).
 CREATE TABLE roles (
     id                 UUID PRIMARY KEY,
     key                TEXT UNIQUE,
@@ -41,7 +42,7 @@ WITH actor AS (
         (SELECT u.id FROM access.grants g JOIN users u ON u.id = g.principal_id AND u.deleted_at IS NULL
          WHERE g.principal_kind = 'user' AND g.role_id = 'a0e1d000-0000-4000-8000-000000000001'
          ORDER BY u.created_at, u.id LIMIT 1),
-        (SELECT u.id FROM users u WHERE u.deleted_at IS NULL ORDER BY u.created_at, u.id LIMIT 1)) AS id
+        (SELECT u.id FROM users u ORDER BY u.deleted_at IS NOT NULL, u.created_at, u.id LIMIT 1)) AS id
 )
 INSERT INTO roles (id, key, name, description, created_at, updated_at, created_by_user_id, updated_by_user_id)
 SELECT r.id, r.key, r.name, r.description, r.created_at, r.updated_at,
@@ -54,4 +55,5 @@ SELECT a.role_id, a.action FROM access.role_actions a;
 INSERT INTO user_roles (user_id, role_id)
 SELECT DISTINCT g.principal_id, g.role_id FROM access.grants g
 JOIN users u ON u.id = g.principal_id
-WHERE g.principal_kind = 'user' AND g.scope_type = 'tenant';
+WHERE g.principal_kind = 'user' AND g.scope_type = 'tenant'
+    AND (g.expires_at IS NULL OR g.expires_at > now());
