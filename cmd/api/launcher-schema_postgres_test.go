@@ -381,6 +381,7 @@ func TestPostgresAudienceKeysMigration(t *testing.T) {
 // knows no old key, and an audience of old keys alone would read as everyone's.
 func TestPostgresLegacyKeysGoneFromAudiences(t *testing.T) {
 	_, pool := newPostgresAPI(t)
+	dbtest.OldRoleTables(t, pool, "../../internal/db/migrations") // 0075 and 0076 write role_permissions
 	ctx := context.Background()
 	if _, err := pool.Exec(ctx, `
 		CREATE TEMP TABLE tile ON COMMIT DROP AS SELECT * FROM launcher.apps WHERE slug = 'help';

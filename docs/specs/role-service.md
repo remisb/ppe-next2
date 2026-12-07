@@ -22,7 +22,8 @@ actor (`actorPrincipal`: the route already checked a recent sign-in, `requireSen
 passes the request's principal), and maps `access`'s answers onto this package's codes
 (`translateAccess`, `TestTranslateAccess`). The user service gives roles through `role.Grants`
 (`SetRolesIn` in the user's transaction). `roles`, `role_permissions` and `user_roles` (migration
-0022) stay one release, frozen (no writes by `ppe_app`), for a rollback; A12-2c drops them.
+0022) stayed one release, frozen, for a rollback; A12-2c's migration 0078 dropped them (its down
+rebuilds them from `access`, without the roles deleted since or who changed a role).
 
 ## Permissions
 

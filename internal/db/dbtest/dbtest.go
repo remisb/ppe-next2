@@ -276,3 +276,29 @@ func AppPool(t *testing.T, owner *pgxpool.Pool, ownerDSN string) *pgxpool.Pool {
 	t.Cleanup(pool.Close)
 	return pool
 }
+
+// OldRoleTables brings back the tables roles lived in before migration 0077
+// (roles, role_permissions, user_roles), for a test of past migrations that
+// writes them: 0078's down, which rebuilds them from access, run as the
+// owner (pool), and its up when the test ends. migrations is the path to
+// internal/db/migrations from the test's package.
+func OldRoleTables(t testing.TB, pool *pgxpool.Pool, migrations string) {
+	t.Helper()
+	read := func(name string) string {
+		t.Helper()
+		b, err := os.ReadFile(filepath.Join(migrations, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	up, down := read("0078_old_roles_gone.up.sql"), read("0078_old_roles_gone.down.sql")
+	if _, err := pool.Exec(context.Background(), down); err != nil {
+		t.Fatalf("0078 down: %v", err)
+	}
+	t.Cleanup(func() {
+		if _, err := pool.Exec(context.Background(), up); err != nil {
+			t.Errorf("0078 up: %v", err)
+		}
+	})
+}
