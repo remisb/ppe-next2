@@ -22,7 +22,9 @@ actor (`actorPrincipal`: the route already checked a recent sign-in, `requireSen
 passes the request's principal), and maps `access`'s answers onto this package's codes
 (`translateAccess`, `TestTranslateAccess`). The user service gives roles through `role.Grants`
 (`SetRolesIn` in the user's transaction). `roles`, `role_permissions` and `user_roles` (migration
-0022) stay one release, frozen (no writes by `ppe_app`), for a rollback; A12-2c drops them.
+0022) stayed one release, frozen, for a rollback; A12-2c's migration 0078 dropped them (its down
+rebuilds them from `access`, without the roles deleted since or who changed a role, and only
+unexpired tenant-wide grants).
 
 ## Permissions
 
@@ -31,7 +33,7 @@ A fixed catalogue in code (`permission.go`: key, group, requirements), in displa
 (`TestWebClientListsTheCatalogue`). A key is an action, `<module>.<resource>.<verb>` (the
 foundation's grammar, `TestKeysAreActions`), names what it grants (never a role) and never
 changes: a retired permission is removed by a migration that deletes its rows.
-`role_permissions` checks only a key's shape; the API drops keys the code does not know.
+`access.role_actions` checks only a key's shape; the API drops keys the code does not know.
 
 **The keys before A11-1** (foundation step P4) lived beside the new ones until A11-5a,
 so an API, a web bundle or a published app built before the rename kept working: migration 0071

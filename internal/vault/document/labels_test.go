@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/remisb/ppe-next2/internal/db/dbtest"
 	"github.com/remisb/ppe-next2/internal/vault"
 )
 
@@ -32,6 +33,7 @@ func storedLabels(t *testing.T, pool *pgxpool.Pool, id uuid.UUID) (doc, links []
 // A11-5a wrote it. Both run twice.
 func TestPostgresRequiresGone(t *testing.T) {
 	app, owner, actor := newTestPool(t)
+	dbtest.OldRoleTables(t, owner, "../../db/migrations") // 0076 writes role_permissions
 	ctx := context.Background()
 	ana := addEmployee(t, owner, actor, "Ana", "Žukauskaitė")
 	laptop := uuid.New()

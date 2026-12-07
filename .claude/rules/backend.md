@@ -102,8 +102,8 @@ An item also has an optional purchase price (migration 0021), snapshotted on ord
 but shown on no order or record. The app labels the accounting price "Price"; the record's
 `unit_price_cents` key holds it and never changes, because it is part of the document hash.
 Users hold roles as tenant-wide grants in the foundation's `access` module (schema
-`access`, A12-2a, migration 0077; `roles`, `role_permissions` and `user_roles` stay frozen
-until A12-2c); the built-in roles have fixed ids (`role.AdminID` …), Administrator is never
+`access`, A12-2a, migration 0077; the tables before it, `roles`, `role_permissions` and
+`user_roles`, are gone since 0078); the built-in roles have fixed ids (`role.AdminID` …), Administrator is never
 changed or deleted, and at least one active user always holds it (`access`'s guard). No key
 ties `access`'s tables to `users`, so `TRUNCATE users CASCADE` leaves them: Postgres tests call
 `roletest.Reset` after it (empties them and puts the built-ins back) and e2e's `prepareDatabase`

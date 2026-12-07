@@ -129,7 +129,7 @@ the optional `API_AUTH_KEY` (else from `API_JWT_SECRET`), the old refresh key ke
 Access is by **permission** (ADR 0002): a fixed catalogue in `internal/domain/role`
 (`permission.go`), bundled into **roles** that live in the foundation's `access` module
 since A12-2a (schema `access`, migration 0077; `roles`, `role_permissions` and `user_roles` from
-migration 0022 kept frozen until A12-2c; spec `docs/specs/role-service.md`). The built-in
+migration 0022 dropped by 0078, A12-2c; spec `docs/specs/role-service.md`). The built-in
 Administrator, Manager and Employee reproduce the old three roles; administrators add and
 change others on Roles & permissions. A request may do what its user's grants in `access` allow
 now (A12-2b); the token's `perms` claim is information only. The keys are actions, `<module>.<resource>.<verb>`, since A11-1 (migration

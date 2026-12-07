@@ -9,8 +9,8 @@ import "slices"
 // "<module>.<resource>.<verb>" (the foundation's grammar, since A11-1; the
 // keys before it went at A11-5a, kept only in recorded history). Keys name
 // what they grant, never a role.
-// They are stored in role_permissions and carried in the access token's perms
-// claim, so a key never changes: a retired permission is removed by a
+// They are stored as a role's actions in access (role_actions) and carried in
+// the access token's perms claim, so a key never changes: a retired permission is removed by a
 // migration and a new key added.
 type Permission string
 

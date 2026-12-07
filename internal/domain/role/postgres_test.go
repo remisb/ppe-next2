@@ -270,6 +270,7 @@ func TestPostgresAdministratorManagesEveryRole(t *testing.T) {
 // built-ins as the code declares them, so putting them back changes nothing.
 func TestPostgresRolesMigrate(t *testing.T) {
 	pool := newTestPool(t)
+	dbtest.OldRoleTables(t, pool, "../../db/migrations")
 	ctx := context.Background()
 	up, err := os.ReadFile("../../db/migrations/0077_access_roles.up.sql")
 	if err != nil {
@@ -376,6 +377,39 @@ func TestPostgresRolesMigrate(t *testing.T) {
 	if after != before {
 		t.Errorf("EnsureBuiltins after 0077 synced %d built-ins: the copy differs from the code", after-before)
 	}
+
+	// 0078 drops the tables; its down rebuilds them from access, every role
+	// with its permissions and every unexpired tenant-wide user grant, and up
+	// drops them again.
+	up78, err := os.ReadFile("../../db/migrations/0078_old_roles_gone.up.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	down78, err := os.ReadFile("../../db/migrations/0078_old_roles_gone.down.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	exec(string(up78))
+	var left int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tablename IN ('roles', 'role_permissions', 'user_roles')`).Scan(&left); err != nil || left != 0 {
+		t.Fatalf("after 0078 up %d of the old tables left, %v", left, err)
+	}
+	exec(string(down78))
+	var differ int
+	if err := pool.QueryRow(ctx, `WITH live AS (SELECT principal_id, role_id FROM access.grants
+		WHERE principal_kind = 'user' AND scope_type = 'tenant' AND (expires_at IS NULL OR expires_at > now())
+			AND principal_id IN (SELECT id FROM users))
+	SELECT
+		(SELECT count(*) FROM (SELECT id, key, name, description, created_at, updated_at FROM access.roles
+			EXCEPT SELECT id, key, name, description, created_at, updated_at FROM roles) x)
+		+ (SELECT count(*) FROM (SELECT id, key, name, description, created_at, updated_at FROM roles
+			EXCEPT SELECT id, key, name, description, created_at, updated_at FROM access.roles) x)
+		+ (SELECT count(*) FROM (SELECT role_id, action FROM access.role_actions EXCEPT SELECT role_id, permission FROM role_permissions) x)
+		+ (SELECT count(*) FROM (SELECT role_id, permission FROM role_permissions EXCEPT SELECT role_id, action FROM access.role_actions) x)
+		+ (SELECT count(*) FROM (SELECT principal_id, role_id FROM live EXCEPT SELECT user_id, role_id FROM user_roles) x)
+		+ (SELECT count(*) FROM (SELECT user_id, role_id FROM user_roles EXCEPT SELECT principal_id, role_id FROM live) x)`).Scan(&differ); err != nil || differ != 0 {
+		t.Errorf("after 0078 down the old tables differ from access in %d rows, %v", differ, err)
+	}
 }
 
 // accessActions is every role's actions in access, sorted.
@@ -436,6 +470,7 @@ func sorted(keys []string) []string {
 // tables before 0077, written here directly.
 func TestPostgresLegacyKeysGone(t *testing.T) {
 	pool := newTestPool(t)
+	dbtest.OldRoleTables(t, pool, "../../db/migrations")
 	ctx := context.Background()
 	admin := addUser(t, pool)
 	exec := func(sql string, args ...any) {

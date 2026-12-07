@@ -89,8 +89,5 @@ GRANT EXECUTE ON FUNCTION outbox.purge_jobs(TIMESTAMPTZ, TIMESTAMPTZ) TO ppe_app
 GRANT USAGE ON SCHEMA access TO ppe_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA access TO ppe_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA access GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ppe_app;
--- The tables roles lived in before 0077 stay one release, frozen: read by
--- nothing in A12-2a, kept for a rollback to A11-7; A12-2c drops them.
-REVOKE INSERT, UPDATE, DELETE ON roles, role_permissions, user_roles FROM ppe_app;
 -- Other sessions' state on System (connections, the oldest transaction).
 GRANT pg_read_all_stats TO ppe_app;

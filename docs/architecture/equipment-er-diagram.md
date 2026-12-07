@@ -2,8 +2,10 @@
 
 The tables behind Equipment & Furniture in Company Assets (`internal/domain/asset`, ADR
 0004): the item, its assignments and their signed copies, its inventory numbers, and the
-role that lets a user see it. An item is an `assets` row with `kind = 'EQUIPMENT'`; SIM
-cards share the tables ([sim-card-er-diagram.md](sim-card-er-diagram.md)). Built from
+role that lets a user see it (a role in the foundation's `access` module since migration
+0077, not drawn: `roles`, `role_permissions` and `user_roles` were dropped by 0078). An
+item is an `assets` row with `kind = 'EQUIPMENT'`; SIM cards share the tables
+([sim-card-er-diagram.md](sim-card-er-diagram.md)). Built from
 migrations `0029_company_assets`, `0030_asset_signed_copies` and
 `0032_equipment_assignments_role`. The rules behind the columns are in
 [asset-service.md](../specs/asset-service.md) ("Equipment & Furniture"); the same diagram as a
@@ -28,9 +30,6 @@ erDiagram
   users ||--o{ assets : "created, updated, deleted, written off by"
   users ||--o{ asset_assignments : "given, marked, returned by"
   users ||--o{ asset_signed_copies : "uploaded by"
-  users ||--o{ user_roles : "holds"
-  roles ||--o{ user_roles : "granted to"
-  roles ||--|{ role_permissions : "bundles"
 
   assets {
     uuid id PK
@@ -97,22 +96,6 @@ erDiagram
     bigint last
   }
 
-  user_roles {
-    uuid user_id PK, FK
-    uuid role_id PK, FK
-  }
-
-  roles {
-    uuid id PK
-    text key UK "equipment, 0032"
-    text name "Equipment Assignments"
-  }
-
-  role_permissions {
-    uuid role_id PK, FK
-    text permission PK "equipment.read"
-  }
-
   employees {
     uuid id PK
   }
@@ -144,10 +127,10 @@ erDiagram
 | `asset_signed_copies` | only an assignment with a form takes one (furniture's is `ErrNoForm`) | service |
 | `asset_signed_copies` | never changed or deleted: uploading again adds a row, the newest shown | trigger `asset_signed_copies_guard`; `ppe_app` has no UPDATE or DELETE |
 | `asset_signed_copies` | a PDF, JPEG or PNG of 1 byte to 10 MB, with a 64-hex SHA-256 | CHECKs; the type read from the file's first bytes by the service |
-| `roles` | Equipment Assignments is built in (fixed id, key `equipment`) and the only role granting `asset.equipment.read`, which Administrator does not have | migration 0032, `role.builtinRoles` |
+| `access.roles` | Equipment Assignments is built in (fixed id, key `equipment`) and the only role granting `asset.equipment.read`, which Administrator does not have | migration 0032, copied by 0077; `role.builtinRoles` (`EnsureBuiltins`) |
 | `employees` | an employee holding an item cannot be deleted | service (`employee.ErrHoldsAssets`) |
 
 Indexes for reading: `assets_kind_idx` on `kind, upper(inventory_no)` for live assets,
 `asset_assignments_asset_idx` on `asset_id, given_date DESC` (an item's assignments, newest
-first), `asset_assignments_employee_idx` on `employee_id`, `asset_signed_copies_assignment_idx`
-on `assignment_id, uploaded_at DESC`, and `user_roles_role_idx` on `role_id`.
+first), `asset_assignments_employee_idx` on `employee_id`, and
+`asset_signed_copies_assignment_idx` on `assignment_id, uploaded_at DESC`.
