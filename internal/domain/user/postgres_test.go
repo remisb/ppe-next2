@@ -237,10 +237,11 @@ func TestPostgresUpdateAndPassword(t *testing.T) {
 	if _, err := svc.Create(ctx, CreateParams{Email: "u2@example.com", Name: "Again", Password: "password123", RoleIDs: employeeRoles}, admin.ID); err != nil {
 		t.Errorf("the deleted user's email is free: %v", err)
 	}
-	// PPE's own row no longer holds the email, the password or the activity.
-	var email, hash *string
-	if err := st.pool.QueryRow(ctx, `SELECT email, password_hash FROM users WHERE id = $1`, u.ID).Scan(&email, &hash); err != nil || email != nil || hash != nil {
-		t.Errorf("PPE's row holds %v, %v (%v)", email, hash, err)
+	// PPE's own row has no email, password or activity since 0080.
+	var cols int
+	if err := st.pool.QueryRow(ctx, `SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'users'
+		AND column_name IN ('email', 'password_hash', 'is_active', 'last_sign_in_at')`).Scan(&cols); err != nil || cols != 0 {
+		t.Errorf("PPE's row has %d of identity's columns (%v)", cols, err)
 	}
 }
 

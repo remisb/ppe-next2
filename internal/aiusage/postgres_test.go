@@ -26,8 +26,8 @@ func pgStore(t *testing.T) (*PostgresStore, *pgxpool.Pool, uuid.UUID) {
 		t.Fatal(err)
 	}
 	user := uuid.New()
-	if _, err := owner.Exec(ctx, `INSERT INTO users (id, email, name, password_hash, created_at, updated_at, created_by_user_id, updated_by_user_id)
-		VALUES ($1, 'ai@example.com', 'Ai', 'x', now(), now(), $1, $1)`, user); err != nil {
+	if _, err := owner.Exec(ctx, `INSERT INTO users (id, name, created_at, updated_at, created_by_user_id, updated_by_user_id)
+		VALUES ($1, 'Ai', now(), now(), $1, $1)`, user); err != nil {
 		t.Fatal(err)
 	}
 	return NewPostgresStore(dbtest.AppPool(t, owner, dsn)), owner, user

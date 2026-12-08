@@ -1,7 +1,7 @@
 // Package security reads the security log (ADR 0003): sign-ins, failed
 // attempts and how sessions end. Since A12-4b the foundation's identity
 // module writes it, with the per-email sign-in limit, in its own schema
-// (migration 0079); PPE's auth_events stays frozen a release. Service is the
+// (migration 0079; PPE's own auth_events went with 0080). Service is the
 // read side (the Security screen and its Overview), the access review, the
 // email hash identity indexes emails by, and the purge.
 package security

@@ -38,8 +38,9 @@ in the foundation, P7).
 Sessions are not soft-deleted like the domain's records: they end. Migration 0079 copied
 every sign-in that held a session token (its hash is the same SHA-256), so nobody signed in
 by the cookie was signed out; sign-ins held by a refresh token alone were not copied, and
-such a browser signs in again. PPE's `user_sessions` stays one release, frozen
-(`grants.sql`), for a rollback; A12-4d drops it.
+such a browser signs in again. PPE's `user_sessions` stayed one release, frozen, for a
+rollback; 0080 (A12-4d) copied those sign-ins into identity, ended (a token hash no token has),
+so the Audit log and Usage keep their browser until identity's purge, and dropped it.
 
 ## Limits
 

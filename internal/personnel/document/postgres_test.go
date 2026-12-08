@@ -32,8 +32,8 @@ func pgSetup(t *testing.T) (*Service, *pgxpool.Pool, uuid.UUID) {
 		t.Fatal(err)
 	}
 	actor := uuid.New()
-	if _, err := owner.Exec(ctx, `INSERT INTO users (id, email, name, password_hash, created_at, updated_at,
-		created_by_user_id, updated_by_user_id) VALUES ($1, 'actor@example.com', 'Actor', 'x', now(), now(), $1, $1)`, actor); err != nil {
+	if _, err := owner.Exec(ctx, `INSERT INTO users (id, name, created_at, updated_at,
+		created_by_user_id, updated_by_user_id) VALUES ($1, 'Actor', now(), now(), $1, $1)`, actor); err != nil {
 		t.Fatal(err)
 	}
 	app := dbtest.AppPool(t, owner, dsn)
@@ -289,8 +289,8 @@ func TestPostgresSaveLinksItsScanAndRemoveOrShreddingErasesIt(t *testing.T) {
 	svc, owner, actor := pgSetup(t)
 	ctx := context.Background()
 	other := uuid.New()
-	if _, err := owner.Exec(ctx, `INSERT INTO users (id, email, name, password_hash, created_at, updated_at,
-		created_by_user_id, updated_by_user_id) VALUES ($1, 'other@example.com', 'Other', 'x', now(), now(), $1, $1)`, other); err != nil {
+	if _, err := owner.Exec(ctx, `INSERT INTO users (id, name, created_at, updated_at,
+		created_by_user_id, updated_by_user_id) VALUES ($1, 'Other', now(), now(), $1, $1)`, other); err != nil {
 		t.Fatal(err)
 	}
 	mine, theirs := keptScan(t, owner, actor), keptScan(t, owner, other)

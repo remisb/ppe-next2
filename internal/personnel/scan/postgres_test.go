@@ -30,10 +30,10 @@ func pgSetup(t *testing.T) (*Service, *pgxpool.Pool, *clock, uuid.UUID, uuid.UUI
 		t.Fatal(err)
 	}
 	me, other := uuid.New(), uuid.New()
-	for i, id := range []uuid.UUID{me, other} {
-		if _, err := owner.Exec(ctx, `INSERT INTO users (id, email, name, password_hash, created_at, updated_at,
-			created_by_user_id, updated_by_user_id) VALUES ($1, $2, 'Actor', 'x', now(), now(), $1, $1)`,
-			id, []string{"me@example.com", "other@example.com"}[i]); err != nil {
+	for _, id := range []uuid.UUID{me, other} {
+		if _, err := owner.Exec(ctx, `INSERT INTO users (id, name, created_at, updated_at,
+			created_by_user_id, updated_by_user_id) VALUES ($1, 'Actor', now(), now(), $1, $1)`,
+			id); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -44,8 +44,8 @@ func setup(t *testing.T) (*Service, *pgxpool.Pool, uuid.UUID, uuid.UUID) {
 		t.Fatal(err)
 	}
 	actor, emp := uuid.New(), uuid.New()
-	if _, err := pool.Exec(ctx, `INSERT INTO users (id, email, name, password_hash, created_at, updated_at,
-		created_by_user_id, updated_by_user_id) VALUES ($1, 'actor@example.com', 'Actor', 'x', now(), now(), $1, $1)`, actor); err != nil {
+	if _, err := pool.Exec(ctx, `INSERT INTO users (id, name, created_at, updated_at,
+		created_by_user_id, updated_by_user_id) VALUES ($1, 'Actor', now(), now(), $1, $1)`, actor); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := pool.Exec(ctx, `INSERT INTO employees (id, first_name, last_name, notes, created_at, updated_at,

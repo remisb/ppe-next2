@@ -21,8 +21,8 @@ func TestPostgresRoleLabels(t *testing.T) {
 	}
 	t.Cleanup(pool.Close)
 	ana, kept, gone := uuid.New(), uuid.New(), uuid.New()
-	if _, err := pool.Exec(ctx, `INSERT INTO users (id, email, name, password_hash, created_at, updated_at, created_by_user_id, updated_by_user_id)
-		VALUES ($1, $2, 'Ana', 'h', now(), now(), $1, $1)`, ana, ana.String()+"@example.com"); err != nil {
+	if _, err := pool.Exec(ctx, `INSERT INTO users (id, name, created_at, updated_at, created_by_user_id, updated_by_user_id)
+		VALUES ($1, 'Ana', now(), now(), $1, $1)`, ana); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := pool.Exec(ctx, `INSERT INTO access.roles (id, name, created_at, updated_at) VALUES ($1, $2, now(), now())`, kept, "Store "+kept.String()[:8]); err != nil {

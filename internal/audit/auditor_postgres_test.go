@@ -20,8 +20,8 @@ func TestPostgresAuditorWritesAsInsert(t *testing.T) {
 	owner, app := sealPools(t)
 	ctx := context.Background()
 	user, token := uuid.New(), uuid.New()
-	if _, err := owner.Exec(ctx, `INSERT INTO users (id, email, name, password_hash, created_at, updated_at, created_by_user_id, updated_by_user_id)
-		VALUES ($1, 'auditor@example.com', 'Auditor', 'x', now(), now(), $1, $1)`, user); err != nil {
+	if _, err := owner.Exec(ctx, `INSERT INTO users (id, name, created_at, updated_at, created_by_user_id, updated_by_user_id)
+		VALUES ($1, 'Auditor', now(), now(), $1, $1)`, user); err != nil {
 		t.Fatal(err)
 	}
 	session := uuid.New()

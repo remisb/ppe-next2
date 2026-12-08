@@ -39,8 +39,8 @@ func newPGFixture(t *testing.T) pgFixture {
 	}
 	exec(`SET LOCAL ppe.allow_truncate = on; SET LOCAL identity.allow_truncate = on; TRUNCATE identity.users, identity.auth_events, users CASCADE`)
 	f := pgFixture{pool: pool, actor: uuid.New(), emp: uuid.New(), shoes: uuid.New(), gloves: uuid.New(), draft: uuid.New()}
-	exec(`INSERT INTO users (id, email, name, password_hash, created_at, updated_at, created_by_user_id, updated_by_user_id)
-		VALUES ($1, 'a@example.com', 'Admin', 'x', now(), now(), $1, $1)`, f.actor)
+	exec(`INSERT INTO users (id, name, created_at, updated_at, created_by_user_id, updated_by_user_id)
+		VALUES ($1, 'Admin', now(), now(), $1, $1)`, f.actor)
 	exec(`INSERT INTO employees (id, first_name, last_name, code, shoe_size, created_at, updated_at, created_by_user_id, updated_by_user_id)
 		VALUES ($1, 'Jonas', 'Petraitis', 'W-17', '43', now(), now(), $2, $2)`, f.emp, f.actor)
 	// The picture sets the size group: shoes are Shoes, other and gloves No size.

@@ -1910,12 +1910,9 @@ func TestPostgresSessionsHTTP(t *testing.T) {
 	if _, err := api.svc.users.Update(ctx, u.ID, user.UpdateParams{Email: u.Email, Name: u.Name, RoleIDs: u.RoleIDs, IsActive: false}, api.admin.ID); err != nil {
 		t.Fatal(err)
 	}
-	var live, old int
+	var live int
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM identity.sessions WHERE user_id = $1 AND ended_at IS NULL`, u.ID).Scan(&live); err != nil || live != 0 {
 		t.Errorf("live sessions after deactivation = %d, %v", live, err)
-	}
-	if err := pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM user_sessions) + (SELECT count(*) FROM auth_events)`).Scan(&old); err != nil || old != 0 {
-		t.Errorf("PPE's frozen tables hold %d rows, %v", old, err)
 	}
 	if api.signedIn(t, c) {
 		t.Error("a deactivated user's cookie still signs in")
@@ -2246,12 +2243,8 @@ func TestPostgresAPIRoleIsLeastPrivileged(t *testing.T) {
 	for _, sql := range []string{
 		`UPDATE audit_events SET event = event`,
 		`DELETE FROM audit_events`,
-		`DELETE FROM auth_events`,
-		// PPE's own sign-ins and log are frozen since A12-4b; identity's log is
-		// only inserted, and purged by its owner's function.
-		`INSERT INTO auth_events (id, occurred_at, kind) VALUES (gen_random_uuid(), now(), 'sign_in')`,
-		`UPDATE user_sessions SET ip = ip`,
-		`DELETE FROM user_sessions`,
+		// The security log (identity's since A12-4b) is only inserted, and
+		// purged by its owner's function.
 		`UPDATE identity.auth_events SET ip = ip`,
 		`DELETE FROM identity.auth_events`,
 		`TRUNCATE identity.users CASCADE`,
@@ -2288,7 +2281,6 @@ func TestPostgresAPIRoleIsLeastPrivileged(t *testing.T) {
 	// What it does need.
 	for _, sql := range []string{
 		`UPDATE app_settings SET supplier_chat_link = supplier_chat_link`,
-		`SELECT purge_auth_events(now() - interval '31 days')`,
 		`SELECT identity.purge_auth_events(now() - interval '31 days')`,
 		`UPDATE identity.users SET name = name`,
 		`UPDATE identity.sessions SET ip = ip`,
