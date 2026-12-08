@@ -78,15 +78,15 @@ Loaded when Claude works on Go or SQL files. The binding rules for domain servic
 
 ## Database invariants
 
-Database-enforced invariants worth knowing: `audit_events`, `order_lines`, `auth_events`,
-`audit_seals`, `audit_seal_stamps` and `audit_purges` reject UPDATE/DELETE via triggers (except the purges, which
-go through the owner's `SECURITY DEFINER` functions `purge_audit_events` (rows over 365
-days) and `purge_auth_events` (over 30 days)), and the six refuse TRUNCATE unless the
+Database-enforced invariants worth knowing: `audit_events`, `order_lines`,
+`audit_seals`, `audit_seal_stamps` and `audit_purges` reject UPDATE/DELETE via triggers (except the purge, which
+goes through the owner's `SECURITY DEFINER` function `purge_audit_events` (rows over 365
+days)), and the five refuse TRUNCATE unless the
 transaction sets `SET LOCAL ppe.allow_truncate = on`, as test setup does. Since A12-4b
 (migration 0079) the security log is the foundation's identity's `identity.auth_events`, append-only
 the same way: purged only by `identity.purge_auth_events` (over 30 days), TRUNCATE only with
-`SET LOCAL identity.allow_truncate = on`; `ppe_app` only inserts and reads it. PPE's `auth_events` and
-`user_sessions` stay frozen (`ppe_app` reads them only) until A12-4d drops them; `orders` allows only `ORDERED`/`GIVEN` and a CHECK ties the
+`SET LOCAL identity.allow_truncate = on`; `ppe_app` only inserts and reads it. PPE's own `auth_events` and
+`user_sessions` went with 0080 (A12-4d); `orders` allows only `ORDERED`/`GIVEN` and a CHECK ties the
 `given_*` columns to the status; a catalogue item's accounting price and service period are
 nullable (Mark as Ordered must refuse such items), while order-line snapshots require them.
 `asset_assignments` allow one open assignment per asset (a partial unique index) and a

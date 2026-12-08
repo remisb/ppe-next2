@@ -152,8 +152,9 @@ shown on Security.
   icon, a mail template's use case key or an App Launcher tile's English name. Deleted
   records keep it, with `entity_deleted: true`.
 - `actor_name`: the user's current name.
-- `session_user_agent`: from `identity.sessions` while that row is kept, else (until A12-4d)
-  from PPE's frozen `user_sessions`, for the sign-ins migration 0079 did not copy.
+- `session_user_agent`: from `identity.sessions` while that row is kept (identity's purge
+  deletes it 30 days after the sign-in ended). The sign-ins migration 0079 did not copy are
+  there too, ended, since 0080.
 
 Indexes (migration `0023`): `(occurred_at DESC, id DESC)`, `(actor_user_id, occurred_at
 DESC, id DESC)` and `(event, occurred_at DESC, id DESC)`, beside `0002`'s
@@ -272,9 +273,8 @@ an earlier time.
     on the append-only tables (`grants.sql`'s REVOKE lines: `audit_events`,
     `audit_seals`, `audit_seal_stamps`, `audit_purges`, `order_lines`, `asset_numbers`,
     `ai_usage`, the vault's versions and files, `identity.auth_events`); SELECT only on
-    `asset_signed_copies`, frozen since signed copies moved into the vault (migration 0065),
-    and on PPE's `auth_events` and `user_sessions`, frozen since A12-4b until A12-4d drops
-    them; DML on the rest of schema `identity`, and EXECUTE on `identity.purge_auth_events`;
+    `asset_signed_copies`, frozen since signed copies moved into the vault (migration 0065);
+    DML on the rest of schema `identity`, and EXECUTE on `identity.purge_auth_events`;
   - it may not: truncate, alter, or create anything.
 - The owner runs the migrations, the backups and the purge functions.
 - `grants.sql` is applied after the migrations on **every** run. That keeps it right for
@@ -283,9 +283,9 @@ an earlier time.
 - System shows the role the API connects as. The Overview raises
   `database_owner_rights` (warning) when it is the owner or a superuser.
 
-**TRUNCATE guard.** A statement trigger refuses TRUNCATE on the six trails (`audit_events`,
-`auth_events`, `audit_seals`, `audit_purges`, `order_lines`; `audit_seal_stamps` from
-migration 0028), which a cascade from `users` would reach, unless the transaction says
+**TRUNCATE guard.** A statement trigger refuses TRUNCATE on the five trails (`audit_events`,
+`audit_seals`, `audit_purges`, `order_lines`; `audit_seal_stamps` from migration 0028; PPE's
+`auth_events` had one too until 0080 dropped it), which a cascade from `users` would reach, unless the transaction says
 `SET LOCAL ppe.allow_truncate = on`. Test setup does. `identity.auth_events` has identity's
 own guard (`SET LOCAL identity.allow_truncate = on`); no cascade from `users` reaches
 identity's tables, so test setup names `identity.users` and `identity.auth_events` too.

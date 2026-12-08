@@ -206,11 +206,8 @@ func (s *PostgresStore) Read(ctx context.Context, w Window) (Report, error) {
 		}
 
 		// Browsers used in the window, by the people using them: identity's
-		// sign-ins, and until A12-4d those 0079 did not copy (held by a
-		// refresh token alone), which PPE's frozen user_sessions keeps.
-		if err := eachRow(ctx, tx, `SELECT s.user_agent, count(DISTINCT s.user_id) FROM (
-				SELECT user_id, user_agent, last_used_at FROM identity.sessions
-				UNION ALL SELECT user_id, user_agent, last_used_at FROM user_sessions WHERE token_hash IS NULL) s
+		// sign-ins (those 0079 did not copy among them since 0080, ended).
+		if err := eachRow(ctx, tx, `SELECT s.user_agent, count(DISTINCT s.user_id) FROM identity.sessions s
 			JOIN users u ON u.id = s.user_id AND u.deleted_at IS NULL
 			WHERE s.last_used_at >= $1 GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT $2`,
 			[]any{w.FirstDay, DeviceLimit}, func(row pgx.Rows) error {

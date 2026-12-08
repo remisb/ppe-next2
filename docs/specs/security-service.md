@@ -12,9 +12,9 @@ Since A12-4b (migration 0079) the foundation's **identity** module writes the lo
 schema (`identity.auth_events`), in the transaction of the change it records, with the
 request's ID, address, browser and app (`kit.Request`, which `requestContext` sets). PPE's
 `internal/security` reads it for the Security screen and the Overview, and purges it. PPE's
-own `auth_events` (migration 0024) stays one release, frozen (`grants.sql`: `ppe_app` only
-reads it), for a rollback; 0079 copied every row into identity's (`occurred_at` as `at`,
-`email_hash` as `email_index`, NULLs as `''`); A12-4d drops it.
+own `auth_events` (migration 0024) stayed one release, frozen, for a rollback; 0079 copied
+every row into identity's (`occurred_at` as `at`, `email_hash` as `email_index`, NULLs as
+`''`), and 0080 (A12-4d) dropped it with its guard and `purge_auth_events`.
 
 Table `identity.auth_events` (identity's migrations 0001–0005, copied by 0079):
 

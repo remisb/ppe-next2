@@ -60,7 +60,7 @@ One read-only `REPEATABLE READ` transaction gives:
 | `active.by_role` | per day, every live role | the same, a person counted under each role they hold |
 | `active.last_7`, `last_30`, `users` | | distinct people in 7 and 30 days, active accounts (`identity.users`) |
 | `sign_ins`, `failed_sign_ins` | per day | `identity.auth_events` `sign_in` and `sign_in_failed` (A12-4b copied PPE's log into it) |
-| `devices` | last 30 days | `identity.sessions` used since, and until A12-4d the refresh-only rows of PPE's frozen `user_sessions`: User-Agent and the distinct people using it, at most 200; the app groups them into phone / tablet / computer, system and browser (`deviceName`) |
+| `devices` | last 30 days | `identity.sessions` used since (the refresh-only sign-ins 0079 did not copy among them, ended, since 0080): User-Agent and the distinct people using it, at most 200; the app groups them into phone / tablet / computer, system and browser (`deviceName`) |
 | `user_languages`, `employee_languages` | now | active users' interface language (PPE's `users.language`, active in `identity.users`); live employees' preferred language, `""` for none |
 | `weeks`, `changes` | 12 weeks from Monday | `audit_events` per area (`audit.AreaOf`) per week |
 | `top_people` | last 30 days | the 8 who made the most changes |

@@ -101,8 +101,8 @@ func TestPostgresErrorList(t *testing.T) {
 		WithRecorded(func(k Kind) { recorded = append(recorded, k) }))
 	user := uuid.New()
 	if _, err := pool.Exec(context.Background(), `
-		INSERT INTO users (id, email, name, password_hash, created_at, updated_at, created_by_user_id, updated_by_user_id)
-		VALUES ($1, 'ona@example.com', 'Ona', 'x', now(), now(), $1, $1)`, user); err != nil {
+		INSERT INTO users (id, name, created_at, updated_at, created_by_user_id, updated_by_user_id)
+		VALUES ($1, 'Ona', now(), now(), $1, $1)`, user); err != nil {
 		t.Fatal(err)
 	}
 	in := func(id string) context.Context {

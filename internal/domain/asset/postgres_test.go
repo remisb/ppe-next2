@@ -36,8 +36,8 @@ func newTestPool(t *testing.T) (app, owner *pgxpool.Pool, actor uuid.UUID, emps 
 		t.Fatalf("truncate: %v", err)
 	}
 	actor = uuid.New()
-	if _, err := owner.Exec(ctx, `INSERT INTO users (id, email, name, password_hash, created_at, updated_at,
-		created_by_user_id, updated_by_user_id) VALUES ($1, 'actor@example.com', 'Actor', 'x', now(), now(), $1, $1)`, actor); err != nil {
+	if _, err := owner.Exec(ctx, `INSERT INTO users (id, name, created_at, updated_at,
+		created_by_user_id, updated_by_user_id) VALUES ($1, 'Actor', now(), now(), $1, $1)`, actor); err != nil {
 		t.Fatalf("insert actor: %v", err)
 	}
 	for i, name := range [][2]string{{"Jonas", "Petraitis"}, {"Rūta", "Kazlauskienė"}} {

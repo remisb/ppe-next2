@@ -28,9 +28,9 @@ func newTestPool(t *testing.T) (*pgxpool.Pool, uuid.UUID, uuid.UUID) {
 	}
 	ids := [2]uuid.UUID{uuid.New(), uuid.New()}
 	for i, id := range ids {
-		if _, err := pool.Exec(ctx, `INSERT INTO users (id, email, name, password_hash, created_at, updated_at,
-			created_by_user_id, updated_by_user_id) VALUES ($1, $2, $3, 'x', now(), now(), $1, $1)`,
-			id, uuid.NewString()[:8]+"@example.com", []string{"Sharer", "Other"}[i]); err != nil {
+		if _, err := pool.Exec(ctx, `INSERT INTO users (id, name, created_at, updated_at,
+			created_by_user_id, updated_by_user_id) VALUES ($1, $2, now(), now(), $1, $1)`,
+			id, []string{"Sharer", "Other"}[i]); err != nil {
 			t.Fatalf("insert user: %v", err)
 		}
 	}

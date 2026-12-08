@@ -130,9 +130,10 @@ func routineLines(ctx context.Context, tx pgx.Tx, schema, renamed string) ([]str
 
 // Migration 0079 copies A12-3's users, sign-ins and security log into
 // identity as production holds them, so nobody signed in by the session
-// cookie is signed out; its down gives them back. The test reverts 0079
-// (down), seeds the old tables, migrates again (up) and checks every row,
-// then a migrated cookie signs in, and down and up round-trip.
+// cookie is signed out; its down gives them back. The test reverts 0080 and
+// 0079 (down), seeds the old tables, migrates 0079 again (up) and checks
+// every row, then a migrated cookie signs in, and down and up round-trip.
+// Its cleanup migrates 0080 again.
 func TestPostgresIdentityMigrate(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
@@ -156,7 +157,8 @@ func TestPostgresIdentityMigrate(t *testing.T) {
 		}
 	}
 	up, down := file("0079_identity.up.sql"), file("0079_identity.down.sql")
-	// Whatever happens, the package's other tests find 0079 and its grants.
+	// Whatever happens, the package's other tests find 0079, 0080 and the
+	// grants.
 	t.Cleanup(func() {
 		ctx := context.Background()
 		var has bool
@@ -164,10 +166,14 @@ func TestPostgresIdentityMigrate(t *testing.T) {
 			_, _ = pool.Exec(ctx, `SET ppe.allow_truncate = on; TRUNCATE users CASCADE`)
 			_, _ = pool.Exec(ctx, up)
 		}
+		if err := pool.QueryRow(ctx, `SELECT to_regclass('public.user_sessions') IS NOT NULL`).Scan(&has); err == nil && has {
+			_, _ = pool.Exec(ctx, file("0080_frozen_sign_in_gone.up.sql"))
+		}
 		_, _ = pool.Exec(ctx, db.Grants())
 	})
 
 	exec(`SET LOCAL ppe.allow_truncate = on; SET LOCAL identity.allow_truncate = on; TRUNCATE identity.users, identity.auth_events, users CASCADE`)
+	exec(file("0080_frozen_sign_in_gone.down.sql"))
 	exec(down)
 
 	// A12-3's tables as production holds them.
@@ -279,7 +285,7 @@ func TestPostgresIdentityMigrate(t *testing.T) {
 	}
 	var email *string
 	if err := pool.QueryRow(ctx, `SELECT email FROM users WHERE id = $1`, ann).Scan(&email); err != nil || email == nil {
-		t.Errorf("PPE's row keeps its email until A12-4d: %v, %v", email, err)
+		t.Errorf("PPE's row keeps its email until 0080: %v, %v", email, err)
 	}
 	// Down gives users back what identity held and the copied sign-ins what
 	// identity did to them, then up again. Since the deploy Ann and Bob have

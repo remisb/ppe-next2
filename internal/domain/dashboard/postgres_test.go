@@ -44,9 +44,9 @@ func seedPG(t *testing.T) pgData {
 
 	now := utc("2026-09-15T10:00:00Z")
 	admin, manager := uuid.New(), uuid.New()
-	exec(`INSERT INTO users (id, email, name, password_hash, created_at, updated_at, created_by_user_id, updated_by_user_id)
-		VALUES ($1, 'a@example.com', 'Admin', 'x', now(), now(), $1, $1),
-		       ($2, 'm@example.com', 'Manager', 'x', now(), now(), $1, $1)`, admin, manager)
+	exec(`INSERT INTO users (id, name, created_at, updated_at, created_by_user_id, updated_by_user_id)
+		VALUES ($1, 'Admin', now(), now(), $1, $1),
+		       ($2, 'Manager', now(), now(), $1, $1)`, admin, manager)
 	// Who is active is identity's since A12-4b.
 	exec(`INSERT INTO identity.users (id, email, name, created_at, updated_at)
 		VALUES ($1, 'a@example.com', 'Admin', now(), now()), ($2, 'm@example.com', 'Manager', now(), now())`, admin, manager)
@@ -343,7 +343,7 @@ func TestPostgresEmployee(t *testing.T) {
 		}
 	}
 	var manager uuid.UUID
-	if err := d.pool.QueryRow(ctx, `SELECT id FROM users WHERE email = 'm@example.com'`).Scan(&manager); err != nil {
+	if err := d.pool.QueryRow(ctx, `SELECT id FROM users WHERE name = 'Manager'`).Scan(&manager); err != nil {
 		t.Fatal(err)
 	}
 	order := func(emp, by uuid.UUID, orderedAt string, qty int, cents int64) uuid.UUID {

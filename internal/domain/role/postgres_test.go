@@ -87,8 +87,8 @@ func addUser(t *testing.T, pool *pgxpool.Pool, roles ...uuid.UUID) uuid.UUID {
 	t.Helper()
 	ctx := context.Background()
 	id := uuid.New()
-	if _, err := pool.Exec(ctx, `INSERT INTO users (id, email, name, password_hash, created_at, updated_at, created_by_user_id, updated_by_user_id)
-		VALUES ($1, $2, 'U', 'h', now(), now(), $1, $1)`, id, id.String()+"@example.com"); err != nil {
+	if _, err := pool.Exec(ctx, `INSERT INTO users (id, name, created_at, updated_at, created_by_user_id, updated_by_user_id)
+		VALUES ($1, 'U', now(), now(), $1, $1)`, id); err != nil {
 		t.Fatal(err)
 	}
 	// Who is active and live is identity's since A12-4b.
@@ -294,8 +294,8 @@ func TestPostgresRolesMigrate(t *testing.T) {
 	// deleted one, users (one deleted) and their roles.
 	exec(`SET LOCAL ppe.allow_truncate = on; SET LOCAL identity.allow_truncate = on; TRUNCATE identity.users, identity.auth_events, users CASCADE`)
 	alive, gone := uuid.New(), uuid.New()
-	exec(`INSERT INTO users (id, email, name, password_hash, created_at, updated_at, created_by_user_id, updated_by_user_id)
-		VALUES ($1, 'a@example.com', 'A', 'h', now(), now(), $1, $1), ($2, 'g@example.com', 'G', 'h', now(), now(), $1, $1)`, alive, gone)
+	exec(`INSERT INTO users (id, name, created_at, updated_at, created_by_user_id, updated_by_user_id)
+		VALUES ($1, 'A', now(), now(), $1, $1), ($2, 'G', now(), now(), $1, $1)`, alive, gone)
 	exec(`UPDATE users SET deleted_at = now(), deleted_by_user_id = $1 WHERE id = $2`, alive, gone)
 	for _, b := range builtinRoles {
 		exec(`INSERT INTO roles (id, key, name, description, created_at, updated_at) VALUES ($1, $2, $3, $4, now(), now())`, b.id, b.key, b.name, b.description)

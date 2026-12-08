@@ -125,8 +125,9 @@ signed-in devices on Account, sessions ended on password change or reset, deacti
 deletion, and a recent sign-in (password within `API_RECENT_SIGN_IN`) for managing users. The session cookie is the only
 sign-in: the JWT access token went at A12-4c, and there are no refresh tokens (`internal/domain/session` is gone;
 `POST /auth/session` always answers 401); `API_AUTH_KEY` (else, for a deployment from before it, `API_JWT_SECRET`) keys
-only the email hash (`emailKey`). PPE's `users` keeps the name, language and actor keys, its email, password, active and
-last sign-in columns no longer written; they, `user_sessions` and `auth_events` stay one release, frozen, until A12-4d.
+only the email hash (`emailKey`). PPE's `users` keeps the name, language and actor keys; its email, password, active and
+last sign-in columns, `user_sessions` and `auth_events`, frozen a release, went with 0080 (A12-4d), which first copied the
+sign-ins 0079 had not into identity, ended, so the Audit log keeps their browser.
 Access is by **permission** (ADR 0002): a fixed catalogue in `internal/domain/role`
 (`permission.go`), bundled into **roles** that live in the foundation's `access` module
 since A12-2a (schema `access`, migration 0077; `roles`, `role_permissions` and `user_roles` from

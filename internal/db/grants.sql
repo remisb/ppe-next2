@@ -4,7 +4,7 @@
 -- drops grants) and covers every table. Every statement is idempotent.
 --
 -- It reads and writes the business tables and uses their sequences; only
--- INSERTs and SELECTs the trails (audit_events, auth_events, audit_seals, audit_seal_stamps,
+-- INSERTs and SELECTs the trails (audit_events, identity.auth_events, audit_seals, audit_seal_stamps,
 -- audit_purges, order_lines, asset_numbers, ai_usage), which it purges only through the owner's
 -- functions; only reads asset_signed_copies, frozen since signed copies moved into the vault; never deletes an asset assignment; only changes the catalogue's
 -- fixed pictures (catalogue_pictures), never adds or deletes one; only reads what others write (schema_migrations, the backup
@@ -24,15 +24,15 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ppe_app;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO ppe_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ppe_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO ppe_app;
-REVOKE UPDATE, DELETE ON audit_events, auth_events, audit_seals, audit_seal_stamps, audit_purges, order_lines, asset_numbers, asset_signed_copies, ai_usage FROM ppe_app;
+REVOKE UPDATE, DELETE ON audit_events, audit_seals, audit_seal_stamps, audit_purges, order_lines, asset_numbers, asset_signed_copies, ai_usage FROM ppe_app;
 REVOKE DELETE ON asset_assignments FROM ppe_app;
 -- Signed copies live in the vault since 0065: the old table is only read (by
 -- `api -vault-backfill`) until a later release drops it.
 REVOKE INSERT ON asset_signed_copies FROM ppe_app;
 REVOKE INSERT, DELETE ON catalogue_pictures FROM ppe_app;
 REVOKE INSERT, UPDATE, DELETE ON schema_migrations, dbbackup_runs, dbbackup_agents FROM ppe_app;
-REVOKE EXECUTE ON FUNCTION purge_audit_events(TIMESTAMPTZ), purge_auth_events(TIMESTAMPTZ) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION purge_audit_events(TIMESTAMPTZ), purge_auth_events(TIMESTAMPTZ) TO ppe_app;
+REVOKE EXECUTE ON FUNCTION purge_audit_events(TIMESTAMPTZ) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION purge_audit_events(TIMESTAMPTZ) TO ppe_app;
 -- The ledger's one allowed change: an employee's link cleared when their personnel file is shredded.
 REVOKE EXECUTE ON FUNCTION clear_ai_usage_employee(UUID) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION clear_ai_usage_employee(UUID) TO ppe_app;
@@ -99,8 +99,5 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA identity GRANT SELECT, INSERT, UPDATE, DELETE
 REVOKE UPDATE, DELETE ON identity.auth_events FROM ppe_app;
 REVOKE EXECUTE ON FUNCTION identity.purge_auth_events(TIMESTAMPTZ) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION identity.purge_auth_events(TIMESTAMPTZ) TO ppe_app;
--- PPE's own sign-ins and security log, frozen since 0079 for one release (a
--- rollback reads them): only read.
-REVOKE INSERT, UPDATE, DELETE ON user_sessions, auth_events FROM ppe_app;
 -- Other sessions' state on System (connections, the oldest transaction).
 GRANT pg_read_all_stats TO ppe_app;

@@ -32,8 +32,8 @@ a role's user count on Roles & permissions opens its users; the search stays on 
 
 Passwords are 8–72 bytes (bcrypt ignores anything past 72) and not the account's own email
 (identity's rule, a 400 naming the password field). PPE's `users.email`, `password_hash`,
-`is_active` and `last_sign_in_at` stay one release, no longer written (`email` and
-`password_hash` nullable since 0079), for a rollback; A12-4d drops them.
+`is_active` and `last_sign_in_at` stayed one release after 0079, no longer written, for a
+rollback; 0080 (A12-4d) dropped them.
 
 ## Permissions
 

@@ -123,3 +123,16 @@ signed out: one held by a refresh token alone, which 0079 did not copy, and one 
 the upkeep has deleted. While `migrate` runs, the old API still serves for a few seconds: a
 sign-in or user change in that moment may fail or be lost, so deploy such a migration when
 nobody is changing users.
+
+**After 0080 (A12-4d)**, which dropped PPE's own sign-in tables and columns, the same command
+with `0080_frozen_sign_in_gone` in place of `0079_identity` (its down file and its
+`schema_migrations` row) and A12-4c's commit takes production back to A12-4c: 0080's down
+recreates the dropped tables and columns, empty, and A12-4c reads users and sign-ins from
+identity, so nobody is signed out. Going on to A12-3 runs the 0079 command after it, from
+A12-4c's checkout, but every browser signs in again and A12-3's security log starts empty;
+to keep them, restore the backup taken before 0080 instead (`docs/backups.md`).
+
+Deploying 0080 itself: while `migrate` runs it, the old API still serves for a few seconds,
+and its Audit log and Usage read `user_sessions`, which 0080 has just dropped. A request to
+either in that moment answers 500 and lands on System's error list; count the API's errors from
+when the new API is ready (`api ready` in `make prod-up`'s output), not from before.

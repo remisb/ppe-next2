@@ -1792,7 +1792,7 @@ Document Vault (decided, not built; ADR 0008):
 | Settings (for Account or Backups' panel) | **Account**; Backups **Settings** panel | Settings is the organisation's screen. |
 | remember me, stay logged in, session (in the UI) | **Keep me signed in**; **sign-in** | One phrase on every screen; "session" is the code name. |
 | log in, log out | **sign in**, **sign out** | |
-| login history, auth log, security log (in the UI) | **Sign-ins** on **Security** | "Security log" is the code's name for `auth_events`. |
+| login history, auth log, security log (in the UI) | **Sign-ins** on **Security** | "Security log" is the code's name for `identity.auth_events`. |
 | revoke, kill (a session) | **sign out** (a device) | The same words as Account. |
 | dashboard (in Administration) | **Overview** | The Dashboard is the staff app's screen of workwear figures. |
 | error ID, trace ID, correlation ID (in the UI) | **reference** | One word on every error message. |
