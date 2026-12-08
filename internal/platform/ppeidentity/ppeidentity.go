@@ -20,7 +20,6 @@ import (
 	"github.com/remisb/foundation/links"
 
 	"github.com/remisb/ppe-next2/internal/audit"
-	"github.com/remisb/ppe-next2/internal/domain/role"
 	"github.com/remisb/ppe-next2/internal/platform/identitykeys"
 )
 
@@ -30,13 +29,19 @@ type Guard interface {
 	KeepsGuard(ctx context.Context, tx pgx.Tx, user uuid.UUID) error
 }
 
+// SecondFactor reports whether the actions a user holds need a second
+// factor: role.HeldNeedsSecondFactor, passed in, as this package knows no
+// domain.
+type SecondFactor func(held []kit.Action) bool
+
 // New is identity over repo and ls (identitypg's and NoLinks in production,
 // identitytest's in the tests that run without a database), with acc, its
-// guard, ring's keys, at clock's time, tuned by cfg.
-func New(repo identity.Repository, ls identity.Links, acc *access.Service, guard Guard, ring identitykeys.Ring, clock kit.Clock, cfg identity.Config) (*identity.Service, error) {
+// guard, the second factor's rule, ring's keys, at clock's time, tuned by
+// cfg.
+func New(repo identity.Repository, ls identity.Links, acc *access.Service, guard Guard, needs SecondFactor, ring identitykeys.Ring, clock kit.Clock, cfg identity.Config) (*identity.Service, error) {
 	return identity.NewService(identity.Deps{
 		Repository: repo,
-		Access:     Access{acc: acc, guard: guard},
+		Access:     Access{acc: acc, guard: guard, needs: needs},
 		Links:      ls,
 		Keys:       ring,
 		Authorizer: acc,
@@ -50,16 +55,17 @@ func New(repo identity.Repository, ls identity.Links, acc *access.Service, guard
 type Access struct {
 	acc   *access.Service
 	guard Guard
+	needs SecondFactor
 }
 
 var _ identity.Access = Access{}
 
 // RequiresMFA is whether a role user holds is flagged in access (the
 // built-ins holding a permission of role.SecondFactorPermissions), or
-// whether the permissions they hold now include one of those: a custom role,
-// or a built-in edited since, which access keeps at the code's flag.
+// whether the actions they hold now need one (needs): a custom role, or a
+// built-in edited since, which access keeps at the code's flag.
 func (a Access) RequiresMFA(ctx context.Context, user uuid.UUID) (bool, error) {
-	if need, err := a.acc.RequiresMFA(ctx, user); err != nil || need {
+	if need, err := a.acc.RequiresMFA(ctx, user); err != nil || need || a.needs == nil {
 		return need, err
 	}
 	held, err := a.acc.Held(ctx, kit.Principal{
@@ -68,11 +74,7 @@ func (a Access) RequiresMFA(ctx context.Context, user uuid.UUID) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	keys := make([]string, len(held))
-	for i, h := range held {
-		keys[i] = string(h)
-	}
-	return role.NeedsSecondFactor(role.Known(keys)), nil
+	return a.needs(held), nil
 }
 
 // KeepsGuardians is the Guard's KeepsGuard: role.ErrLastGuardian when user

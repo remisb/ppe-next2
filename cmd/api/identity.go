@@ -34,7 +34,7 @@ func newIdentity(repo identity.Repository, ls identity.Links, acc *accessmod.Ser
 	if err != nil {
 		return nil, err
 	}
-	return ppeidentity.New(repo, ls, acc, grants, ring, clock, identityConfig(cfg, loc))
+	return ppeidentity.New(repo, ls, acc, grants, role.HeldNeedsSecondFactor, ring, clock, identityConfig(cfg, loc))
 }
 
 // identityKeys are identity's keys (A12-5b): emails indexed by emailHash,

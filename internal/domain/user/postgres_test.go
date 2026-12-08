@@ -77,7 +77,7 @@ func newPostgresIdentity(t *testing.T, pool *pgxpool.Pool) (*identity.Service, *
 		t.Fatal(err)
 	}
 	grants := role.NewGrants(acc, time.Now)
-	ids, err := ppeidentity.New(identitypg.New(pool), ppeidentity.NoLinks{}, acc, grants, identitykeys.Ring{EmailHash: emailHash}, kit.SystemClock(), ppeidentity.Config())
+	ids, err := ppeidentity.New(identitypg.New(pool), ppeidentity.NoLinks{}, acc, grants, role.HeldNeedsSecondFactor, identitykeys.Ring{EmailHash: emailHash}, kit.SystemClock(), ppeidentity.Config())
 	if err != nil {
 		t.Fatal(err)
 	}
