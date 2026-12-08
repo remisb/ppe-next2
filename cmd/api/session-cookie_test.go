@@ -15,27 +15,22 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/remisb/foundation/identity"
+	"github.com/remisb/foundation/kit"
+
 	"github.com/remisb/ppe-next2/internal/audit"
 	"github.com/remisb/ppe-next2/internal/domain/role"
-	"github.com/remisb/ppe-next2/internal/domain/session"
 	"github.com/remisb/ppe-next2/internal/domain/user"
 )
 
 // The test API's session cookie: its configuration is https.
 var testSessionCookie = sessionCookie{secure: strings.HasPrefix(testConfig().PublicBaseURL, "https://")}
 
-// cookieSession signs u in as login does and returns the session cookie's value.
+// cookieSession starts a sign-in of u's, as login does, and returns its
+// session cookie's value.
 func (a *testAPI) cookieSession(t *testing.T, u user.User) string {
 	t.Helper()
-	ctx := context.Background()
-	s, _, err := a.svc.sessions.Start(ctx, session.StartParams{UserID: u.ID, KeepSignedIn: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, raw, err := a.svc.sessions.NewToken(ctx, u.ID, s.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	_, raw := a.startSession(t, u.ID)
 	return raw
 }
 
@@ -169,7 +164,7 @@ func TestSessionLivePermissions(t *testing.T) {
 	if rec := api.sendAs(t, "GET", "/api/v1/users", call{cookie: cookie}, nil); rec.Code != http.StatusOK {
 		t.Errorf("after the role change = %d %s", rec.Code, rec.Body)
 	}
-	if err := api.svc.sessions.EndAll(ctx, u.ID, uuid.Nil, session.ReasonEndedByAdministrator); err != nil {
+	if err := api.svc.identity.EndUserSessions(ctx, actingSystem(api.admin.ID), u.ID, uuid.NullUUID{}); err != nil {
 		t.Fatal(err)
 	}
 	if code := api.sendAs(t, "GET", "/api/v1/auth/session", call{cookie: cookie}, nil).Code; code != http.StatusUnauthorized {
@@ -177,12 +172,12 @@ func TestSessionLivePermissions(t *testing.T) {
 	}
 }
 
-// Login sets the session cookie beside the refresh cookie; GET /auth/session
-// answers the sign-in; the exchange trades a refresh cookie for a session
-// cookie; Confirm your password rotates it; logout ends it and clears both.
+// Login sets the session cookie and clears a refresh cookie from before
+// A11-3a; GET /auth/session answers the sign-in; the exchange is gone (A12-4b:
+// 401, the refresh cookie cleared); Confirm your password rotates the session
+// cookie; logout ends it and clears both.
 func TestSessionRoutes(t *testing.T) {
 	api := newTestAPI(t)
-	ctx := context.Background()
 	u, _ := api.userWith(t, role.KeyEmployee)
 
 	login := api.sendAs(t, "POST", "/api/v1/auth/login", call{}, map[string]any{"email": u.Email, "password": "password123", "keep_signed_in": true})
@@ -193,8 +188,8 @@ func TestSessionRoutes(t *testing.T) {
 	if ck == nil || ck.Value == "" || ck.Path != "/" || !ck.HttpOnly || !ck.Secure || ck.SameSite != http.SameSiteStrictMode || ck.MaxAge <= 0 || ck.Domain != "" {
 		t.Fatalf("session cookie = %+v", ck)
 	}
-	if setCookie(login, refreshCookie) == nil || !strings.Contains(login.Body.String(), "access_token") {
-		t.Error("login no longer gives the refresh cookie and the access token")
+	if c := setCookie(login, refreshCookie); c == nil || c.MaxAge >= 0 || !strings.Contains(login.Body.String(), "access_token") {
+		t.Errorf("login leaves the refresh cookie (%+v) or gives no access token", c)
 	}
 
 	rec := api.sendAs(t, "GET", "/api/v1/auth/session", call{cookie: ck.Value}, nil)
@@ -210,21 +205,13 @@ func TestSessionRoutes(t *testing.T) {
 		t.Errorf("a wrong cookie = %d", code)
 	}
 
-	// The exchange: a sign-in held by its refresh token alone gets a session cookie.
-	s, refresh, err := api.svc.sessions.Start(ctx, session.StartParams{UserID: u.ID})
-	if err != nil {
-		t.Fatal(err)
+	// The exchange is gone: a refresh cookie from before A11-3a signs in again.
+	ex := api.sendAs(t, "POST", "/api/v1/auth/session", call{extra: []*http.Cookie{{Name: refreshCookie, Value: "a.1.refresh"}}}, nil)
+	if ex.Code != http.StatusUnauthorized {
+		t.Errorf("exchange = %d %s, want 401", ex.Code, ex.Body)
 	}
-	ex := api.sendAs(t, "POST", "/api/v1/auth/session", call{extra: []*http.Cookie{{Name: refreshCookie, Value: refresh}}}, nil)
-	exCk := setCookie(ex, testSessionCookie.name())
-	if ex.Code != http.StatusOK || exCk == nil || exCk.MaxAge != 0 || setCookie(ex, refreshCookie) == nil {
-		t.Fatalf("exchange = %d %s, cookie %+v", ex.Code, ex.Body, exCk)
-	}
-	if rec := api.sendAs(t, "GET", "/api/v1/auth/session", call{cookie: exCk.Value}, nil); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), s.ID.String()) {
-		t.Errorf("the exchanged cookie = %d %s", rec.Code, rec.Body)
-	}
-	if code := api.sendAs(t, "POST", "/api/v1/auth/session", call{}, nil).Code; code != http.StatusUnauthorized {
-		t.Errorf("an exchange without a refresh cookie = %d", code)
+	if c := setCookie(ex, refreshCookie); c == nil || c.MaxAge >= 0 {
+		t.Errorf("the exchange leaves the refresh cookie: %+v", c)
 	}
 
 	// Confirm your password with the cookie: auth_time moves, the token rotates.
@@ -268,7 +255,7 @@ func TestSessionCookieNames(t *testing.T) {
 	}{{false, "ppe_session"}, {true, "__Host-ppe_session"}} {
 		sc := sessionCookie{secure: c.secure}
 		rec := httptest.NewRecorder()
-		sc.set(rec, "tok", session.Session{}, time.Now())
+		sc.set(rec, "tok", identity.Session{}, time.Now())
 		sc.clear(rec)
 		cks := rec.Result().Cookies()
 		if len(cks) != 2 || cks[0].Name != c.name || cks[0].Secure != c.secure || cks[0].Path != "/" || cks[0].MaxAge != 0 ||
@@ -288,30 +275,35 @@ func TestSessionCookieNames(t *testing.T) {
 func TestSessionCookieNamesTheSignIn(t *testing.T) {
 	api := newTestAPI(t)
 	u, _ := api.userWith(t, role.KeyEmployee)
-	cookie := api.cookieSession(t, u)
-	s, err := api.svc.sessions.ByToken(context.Background(), cookie)
-	if err != nil {
-		t.Fatal(err)
-	}
-	rs := &resolver{live: newLiveTokens(api.tokens, api.svc.sessions), sessions: api.svc.sessions, access: api.svc.access, cookies: testSessionCookie}
+	s, cookie := api.startSession(t, u.ID)
+	rs := &resolver{live: newLiveTokens(api.tokens, api.svc.identity), sessions: api.svc.identity, access: api.svc.access, cookies: testSessionCookie}
 	var got audit.Request
+	var req kit.Request
 	h := requestContext(rs, func(string) bool { return false })(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		got = audit.RequestFrom(r.Context())
+		req, _ = kit.RequestFrom(r.Context())
 	}))
-	req := httptest.NewRequest("GET", "/api/v1/auth/session", nil)
-	req.AddCookie(&http.Cookie{Name: testSessionCookie.name(), Value: cookie})
-	h.ServeHTTP(httptest.NewRecorder(), req)
+	r := httptest.NewRequest("GET", "/api/v1/auth/session", nil)
+	r.Header.Set("User-Agent", "Firefox"+strings.Repeat("x", 500))
+	r.Header.Set(appHeader, "admin")
+	r.AddCookie(&http.Cookie{Name: testSessionCookie.name(), Value: cookie})
+	h.ServeHTTP(httptest.NewRecorder(), r)
 	if got.SessionID != s.ID || got.UserID != u.ID {
 		t.Errorf("audit request = %+v, want session %s of %s", got, s.ID, u.ID)
+	}
+	// identity records the same with its sign-ins and security events.
+	// The browser's header cut to 400 bytes, as PPE's own sessions cut it.
+	if req.ID != got.ID || req.IP != got.IP || req.IP == "" || len(req.UserAgent) != 400 || !strings.HasPrefix(req.UserAgent, "Firefox") || req.App != "admin" {
+		t.Errorf("kit request = %+v, audit's %+v", req, got)
 	}
 }
 
 // stuckSessions never answers until its context ends.
 type stuckSessions struct{}
 
-func (stuckSessions) ByToken(ctx context.Context, _ string) (session.Session, error) {
+func (stuckSessions) Resolve(ctx context.Context, _ string) (kit.Principal, error) {
 	<-ctx.Done()
-	return session.Session{}, ctx.Err()
+	return kit.Principal{}, ctx.Err()
 }
 
 // The sign-in's lookup is bounded by the request timeout: resolve runs before

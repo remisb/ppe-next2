@@ -26,7 +26,6 @@ import (
 	"github.com/remisb/ppe-next2/internal/domain/mailtemplate"
 	"github.com/remisb/ppe-next2/internal/domain/order"
 	"github.com/remisb/ppe-next2/internal/domain/role"
-	"github.com/remisb/ppe-next2/internal/domain/session"
 	"github.com/remisb/ppe-next2/internal/domain/settings"
 	"github.com/remisb/ppe-next2/internal/domain/share"
 	"github.com/remisb/ppe-next2/internal/domain/supplier"
@@ -53,6 +52,7 @@ var errorStatusCases = []struct {
 	{"errTooManyAttempts", errTooManyAttempts, http.StatusTooManyRequests},
 	{"errCrossOrigin", errCrossOrigin, http.StatusForbidden},
 	{"errRecentSignInRequired", errRecentSignInRequired, http.StatusForbidden},
+	{"errReauthNeedsCookie", errReauthNeedsCookie, http.StatusBadRequest},
 	{"user.ErrNotPermitted", user.ErrNotPermitted, http.StatusForbidden},
 	{"role.ErrNotPermitted", role.ErrNotPermitted, http.StatusForbidden},
 	{"asset.ErrNotPermitted", asset.ErrNotPermitted, http.StatusForbidden},
@@ -64,7 +64,6 @@ var errorStatusCases = []struct {
 	{"errUnauthenticated", errUnauthenticated, http.StatusUnauthorized},
 	{"user.ErrInvalidCredentials", user.ErrInvalidCredentials, http.StatusUnauthorized},
 	{"user.ErrActorNotFound", user.ErrActorNotFound, http.StatusUnauthorized},
-	{"session.ErrInvalidToken", session.ErrInvalidToken, http.StatusUnauthorized},
 	{"employee.ErrActorNotFound", employee.ErrActorNotFound, http.StatusUnauthorized},
 	{"catalogue.ErrActorNotFound", catalogue.ErrActorNotFound, http.StatusUnauthorized},
 	{"supplier.ErrActorNotFound", supplier.ErrActorNotFound, http.StatusUnauthorized},
@@ -84,7 +83,7 @@ var errorStatusCases = []struct {
 	{"scan.ErrActorNotFound", scan.ErrActorNotFound, http.StatusUnauthorized},
 	{"user.ErrNotFound", user.ErrNotFound, http.StatusNotFound},
 	{"role.ErrNotFound", role.ErrNotFound, http.StatusNotFound},
-	{"session.ErrNotFound", session.ErrNotFound, http.StatusNotFound},
+	{"errNoSuchSession", errNoSuchSession, http.StatusNotFound},
 	{"employee.ErrNotFound", employee.ErrNotFound, http.StatusNotFound},
 	{"employee.ErrEmploymentNotFound", employee.ErrEmploymentNotFound, http.StatusNotFound},
 	{"catalogue.ErrNotFound", catalogue.ErrNotFound, http.StatusNotFound},
@@ -187,7 +186,6 @@ var errorStatusCases = []struct {
 	{"share.ErrGone", share.ErrGone, http.StatusGone},
 	{"user.ErrInvalid", user.ErrInvalid, http.StatusBadRequest},
 	{"role.ErrInvalid", role.ErrInvalid, http.StatusBadRequest},
-	{"session.ErrInvalid", session.ErrInvalid, http.StatusBadRequest},
 	{"employee.ErrInvalid", employee.ErrInvalid, http.StatusBadRequest},
 	{"employee.ErrCompanyNotFound", employee.ErrCompanyNotFound, http.StatusBadRequest},
 	{"catalogue.ErrInvalid", catalogue.ErrInvalid, http.StatusBadRequest},

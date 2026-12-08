@@ -2,11 +2,13 @@ package security
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/remisb/ppe-next2/internal/audit"
@@ -14,7 +16,7 @@ import (
 )
 
 // newTestPool connects to the package's database, dbtest.DSN, skipping when it is unset, and
-// empties users, and with them auth_events, sessions and roles.
+// empties users, identity's users, sessions and log, and the audit trail.
 func newTestPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 	dsn := dbtest.DSN(t)
@@ -25,59 +27,83 @@ func newTestPool(t *testing.T) *pgxpool.Pool {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	if _, err := pool.Exec(ctx, `SET LOCAL ppe.allow_truncate = on; TRUNCATE users, audit_events CASCADE`); err != nil {
+	if _, err := pool.Exec(ctx, `SET LOCAL ppe.allow_truncate = on; SET LOCAL identity.allow_truncate = on; TRUNCATE identity.users, identity.auth_events, users, audit_events CASCADE`); err != nil {
 		t.Fatalf("truncate: %v", err)
 	}
 	return pool
 }
 
+// insertUser makes a user as the API does since A12-4b: PPE's row and
+// identity's.
 func insertUser(t *testing.T, pool *pgxpool.Pool, name string, created time.Time, lastSignIn *time.Time) uuid.UUID {
 	t.Helper()
 	id := uuid.New()
 	if _, err := pool.Exec(context.Background(), `
-		INSERT INTO users (id, email, name, password_hash, created_at, updated_at, created_by_user_id, updated_by_user_id, last_sign_in_at)
-		VALUES ($1, $2, $3, 'x', $4, $4, $1, $1, $5)`, id, strings.ToLower(name)+"@example.com", name, created, lastSignIn); err != nil {
+		INSERT INTO users (id, name, created_at, updated_at, created_by_user_id, updated_by_user_id)
+		VALUES ($1, $2, $3, $3, $1, $1)`, id, name, created); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(context.Background(), `
+		INSERT INTO identity.users (id, email, name, password_hash, created_at, updated_at, last_sign_in_at)
+		VALUES ($1, $2, $3, 'x', $4, $4, $5)`, id, strings.ToLower(name)+"@example.com", name, created, lastSignIn); err != nil {
 		t.Fatal(err)
 	}
 	return id
 }
 
+// event is one row of identity's security log, as identity writes it.
+type event struct {
+	at                       time.Time
+	kind                     Kind
+	user                     uuid.UUID
+	email                    []byte
+	reason, ip, ua, req, src string
+}
+
+func insertEvent(t *testing.T, pool *pgxpool.Pool, e event) {
+	t.Helper()
+	var user *uuid.UUID
+	if e.user != uuid.Nil {
+		user = &e.user
+	}
+	if _, err := pool.Exec(context.Background(), `
+		INSERT INTO identity.auth_events (id, at, kind, user_id, email_index, reason, ip, user_agent, request_id, source)
+		VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+		e.at, string(e.kind), user, e.email, e.reason, e.ip, e.ua, e.req, e.src); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// insertSession is a sign-in of user's in identity, used at used.
+func insertSession(t *testing.T, pool *pgxpool.Pool, user uuid.UUID, used, idle, expires time.Time, ua string) {
+	t.Helper()
+	if _, err := pool.Exec(context.Background(), `
+		INSERT INTO identity.sessions (id, token_hash, user_id, keep_signed_in, created_at, authenticated_at, aal,
+			last_used_at, idle_expires_at, expires_at, user_agent, ip)
+		VALUES (gen_random_uuid(), sha256(gen_random_uuid()::text::bytea), $1, true, $2, $2, 1, $2, $3, $4, $5, '203.0.113.1')`,
+		user, used, idle, expires, ua); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// The Security screen reads identity's log with PPE's names, newest first,
+// a page at a time; the log is never changed, and the purge deletes only
+// rows over 30 days old.
 func TestPostgresSecurityLog(t *testing.T) {
 	pool := newTestPool(t)
-	ctx := audit.WithRequest(context.Background(), audit.Request{
-		ID: "req-1", Source: audit.SourceAdmin, IP: "203.0.113.9", UserAgent: strings.Repeat("u", 500),
-	})
+	ctx := context.Background()
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	store := NewPostgresStore(pool)
-	svc := NewService(store, Config{Key: []byte(strings.Repeat("k", 32)), Failures: 2, Interval: time.Hour},
-		WithClock(func() time.Time { return now }))
+	svc := NewService(store, Config{Key: []byte(strings.Repeat("k", 32))}, WithClock(func() time.Time { return now }))
 	ona := insertUser(t, pool, "Ona", now, nil)
 	hash := svc.EmailHash("ona@example.com")
 	ghost := svc.EmailHash("ghost@example.com")
 
-	if err := svc.Refused(ctx, KindSignInFailed, ghost, uuid.Nil, ReasonUnknownEmail); err != nil {
-		t.Fatal(err)
-	}
-	for range 2 {
-		now = now.Add(time.Second)
-		if err := svc.Refused(ctx, KindSignInFailed, hash, ona, ReasonBadPassword); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if wait, err := svc.Blocked(ctx, hash); err != nil || wait <= 59*time.Minute {
-		t.Errorf("blocked = %v, %v; want about an hour", wait, err)
-	}
-	if wait, _ := svc.Blocked(ctx, ghost); wait != 0 {
-		t.Error("one failure blocked the other email")
-	}
-	// A success (written by the session repository) clears them.
-	now = now.Add(time.Second)
-	if err := Insert(ctx, pool, Event{ID: uuid.New(), OccurredAt: now, Kind: KindSignIn, UserID: &ona, EmailHash: hash}); err != nil {
-		t.Fatal(err)
-	}
-	if wait, _ := svc.Blocked(ctx, hash); wait != 0 {
-		t.Error("still blocked after a sign-in")
-	}
+	insertEvent(t, pool, event{at: now, kind: KindSignInFailed, email: ghost, reason: ReasonUnknownEmail})
+	insertEvent(t, pool, event{at: now.Add(time.Second), kind: KindSignInFailed, user: ona, email: hash, reason: ReasonBadPassword})
+	insertEvent(t, pool, event{at: now.Add(2 * time.Second), kind: KindSignInFailed, user: ona, email: hash, reason: ReasonBadPassword})
+	insertEvent(t, pool, event{at: now.Add(3 * time.Second), kind: KindSignIn, user: ona, email: hash,
+		ip: "203.0.113.9", ua: "Firefox", req: "req-1", src: string(audit.SourceAdmin)})
 
 	page, err := svc.List(ctx, Filter{PageSize: 2})
 	if err != nil {
@@ -87,13 +113,14 @@ func TestPostgresSecurityLog(t *testing.T) {
 		t.Fatalf("first page = %+v", page)
 	}
 	e := page.Events[0]
-	if *e.UserName != "Ona" || *e.UserEmail != "ona@example.com" || *e.IP != "203.0.113.9" || len(*e.UserAgent) != 400 ||
-		*e.RequestID != "req-1" || *e.Source != audit.SourceAdmin || e.EmailRef == nil || len(*e.EmailRef) != 8 {
+	if *e.UserName != "Ona" || *e.UserEmail != "ona@example.com" || *e.IP != "203.0.113.9" || *e.UserAgent != "Firefox" ||
+		*e.RequestID != "req-1" || *e.Source != audit.SourceAdmin || e.EmailRef == nil || len(*e.EmailRef) != 8 || e.Reason != nil {
 		t.Errorf("entry = %+v", e)
 	}
 	c, _ := audit.ParseCursor(*page.Next)
 	rest, err := svc.List(ctx, Filter{After: &c})
-	if err != nil || len(rest.Events) != 2 || rest.Next != nil || rest.Events[1].UserID != nil || *rest.Events[1].Reason != ReasonUnknownEmail {
+	if err != nil || len(rest.Events) != 2 || rest.Next != nil || rest.Events[1].UserID != nil || *rest.Events[1].Reason != ReasonUnknownEmail ||
+		rest.Events[1].IP != nil || rest.Events[1].Source != nil {
 		t.Errorf("second page = %+v, %v", rest, err)
 	}
 	if only, _ := svc.List(ctx, Filter{UserID: &ona, Kind: KindSignInFailed}); len(only.Events) != 2 {
@@ -101,19 +128,31 @@ func TestPostgresSecurityLog(t *testing.T) {
 	}
 
 	// Rows are never changed, and only the purge deletes, never recent ones.
-	if _, err := pool.Exec(ctx, `UPDATE auth_events SET ip = NULL`); err == nil {
+	if _, err := pool.Exec(ctx, `UPDATE identity.auth_events SET ip = ''`); err == nil {
 		t.Error("UPDATE allowed")
 	}
-	if _, err := pool.Exec(ctx, `DELETE FROM auth_events`); err == nil {
+	if _, err := pool.Exec(ctx, `DELETE FROM identity.auth_events`); err == nil {
 		t.Error("DELETE allowed outside the purge")
 	}
-	old := time.Now().Add(-200 * 24 * time.Hour)
-	if err := Insert(ctx, pool, Event{ID: uuid.New(), OccurredAt: old, Kind: KindSignInFailed, EmailHash: ghost, Reason: ReasonUnknownEmail}); err != nil {
+	insertEvent(t, pool, event{at: time.Now().Add(-200 * 24 * time.Hour), kind: KindSignInFailed, email: ghost, reason: ReasonUnknownEmail})
+	// Sign-ins that ended or expired over 30 days ago go with it; recent ones stay.
+	long := time.Now().Add(-40 * 24 * time.Hour)
+	insertSession(t, pool, ona, long, long, long, "Expired long ago")
+	insertSession(t, pool, ona, now, now.Add(time.Hour), now.Add(time.Hour), "Ended now")
+	if _, err := pool.Exec(ctx, `UPDATE identity.sessions SET ended_at = now(), end_reason = 'signed_out' WHERE user_agent = 'Ended now'`); err != nil {
 		t.Fatal(err)
 	}
 	n, err := store.Purge(ctx, time.Now().Add(-180*24*time.Hour))
 	if err != nil || n != 1 {
 		t.Errorf("purge = %d, %v; want the one old row", n, err)
+	}
+	var kept []string
+	rows, err := pool.Query(ctx, `SELECT user_agent FROM identity.sessions WHERE user_id = $1 ORDER BY 1`, ona)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if kept, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil || !slices.Equal(kept, []string{"Ended now"}) {
+		t.Errorf("sign-ins kept %v, %v", kept, err)
 	}
 	if _, err := store.Purge(ctx, time.Now()); err == nil {
 		t.Error("the purge deleted rows younger than 30 days")
@@ -146,12 +185,11 @@ func TestPostgresSessionsAndReview(t *testing.T) {
 			(gen_random_uuid(), 'user', '`+ana.String()+`', 'b0000000-0000-4000-8000-000000000001', 'tenant', '00000000-0000-0000-0000-000000000001', now());`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pool.Exec(ctx, `
-		INSERT INTO user_sessions (id, user_id, seed, generation, rotated_at, keep_signed_in, created_at, authenticated_at,
-			last_used_at, idle_expires_at, expires_at, user_agent, ip)
-		VALUES (gen_random_uuid(), $1, 'x', 1, $2, true, $2, $2, $2, $3, $4, 'Firefox', '203.0.113.1'),
-			(gen_random_uuid(), $1, 'x', 1, $2, true, $2, $2, $2, $2, $2, 'Expired', '203.0.113.2')`,
-		ana, recent, now.Add(time.Hour), now.Add(2*time.Hour)); err != nil {
+	insertSession(t, pool, ana, recent, now.Add(time.Hour), now.Add(2*time.Hour), "Firefox")
+	insertSession(t, pool, ana, recent, recent, recent, "Expired")
+	// A sign-in still waiting for a second factor is no device.
+	insertSession(t, pool, ana, recent, now.Add(time.Hour), now.Add(time.Hour), "Waiting")
+	if _, err := pool.Exec(ctx, `UPDATE identity.sessions SET mfa_pending = true WHERE user_agent = 'Waiting'`); err != nil {
 		t.Fatal(err)
 	}
 
@@ -203,13 +241,11 @@ func TestPostgresSummary(t *testing.T) {
 	ctx := context.Background()
 	at := func(d time.Duration, kind Kind, reason, email string) {
 		t.Helper()
-		ev := Event{ID: uuid.New(), OccurredAt: now.Add(d), Kind: kind, Reason: reason}
+		e := event{at: now.Add(d), kind: kind, reason: reason}
 		if email != "" {
-			ev.EmailHash = svc.EmailHash(email)
+			e.email = svc.EmailHash(email)
 		}
-		if err := Insert(ctx, pool, ev); err != nil {
-			t.Fatal(err)
-		}
+		insertEvent(t, pool, e)
 	}
 	at(-8*24*time.Hour, KindRefreshReused, "", "")
 	at(-2*24*time.Hour, KindRefreshReused, "", "")
@@ -220,18 +256,15 @@ func TestPostgresSummary(t *testing.T) {
 	at(-20*time.Minute, KindSignInFailed, ReasonBadPassword, "ona@example.com")
 	at(-10*time.Minute, KindReauthFailed, ReasonBadPassword, "bo@example.com")
 	at(-2*time.Hour, KindSignInFailed, ReasonUnknownEmail, "x@example.com")
-	if _, err := pool.Exec(ctx, `
-		INSERT INTO user_sessions (id, user_id, seed, generation, rotated_at, keep_signed_in, created_at, authenticated_at,
-			last_used_at, idle_expires_at, expires_at, user_agent, ip)
-		VALUES (gen_random_uuid(), $1, 'x', 1, $2, true, $2, $2, $2, $3, $3, 'A', '1'),
-			(gen_random_uuid(), $1, 'x', 1, $2, true, $2, $2, $2, $3, $3, 'B', '1')`, ona, now, now.Add(time.Hour)); err != nil {
-		t.Fatal(err)
-	}
+	// A failed password change counts as a failure too (identity's, A12-4b).
+	at(-5*time.Minute, KindPasswordFailed, ReasonBadPassword, "ona@example.com")
+	insertSession(t, pool, ona, now, now.Add(time.Hour), now.Add(time.Hour), "A")
+	insertSession(t, pool, ona, now, now.Add(time.Hour), now.Add(time.Hour), "B")
 	got, err := svc.Summary(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := Summary{CopiedSignIns: 1, FailedLastHour: 3, MostAtOneAccount: 2, SignInsToday: 1, FailedToday: 3, SignedIn: 1, Devices: 2}
+	want := Summary{CopiedSignIns: 1, FailedLastHour: 4, MostAtOneAccount: 3, SignInsToday: 1, FailedToday: 3, SignedIn: 1, Devices: 2}
 	if got != want {
 		t.Errorf("summary = %+v\nwant      %+v", got, want)
 	}

@@ -261,57 +261,19 @@ func TestLoadConfigDefaults(t *testing.T) {
 	}
 }
 
-// Without API_AUTH_KEY the sign-in keys are exactly those derived from the JWT
-// secret before it existed, so deploying it changes nothing; with it they are
-// its own, and the old refresh key stays as a previous one so no one is
-// signed out.
-func TestAuthKeys(t *testing.T) {
+// Without API_AUTH_KEY the email-hash key is exactly the one derived from the
+// JWT secret before it existed, so deploying it changes nothing; with it, it
+// is its own. Since A12-4b it is identity's email index too: a migrated log
+// keeps naming emails as before.
+func TestEmailKey(t *testing.T) {
 	cfg := config{JWTSecret: testSecret}
-	legacy := authKeys(cfg)
-	if !bytes.Equal(legacy.refresh, sessionKey(testSecret)) || !bytes.Equal(legacy.email, derive(testSecret, "ppe-next2 sign-in emails v1")) || len(legacy.previous) != 0 {
-		t.Fatalf("without API_AUTH_KEY: %+v", legacy)
+	legacy := emailKey(cfg)
+	if got := hex.EncodeToString(legacy); got != hmacHex(testSecret, "ppe-next2 sign-in emails v1") {
+		t.Errorf("legacy email key %s", got)
 	}
-	// The values the API used before API_AUTH_KEY, pinned.
-	if got := hex.EncodeToString(legacy.refresh); got != hmacHex(testSecret, "ppe-next2 refresh tokens v1") {
-		t.Errorf("legacy refresh key %s", got)
-	}
-	cfg.AuthKey = strings.Repeat("a", 64)
-	own := authKeys(cfg)
-	if bytes.Equal(own.refresh, legacy.refresh) || bytes.Equal(own.email, legacy.email) || bytes.Equal(own.refresh, own.email) {
-		t.Errorf("with API_AUTH_KEY the keys must be new and apart: %+v", own)
-	}
-	if len(own.previous) != 1 || !bytes.Equal(own.previous[0], legacy.refresh) {
-		t.Errorf("previous refresh keys = %x, want the legacy one", own.previous)
-	}
-	// API_AUTH_LEGACY_REFRESH=off retires it: only API_AUTH_KEY's refresh
-	// key, and the same new keys as before.
-	cfg.AuthLegacyRefreshOff = true
-	retired := authKeys(cfg)
-	if len(retired.previous) != 0 || !bytes.Equal(retired.refresh, own.refresh) || !bytes.Equal(retired.email, own.email) {
-		t.Errorf("with the legacy key retired: %+v", retired)
-	}
-}
-
-// API_AUTH_LEGACY_REFRESH is on unless set off; off needs API_AUTH_KEY;
-// any other word is refused.
-func TestAuthLegacyRefreshSetting(t *testing.T) {
-	t.Setenv("API_AUTH_LEGACY_REFRESH", "")
-	if c, err := loadConfig(nil); err != nil || c.AuthLegacyRefreshOff {
-		t.Errorf("default = off %v, %v; want on", c.AuthLegacyRefreshOff, err)
-	}
-	t.Setenv("API_AUTH_LEGACY_REFRESH", "off")
-	if c, err := loadConfig(nil); err != nil || !c.AuthLegacyRefreshOff {
-		t.Errorf("off = %v, %v", c.AuthLegacyRefreshOff, err)
-	}
-	t.Setenv("API_AUTH_LEGACY_REFRESH", "no")
-	if _, err := loadConfig(nil); err == nil {
-		t.Error("API_AUTH_LEGACY_REFRESH=no should be refused")
-	}
-	if errs := (config{AuthLegacyRefreshOff: true}).authKeyErrors(); len(errs) == 0 {
-		t.Error("off without API_AUTH_KEY should be refused")
-	}
-	if errs := (config{AuthLegacyRefreshOff: true, AuthKey: strings.Repeat("a", 64)}).authKeyErrors(); len(errs) != 0 {
-		t.Errorf("off with API_AUTH_KEY: %v", errs)
+	cfg.AuthKey = strings.Repeat("k", 64)
+	if own := emailKey(cfg); bytes.Equal(own, legacy) || hex.EncodeToString(own) != hmacHex(cfg.AuthKey, "ppe-next2 sign-in emails v2") {
+		t.Errorf("with API_AUTH_KEY the key must be its own: %x", own)
 	}
 }
 

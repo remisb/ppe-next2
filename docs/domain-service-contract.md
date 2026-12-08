@@ -169,11 +169,12 @@ calls an owner's `SECURITY DEFINER` function, as the purges do; a new append-onl
 added to grants.sql's REVOKE line and gets the `append_only()` and `refuse_truncate()`
 triggers (migration 0026).
 
-Sign-ins are not audit events. The session domain records them in the security log
-(`internal/security`, [security service](specs/security-service.md)) the same way: its
-`Mutation` returns the session with a `security.Event`, and the repository writes both
-with `security.Insert` in one transaction. `security.Insert` also reads the request's
-address and browser from the context, which `audit.Insert` deliberately leaves out.
+Sign-ins are not audit events. Since A12-4b the foundation's identity module records them
+in its security log (`identity.auth_events`), each in the transaction of the sign-in it
+concerns, with the request's ID, address, browser and app from the context
+(`kit.WithRequest`, set by `requestContext`), which `audit.Insert` deliberately leaves out.
+PPE writes no security event; `internal/security` only reads the log
+([security service](specs/security-service.md)).
 
 The actor columns carry a **foreign key to `users`**, added by migration 0006 — see
 [user service](specs/user-service.md). A row attributed to an actor that does not exist is

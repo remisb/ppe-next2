@@ -8,8 +8,14 @@ import (
 	"github.com/remisb/muxstack/middleware"
 
 	"github.com/remisb/applauncher/launcher"
+	"github.com/remisb/foundation/kit"
+
 	"github.com/remisb/ppe-next2/internal/audit"
 )
+
+// maxUserAgent bounds the User-Agent identity stores with a sign-in and its
+// security events, which the client controls.
+const maxUserAgent = 400
 
 // appHeader names the app a request comes from; @ppe/api-client sends it.
 const appHeader = "X-PPE-App"
@@ -39,6 +45,15 @@ func requestContext(rs *resolver, isApp func(slug string) bool) middleware.Middl
 			if v := r.Header.Get(appVersionHeader); req.Source != audit.SourceAPI && launcher.ValidVersion(v) {
 				req.AppVersion = v
 			}
+			// The foundation's modules read the same, as kit.Request: identity
+			// records it with every sign-in and security event (A12-4b).
+			ua := req.UserAgent
+			if len(ua) > maxUserAgent {
+				ua = ua[:maxUserAgent] // the client's header, cut as PPE's own sessions cut it
+			}
+			r = r.WithContext(kit.WithRequest(r.Context(), kit.Request{
+				ID: req.ID, IP: req.IP, UserAgent: ua, App: string(req.Source),
+			}))
 			// The sign-in, by access token or session cookie, resolved once
 			// for the whole request (authn.go). One that does not resolve
 			// names no sign-in; the router refuses its request before it

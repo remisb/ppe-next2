@@ -22,7 +22,7 @@ func pgStore(t *testing.T) (*PostgresStore, *pgxpool.Pool, uuid.UUID) {
 		t.Fatal(err)
 	}
 	t.Cleanup(owner.Close)
-	if _, err := owner.Exec(ctx, `SET LOCAL ppe.allow_truncate = on; TRUNCATE users, audit_seals, audit_purges CASCADE`); err != nil {
+	if _, err := owner.Exec(ctx, `SET LOCAL ppe.allow_truncate = on; SET LOCAL identity.allow_truncate = on; TRUNCATE identity.users, identity.auth_events, users, audit_seals, audit_purges CASCADE`); err != nil {
 		t.Fatal(err)
 	}
 	user := uuid.New()

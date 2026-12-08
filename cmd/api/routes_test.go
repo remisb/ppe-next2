@@ -3,8 +3,10 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -17,11 +19,15 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/remisb/muxstack/middleware"
+	"golang.org/x/crypto/bcrypt"
 
 	"github.com/remisb/applauncher/launcher"
 	accessmod "github.com/remisb/foundation/access"
+	"github.com/remisb/foundation/identity"
+	"github.com/remisb/foundation/identity/identitytest"
 	"github.com/remisb/foundation/kit"
 	"github.com/remisb/ppe-next2/internal/audit"
 	"github.com/remisb/ppe-next2/internal/domain/asset"
@@ -36,7 +42,6 @@ import (
 	"github.com/remisb/ppe-next2/internal/domain/order"
 	"github.com/remisb/ppe-next2/internal/domain/role"
 	"github.com/remisb/ppe-next2/internal/domain/role/roletest"
-	"github.com/remisb/ppe-next2/internal/domain/session"
 	"github.com/remisb/ppe-next2/internal/domain/settings"
 	"github.com/remisb/ppe-next2/internal/domain/share"
 	"github.com/remisb/ppe-next2/internal/domain/supplier"
@@ -51,14 +56,48 @@ import (
 	vaulttemplate "github.com/remisb/ppe-next2/internal/vault/template"
 )
 
-// memRepo is a minimal in-memory user.Repository for exercising the HTTP layer.
-// Domain behaviour is covered by the fake in internal/domain/user.
-// memRepo is an in-memory user.Repository; users' roles are grants in
-// access (A12-2a), given through role.Grants as the Postgres repository does.
+// memRepo is an in-memory user.Repository for exercising the HTTP layer:
+// PPE's rows, with identity's side (the email, password, activity and
+// sign-ins) changed through identity over identitytest, and users' roles as
+// grants in access (A12-2a), given through role.Grants, as the Postgres
+// repository does. Domain behaviour is covered in internal/domain/user.
 type memRepo struct {
 	mu     sync.Mutex
 	users  map[uuid.UUID]user.User
 	grants *role.Grants
+	ids    *identity.Service
+	store  *identitytest.Repository
+}
+
+// testPasswordHash is a bcrypt hash of the tests' password123 at bcrypt's
+// lowest cost, made once: identity would hash each new user's at cost 10,
+// which hundreds of test users would feel. It checks as any bcrypt hash does.
+var testPasswordHash = sync.OnceValue(func() string {
+	h, err := bcrypt.GenerateFromPassword([]byte("password123"), bcrypt.MinCost)
+	if err != nil {
+		panic(err)
+	}
+	return string(h)
+})
+
+// actingAs is the system naming actor, as the Postgres repository passes it.
+func actingAs(actor uuid.UUID) kit.Principal {
+	return kit.Principal{Kind: kit.PrincipalSystem, UserID: actor, Tenant: kit.DefaultTenant}
+}
+
+// identityErr maps identity's refusals as the Postgres repository does.
+func identityErr(err error) error {
+	switch {
+	case errors.Is(err, identity.ErrEmailTaken):
+		return user.ErrEmailTaken
+	case errors.Is(err, identity.ErrUserNotFound):
+		return user.ErrNotFound
+	case errors.Is(err, identity.ErrWrongPassword):
+		return fmt.Errorf("%w: current_password is incorrect", user.ErrInvalid)
+	case errors.Is(err, identity.ErrWeakPassword):
+		return fmt.Errorf("%w: password must be 8 to 72 bytes, and not your email", user.ErrInvalid)
+	}
+	return roleErr(err)
 }
 
 // roleErr maps the role package's refusals as user.PostgresRepository does.
@@ -72,7 +111,7 @@ func roleErr(err error) error {
 	return err
 }
 
-func (m *memRepo) Create(ctx context.Context, u user.User, _ audit.Event) error {
+func (m *memRepo) Create(ctx context.Context, u user.User, password string, _ audit.Event) error {
 	m.mu.Lock()
 	for _, x := range m.users {
 		if x.DeletedAt == nil && strings.EqualFold(x.Email, u.Email) {
@@ -82,6 +121,17 @@ func (m *memRepo) Create(ctx context.Context, u user.User, _ audit.Event) error 
 	}
 	m.users[u.ID] = u
 	m.mu.Unlock()
+	in := identity.CreateUserParams{ID: u.ID, Email: u.Email, Name: u.Name, Locale: u.Language, Password: password}
+	fast := password == "password123"
+	if fast {
+		in.Password = ""
+	}
+	if _, err := m.ids.CreateUserIn(ctx, nil, actingAs(u.CreatedByUserID), in); err != nil {
+		return identityErr(err)
+	}
+	if fast {
+		m.store.SetHash(u.ID, testPasswordHash())
+	}
 	if u.CreatedByUserID == u.ID {
 		return roleErr(m.grants.Bootstrap(ctx, nil, u.ID, u.RoleIDs))
 	}
@@ -130,6 +180,16 @@ func (m *memRepo) Update(ctx context.Context, u user.User, guard uuid.UUID, _ []
 	}
 	m.users[u.ID] = u
 	m.mu.Unlock()
+	in := identity.UpdateUserParams{Email: &u.Email, Name: &u.Name}
+	if x.IsActive != u.IsActive {
+		in.Active = &u.IsActive
+	}
+	if _, err := m.ids.UpdateUserIn(ctx, nil, actingAs(u.UpdatedByUserID), u.ID, in); err != nil {
+		m.mu.Lock()
+		m.users[u.ID] = x
+		m.mu.Unlock()
+		return identityErr(err)
+	}
 	if err := roleErr(m.grants.SetRoles(ctx, nil, u.UpdatedByUserID, u.ID, u.RoleIDs)); err != nil {
 		m.mu.Lock()
 		m.users[u.ID] = x
@@ -147,16 +207,13 @@ func (m *memRepo) Update(ctx context.Context, u user.User, guard uuid.UUID, _ []
 	return nil
 }
 
-func (m *memRepo) SetPasswordHash(_ context.Context, id uuid.UUID, hash string, at time.Time, by uuid.UUID, _ audit.Event) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	u, ok := m.users[id]
-	if !ok || u.DeletedAt != nil {
-		return user.ErrNotFound
-	}
-	u.PasswordHash, u.UpdatedAt, u.UpdatedByUserID = hash, at, by
-	m.users[id] = u
-	return nil
+func (m *memRepo) SetPassword(ctx context.Context, id uuid.UUID, password string, _ time.Time, by uuid.UUID, _ audit.Event) error {
+	return identityErr(m.ids.SetPasswordIn(ctx, nil, actingAs(by), id, password))
+}
+
+func (m *memRepo) ChangePassword(ctx context.Context, self, keep uuid.UUID, current, next string, _ time.Time, _ audit.Event) error {
+	p := kit.Principal{Kind: kit.PrincipalUser, ID: self, UserID: self, Tenant: kit.DefaultTenant, SessionID: keep}
+	return identityErr(m.ids.ChangePasswordIn(ctx, nil, p, current, next))
 }
 
 func (m *memRepo) SetLanguage(_ context.Context, id uuid.UUID, lang string, at time.Time, by uuid.UUID, _ audit.Event) error {
@@ -182,6 +239,9 @@ func (m *memRepo) Delete(ctx context.Context, id uuid.UUID, at time.Time, by uui
 	u, ok := m.users[id]
 	if !ok || u.DeletedAt != nil {
 		return user.ErrNotFound
+	}
+	if err := m.ids.DeleteUserIn(ctx, nil, actingAs(by), id); err != nil {
+		return identityErr(err)
 	}
 	u.DeletedAt, u.DeletedByUserID = &at, &by
 	m.users[id] = u
@@ -220,91 +280,6 @@ func (m *memRepo) where(ids []uuid.UUID, ok func(user.User) bool) map[uuid.UUID]
 	}
 	return out
 }
-
-// memSessions is an in-memory session.Repository, so the HTTP tests run the
-// real session service. It writes its security events to log, as the
-// Postgres repository writes them to auth_events.
-type memSessions struct {
-	mu   sync.Mutex
-	rows map[uuid.UUID]session.Session
-	log  *memSecurity
-}
-
-func (m *memSessions) Create(ctx context.Context, s session.Session, ev security.Event) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.rows[s.ID] = s
-	return m.log.Insert(ctx, ev)
-}
-
-func (m *memSessions) ByTokenHash(_ context.Context, hash []byte) (session.Session, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	for _, s := range m.rows {
-		if s.TokenHash != nil && bytes.Equal(s.TokenHash, hash) {
-			return s, nil
-		}
-	}
-	return session.Session{}, session.ErrNotFound
-}
-
-func (m *memSessions) Get(_ context.Context, id uuid.UUID) (session.Session, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	s, ok := m.rows[id]
-	if !ok {
-		return session.Session{}, session.ErrNotFound
-	}
-	return s, nil
-}
-
-func (m *memSessions) Update(_ context.Context, id uuid.UUID, mut session.Mutation) (session.Session, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	cur, ok := m.rows[id]
-	if !ok {
-		return session.Session{}, session.ErrNotFound
-	}
-	next, ev, err := mut(cur)
-	if err != nil {
-		return session.Session{}, err
-	}
-	m.rows[id] = next
-	if ev != nil {
-		return next, m.log.Insert(context.Background(), *ev)
-	}
-	return next, nil
-}
-
-func (m *memSessions) ListLive(_ context.Context, userID uuid.UUID, now time.Time) ([]session.Session, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	out := make([]session.Session, 0)
-	for _, s := range m.rows {
-		if s.UserID == userID && s.Live(now) {
-			out = append(out, s)
-		}
-	}
-	slices.SortFunc(out, func(a, b session.Session) int { return b.LastUsedAt.Compare(a.LastUsedAt) })
-	return out, nil
-}
-
-func (m *memSessions) EndAll(ctx context.Context, userID, keep uuid.UUID, at time.Time, reason string, record func(session.Session) security.Event) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	for id, s := range m.rows {
-		if s.UserID == userID && id != keep && s.EndedAt == nil {
-			s.EndedAt, s.EndReason = &at, reason
-			m.rows[id] = s
-			if err := m.log.Insert(ctx, record(s)); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
-}
-
-func (m *memSessions) Prune(context.Context, uuid.UUID, time.Time) error { return nil }
 
 // memSystem is an in-memory system.Store keeping the errors recorded, so the
 // HTTP tests see what the middleware puts on the error list. Folding and the
@@ -373,56 +348,13 @@ func (memUsage) PurgeActivity(context.Context, time.Time) (int64, error)  { retu
 func (memUsage) SampleQuality(context.Context, usage.Quality) error       { return nil }
 func (memUsage) Read(context.Context, usage.Window) (usage.Report, error) { return usage.Report{}, nil }
 
-// memSecurity is an in-memory security.Store holding the events written, so
-// the per-email sign-in limit works in the HTTP tests. Its reads for the
-// Security screen find nothing: the Postgres tests cover them.
-type memSecurity struct {
-	mu     sync.Mutex
-	events []security.Event
-}
-
-func (m *memSecurity) Insert(_ context.Context, ev security.Event) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.events = append(m.events, ev)
-	return nil
-}
-
-// kinds are the kinds of the events written so far, with their reasons.
-func (m *memSecurity) kinds() []string {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	out := make([]string, len(m.events))
-	for i, ev := range m.events {
-		out[i] = string(ev.Kind)
-		if ev.Reason != "" {
-			out[i] += ":" + ev.Reason
-		}
-	}
-	return out
-}
+// memSecurity is an in-memory security.Store. Its reads for the Security
+// screen find nothing: the Postgres tests cover them. identity writes the
+// security log (identitytest's in these tests: testAPI.kinds).
+type memSecurity struct{}
 
 func (m *memSecurity) List(context.Context, security.Query) ([]security.Entry, error) {
 	return nil, nil
-}
-
-func (m *memSecurity) Failures(_ context.Context, hash []byte, since time.Time, limit int) ([]time.Time, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	var out []time.Time
-	for i := len(m.events) - 1; i >= 0 && len(out) < limit; i-- {
-		ev := m.events[i]
-		if !bytes.Equal(ev.EmailHash, hash) || !ev.OccurredAt.After(since) {
-			continue
-		}
-		if ev.Kind == security.KindSignIn || ev.Kind == security.KindReauth {
-			break
-		}
-		if ev.Reason != security.ReasonTooManyAttempts {
-			out = append(out, ev.OccurredAt)
-		}
-	}
-	return out, nil
 }
 
 func (m *memSecurity) LiveSessions(context.Context, time.Time) ([]security.LiveSession, error) {
@@ -812,8 +744,10 @@ type testAPI struct {
 	svc     services
 	tokens  *tokens
 	admin   user.User
-	log     *memSecurity
-	errors  *memSystem
+	// ids is identity's store in memory (newTestAPI); newPostgresAPI's is the
+	// database's identity schema.
+	ids    *identitytest.Repository
+	errors *memSystem
 	// files is the vault's store, in the Postgres tests.
 	files files.Store
 	// mem is access's repository in memory (newTestAPI); pool the database
@@ -825,24 +759,27 @@ type testAPI struct {
 
 func newTestAPI(t *testing.T) *testAPI {
 	t.Helper()
-	log := &memSecurity{}
 	errs := &memSystem{}
-	sessions := session.NewService(&memSessions{rows: map[uuid.UUID]session.Session{}, log: log}, sessionKey(testSecret), sessionLimits(testConfig()))
-	userRepo := &memRepo{users: map[uuid.UUID]user.User{}}
+	sec := security.NewService(&memSecurity{}, securityConfig(testConfig()))
+	idRepo := identitytest.New(kit.SystemClock())
+	userRepo := &memRepo{users: map[uuid.UUID]user.User{}, store: idRepo}
 	acc, mem, err := roletest.NewMemAccess(memPrincipals{userRepo}, authorization())
 	if err != nil {
 		t.Fatal(err)
 	}
 	userRepo.grants = role.NewGrants(acc, time.Now)
+	ids, err := newIdentity(idRepo, idRepo.Links(), acc, userRepo.grants, sec.EmailHash, testConfig(), time.UTC, kit.SystemClock())
+	if err != nil {
+		t.Fatal(err)
+	}
+	userRepo.ids = ids
 	roles := role.NewService(role.NewAccessRepository(acc, time.Now))
-	users := user.NewService(userRepo,
-		user.WithHasher(func(p string) (string, error) { return "h:" + p, nil }, func(h, p string) bool { return h == "h:"+p }),
-		user.WithSessions(sessions), user.WithRoles(roles), user.WithGuardRole(role.AdminID))
+	users := user.NewService(userRepo, user.WithRoles(roles), user.WithGuardRole(role.AdminID))
 	admin, err := users.Bootstrap(context.Background(), "admin@example.com", "Admin", "password123", []uuid.UUID{role.AdminID})
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc := newServices(time.UTC, time.Hour, 0, sessions, security.NewService(log, securityConfig(testConfig())), roles, acc, users, stubEmployees{}, stubPhotos{}, stubCatalogue{}, stubSuppliers{}, stubCompanies{}, stubItemSets{}, stubOrders{}, stubAssets{}, nil, testCodes(t), stubDashboard{}, &stubSettings{}, stubTemplates{}, stubLauncher{}, stubBackups{}, stubAudit{}, errs, memUsage{}, nil)
+	svc := newServices(time.UTC, time.Hour, 0, ids, sec, roles, acc, users, stubEmployees{}, stubPhotos{}, stubCatalogue{}, stubSuppliers{}, stubCompanies{}, stubItemSets{}, stubOrders{}, stubAssets{}, nil, testCodes(t), stubDashboard{}, &stubSettings{}, stubTemplates{}, stubLauncher{}, stubBackups{}, stubAudit{}, errs, memUsage{}, nil)
 	svc.ready = stubReady{}
 	svc.documents = document.NewService(stubDocuments{}, document.Keys{}, nil)
 	svc.scans = scan.NewService(nil, document.Keys{}, nil)
@@ -851,7 +788,7 @@ func newTestAPI(t *testing.T) *testAPI {
 	svc.shares = share.NewService(nil)
 	svc.ai = newTestAI()
 	tok := testTokens(time.Now())
-	return &testAPI{handler: routes(testConfig(), svc, tok, testLogger), svc: svc, tokens: tok, admin: admin, log: log, errors: errs, mem: mem, users: userRepo}
+	return &testAPI{handler: routes(testConfig(), svc, tok, testLogger), svc: svc, tokens: tok, admin: admin, ids: idRepo, errors: errs, mem: mem, users: userRepo}
 }
 
 // userWith adds a user holding the built-in roles named by keys and signs them in.
@@ -870,13 +807,13 @@ func (a *testAPI) userWith(t *testing.T, keys ...string) (user.User, string) {
 	return u, a.signIn(t, u)
 }
 
-// signIn starts a session for u, as login would, and returns its access token.
+// signIn starts a session for u, as login would, and returns its access
+// token. The session is written straight into identity's store, without
+// the password (bcrypt would slow hundreds of tests); login itself is tested
+// in auth-routes_test.go.
 func (a *testAPI) signIn(t *testing.T, u user.User) string {
 	t.Helper()
-	s, _, err := a.svc.sessions.Start(context.Background(), session.StartParams{UserID: u.ID, KeepSignedIn: true})
-	if err != nil {
-		t.Fatal(err)
-	}
+	s, _ := a.startSession(t, u.ID)
 	perms, err := a.svc.roles.Permissions(context.Background(), u.RoleIDs)
 	if err != nil {
 		t.Fatal(err)
@@ -886,6 +823,61 @@ func (a *testAPI) signIn(t *testing.T, u user.User) string {
 		t.Fatal(err)
 	}
 	return tok
+}
+
+// startSession is a sign-in of user's kept signed in, live from now, in
+// identity's store (identitytest's, or the database's), and its session
+// token: identity keeps a token's SHA-256, as PPE did (migration 0079 copies
+// them).
+func (a *testAPI) startSession(t *testing.T, userID uuid.UUID) (identity.Session, string) {
+	t.Helper()
+	raw := uuid.NewString() + uuid.NewString()
+	hash := sha256.Sum256([]byte(raw))
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	s := identity.Session{
+		ID: uuid.New(), UserID: userID, KeepSignedIn: true, CreatedAt: now, AuthenticatedAt: now,
+		AAL: kit.AAL1, AMR: []string{"pwd"}, LastUsedAt: now,
+		IdleExpiresAt: now.Add(14 * 24 * time.Hour), ExpiresAt: now.Add(30 * 24 * time.Hour),
+	}
+	switch {
+	case a.ids != nil:
+		a.ids.PutSession(s)
+		a.ids.SetSessionToken(s.ID, hash[:])
+	case a.pool != nil:
+		if _, err := a.pool.Exec(context.Background(), `
+			INSERT INTO identity.sessions (id, token_hash, user_id, keep_signed_in, created_at, authenticated_at, aal, amr,
+				last_used_at, idle_expires_at, expires_at)
+			VALUES ($1, $2, $3, true, $4, $4, 1, '{pwd}', $4, $5, $6)`,
+			s.ID, hash[:], userID, now, s.IdleExpiresAt, s.ExpiresAt); err != nil {
+			t.Fatal(err)
+		}
+	default:
+		t.Fatal("startSession: no identity store")
+	}
+	return s, raw
+}
+
+// kinds are the security log's events so far, oldest first, as
+// "kind:reason" ("kind" when it has none).
+func (a *testAPI) kinds(t *testing.T) []string {
+	t.Helper()
+	var out []string
+	switch {
+	case a.ids != nil:
+		for _, k := range a.ids.Kinds() {
+			out = append(out, strings.TrimSuffix(k, ":"))
+		}
+	case a.pool != nil:
+		rows, err := a.pool.Query(context.Background(), `SELECT kind || CASE WHEN reason = '' THEN '' ELSE ':' || reason END
+			FROM identity.auth_events ORDER BY at, id`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if out, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return out
 }
 
 // tokenWith returns a token for a new user whose one role grants exactly
@@ -1386,6 +1378,18 @@ func TestSeededRolesKeepPolicy(t *testing.T) {
 	}
 }
 
+// implied are the actions p implies, as the foundation's registry declares
+// them.
+func implied(t *testing.T, p role.Permission) []kit.Action {
+	t.Helper()
+	reg, err := role.Registry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	spec, _ := reg.Action(kit.Action(p))
+	return spec.Implies
+}
+
 func TestRoutePolicy(t *testing.T) {
 	api := newTestAPI(t)
 	clerk, _ := api.userWith(t, role.KeyPersonnel)
@@ -1445,7 +1449,11 @@ func TestRoutePolicy(t *testing.T) {
 				}
 			}
 			if need := required(pattern, rule); len(need) > 0 {
-				others := slices.DeleteFunc(slices.Clone(all), func(p role.Permission) bool { return slices.Contains(need, p) })
+				// Leave out what grants a needed permission by implying it too
+				// (identity.user.write implies identity.user.read, A12-4b).
+				others := slices.DeleteFunc(slices.Clone(all), func(p role.Permission) bool {
+					return slices.Contains(need, p) || slices.ContainsFunc(implied(t, p), func(a kit.Action) bool { return slices.Contains(need, role.Permission(a)) })
+				})
 				check("every other permission", api.tokenWith(t, others...), false)
 				for _, p := range need {
 					only := api.tokenWith(t, p)
@@ -1535,7 +1543,12 @@ func TestLoginLimitedPerEmail(t *testing.T) {
 	trusted, _ := middleware.ParseTrustedProxies([]string{"127.0.0.1"})
 	cfg := testConfig()
 	cfg.TrustedProxies, cfg.LoginEmailFailures, cfg.LoginEmailInterval = trusted, 2, time.Minute
-	api.svc.security = security.NewService(api.log, securityConfig(cfg))
+	// The per-email limit is identity's (A12-4b): it over the same store, with cfg's.
+	ids, err := newIdentity(api.ids, api.ids.Links(), api.svc.access, api.users.grants, api.svc.security.EmailHash, cfg, time.UTC, kit.SystemClock())
+	if err != nil {
+		t.Fatal(err)
+	}
+	api.svc.identity = ids
 	api.handler = routes(cfg, api.svc, api.tokens, testLogger)
 	login := func(client, email, password string) *httptest.ResponseRecorder {
 		body, _ := json.Marshal(map[string]string{"email": email, "password": password})

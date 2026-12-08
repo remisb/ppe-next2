@@ -23,7 +23,7 @@ func newTestPool(t *testing.T) (*pgxpool.Pool, uuid.UUID, uuid.UUID) {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	if _, err := pool.Exec(ctx, `SET LOCAL ppe.allow_truncate = on; TRUNCATE users CASCADE`); err != nil {
+	if _, err := pool.Exec(ctx, `SET LOCAL ppe.allow_truncate = on; SET LOCAL identity.allow_truncate = on; TRUNCATE identity.users, identity.auth_events, users CASCADE`); err != nil {
 		t.Fatalf("truncate: %v", err)
 	}
 	ids := [2]uuid.UUID{uuid.New(), uuid.New()}

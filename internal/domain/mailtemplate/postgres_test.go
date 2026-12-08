@@ -22,7 +22,7 @@ func newTestPool(t *testing.T) (*pgxpool.Pool, uuid.UUID) {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	if _, err := pool.Exec(ctx, `SET LOCAL ppe.allow_truncate = on; TRUNCATE users, audit_events CASCADE`); err != nil {
+	if _, err := pool.Exec(ctx, `SET LOCAL ppe.allow_truncate = on; SET LOCAL identity.allow_truncate = on; TRUNCATE identity.users, identity.auth_events, users, audit_events CASCADE`); err != nil {
 		t.Fatal(err)
 	}
 	actor := uuid.New()

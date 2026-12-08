@@ -9,15 +9,16 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/remisb/foundation/identity"
 	"github.com/remisb/foundation/kit"
 	"github.com/remisb/foundation/kit/apperr"
 	"github.com/remisb/ppe-next2/internal/domain/role"
-	"github.com/remisb/ppe-next2/internal/domain/session"
 )
 
 // A request's sign-in (A11-3, foundation step P6) comes one of two ways:
 //   - the session cookie, a sign-in's opaque session token, as the apps send
-//     it since A11-3b;
+//     it since A11-3b, which the foundation's identity module resolves since
+//     A12-4b;
 //   - an Authorization: Bearer access token, for clients that are not
 //     browsers (the Go tests, a future mobile app). Only login and reauth
 //     issue one, both on the password; since A11-3c no cookie mints one.
@@ -88,9 +89,10 @@ func safeMethod(m string) bool {
 	return m == http.MethodGet || m == http.MethodHead || m == http.MethodOptions
 }
 
-// sessionTokens is what the resolver needs of the session service.
+// sessionTokens is what the resolver needs of identity: the sign-in a
+// session token holds (*identity.Service), its use recorded.
 type sessionTokens interface {
-	ByToken(ctx context.Context, raw string) (session.Session, error)
+	Resolve(ctx context.Context, token string) (kit.Principal, error)
 }
 
 // requestAccess is what a request asks of the foundation's access: its
@@ -136,14 +138,14 @@ func (rs *resolver) resolve(r *http.Request) (authn, error) {
 	if raw == "" || rs.sessions == nil {
 		return authn{}, errNoSignIn
 	}
-	s, err := rs.sessions.ByToken(r.Context(), raw)
-	if errors.Is(err, session.ErrNotFound) {
+	p, err := rs.sessions.Resolve(r.Context(), raw)
+	if errors.Is(err, identity.ErrSessionNotFound) || errors.Is(err, identity.ErrMFAPending) {
 		return authn{}, errUnauthenticated
 	}
 	if err != nil {
 		return authn{}, err
 	}
-	return rs.held(r.Context(), authn{UserID: s.UserID, SessionID: s.ID, AuthTime: s.AuthenticatedAt, ByCookie: true})
+	return rs.held(r.Context(), authn{UserID: p.UserID, SessionID: p.SessionID, AuthTime: p.AuthTime, ByCookie: true})
 }
 
 // held is a with its user's permissions now: their grants in access, those
@@ -187,8 +189,8 @@ func (c sessionCookie) value(r *http.Request) string {
 }
 
 // set gives the browser raw for sign-in s: kept until it expires with Keep me
-// signed in, else until the browser closes, as the refresh cookie.
-func (c sessionCookie) set(w http.ResponseWriter, raw string, s session.Session, now time.Time) {
+// signed in, else until the browser closes.
+func (c sessionCookie) set(w http.ResponseWriter, raw string, s identity.Session, now time.Time) {
 	ck := &http.Cookie{
 		Name: c.name(), Value: raw, Path: "/",
 		HttpOnly: true, Secure: c.secure, SameSite: http.SameSiteStrictMode,

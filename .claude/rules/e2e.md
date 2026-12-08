@@ -12,7 +12,8 @@ database. Playwright starts its web servers before global setup, so the API's co
 first runs `web/e2e/prepare-db.ts` (empties the database, gives `ppe_app` its test password:
 the API connects as it); global setup then seeds a test admin via `api -seed-admin`. Run
 `pnpm exec playwright install chromium` once. It waits while another e2e run (or `pnpm guide`)
-holds the test database's lock (CLAUDE.md, "One e2e run at a time").
+holds the test database's lock (CLAUDE.md, "One e2e run at a time"). `E2E_DB_DSN` points a run at
+another database (else `API_TEST_DB_DSN`'s); `prepare-db.ts` refuses one whose name does not end in `_test`.
 The web server is Vite by default. With `E2E_WEB_SERVER=caddy` (which CI uses), it serves
 the `pnpm build` output through `deploy/Caddyfile`, the production proxy config. That mode
 needs `caddy` on your `PATH`, or `make e2e-caddy`, which runs it from Docker (`E2E_CADDY=docker`).

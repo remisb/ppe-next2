@@ -82,7 +82,11 @@ Database-enforced invariants worth knowing: `audit_events`, `order_lines`, `auth
 `audit_seals`, `audit_seal_stamps` and `audit_purges` reject UPDATE/DELETE via triggers (except the purges, which
 go through the owner's `SECURITY DEFINER` functions `purge_audit_events` (rows over 365
 days) and `purge_auth_events` (over 30 days)), and the six refuse TRUNCATE unless the
-transaction sets `SET LOCAL ppe.allow_truncate = on`, as test setup does; `orders` allows only `ORDERED`/`GIVEN` and a CHECK ties the
+transaction sets `SET LOCAL ppe.allow_truncate = on`, as test setup does. Since A12-4b
+(migration 0079) the security log is the foundation's identity's `identity.auth_events`, append-only
+the same way: purged only by `identity.purge_auth_events` (over 30 days), TRUNCATE only with
+`SET LOCAL identity.allow_truncate = on`; `ppe_app` only inserts and reads it. PPE's `auth_events` and
+`user_sessions` stay frozen (`ppe_app` reads them only) until A12-4d drops them; `orders` allows only `ORDERED`/`GIVEN` and a CHECK ties the
 `given_*` columns to the status; a catalogue item's accounting price and service period are
 nullable (Mark as Ordered must refuse such items), while order-line snapshots require them.
 `asset_assignments` allow one open assignment per asset (a partial unique index) and a
@@ -117,7 +121,9 @@ in a package share its database (`dbtest.DSN`) and empty it first; they
 must `TRUNCATE ... CASCADE` because of the actor foreign keys, after
 `SET LOCAL ppe.allow_truncate = on` in the same `Exec`, and must name `audit_seals,
 audit_purges` when they empty `audit_events`, and `asset_number_counters` when they need
-inventory numbers to start again (no key reaches it).
+inventory numbers to start again (no key reaches it). No key reaches identity's tables from
+`users` either: a reset that empties `users` also sets `SET LOCAL identity.allow_truncate = on`
+and names `identity.users, identity.auth_events` in the same `TRUNCATE`.
 The API connects as the least-privilege role **`ppe_app`** in production (once
 `API_DB_USER`/`API_DB_PASSWORD` are set), in local dev (`.env.example`, with the tests'
 password `ppe-app-test`: roles are shared by `ppe2` and `ppe2_test`) and in the API's

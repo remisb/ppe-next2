@@ -16,14 +16,21 @@ import (
 )
 
 // fakeRepo mirrors the Postgres contract: live-only reads, case-insensitive
-// email uniqueness among live rows, soft delete, the guard role kept.
+// email uniqueness among live rows, soft delete, the guard role kept, and
+// identity's passwords (as typed: identity hashes them) with its check of
+// the current one.
 type fakeRepo struct {
-	mu     sync.Mutex
-	users  map[uuid.UUID]User
+	mu        sync.Mutex
+	users     map[uuid.UUID]User
+	passwords map[uuid.UUID]string
+	// kept is the sign-in each password change kept (identity ends the rest).
+	kept   []uuid.UUID
 	events []audit.Event
 }
 
-func newFakeRepo() *fakeRepo { return &fakeRepo{users: map[uuid.UUID]User{}} }
+func newFakeRepo() *fakeRepo {
+	return &fakeRepo{users: map[uuid.UUID]User{}, passwords: map[uuid.UUID]string{}}
+}
 
 // guardHeld reports whether an active, live user holds role guard.
 func (f *fakeRepo) guardHeld(guard uuid.UUID) bool {
@@ -88,7 +95,7 @@ func (f *fakeRepo) emailTaken(email string, except uuid.UUID) bool {
 	return false
 }
 
-func (f *fakeRepo) Create(_ context.Context, u User, ev audit.Event) error {
+func (f *fakeRepo) Create(_ context.Context, u User, password string, ev audit.Event) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.emailTaken(u.Email, u.ID) {
@@ -98,6 +105,7 @@ func (f *fakeRepo) Create(_ context.Context, u User, ev audit.Event) error {
 		return ErrActorNotFound
 	}
 	f.users[u.ID] = u
+	f.passwords[u.ID] = password
 	f.events = append(f.events, ev)
 	return nil
 }
@@ -157,15 +165,32 @@ func (f *fakeRepo) Update(_ context.Context, u User, guard uuid.UUID, evs []audi
 	return nil
 }
 
-func (f *fakeRepo) SetPasswordHash(_ context.Context, id uuid.UUID, hash string, at time.Time, by uuid.UUID, ev audit.Event) error {
+func (f *fakeRepo) SetPassword(_ context.Context, id uuid.UUID, password string, at time.Time, by uuid.UUID, ev audit.Event) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	u, ok := f.users[id]
 	if !ok || u.Deleted() {
 		return ErrNotFound
 	}
-	u.PasswordHash, u.UpdatedAt, u.UpdatedByUserID = hash, at, by
-	f.users[id] = u
+	u.UpdatedAt, u.UpdatedByUserID = at, by
+	f.users[id], f.passwords[id] = u, password
+	f.events = append(f.events, ev)
+	return nil
+}
+
+func (f *fakeRepo) ChangePassword(_ context.Context, self, keep uuid.UUID, current, next string, at time.Time, ev audit.Event) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	u, ok := f.users[self]
+	if !ok || u.Deleted() {
+		return ErrNotFound
+	}
+	if f.passwords[self] != current {
+		return fieldError("current_password", "is incorrect")
+	}
+	u.UpdatedAt, u.UpdatedByUserID = at, self
+	f.users[self], f.passwords[self] = u, next
+	f.kept = append(f.kept, keep)
 	f.events = append(f.events, ev)
 	return nil
 }
@@ -203,15 +228,11 @@ func (f *fakeRepo) Delete(_ context.Context, id uuid.UUID, at time.Time, by uuid
 
 var testNow = time.Date(2026, 9, 24, 12, 0, 0, 0, time.UTC)
 
-// fakeHash keeps tests fast; bcrypt is exercised by TestBcryptRoundTrip.
-func fakeHash(pw string) (string, error) { return "hash:" + pw, nil }
-func fakeVerify(hash, pw string) bool    { return hash == "hash:"+pw }
-
 func newTestService(t *testing.T, opts ...Option) (*Service, *fakeRepo, User) {
 	t.Helper()
 	repo := newFakeRepo()
 	opts = append([]Option{
-		WithClock(func() time.Time { return testNow }), WithHasher(fakeHash, fakeVerify),
+		WithClock(func() time.Time { return testNow }),
 		WithRoles(newFakeRoles(repo)), WithGuardRole(role.AdminID),
 	}, opts...)
 	svc := NewService(repo, opts...)
@@ -295,46 +316,6 @@ func TestCreateNormalizesRoles(t *testing.T) {
 	}
 }
 
-func TestAuthenticate(t *testing.T) {
-	svc, _, admin := newTestService(t)
-	ctx := context.Background()
-	inactive, err := svc.Create(ctx, CreateParams{Email: "off@example.com", Name: "Off", Password: "password123", RoleIDs: employeeRoles}, admin.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := svc.Update(ctx, inactive.ID, UpdateParams{Email: inactive.Email, Name: inactive.Name, RoleIDs: inactive.RoleIDs, IsActive: false}, admin.ID); err != nil {
-		t.Fatal(err)
-	}
-
-	tests := []struct {
-		name, email, pw string
-		want            error
-		reason          string
-		user            uuid.UUID
-	}{
-		{"ok, email case-insensitive", "ADMIN@example.com", "password123", nil, "", uuid.Nil},
-		{"wrong password", "admin@example.com", "nope-nope", ErrInvalidCredentials, RefusedBadPassword, admin.ID},
-		{"unknown email", "ghost@example.com", "password123", ErrInvalidCredentials, RefusedUnknownEmail, uuid.Nil},
-		{"inactive", "off@example.com", "password123", ErrInvalidCredentials, RefusedInactive, inactive.ID},
-		{"inactive, wrong password", "off@example.com", "nope-nope", ErrInvalidCredentials, RefusedBadPassword, inactive.ID},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			_, err := svc.Authenticate(ctx, tt.email, tt.pw)
-			if !errors.Is(err, tt.want) {
-				t.Fatalf("err = %v, want %v", err, tt.want)
-			}
-			var refused *SignInRefused
-			if tt.want != nil && (!errors.As(err, &refused) || refused.Reason != tt.reason || refused.UserID != tt.user) {
-				t.Errorf("refused = %+v, want %s for %s", refused, tt.reason, tt.user)
-			}
-			if tt.want != nil && err.Error() != ErrInvalidCredentials.Error() {
-				t.Errorf("message %q says more than %q", err, ErrInvalidCredentials)
-			}
-		})
-	}
-}
-
 func TestUpdateSelfLockoutGuards(t *testing.T) {
 	svc, _, admin := newTestService(t)
 	ctx := context.Background()
@@ -358,18 +339,25 @@ func TestUpdateSelfLockoutGuards(t *testing.T) {
 	}
 }
 
+// A password change needs the current one and keeps the sign-in it was made
+// in (identity ends the others); a reset needs managing the user. Each
+// records its event, never the password.
 func TestPasswords(t *testing.T) {
-	svc, _, admin := newTestService(t)
+	svc, repo, admin := newTestService(t)
 	ctx := context.Background()
+	here := uuid.New()
 
-	if err := svc.ChangePassword(ctx, admin.ID, uuid.Nil, "wrong-current", "newpassword1"); !errors.Is(err, ErrInvalid) {
-		t.Fatalf("wrong current err = %v, want ErrInvalid", err)
+	if err := svc.ChangePassword(ctx, admin.ID, here, "wrong-current", "newpassword1"); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "current_password") {
+		t.Fatalf("wrong current err = %v, want ErrInvalid naming current_password", err)
 	}
-	if err := svc.ChangePassword(ctx, admin.ID, uuid.Nil, "password123", "newpassword1"); err != nil {
+	if err := svc.ChangePassword(ctx, admin.ID, here, "password123", "short"); !errors.Is(err, ErrInvalid) {
+		t.Errorf("a short new password: %v", err)
+	}
+	if err := svc.ChangePassword(ctx, admin.ID, here, "password123", "newpassword1"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.Authenticate(ctx, admin.Email, "newpassword1"); err != nil {
-		t.Fatalf("login with new password: %v", err)
+	if repo.passwords[admin.ID] != "newpassword1" || !slices.Equal(repo.kept, []uuid.UUID{here}) {
+		t.Errorf("changed to %q, kept %v", repo.passwords[admin.ID], repo.kept)
 	}
 
 	other, _ := svc.Create(ctx, CreateParams{Email: "o@example.com", Name: "O", Password: "password123", RoleIDs: employeeRoles}, admin.ID)
@@ -379,80 +367,27 @@ func TestPasswords(t *testing.T) {
 	if err := svc.SetPassword(ctx, uuid.New(), "password456", admin.ID); !errors.Is(err, ErrNotFound) {
 		t.Errorf("reset unknown err = %v", err)
 	}
+	if err := svc.SetPassword(ctx, other.ID, "password456", uuid.Nil); !errors.Is(err, ErrInvalid) {
+		t.Errorf("reset by no one err = %v", err)
+	}
 	if err := svc.SetPassword(ctx, other.ID, "password456", admin.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.Authenticate(ctx, other.Email, "password456"); err != nil {
-		t.Errorf("login after reset: %v", err)
+	if repo.passwords[other.ID] != "password456" {
+		t.Errorf("reset to %q", repo.passwords[other.ID])
 	}
-}
-
-// endedSessions records the sign-ins the service asks to end.
-type endedSessions struct{ calls []string }
-
-func (e *endedSessions) EndAll(_ context.Context, userID, keep uuid.UUID, reason string) error {
-	e.calls = append(e.calls, userID.String()+" keep "+keep.String()+" "+reason)
-	return nil
-}
-
-// A password change ends the user's other sign-ins; a reset, deactivation or
-// deletion ends them all. A failed change, a profile edit or a reactivation
-// ends none.
-func TestSessionsEnd(t *testing.T) {
-	ended := &endedSessions{}
-	svc, _, admin := newTestService(t, WithSessions(ended))
-	ctx := context.Background()
-	u, _ := svc.Create(ctx, CreateParams{Email: "u@example.com", Name: "U", Password: "password123", RoleIDs: employeeRoles}, admin.ID)
-	here := uuid.New()
-	expect := func(want ...string) {
-		t.Helper()
-		if !slices.Equal(ended.calls, want) {
-			t.Errorf("ended = %v, want %v", ended.calls, want)
+	var names []string
+	for _, ev := range repo.events {
+		if ev.Event == EventPasswordChanged || ev.Event == EventPasswordReset {
+			names = append(names, ev.Event+" "+ev.EntityID.String())
+			if ev.After != nil || ev.Before != nil {
+				t.Errorf("%s holds a value", ev.Event)
+			}
 		}
-		ended.calls = nil
 	}
-
-	_ = svc.ChangePassword(ctx, u.ID, here, "wrong-password", "password456")
-	expect()
-	if err := svc.ChangePassword(ctx, u.ID, here, "password123", "password456"); err != nil {
-		t.Fatal(err)
+	if want := []string{EventPasswordChanged + " " + admin.ID.String(), EventPasswordReset + " " + other.ID.String()}; !slices.Equal(names, want) {
+		t.Errorf("events %v, want %v", names, want)
 	}
-	expect(u.ID.String() + " keep " + here.String() + " " + EndPasswordChanged)
-	if err := svc.CheckPassword(ctx, u.ID, "password456"); err != nil {
-		t.Errorf("check the new password: %v", err)
-	}
-	if err := svc.CheckPassword(ctx, u.ID, "password123"); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "password is incorrect") {
-		t.Errorf("check the old password: %v", err)
-	}
-
-	if err := svc.SetPassword(ctx, u.ID, "password789", admin.ID); err != nil {
-		t.Fatal(err)
-	}
-	expect(u.ID.String() + " keep " + uuid.Nil.String() + " " + EndPasswordReset)
-
-	p := UpdateParams{Email: u.Email, Name: "Renamed", RoleIDs: u.RoleIDs, IsActive: true}
-	if _, err := svc.Update(ctx, u.ID, p, admin.ID); err != nil {
-		t.Fatal(err)
-	}
-	expect()
-	p.IsActive = false
-	if _, err := svc.Update(ctx, u.ID, p, admin.ID); err != nil {
-		t.Fatal(err)
-	}
-	expect(u.ID.String() + " keep " + uuid.Nil.String() + " " + EndDeactivated)
-	if _, err := svc.Update(ctx, u.ID, p, admin.ID); err != nil {
-		t.Fatal(err)
-	}
-	p.IsActive = true
-	if _, err := svc.Update(ctx, u.ID, p, admin.ID); err != nil {
-		t.Fatal(err)
-	}
-	expect()
-
-	if err := svc.Delete(ctx, u.ID, admin.ID); err != nil {
-		t.Fatal(err)
-	}
-	expect(u.ID.String() + " keep " + uuid.Nil.String() + " " + EndDeleted)
 }
 
 func TestDeleteIsSoftAndFreesEmail(t *testing.T) {
@@ -477,16 +412,6 @@ func TestDeleteIsSoftAndFreesEmail(t *testing.T) {
 	}
 	if _, err := svc.Create(ctx, CreateParams{Email: "D@example.com", Name: "D2", Password: "password123", RoleIDs: employeeRoles}, admin.ID); err != nil {
 		t.Errorf("reuse deleted email: %v", err)
-	}
-}
-
-func TestBcryptRoundTrip(t *testing.T) {
-	h, err := bcryptHash("password123")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bcryptVerify(h, "password123") || bcryptVerify(h, "password124") {
-		t.Error("bcrypt verify mismatch")
 	}
 }
 

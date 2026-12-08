@@ -24,6 +24,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/remisb/applauncher/launcher"
+	"github.com/remisb/foundation/identity/identitypg"
 	"github.com/remisb/foundation/kit"
 	"github.com/remisb/ppe-next2/internal/audit"
 	"github.com/remisb/ppe-next2/internal/db"
@@ -40,7 +41,6 @@ import (
 	"github.com/remisb/ppe-next2/internal/domain/order"
 	"github.com/remisb/ppe-next2/internal/domain/role"
 	"github.com/remisb/ppe-next2/internal/domain/role/roletest"
-	"github.com/remisb/ppe-next2/internal/domain/session"
 	"github.com/remisb/ppe-next2/internal/domain/settings"
 	"github.com/remisb/ppe-next2/internal/domain/share"
 	"github.com/remisb/ppe-next2/internal/domain/supplier"
@@ -49,6 +49,7 @@ import (
 	"github.com/remisb/ppe-next2/internal/outbox"
 	"github.com/remisb/ppe-next2/internal/personnel/document"
 	"github.com/remisb/ppe-next2/internal/personnel/scan"
+	"github.com/remisb/ppe-next2/internal/platform/ppeidentity"
 	"github.com/remisb/ppe-next2/internal/security"
 	"github.com/remisb/ppe-next2/internal/system"
 	"github.com/remisb/ppe-next2/internal/usage"
@@ -81,7 +82,7 @@ func newPostgresAPI(t *testing.T) (*testAPI, *pgxpool.Pool) {
 	t.Cleanup(pool.Close)
 	// audit_seals, audit_purges, asset_number_counters, vault.document_number_counters and the outbox reference nothing, so
 	// the cascade misses them.
-	if _, err := pool.Exec(ctx, `SET LOCAL ppe.allow_truncate = on; TRUNCATE users, audit_seals, audit_purges, asset_number_counters, vault.document_number_counters, outbox.jobs, outbox.workers CASCADE`); err != nil {
+	if _, err := pool.Exec(ctx, `SET LOCAL ppe.allow_truncate = on; SET LOCAL identity.allow_truncate = on; TRUNCATE identity.users, identity.auth_events, users, audit_seals, audit_purges, asset_number_counters, vault.document_number_counters, outbox.jobs, outbox.workers CASCADE`); err != nil {
 		t.Fatal(err)
 	}
 	// The truncation reaches App Launcher's tiles through their actor keys;
@@ -94,20 +95,21 @@ func newPostgresAPI(t *testing.T) (*testAPI, *pgxpool.Pool) {
 	}
 	owner := pool
 	pool = dbtest.AppPool(t, owner, dsn)
-	fastHash := user.WithHasher(func(p string) (string, error) { return "h:" + p, nil }, func(h, p string) bool { return h == "h:"+p })
-	sessions := session.NewService(session.NewPostgresRepository(pool), sessionKey(testSecret), sessionLimits(testConfig()))
 	acc, err := role.NewAccess(pool, testConfig().RecentSignIn, kit.SystemClock(), authorization())
 	if err != nil {
 		t.Fatal(err)
 	}
 	roles := role.NewService(role.NewAccessRepository(acc, time.Now))
+	sec := security.NewService(security.NewPostgresStore(pool), securityConfig(testConfig()))
+	grants := role.NewGrants(acc, time.Now)
+	ids, err := newIdentity(identitypg.New(pool), ppeidentity.NoLinks{}, acc, grants, sec.EmailHash, testConfig(), time.UTC, kit.SystemClock())
+	if err != nil {
+		t.Fatal(err)
+	}
 	svc := newServices(
 		time.UTC, time.Hour, 0,
-		sessions,
-		security.NewService(security.NewPostgresStore(pool), securityConfig(testConfig())),
-		roles, acc,
-		user.NewService(user.NewPostgresRepository(pool, role.NewGrants(acc, time.Now)), fastHash, user.WithSessions(sessions),
-			user.WithRoles(roles), user.WithGuardRole(role.AdminID)),
+		ids, sec, roles, acc,
+		user.NewService(user.NewPostgresRepository(pool, grants, ids), user.WithRoles(roles), user.WithGuardRole(role.AdminID)),
 		employee.NewPostgresRepository(pool),
 		employeephoto.NewPostgresRepository(pool),
 		catalogue.NewPostgresRepository(pool),
@@ -1884,34 +1886,44 @@ func TestPostgresSuppliersHTTP(t *testing.T) {
 	}
 }
 
-// TestPostgresSessionsHTTP: a sign-in stored in user_sessions exchanges its
-// refresh cookie, rotating it; deactivating the account ends it.
+// TestPostgresSessionsHTTP: a sign-in is identity's, in its schema, as
+// ppe_app writes it (A12-4b): login, the session cookie, a password change
+// keeping this sign-in, deactivation ending it and its access token. PPE's
+// own tables are left alone.
 func TestPostgresSessionsHTTP(t *testing.T) {
 	api, pool := newPostgresAPI(t)
 	ctx := context.Background()
 	u, _ := api.userWith(t, role.KeyEmployee)
-	_, access, c := api.login(t, u.Email, "password123", true)
+	claims, access, c := api.login(t, u.Email, "password123", true)
 	if rec := api.do(t, "GET", "/api/v1/auth/sessions", access, nil); rec.Code != http.StatusOK {
 		t.Fatalf("sessions with a fresh token = %d %s", rec.Code, rec.Body)
 	}
-	rec := api.send(t, "POST", "/api/v1/auth/session", browserRequest{cookie: c.Value, origin: appOrigin})
-	next := refreshCookieOf(rec)
-	if rec.Code != http.StatusOK || next == nil || next.Value == c.Value {
-		t.Fatalf("exchange = %d %s", rec.Code, rec.Body)
+	if api.sessionOf(t, c) != claims.sessionID() {
+		t.Fatal("the cookie and the token name other sign-ins")
 	}
-	var generation int
-	if err := pool.QueryRow(ctx, `SELECT generation FROM user_sessions WHERE id = $1`, strings.Split(c.Value, ".")[0]).Scan(&generation); err != nil || generation != 2 {
-		t.Fatalf("generation = %d, %v", generation, err)
+	var ip, source string
+	if err := pool.QueryRow(ctx, `SELECT ip, source FROM identity.auth_events WHERE kind = 'sign_in' AND session_id = $1`, claims.sessionID()).Scan(&ip, &source); err != nil || ip == "" || source != "api" {
+		t.Errorf("the sign-in's event: ip %q, source %q, %v", ip, source, err)
+	}
+	_, _, other := api.login(t, u.Email, "password123", false)
+	if rec := api.send(t, "PUT", "/api/v1/users/me/password", browserRequest{token: access, body: map[string]string{"current_password": "password123", "new_password": "password456"}}); rec.Code != http.StatusNoContent {
+		t.Fatalf("change password = %d %s", rec.Code, rec.Body)
+	}
+	if !api.signedIn(t, c) || api.signedIn(t, other) {
+		t.Errorf("after a password change: this device %v, the other %v", api.signedIn(t, c), api.signedIn(t, other))
 	}
 	if _, err := api.svc.users.Update(ctx, u.ID, user.UpdateParams{Email: u.Email, Name: u.Name, RoleIDs: u.RoleIDs, IsActive: false}, api.admin.ID); err != nil {
 		t.Fatal(err)
 	}
-	var live int
-	if err := pool.QueryRow(ctx, `SELECT count(*) FROM user_sessions WHERE user_id = $1 AND ended_at IS NULL`, u.ID).Scan(&live); err != nil || live != 0 {
+	var live, old int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM identity.sessions WHERE user_id = $1 AND ended_at IS NULL`, u.ID).Scan(&live); err != nil || live != 0 {
 		t.Errorf("live sessions after deactivation = %d, %v", live, err)
 	}
-	if rec := api.send(t, "POST", "/api/v1/auth/session", browserRequest{cookie: next.Value}); rec.Code != http.StatusUnauthorized {
-		t.Errorf("exchange after deactivation = %d, want 401", rec.Code)
+	if err := pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM user_sessions) + (SELECT count(*) FROM auth_events)`).Scan(&old); err != nil || old != 0 {
+		t.Errorf("PPE's frozen tables hold %d rows, %v", old, err)
+	}
+	if api.signedIn(t, c) {
+		t.Error("a deactivated user's cookie still signs in")
 	}
 	// The access token issued before is not yet expired, but its sign-in
 	// ended: once the live check's window has passed it is refused too.
@@ -2141,8 +2153,9 @@ func TestPostgresSecurityHTTP(t *testing.T) {
 	page := decode[struct {
 		Events []map[string]any `json:"events"`
 	}](t, rec.Body.Bytes())
-	// Newest first; the third is the test's own sign-in, made without a request.
-	if rec.Code != http.StatusOK || len(page.Events) != 3 || page.Events[2]["source"] != "system" {
+	// Newest first: the sign-in and the failure (the test's own sign-in is
+	// written straight into identity's sessions, without an event).
+	if rec.Code != http.StatusOK || len(page.Events) != 2 {
 		t.Fatalf("events = %d %s", rec.Code, rec.Body)
 	}
 	signIn, failed := page.Events[0], page.Events[1]
@@ -2247,6 +2260,14 @@ func TestPostgresAPIRoleIsLeastPrivileged(t *testing.T) {
 		`UPDATE audit_events SET event = event`,
 		`DELETE FROM audit_events`,
 		`DELETE FROM auth_events`,
+		// PPE's own sign-ins and log are frozen since A12-4b; identity's log is
+		// only inserted, and purged by its owner's function.
+		`INSERT INTO auth_events (id, occurred_at, kind) VALUES (gen_random_uuid(), now(), 'sign_in')`,
+		`UPDATE user_sessions SET ip = ip`,
+		`DELETE FROM user_sessions`,
+		`UPDATE identity.auth_events SET ip = ip`,
+		`DELETE FROM identity.auth_events`,
+		`TRUNCATE identity.users CASCADE`,
 		`UPDATE order_lines SET quantity = quantity`,
 		`DELETE FROM audit_seals`,
 		`DELETE FROM audit_seal_stamps`,
@@ -2281,6 +2302,10 @@ func TestPostgresAPIRoleIsLeastPrivileged(t *testing.T) {
 	for _, sql := range []string{
 		`UPDATE app_settings SET supplier_chat_link = supplier_chat_link`,
 		`SELECT purge_auth_events(now() - interval '31 days')`,
+		`SELECT identity.purge_auth_events(now() - interval '31 days')`,
+		`UPDATE identity.users SET name = name`,
+		`UPDATE identity.sessions SET ip = ip`,
+		`DELETE FROM identity.recovery_codes WHERE false`,
 		`SELECT purge_audit_events(now() - interval '366 days')`,
 		`SELECT count(*) FROM pg_stat_activity WHERE state IS NOT NULL`,
 		`UPDATE vault.documents SET title = title`,

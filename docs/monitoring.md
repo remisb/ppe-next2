@@ -189,9 +189,10 @@ To go back, remove the two lines and run `make prod-up`.
 
 ## The sign-in key (`API_AUTH_KEY`)
 
-Without `API_AUTH_KEY` the API logs at start-up *no API_AUTH_KEY: refresh tokens and the
-sign-in email hash use keys derived from API_JWT_SECRET*, and one secret then stands for all
-three. To give sign-in a key of its own:
+Without `API_AUTH_KEY` the API logs at start-up *no API_AUTH_KEY: the sign-in email hash uses a
+key derived from API_JWT_SECRET*, and one secret then stands for both. Since A12-4b the key keys
+only that hash, the foundation's identity's email index (`emailKey`, `cmd/api/main.go`): there
+are no refresh tokens. To give it a key of its own:
 
 1. Add it to `.env.prod` on the droplet without showing it:
 
@@ -199,16 +200,15 @@ three. To give sign-in a key of its own:
    printf 'API_AUTH_KEY=%s\n' "$(openssl rand -hex 32)" >> /opt/ppe-next2/.env.prod
    ```
 
-2. Run `make prod-up`. Nobody is signed out: refresh tokens made under the old key still
-   refresh and are replaced under the new one (`docs/specs/session-service.md`). The per-email
-   sign-in limit forgets, once, the failures of the last 15 minutes.
+2. Run `make prod-up`. Nobody is signed out. The per-email sign-in limit forgets, once, the
+   failures of the last 15 minutes.
 
-3. **30 days later** (`API_SESSION_KEEP_MAX_AGE`), every session has refreshed under the new key
-   or ended. Retire the old one: add `API_AUTH_LEGACY_REFRESH=off` to `.env.prod` and run
-   `make prod-up`. From then on a leaked `API_JWT_SECRET` verifies no refresh token. Turning it off
-   earlier signs out whoever has not opened the app since step 2.
+The old third step, `API_AUTH_LEGACY_REFRESH=off`, went with the refresh tokens at A12-4b: the
+API no longer reads it, and a line left in `.env.prod` changes nothing.
 
-A restore needs neither this key nor `API_JWT_SECRET`: losing either only signs everyone out.
+A restore needs neither this key nor `API_JWT_SECRET`: a new `API_JWT_SECRET` only ends the
+access tokens in use (the apps sign in by the session cookie), and a new email-hash key does
+what step 2 says.
 
 If the log shows *access token accepted without its session checked*, the API could not read
 the session table while verifying a token and let the signed token through: look at the

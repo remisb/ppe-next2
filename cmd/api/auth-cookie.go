@@ -5,17 +5,15 @@ import (
 	"net/url"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/remisb/foundation/kit/apperr"
-	"github.com/remisb/ppe-next2/internal/domain/session"
 )
 
-// The refresh cookie: HttpOnly so no script, ours or injected, can read it;
-// SameSite=Strict so no other site's page sends it; scoped to the auth routes
-// so no other request carries it. Secure whenever the app is served over
-// https (API_PUBLIC_BASE_URL); a plain-http development address leaves it off
-// so every browser keeps the cookie on localhost.
+// The refresh cookie, which browsers signed in before A11-3a may still hold:
+// since A12-4b nothing reads it, and it is cleared wherever it is sent (the
+// exchange, sign-out). It was HttpOnly, SameSite=Strict and scoped to the
+// auth routes; Secure whenever the app is served over https
+// (API_PUBLIC_BASE_URL).
 const (
 	refreshCookie = "ppe_refresh"
 	refreshPath   = "/api/v1/auth"
@@ -37,21 +35,6 @@ func newCookiePolicy(cfg config) cookiePolicy {
 	}
 	p.origins = append(p.origins, cfg.AllowedOrigins...)
 	return p
-}
-
-// set writes token as the refresh cookie for s. With Keep me signed in it
-// lasts until the session's absolute limit (the server ends it sooner when
-// idle); without, it is a browser-session cookie.
-func (p cookiePolicy) set(w http.ResponseWriter, token string, s session.Session, now time.Time) {
-	c := &http.Cookie{
-		Name: refreshCookie, Value: token, Path: refreshPath,
-		HttpOnly: true, Secure: p.secure, SameSite: http.SameSiteStrictMode,
-	}
-	if s.KeepSignedIn {
-		c.Expires = s.ExpiresAt
-		c.MaxAge = max(1, int(s.ExpiresAt.Sub(now).Seconds()))
-	}
-	http.SetCookie(w, c)
 }
 
 func (p cookiePolicy) clear(w http.ResponseWriter) {

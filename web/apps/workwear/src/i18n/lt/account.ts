@@ -12,6 +12,7 @@ export const account: AccountText = {
   confirmNewPassword: 'Pakartokite naują slaptažodį',
   atLeast: (n: number) => `Ne mažiau kaip ${n} simbolių.`,
   currentIncorrect: 'Neteisingas dabartinis slaptažodis.',
+  tooManyAttempts: 'Per daug neteisingų slaptažodžių. Palaukite kelias minutes ir bandykite dar kartą.',
   noMatch: 'Slaptažodžiai nesutampa.',
   language: 'Kalba',
   languageHint: 'Išsaugoma jūsų paskyroje, todėl ją naudoja kiekvienas įrenginys, kuriame prisijungiate. Darbuotojo patvirtinimo puslapyje lieka jo paties anglų / rusų kalbos pasirinkimas, o pasirašytas įrašas lieka anglų ir rusų kalbomis.',

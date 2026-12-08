@@ -15,6 +15,7 @@ import (
 
 	"github.com/remisb/foundation/access"
 	"github.com/remisb/foundation/access/accesspg"
+	"github.com/remisb/foundation/identity"
 	"github.com/remisb/foundation/kit"
 	"github.com/remisb/foundation/kit/apperr"
 
@@ -48,11 +49,15 @@ type Actions struct{}
 // Name is "ppe".
 func (Actions) Name() string { return "ppe" }
 
-// Register adds the catalogue's actions access does not.
+// Register adds the catalogue's actions access and identity do not (since
+// A12-4b identity registers identity.user.read and identity.user.write, the
+// latter implying the former and asking a recent sign-in, as PPE's user
+// routes do).
 func (Actions) Register(r *kit.Registry) {
 	var specs []kit.ActionSpec
 	for _, info := range catalogue {
-		if string(info.Key) == string(access.WriteRoles) {
+		switch kit.Action(info.Key) {
+		case access.WriteRoles, identity.ReadUsers, identity.WriteUsers:
 			continue
 		}
 		specs = append(specs, kit.ActionSpec{Action: kit.Action(info.Key)})
@@ -60,9 +65,10 @@ func (Actions) Register(r *kit.Registry) {
 	r.Actions(specs...)
 }
 
-// Registry is the foundation's registry of PPE's actions with access's.
+// Registry is the foundation's registry of PPE's actions with access's and
+// identity's (A12-4b: identity checks its own, which only the system passes).
 func Registry() (*kit.Registry, error) {
-	return kit.NewRegistry(access.Module{}, accesspg.Module{}, Actions{})
+	return kit.NewRegistry(access.Module{}, accesspg.Module{}, identity.Module{}, Actions{})
 }
 
 // NewAccess is the access service PPE's roles live in, over pool: the seven
@@ -160,8 +166,10 @@ type users struct{ pool *pgxpool.Pool }
 
 var _ access.LivePrincipals = users{}
 
+// Active and Live read the foundation's identity module, which holds whether
+// a user may sign in since A12-4b (migration 0079).
 func (u users) Active(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
-	return u.where(ctx, ids, `is_active AND deleted_at IS NULL`)
+	return u.where(ctx, ids, `active AND deleted_at IS NULL`)
 }
 
 func (u users) Live(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
@@ -169,7 +177,7 @@ func (u users) Live(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]bool, e
 }
 
 func (u users) where(ctx context.Context, ids []uuid.UUID, cond string) (map[uuid.UUID]bool, error) {
-	rows, err := u.pool.Query(ctx, `SELECT id FROM users WHERE id = ANY($1) AND `+cond, ids)
+	rows, err := u.pool.Query(ctx, `SELECT id FROM identity.users WHERE id = ANY($1) AND `+cond, ids)
 	if err != nil {
 		return nil, err
 	}

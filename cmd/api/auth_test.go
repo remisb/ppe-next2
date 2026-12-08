@@ -10,8 +10,9 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 
+	"github.com/remisb/foundation/identity"
+
 	"github.com/remisb/ppe-next2/internal/domain/role"
-	"github.com/remisb/ppe-next2/internal/domain/session"
 	"github.com/remisb/ppe-next2/internal/domain/user"
 	"github.com/remisb/ppe-next2/internal/sealbox"
 )
@@ -173,16 +174,16 @@ type fakeLive struct {
 	calls int
 }
 
-func (f *fakeLive) Live(_ context.Context, id uuid.UUID) (session.Session, error) {
+func (f *fakeLive) LiveSession(_ context.Context, id uuid.UUID) (identity.Session, identity.User, error) {
 	f.calls++
 	if f.err != nil {
-		return session.Session{}, f.err
+		return identity.Session{}, identity.User{}, f.err
 	}
 	u, ok := f.live[id]
 	if !ok {
-		return session.Session{}, session.ErrNotFound
+		return identity.Session{}, identity.User{}, identity.ErrSessionNotFound
 	}
-	return session.Session{ID: id, UserID: u}, nil
+	return identity.Session{ID: id, UserID: u}, identity.User{ID: u}, nil
 }
 
 func TestLiveTokens(t *testing.T) {

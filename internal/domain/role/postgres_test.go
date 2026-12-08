@@ -32,7 +32,7 @@ func newTestPool(t *testing.T) *pgxpool.Pool {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	if _, err := pool.Exec(ctx, `SET LOCAL ppe.allow_truncate = on; TRUNCATE users CASCADE`); err != nil {
+	if _, err := pool.Exec(ctx, `SET LOCAL ppe.allow_truncate = on; SET LOCAL identity.allow_truncate = on; TRUNCATE identity.users, identity.auth_events, users CASCADE`); err != nil {
 		t.Fatalf("truncate: %v", err)
 	}
 	if err := reset(ctx, pool); err != nil {
@@ -89,6 +89,11 @@ func addUser(t *testing.T, pool *pgxpool.Pool, roles ...uuid.UUID) uuid.UUID {
 	id := uuid.New()
 	if _, err := pool.Exec(ctx, `INSERT INTO users (id, email, name, password_hash, created_at, updated_at, created_by_user_id, updated_by_user_id)
 		VALUES ($1, $2, 'U', 'h', now(), now(), $1, $1)`, id, id.String()+"@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	// Who is active and live is identity's since A12-4b.
+	if _, err := pool.Exec(ctx, `INSERT INTO identity.users (id, email, name, created_at, updated_at)
+		VALUES ($1, $2, 'U', now(), now())`, id, id.String()+"@example.com"); err != nil {
 		t.Fatal(err)
 	}
 	if err := seedGrants(ctx, pool, id, roles...); err != nil {
@@ -155,6 +160,9 @@ func TestPostgresRoles(t *testing.T) {
 	// Custom roles list after the built-ins; a holder counts, a deleted one does not.
 	holder := addUser(t, pool, r.ID, EmployeeID)
 	gone := addUser(t, pool, r.ID)
+	if _, err := pool.Exec(ctx, `UPDATE identity.users SET deleted_at = now() WHERE id = $1`, gone); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := pool.Exec(ctx, `UPDATE users SET deleted_at = now(), deleted_by_user_id = id WHERE id = $1`, gone); err != nil {
 		t.Fatal(err)
 	}
@@ -284,7 +292,7 @@ func TestPostgresRolesMigrate(t *testing.T) {
 	}
 	// 0076's tables as production holds them: the built-ins, a custom role, a
 	// deleted one, users (one deleted) and their roles.
-	exec(`SET LOCAL ppe.allow_truncate = on; TRUNCATE users CASCADE`)
+	exec(`SET LOCAL ppe.allow_truncate = on; SET LOCAL identity.allow_truncate = on; TRUNCATE identity.users, identity.auth_events, users CASCADE`)
 	alive, gone := uuid.New(), uuid.New()
 	exec(`INSERT INTO users (id, email, name, password_hash, created_at, updated_at, created_by_user_id, updated_by_user_id)
 		VALUES ($1, 'a@example.com', 'A', 'h', now(), now(), $1, $1), ($2, 'g@example.com', 'G', 'h', now(), now(), $1, $1)`, alive, gone)

@@ -58,8 +58,8 @@ github.com/remisb/dbbackup v0.1.0 h1:PcRGBPs7by2I+fjzSz9/OivV2FglO8WbhowsGaYnefE
 github.com/remisb/dbbackup v0.1.0/go.mod h1:364/TzrrTKy0wMkwm8+7x5W+z2QpeTAP95QwapSZ9M0=
 github.com/remisb/dbbackup/postgres v0.1.0 h1:hOmquCK4khVJR0554veKMzKJXw+GlwBTszfiHQ/XrGw=
 github.com/remisb/dbbackup/postgres v0.1.0/go.mod h1:0XEMkpCV0AjzsdDmx9hALc0oj7DzOqMqrY5Dp0sV3wA=
-github.com/remisb/foundation v0.13.0 h1:SiBaspgWtSCd3ezH6bFm1k3/I8U3SJcFD+UdMuZ1IaM=
-github.com/remisb/foundation v0.13.0/go.mod h1:Svprk70dzNtoDq1Ls/KICtpxdHASOy72Y7igFxsyPFc=
+github.com/remisb/foundation v0.17.1 h1:gnhdsO+k1IDyKehlXhC13ju88rSP1/B5mB9tQSKzwD4=
+github.com/remisb/foundation v0.17.1/go.mod h1:Svprk70dzNtoDq1Ls/KICtpxdHASOy72Y7igFxsyPFc=
 github.com/remisb/go-error-trace v0.0.0-20260607132049-e609dc64ad9a h1:m0/xtahHsTHGpjzyMzRfGFhIVHDPANga2ho9MszFw64=
 github.com/remisb/go-error-trace v0.0.0-20260607132049-e609dc64ad9a/go.mod h1:yndulbmGrRyzod2i/me1OuiB5DdjuZQVUh70SXmb0fU=
 github.com/remisb/muxstack v0.1.1 h1:8uAxI77nF6ZvRVkECoSkm+s+2dgFoaM4x5a1ETxvjWc=
@@ -113,3 +113,5 @@ gopkg.in/ini.v1 v1.67.3 h1:iM9Lhz5MRSGhHVGGwCuzG9KO8PoirCXj/m/qTmOJJQw=
 gopkg.in/ini.v1 v1.67.3/go.mod h1:x/cyOwCgZqOkJoDIJ3c1KNHMo10+nLGAhh+kn3Zizss=
 gopkg.in/yaml.v3 v3.0.0-20200313102051-9f266ea9e77c/go.mod h1:K4uyk7z7BCEPqu6E+C64Yfv1cQ7kz7rIZviUmN+EgEM=
 gopkg.in/yaml.v3 v3.0.1/go.mod h1:K4uyk7z7BCEPqu6E+C64Yfv1cQ7kz7rIZviUmN+EgEM=
+rsc.io/qr v0.2.0 h1:6vBLea5/NRMVTz8V66gipeLycZMl/+UlFmk8DvqQ6WY=
+rsc.io/qr v0.2.0/go.mod h1:IF+uZjkb9fqyeF/4tlBoynqmQxUoPfWEKh921coOuXs=

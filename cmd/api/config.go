@@ -29,16 +29,11 @@ type config struct {
 	JWTSecret string
 	JWTIssuer string
 	// AuthKey (API_AUTH_KEY, optional, at least 32 bytes) is where the
-	// refresh tokens' and the security log's email-hash keys are derived from
-	// (authKeys). Without it they are derived from JWTSecret, as before 2026-11.
+	// email-hash key, identity's email index, is derived from (emailKey).
+	// Without it it is derived from JWTSecret, as before 2026-11. (Refresh
+	// tokens, also keyed by it, went with A12-4b, and API_AUTH_LEGACY_REFRESH
+	// with them: it is no longer read.)
 	AuthKey string
-	// AuthLegacyRefreshOff (API_AUTH_LEGACY_REFRESH=off; on by default) stops
-	// accepting refresh tokens made under the key derived from JWTSecret once
-	// AuthKey is set. While it is on, setting AuthKey signs no one out; turn
-	// it off once every session has refreshed or ended under AuthKey (the
-	// longest, API_SESSION_KEEP_MAX_AGE, after AuthKey was set): then a
-	// leaked JWTSecret no longer verifies any refresh token.
-	AuthLegacyRefreshOff bool
 	// SIMCodesKey seals SIM cards' PIN and PUK (internal/sealbox): 64 hex
 	// characters, kept apart from the database and its backups (ADR 0005).
 	// SIMCodesKeyID names it on each row it seals; SIMCodesPreviousKeys
@@ -251,13 +246,6 @@ func loadConfig(args []string) (config, error) {
 		return c, err
 	}
 	c.UpkeepIn = env("API_UPKEEP", "api")
-	switch v := env("API_AUTH_LEGACY_REFRESH", "on"); v {
-	case "on":
-	case "off":
-		c.AuthLegacyRefreshOff = true
-	default:
-		return c, fmt.Errorf("API_AUTH_LEGACY_REFRESH must be on or off, not %q", v)
-	}
 	if c.WorkerConcurrency, err = envInt("API_WORKER_CONCURRENCY", 1); err != nil {
 		return c, err
 	}
@@ -608,10 +596,6 @@ func (c config) location() (*time.Location, error) {
 func (c config) authKeyErrors() []error {
 	if c.AuthKey != "" && len(c.AuthKey) < 32 {
 		return []error{errors.New("API_AUTH_KEY must be at least 32 bytes")}
-	}
-	if c.AuthKey == "" && c.AuthLegacyRefreshOff {
-		// Without API_AUTH_KEY the JWT secret's key is the only refresh key.
-		return []error{errors.New("API_AUTH_LEGACY_REFRESH=off needs API_AUTH_KEY: without it the key derived from API_JWT_SECRET is the refresh key")}
 	}
 	return nil
 }

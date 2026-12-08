@@ -36,6 +36,7 @@ export default async function guideSetup() {
   await again.connect()
   try {
     await again.query('UPDATE users SET language = $1', [lang])
+    await again.query('UPDATE identity.users SET locale = $1', [lang])
     await again.query(demoBackups)
     await again.query(demoUse)
     await again.query(demoReleases)
@@ -53,13 +54,18 @@ export default async function guideSetup() {
  * employees opened. Addresses are from the documentation ranges.
  */
 const demoUse = `
-WITH a AS (SELECT id FROM users ORDER BY created_at LIMIT 1)
-INSERT INTO users (id, email, name, password_hash, created_at, updated_at, created_by_user_id, updated_by_user_id, language, last_sign_in_at)
-SELECT v.id::uuid, v.email, v.name, '!', now() - interval '120 days', now() - interval '120 days', a.id, a.id, v.language, now() - v.ago::interval
-FROM a, (VALUES
+CREATE TEMP TABLE managers (id uuid, email text, name text, language text, ago interval) ON COMMIT DROP;
+INSERT INTO managers VALUES
   ('b0e1d000-0000-4000-8000-0000000000a1', 'ruta.vaitkiene@example.com', 'Rūta Vaitkienė', 'lt', '3 hours'),
-  ('b0e1d000-0000-4000-8000-0000000000a2', 'igor.petrov@example.com', 'Igor Petrov', 'ru', '1 day')
-) v(id, email, name, language, ago);
+  ('b0e1d000-0000-4000-8000-0000000000a2', 'igor.petrov@example.com', 'Igor Petrov', 'ru', '1 day');
+-- PPE's row of each, and identity's (A12-4b), which holds the email and the sign-in.
+WITH a AS (SELECT id FROM users ORDER BY created_at LIMIT 1)
+INSERT INTO users (id, name, created_at, updated_at, created_by_user_id, updated_by_user_id, language)
+SELECT m.id, m.name, now() - interval '120 days', now() - interval '120 days', a.id, a.id, m.language
+FROM a, managers m;
+INSERT INTO identity.users (id, email, name, locale, created_at, updated_at, last_sign_in_at)
+SELECT m.id, m.email, m.name, m.language, now() - interval '120 days', now() - interval '120 days', now() - m.ago
+FROM managers m;
 INSERT INTO access.grants (id, principal_kind, principal_id, role_id, scope_type, scope_id, granted_at)
 VALUES (gen_random_uuid(), 'user', 'b0e1d000-0000-4000-8000-0000000000a1', 'a0e1d000-0000-4000-8000-000000000002', 'tenant', '00000000-0000-0000-0000-000000000001', now()),
        (gen_random_uuid(), 'user', 'b0e1d000-0000-4000-8000-0000000000a2', 'a0e1d000-0000-4000-8000-000000000002', 'tenant', '00000000-0000-0000-0000-000000000001', now());
@@ -78,10 +84,10 @@ WHERE extract(isodow FROM day) < 6
 WITH days AS (
   SELECT (now() AT TIME ZONE 'Europe/Vilnius')::date - n AS day, n FROM generate_series(1, 29) n
 ), people AS (SELECT id, row_number() OVER (ORDER BY created_at) AS k FROM users)
-INSERT INTO auth_events (id, occurred_at, kind, user_id, reason, ip, user_agent, source)
+INSERT INTO identity.auth_events (id, at, kind, user_id, reason, ip, user_agent, source)
 SELECT gen_random_uuid(), (day + time '07:40' + k * interval '23 minutes') AT TIME ZONE 'Europe/Vilnius',
        CASE WHEN failed THEN 'sign_in_failed' ELSE 'sign_in' END, id,
-       CASE WHEN failed THEN 'bad_password' END,
+       CASE WHEN failed THEN 'bad_password' ELSE '' END,
        CASE k WHEN 1 THEN '203.0.113.24' WHEN 2 THEN '198.51.100.7' ELSE '198.51.100.42' END,
        CASE k WHEN 2 THEN '${agents.iphone}' ELSE '${agents.windows}' END, 'workwear'
 FROM days, people, LATERAL (SELECT abs(hashtext(id::text || day::text)) % 11 = 0 AS failed) f

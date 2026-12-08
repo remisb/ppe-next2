@@ -66,6 +66,9 @@ export function Account({ onSignOut }: { onSignOut: () => void }) {
       // The API answers a wrong current password with a 400 naming the field.
       if (err instanceof ApiError && err.isValidation && err.message.includes('current_password')) {
         setErrors({ current: t.account.currentIncorrect })
+      } else if (err instanceof ApiError && err.status === 429) {
+        // Wrong current passwords count against the account, as failed sign-ins do.
+        setServerError(t.account.tooManyAttempts)
       } else {
         setServerError(errorText(err))
       }

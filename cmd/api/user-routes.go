@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/remisb/foundation/identity"
 	"github.com/remisb/ppe-next2/internal/domain/role"
 	"github.com/remisb/ppe-next2/internal/domain/user"
 )
@@ -123,6 +124,11 @@ func (h *userHandler) changeOwnPassword(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if err := h.users.ChangePassword(r.Context(), actor, a.SessionID, req.CurrentPassword, req.NewPassword); err != nil {
+		// Wrong current passwords count against the email, as failed sign-ins
+		// do (identity's limit): refused as a sign-in is.
+		if errors.Is(err, identity.ErrTooManyAttempts) {
+			err = tooManyAttempts(w, err)
+		}
 		writeError(w, r, err)
 		return
 	}

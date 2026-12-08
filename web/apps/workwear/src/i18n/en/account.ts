@@ -11,6 +11,7 @@ export const account = {
   confirmNewPassword: 'Confirm new password',
   atLeast: (n: number) => `At least ${n} characters.`,
   currentIncorrect: 'The current password is incorrect.',
+  tooManyAttempts: 'Too many wrong passwords. Wait a few minutes, then try again.',
   noMatch: 'The passwords do not match.',
   language: 'Language',
   languageHint: 'Saved on your account, so every device you sign in on uses it. An employee’s confirmation page keeps its own English / Russian choice, and the signed record stays in English and Russian.',
