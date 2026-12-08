@@ -243,6 +243,31 @@ func (r *PostgresRepository) SetPassword(ctx context.Context, id uuid.UUID, pass
 	})
 }
 
+// ResetSecondFactor has identity clear the user's authenticator, which ends
+// their sign-ins, and writes ev. The reset command (by uuid.Nil) acts as the
+// system with no actor and leaves the user's row as it is.
+func (r *PostgresRepository) ResetSecondFactor(ctx context.Context, id uuid.UUID, at time.Time, by uuid.UUID, ev audit.Event) error {
+	reset := func(tx pgx.Tx) error {
+		return identityError(r.identity.ResetTOTPIn(ctx, tx, systemFor(by), id), "")
+	}
+	if by != uuid.Nil {
+		return r.writeOne(ctx, ev, id, at, by, reset)
+	}
+	return translate(pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
+		var live bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM users WHERE id = $1 AND deleted_at IS NULL)`, id).Scan(&live); err != nil {
+			return err
+		}
+		if !live {
+			return ErrNotFound
+		}
+		if err := reset(tx); err != nil {
+			return err
+		}
+		return audit.Insert(ctx, tx, ev)
+	}))
+}
+
 // ChangePassword has identity check current and set next, which ends self's
 // other sign-ins, and writes ev.
 func (r *PostgresRepository) ChangePassword(ctx context.Context, self, keep uuid.UUID, current, next string, at time.Time, ev audit.Event) error {

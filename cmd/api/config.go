@@ -71,6 +71,14 @@ type config struct {
 	SecretsKey          string
 	SecretsKeyID        int
 	SecretsPreviousKeys string
+	// MFAKey seals the authenticator app's secret of everyone who signs in
+	// with a second factor (identity.totp, A12-5b): 64 hex, with MFAKeyID and
+	// MFAPreviousKeys as the SIM codes key has. Required by the server; lost,
+	// it locks out everyone with a second factor until the reset command
+	// (ResetSecondFactor) clears theirs.
+	MFAKey          string
+	MFAKeyID        int
+	MFAPreviousKeys string
 	// OpenAIBaseURL is where OpenAI's API is: https://api.openai.com, or a
 	// test's fake (the e2e suite's).
 	OpenAIBaseURL string
@@ -196,10 +204,14 @@ type config struct {
 
 	// Rewrap seals again, under its key's current key, every value a sealing
 	// key keeps under a previous one (rewrapPurposes: sim_codes, personnel,
-	// vault, secrets), prints what it did and exits; non-zero when some did
+	// vault, secrets, mfa), prints what it did and exits; non-zero when some did
 	// not open. -reseal-sim-codes is -rewrap sim_codes.
 	Rewrap         string
 	ResealSIMCodes bool
+	// ResetSecondFactor clears the authenticator of the user with this email
+	// (identity's ResetTOTPIn, as the system), ends their sign-ins and exits:
+	// how an Administrator who lost theirs gets back in.
+	ResetSecondFactor string
 }
 
 // loadConfig reads env vars, then lets flags override the non-secret ones.
@@ -265,6 +277,11 @@ func loadConfig(args []string) (config, error) {
 	if c.SecretsKeyID, err = envInt("API_SECRETS_KEY_ID", 1); err != nil {
 		return c, err
 	}
+	c.MFAKey = env("API_MFA_KEY", "")
+	c.MFAPreviousKeys = env("API_MFA_PREVIOUS_KEYS", "")
+	if c.MFAKeyID, err = envInt("API_MFA_KEY_ID", 1); err != nil {
+		return c, err
+	}
 	if c.DBMaxConns, err = envInt("API_DB_MAX_CONNS", 10); err != nil {
 		return c, err
 	}
@@ -316,7 +333,8 @@ func loadConfig(args []string) (config, error) {
 	fs.StringVar(&c.PublishCommit, "from-commit", "", "with -publish-app: the commit it was built from")
 	fs.BoolVar(&c.PruneApps, "prune-apps", false, "remove published versions no channel points at, beyond each app's newest, and exit")
 	fs.BoolVar(&c.ResealSIMCodes, "reseal-sim-codes", false, "the same as -rewrap sim_codes")
-	fs.StringVar(&c.Rewrap, "rewrap", "", "seal again under the current key every value a sealing key keeps under a previous one (sim_codes, personnel, vault or secrets), print the counts and exit")
+	fs.StringVar(&c.Rewrap, "rewrap", "", "seal again under the current key every value a sealing key keeps under a previous one (sim_codes, personnel, vault, secrets or mfa), print the counts and exit")
+	fs.StringVar(&c.ResetSecondFactor, "reset-second-factor", "", "clear the authenticator app of the user with this email, end their sign-ins and exit")
 	if err := fs.Parse(args); err != nil {
 		return c, err
 	}
@@ -328,9 +346,14 @@ func loadConfig(args []string) (config, error) {
 			return c, errors.New("-reseal-sim-codes is -rewrap sim_codes: give one of them")
 		}
 		if c.SeedAdmin || c.SeedDemo || c.Healthcheck || c.VerifyAudit || c.Worker || c.HealthcheckWorker || c.VaultReindex ||
-			c.VaultBackfill || c.Upkeep || c.ImportSIMs != "" || c.PublishApp != "" || c.PruneApps {
+			c.VaultBackfill || c.Upkeep || c.ImportSIMs != "" || c.PublishApp != "" || c.PruneApps || c.ResetSecondFactor != "" {
 			return c, errors.New("-rewrap runs alone: give no other command with it")
 		}
+	}
+	if c.ResetSecondFactor != "" && (c.SeedAdmin || c.SeedDemo || c.Healthcheck || c.VerifyAudit || c.Worker || c.HealthcheckWorker ||
+		c.VaultReindex || c.VaultBackfill || c.Upkeep || c.ImportSIMs != "" || c.PublishApp != "" || c.PruneApps ||
+		c.ImportCommit || c.VaultReindexFailed || c.PublishVersion != "" || c.PublishChannel != "" || c.PublishCommit != "") {
+		return c, errors.New("-reset-second-factor runs alone: give no other command or option with it")
 	}
 	return c, nil
 }
@@ -357,7 +380,8 @@ func (c config) validate() error {
 		}
 		return errors.Join(errs...)
 	}
-	if c.VerifyAudit || c.Upkeep || c.VaultReindex || c.VaultBackfill {
+	// The reset deletes the authenticator: it opens nothing.
+	if c.VerifyAudit || c.Upkeep || c.VaultReindex || c.VaultBackfill || c.ResetSecondFactor != "" {
 		return errors.Join(errs...)
 	}
 	if c.ResealSIMCodes && c.Rewrap == "" {
@@ -432,6 +456,7 @@ func (c config) validate() error {
 	errs = append(errs, c.personnelKeyErrors()...)
 	errs = append(errs, c.secretsKey().errors()...)
 	errs = append(errs, c.vaultKey().errors()...)
+	errs = append(errs, c.mfaKey().errors()...)
 	errs = append(errs, c.keyReuseErrors()...)
 	if u, err := url.Parse(c.OpenAIBaseURL); c.OpenAIBaseURL != "" && (err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "") {
 		errs = append(errs, errors.New("API_OPENAI_BASE_URL must be an http(s) address"))

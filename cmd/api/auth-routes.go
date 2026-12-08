@@ -34,6 +34,11 @@ var errTooManyAttempts = apperr.New(apperr.TooMany, "auth.too_many_attempts", "t
 // a 401, which would sign the app out.
 var errWrongPassword = fmt.Errorf("%w: password is incorrect", user.ErrInvalid)
 
+// errSecondFactorRequired refuses a sign-in that needs a second factor from
+// an app built before A12-5b, which cannot ask for the code (it sends no
+// second_factor): 403. Once signed in in Workwear, it shares the sign-in.
+var errSecondFactorRequired = apperr.New(apperr.Forbidden, "auth.second_factor_required", "Reload the app to sign in with your authenticator code, or sign in in Workwear first")
+
 type authHandler struct {
 	users    *user.Service
 	identity *identity.Service
@@ -55,6 +60,14 @@ type authHandler struct {
 // browsers signed in before A11-3a went with A12-4b: it answers 401 and
 // clears the refresh cookie, and such a browser signs in again.
 //
+// A role needing a second factor (role.SecondFactorPermissions, A12-5b)
+// makes login answer what comes next instead of the user: the code from the
+// authenticator app (POST /auth/totp), or setting one up (POST
+// /auth/totp/enroll, then /auth/totp/confirm), in a sign-in that waits for it
+// ten minutes and reaches nothing else. Those three are public, as login
+// is: the waiting sign-in's cookie says who is asking, and they take no
+// other.
+//
 // Two limits slow password guessing, at login and when the password is
 // confirmed again (reauth). Every attempt counts against the client address
 // (middleware.ClientAddr, resolved by the global ClientIP middleware), which
@@ -73,6 +86,17 @@ func registerAuthRoutes(rt *router, svc services, clock kit.Clock, cfg config) {
 		KeyFunc:             middleware.ClientAddr,
 	})
 	rt.public("POST /api/v1/auth/login", middleware.Chain(http.HandlerFunc(h.login), limiter))
+	// The code steps have a budget of their own, four times login's: a first
+	// setup alone takes three requests, and identity already ends a waiting
+	// sign-in after five wrong codes and limits codes per user.
+	codes := middleware.RateLimiter(middleware.RateLimitConfig{
+		RequestsPerInterval: 4 * cfg.LoginRateLimit,
+		Interval:            cfg.LoginRateInterval,
+		KeyFunc:             middleware.ClientAddr,
+	})
+	rt.public("POST /api/v1/auth/totp", codes(http.HandlerFunc(h.verifyTOTP)))
+	rt.public("POST /api/v1/auth/totp/enroll", codes(http.HandlerFunc(h.enrollTOTP)))
+	rt.public("POST /api/v1/auth/totp/confirm", codes(http.HandlerFunc(h.confirmTOTP)))
 	rt.public("POST /api/v1/auth/logout", http.HandlerFunc(h.logout))
 	rt.authenticated("POST /api/v1/auth/reauth", limiter(http.HandlerFunc(h.reauth)).ServeHTTP)
 	rt.authenticated("GET /api/v1/auth/session", h.currentSession)
@@ -88,12 +112,23 @@ type loginRequest struct {
 	// KeepSignedIn is "Keep me signed in": a cookie that outlives the browser
 	// and the longer session limits.
 	KeepSignedIn bool `json:"keep_signed_in"`
+	// SecondFactor says the app can ask for the second factor (A12-5b's
+	// sign-in steps): without it, a sign-in that needs one is refused
+	// (errSecondFactorRequired).
+	SecondFactor bool `json:"second_factor"`
 }
 
 // loginResponse is login's and reauth's answer: the user, beside the session
 // cookie set alongside.
 type loginResponse struct {
 	User user.User `json:"user"`
+}
+
+// nextResponse is login's answer when the sign-in waits for its second
+// factor: identity.NextTOTP or identity.NextEnrollTOTP, the waiting
+// sign-in's cookie set alongside.
+type nextResponse struct {
+	Next string `json:"next"`
 }
 
 func (h *authHandler) login(w http.ResponseWriter, r *http.Request) {
@@ -107,20 +142,44 @@ func (h *authHandler) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	in, err := h.identity.SignIn(r.Context(), req.Email, req.Password, req.KeepSignedIn)
-	if err == nil && in.Next != identity.NextDone {
-		// No role of PPE's asks a second factor before A12-5; a sign-in
-		// waiting for one is ended rather than left half done.
-		slog.WarnContext(r.Context(), "a sign-in waits for a second factor PPE cannot take", slog.String("next", in.Next))
+	if err == nil && in.Next != identity.NextDone && !req.SecondFactor {
+		// An app that cannot ask for the code: the waiting sign-in is ended
+		// rather than left half done.
 		err = h.identity.SignOut(r.Context(), in.Token)
 		if err == nil {
-			err = errUnauthenticated
+			err = errSecondFactorRequired
 		}
 	}
 	if err != nil {
 		h.refused(w, r, err, user.ErrInvalidCredentials)
 		return
 	}
+	h.cookies.clear(w) // a refresh cookie from before A11-3a counts for nothing now
+	if in.Next != identity.NextDone {
+		// The waiting sign-in's cookie ends with the browser, as the sign-in
+		// itself does after identity's ten minutes.
+		h.session.set(w, in.Token, identity.Session{}, h.clock.Now())
+		w.Header().Set("Cache-Control", "no-store")
+		writeJSON(w, http.StatusOK, nextResponse{Next: in.Next})
+		return
+	}
+	h.finish(w, r, in, nil)
+}
+
+// finish answers a finished sign-in: its cookie and the user, with the
+// recovery codes when an authenticator was just set up.
+func (h *authHandler) finish(w http.ResponseWriter, r *http.Request, in identity.SignedIn, codes []string) {
 	u, err := h.users.Get(r.Context(), in.User.ID)
+	if err != nil && codes != nil {
+		// The authenticator is confirmed and its recovery codes stored:
+		// they are shown whatever else failed, as they never are again. The
+		// app reads who is signed in next.
+		slog.WarnContext(r.Context(), "the user of a sign-in just finished could not be read", slog.Any("error", err))
+		h.session.set(w, in.Token, in.Session, h.clock.Now())
+		w.Header().Set("Cache-Control", "no-store")
+		writeJSON(w, http.StatusOK, confirmResponse{RecoveryCodes: codes})
+		return
+	}
 	if err != nil {
 		// No cookie is set: end the sign-in rather than leave it among the
 		// user's devices.
@@ -130,16 +189,132 @@ func (h *authHandler) login(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	h.cookies.clear(w) // a refresh cookie from before A11-3a counts for nothing now
 	h.session.set(w, in.Token, in.Session, h.clock.Now())
+	if codes != nil {
+		w.Header().Set("Cache-Control", "no-store")
+		writeJSON(w, http.StatusOK, confirmResponse{User: &u, RecoveryCodes: codes})
+		return
+	}
 	writeSignedIn(w, u)
 }
 
-// refused writes a refused sign-in or reauth, counting it by reason in the
-// metrics: wrong is what a wrong password answers.
+type totpRequest struct {
+	// Code is the authenticator app's six digits.
+	Code string `json:"code"`
+	// RecoveryCode is one of the recovery codes, in place of Code.
+	RecoveryCode string `json:"recovery_code"`
+}
+
+// pending is the request's cookie when it is a sign-in waiting for its
+// second factor (identity's ErrMFAPending); anything else, a finished
+// sign-in included, is a 401 written here. The code routes take nothing
+// else: a signed-in person may not replace their authenticator here.
+func (h *authHandler) pending(w http.ResponseWriter, r *http.Request) (string, bool) {
+	if !h.cookies.sameOrigin(r) {
+		writeError(w, r, errCrossOrigin)
+		return "", false
+	}
+	raw := h.session.value(r)
+	_, err := h.identity.Resolve(r.Context(), raw)
+	if errors.Is(err, identity.ErrMFAPending) {
+		return raw, true
+	}
+	if err == nil || errors.Is(err, identity.ErrSessionNotFound) {
+		err = errUnauthenticated
+	}
+	writeError(w, r, err)
+	return "", false
+}
+
+// verifyTOTP finishes a waiting sign-in with the authenticator's code or a
+// recovery code: a new cookie and the user.
+func (h *authHandler) verifyTOTP(w http.ResponseWriter, r *http.Request) {
+	raw, ok := h.pending(w, r)
+	if !ok {
+		return
+	}
+	var req totpRequest
+	if err := decodeJSON(w, r, &req); err != nil {
+		writeError(w, r, err)
+		return
+	}
+	in, err := h.identity.VerifyTOTP(r.Context(), raw, req.Code, req.RecoveryCode)
+	if err != nil {
+		h.refused(w, r, err, errUnauthenticated)
+		return
+	}
+	h.finish(w, r, in, nil)
+}
+
+// enrollResponse is a new authenticator to add: the QR code (SVG) and the
+// otpauth address it carries, and the secret to type in by hand.
+type enrollResponse struct {
+	URI    string `json:"uri"`
+	QRSVG  string `json:"qr_svg"`
+	Secret string `json:"secret"`
+}
+
+// enrollTOTP starts setting up the authenticator app of a sign-in waiting
+// for one (identity.NextEnrollTOTP); one already confirmed is
+// identity.ErrStepUp's 403.
+func (h *authHandler) enrollTOTP(w http.ResponseWriter, r *http.Request) {
+	raw, ok := h.pending(w, r)
+	if !ok {
+		return
+	}
+	e, err := h.identity.EnrollTOTP(r.Context(), raw)
+	if err != nil {
+		h.refused(w, r, err, errUnauthenticated)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, enrollResponse{URI: e.URI, QRSVG: e.QRSVG, Secret: e.Secret})
+}
+
+type confirmRequest struct {
+	Code string `json:"code"`
+}
+
+// confirmResponse is confirm's answer: the user (left out when it could not
+// be read), and the recovery codes, shown once.
+type confirmResponse struct {
+	User          *user.User `json:"user,omitempty"`
+	RecoveryCodes []string   `json:"recovery_codes"`
+}
+
+// confirmTOTP confirms the authenticator enrollTOTP started with a code from
+// it, which finishes the waiting sign-in: a new cookie, the user and the
+// recovery codes.
+func (h *authHandler) confirmTOTP(w http.ResponseWriter, r *http.Request) {
+	raw, ok := h.pending(w, r)
+	if !ok {
+		return
+	}
+	var req confirmRequest
+	if err := decodeJSON(w, r, &req); err != nil {
+		writeError(w, r, err)
+		return
+	}
+	c, err := h.identity.ConfirmTOTP(r.Context(), raw, req.Code)
+	if err == nil && c.SignedIn == nil {
+		// Not a waiting sign-in after all: pending checked, so only a race.
+		err = errUnauthenticated
+	}
+	if err != nil {
+		h.refused(w, r, err, errUnauthenticated)
+		return
+	}
+	h.finish(w, r, *c.SignedIn, c.RecoveryCodes)
+}
+
+// refused writes a refused sign-in, code or reauth, counting it by reason in
+// the metrics: wrong is what a wrong password answers. A wrong code is
+// identity's 400 naming the code.
 func (h *authHandler) refused(w http.ResponseWriter, r *http.Request, err, wrong error) {
 	var refusal *identity.Refusal
 	switch {
+	case errors.Is(err, identity.ErrWrongCode):
+		h.metrics.SignInFailed(security.ReasonWrongCode)
 	case errors.As(err, &refusal):
 		h.metrics.SignInFailed(refusal.Reason)
 		err = wrong
@@ -174,6 +349,9 @@ type sessionResponse struct {
 	SessionID   string    `json:"session_id"`
 	// AuthTime is when the password was last entered in this sign-in.
 	AuthTime time.Time `json:"auth_time"`
+	// SecondFactor: the user has an authenticator app (A12-5b), so Confirm
+	// your password asks for its code.
+	SecondFactor bool `json:"second_factor"`
 }
 
 // currentSession is the request's sign-in, by its session cookie.
@@ -187,12 +365,21 @@ func (h *authHandler) currentSession(w http.ResponseWriter, r *http.Request) {
 	if errors.Is(err, user.ErrNotFound) {
 		err = errUnauthenticated
 	}
+	var who identity.User
+	if err == nil {
+		_, who, err = h.identity.LiveSession(r.Context(), a.SessionID)
+		if errors.Is(err, identity.ErrSessionNotFound) {
+			err = errUnauthenticated
+		}
+	}
 	if err != nil {
 		writeError(w, r, err)
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, sessionResponse{User: u, Permissions: role.Strings(a.Perms), SessionID: a.SessionID.String(), AuthTime: a.AuthTime.UTC()})
+	writeJSON(w, http.StatusOK, sessionResponse{
+		User: u, Permissions: role.Strings(a.Perms), SessionID: a.SessionID.String(), AuthTime: a.AuthTime.UTC(), SecondFactor: who.MFA,
+	})
 }
 
 // exchange traded a refresh cookie for a session cookie (A11-3b) until
@@ -227,13 +414,20 @@ func (h *authHandler) logout(w http.ResponseWriter, r *http.Request) {
 
 type reauthRequest struct {
 	Password string `json:"password"`
+	// Code or RecoveryCode, in place of the password, confirms someone with a
+	// second factor (A12-5b), whose password identity no longer takes here.
+	Code         string `json:"code"`
+	RecoveryCode string `json:"recovery_code"`
 }
 
-// reauth confirms the signed-in user's password in the session cookie's
-// sign-in (identity's Reconfirm, which rotates its token and sets the cookie
-// again): its password was entered now, for actions that need a recent
-// sign-in (requireRecentSignIn). A wrong password is a 400 naming the field,
-// not a 401, which would sign the app out.
+// reauth confirms the signed-in user in the session cookie's sign-in, which
+// rotates its token and sets the cookie again, for actions that need a
+// recent sign-in (requireRecentSignIn): by their password (identity's
+// Reconfirm), or, for someone with an authenticator, by its code or a
+// recovery code (identity's StepUp); their password alone is refused with
+// identity's 403 auth.step_up_required, which the app answers by asking for
+// the code. A wrong password or code is a 400 naming the field, not a 401,
+// which would sign the app out.
 func (h *authHandler) reauth(w http.ResponseWriter, r *http.Request) {
 	a, ok := authnFrom(r.Context())
 	if !ok {
@@ -253,7 +447,11 @@ func (h *authHandler) reauth(w http.ResponseWriter, r *http.Request) {
 		err = errUnauthenticated
 	}
 	var in identity.SignedIn
-	if err == nil {
+	switch {
+	case err != nil:
+	case req.Code != "" || req.RecoveryCode != "":
+		in, err = h.identity.StepUp(r.Context(), raw, req.Code, req.RecoveryCode)
+	default:
 		in, err = h.identity.Reconfirm(r.Context(), raw, req.Password)
 	}
 	if err != nil {

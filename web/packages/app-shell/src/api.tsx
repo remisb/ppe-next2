@@ -1,4 +1,4 @@
-import { type AppName, type Client, NetworkError, type SessionResponse, createClient } from '@ppe/api-client'
+import { type AppName, type Client, NetworkError, type SessionResponse, type SignInNext, createClient } from '@ppe/api-client'
 import { type Lang, deviceLanguage, isLang, rememberDeviceLanguage } from '@ppe/i18n'
 import { appVersion } from '@ppe/routing'
 import { Fragment, type ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
@@ -11,6 +11,11 @@ import { type Session, clearLegacyToken, readSession, rememberKeepSignedIn, same
 export interface PasswordPrompt {
   /** Confirms the password; rejects (400) when it is wrong, for the dialog to say so. */
   confirm: (password: string) => Promise<void>
+  /**
+   * Confirms with the authenticator app's code or a recovery code, for someone with a
+   * second factor (confirm rejects them with 403 auth.step_up_required); rejects (400) when wrong.
+   */
+  confirmCode: (code: { code: string } | { recovery_code: string }) => Promise<void>
   cancel: () => void
 }
 
@@ -25,7 +30,14 @@ interface ApiContext {
   status: 'starting' | 'offline' | 'ready'
   /** Asks again after offline. */
   retry: () => void
-  signIn: (email: string, password: string, keepSignedIn: boolean) => Promise<void>
+  /**
+   * Signs in with the password. When the user's roles need a second factor it
+   * resolves to what comes next (the code, or setting up the authenticator app),
+   * the sign-in waiting for it; finishSignIn ends it once given.
+   */
+  signIn: (email: string, password: string, keepSignedIn: boolean) => Promise<SignInNext | undefined>
+  /** Takes up the sign-in the second factor just finished, as signIn does after the password alone. */
+  finishSignIn: (keepSignedIn: boolean) => Promise<void>
   signOut: () => Promise<void>
   /** Saves the signed-in user's interface language on their account and switches to it. */
   setUserLanguage: (lang: Lang) => Promise<void>
@@ -188,10 +200,8 @@ export function ApiProvider({ children, app, setLanguage, onSignOut, onSignedIn 
     return () => channel.removeEventListener('message', onMessage)
   }, [drop, refresh])
 
-  const signIn = useCallback(
-    async (email: string, password: string, keepSignedIn: boolean) => {
-      // The server sets the session cookie.
-      await client.login(email, password, keepSignedIn)
+  const finishSignIn = useCallback(
+    async (keepSignedIn: boolean) => {
       // Read as at start-up (readSession), so a read that fails once is not
       // taken for a wrong password; none at all means no cookie was kept.
       const res = await readSession(client)
@@ -216,6 +226,17 @@ export function ApiProvider({ children, app, setLanguage, onSignOut, onSignedIn 
       setStatus(leaving ? 'starting' : 'ready')
     },
     [client, apply],
+  )
+
+  const signIn = useCallback(
+    async (email: string, password: string, keepSignedIn: boolean) => {
+      // The server sets the session cookie: the sign-in, or one waiting for its second factor.
+      const res = await client.login(email, password, keepSignedIn)
+      if ('next' in res) return res.next
+      await finishSignIn(keepSignedIn)
+      return undefined
+    },
+    [client, finishSignIn],
   )
 
   // Sign out ends this browser's sign-in on the server (and its cookie), and
@@ -280,6 +301,12 @@ export function ApiProvider({ children, app, setLanguage, onSignOut, onSignedIn 
           prompt.resolve(true)
           void refresh()
         },
+        confirmCode: async (code) => {
+          await client.reauthenticateWithCode(code)
+          setPrompt(null)
+          prompt.resolve(true)
+          void refresh()
+        },
         cancel: () => {
           setPrompt(null)
           prompt.resolve(false)
@@ -301,8 +328,8 @@ export function ApiProvider({ children, app, setLanguage, onSignOut, onSignedIn 
   }, [])
 
   const value = useMemo(
-    () => ({ client, session, status, retry: start, signIn, signOut, setUserLanguage, passwordPrompt }),
-    [client, session, status, start, signIn, signOut, setUserLanguage, passwordPrompt],
+    () => ({ client, session, status, retry: start, signIn, finishSignIn, signOut, setUserLanguage, passwordPrompt }),
+    [client, session, status, start, signIn, finishSignIn, signOut, setUserLanguage, passwordPrompt],
   )
   return (
     <Ctx.Provider value={value}>

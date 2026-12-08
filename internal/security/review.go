@@ -77,12 +77,14 @@ type ReviewData struct {
 type Summary struct {
 	// CopiedSignIns counts refresh_reused in the last CopiedWithin.
 	CopiedSignIns int `json:"copied_sign_ins"`
-	// FailedLastHour counts failed sign-ins and password confirmations in the
-	// last hour, and MostAtOneAccount the most at one email among them.
+	// FailedLastHour counts failed sign-ins, wrong authenticator or recovery
+	// codes and failed password confirmations in the last hour, and
+	// MostAtOneAccount the most at one email among them.
 	FailedLastHour   int `json:"failed_last_hour"`
 	MostAtOneAccount int `json:"most_at_one_account"`
-	// SignInsToday and FailedToday (failed sign-ins only, not reauths) count
-	// since midnight in the organisation's timezone.
+	// SignInsToday (a sign-in with a second factor once, not while it waits
+	// for its code) and FailedToday (failed sign-ins and wrong codes, not
+	// reauths) count since midnight in the organisation's timezone.
 	SignInsToday int `json:"sign_ins_today"`
 	FailedToday  int `json:"failed_today"`
 	// SignedIn counts the people with a live session, and Devices the sessions.

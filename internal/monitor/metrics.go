@@ -62,7 +62,7 @@ func (m *Metrics) ObserveRequest(route, method string, status int, d time.Durati
 	m.durations.WithLabelValues(route).Observe(d.Seconds())
 }
 
-// SignInFailed counts a refused sign-in or password confirmation.
+// SignInFailed counts a refused sign-in, second-factor code or password confirmation.
 func (m *Metrics) SignInFailed(reason string) { m.signIns.WithLabelValues(reason).Inc() }
 
 // ErrorRecorded counts an error put on the error list.

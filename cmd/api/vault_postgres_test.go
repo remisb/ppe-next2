@@ -281,7 +281,9 @@ func TestPostgresDocumentTemplatesHTTP(t *testing.T) {
 		t.Errorf("search = %s", rec.Body)
 	}
 	var leaked int
-	if err := owner.QueryRow(context.Background(), `SELECT count(*) FROM audit_events WHERE after::text LIKE '%2400%' OR before::text LIKE '%2400%'`).Scan(&leaked); err != nil || leaked != 0 {
+	// As the JSON string it was entered as: a bare 2400 also turns up inside a
+	// hash or a timestamp's microseconds.
+	if err := owner.QueryRow(context.Background(), `SELECT count(*) FROM audit_events WHERE after::text LIKE '%"2400"%' OR before::text LIKE '%"2400"%'`).Scan(&leaked); err != nil || leaked != 0 {
 		t.Errorf("the salary is in %d events (%v)", leaked, err)
 	}
 	if _, err := owner.Exec(context.Background(), `UPDATE vault.template_versions SET body_sha256 = body_sha256 WHERE state = 'published'`); err == nil {

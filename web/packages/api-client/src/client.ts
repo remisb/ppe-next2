@@ -81,7 +81,10 @@ import type {
   ItemSetInput,
   Language,
   LiveSession,
+  ConfirmResponse,
+  Enrollment,
   LoginResponse,
+  NextResponse,
   ManagerDashboard,
   MarkAsOrderedInput,
   Order,
@@ -303,15 +306,39 @@ export function createClient(options: ClientOptions) {
   const seg = encodeURIComponent
 
   return {
-    /** Sign in; the server sets the session cookie, outliving the browser with keepSignedIn. */
+    /**
+     * Sign in; the server sets the session cookie, outliving the browser with keepSignedIn.
+     * When the user's roles need a second factor the answer is what comes next, and the
+     * cookie is a sign-in waiting for it (totp). second_factor says this app can ask for it.
+     */
     login: (email: string, password: string, keepSignedIn: boolean) =>
-      request<LoginResponse>('POST', '/api/v1/auth/login', { email, password, keep_signed_in: keepSignedIn }, signInRoute),
+      request<LoginResponse | NextResponse>(
+        'POST',
+        '/api/v1/auth/login',
+        { email, password, keep_signed_in: keepSignedIn, second_factor: true },
+        signInRoute,
+      ),
+    /** The second factor of a sign-in waiting for it; each sets the cookie again when it finishes the sign-in. */
+    totp: {
+      /** Finish with the authenticator app's code, or a recovery code. 400 when it is wrong; 401 when the sign-in ended. */
+      verify: (code: { code: string } | { recovery_code: string }) => request<LoginResponse>('POST', '/api/v1/auth/totp', code, signInRoute),
+      /** Start setting up the authenticator app. */
+      enroll: () => request<Enrollment>('POST', '/api/v1/auth/totp/enroll', undefined, signInRoute),
+      /** Confirm it with a code from it, which finishes the sign-in. */
+      confirm: (code: string) => request<ConfirmResponse>('POST', '/api/v1/auth/totp/confirm', { code }, signInRoute),
+    },
     /** The sign-in this browser holds by its session cookie (A11-3); 401 when there is none. */
     session: () => request<SessionResponse>('GET', '/api/v1/auth/session', undefined, signInRoute),
     /** Sign out this browser: ends its sign-in and clears the cookie. */
     logout: () => request<void>('POST', '/api/v1/auth/logout', undefined, signInRoute),
     /** Confirm the password for an action that needs a recent sign-in; the server sets the cookie again. 400 when it is wrong. */
     reauthenticate: (password: string) => request<LoginResponse>('POST', '/api/v1/auth/reauth', { password }, { renew: false, signOut: true }),
+    /**
+     * Confirm with the authenticator app's code, or a recovery code, in place of the password: what
+     * someone with a second factor gives (reauthenticate answers them 403 auth.step_up_required).
+     */
+    reauthenticateWithCode: (code: { code: string } | { recovery_code: string }) =>
+      request<LoginResponse>('POST', '/api/v1/auth/reauth', code, { renew: false, signOut: true }),
     /** The signed-in user's devices (sign-ins), this one marked current. */
     sessions: {
       list: () => request<SignedInDevice[]>('GET', '/api/v1/auth/sessions'),

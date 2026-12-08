@@ -37,6 +37,10 @@ x-api-environment: &api-environment
   # Only while the key is changed (docs/backups.md "Changing a sealing key").
   API_SIM_CODES_KEY_ID: ${API_SIM_CODES_KEY_ID:-1}
   API_SIM_CODES_PREVIOUS_KEYS: ${API_SIM_CODES_PREVIOUS_KEYS:-}
+  # The authenticator app's secret (A12-5b): required.
+  API_MFA_KEY: ${API_MFA_KEY:?set API_MFA_KEY in .env.prod (openssl rand -hex 32)}
+  API_MFA_KEY_ID: ${API_MFA_KEY_ID:-1}
+  API_MFA_PREVIOUS_KEYS: ${API_MFA_PREVIOUS_KEYS:-}
   # Personnel files (ADR 0007): both keys or neither; without them its routes answer 503.
   API_PERSONNEL_KEY: ${API_PERSONNEL_KEY:-}
   API_PERSONNEL_KEY_ID: ${API_PERSONNEL_KEY_ID:-1}

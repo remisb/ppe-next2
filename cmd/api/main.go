@@ -52,6 +52,7 @@ import (
 	"github.com/remisb/ppe-next2/internal/personnel/colour"
 	"github.com/remisb/ppe-next2/internal/personnel/document"
 	"github.com/remisb/ppe-next2/internal/personnel/scan"
+	"github.com/remisb/ppe-next2/internal/platform/identitykeys"
 	"github.com/remisb/ppe-next2/internal/platform/ppeidentity"
 	"github.com/remisb/ppe-next2/internal/sealbox"
 	"github.com/remisb/ppe-next2/internal/security"
@@ -224,6 +225,9 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 	}
 	if cfg.Rewrap != "" {
 		return rewrapKeys(ctx, cfg, pool, svc.assets, os.Stdout)
+	}
+	if cfg.ResetSecondFactor != "" {
+		return resetSecondFactor(ctx, svc.users, cfg.ResetSecondFactor, os.Stdout)
 	}
 	if cfg.SeedAdmin {
 		return seedAdmin(ctx, svc.users, cfg, logger)
@@ -582,6 +586,14 @@ func rewrapKeys(ctx context.Context, cfg config, pool *pgxpool.Pool, assets *ass
 		tables = []table{{"vault.document_keys", vaultdoc.NewPostgresRepository(pool).DocumentKeys(), vaultdoc.DocumentKeyContext}}
 	case "secrets":
 		tables = []table{{"ai_settings", aiusage.NewPostgresStore(pool).SecretKeys(), aiusage.SecretKeyContext}}
+	case "mfa":
+		for _, col := range identitykeys.TOTPColumns {
+			rows, err := identitykeys.TOTPRewrapper(pool, col)
+			if err != nil {
+				return err
+			}
+			tables = append(tables, table{"identity.totp." + col, rows, identitykeys.TOTPRewrapContext})
+		}
 	}
 	results := map[string]sealbox.RewrapResult{}
 	notOpened := 0

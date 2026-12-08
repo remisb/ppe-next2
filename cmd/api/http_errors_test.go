@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/remisb/applauncher/launcher"
+	"github.com/remisb/foundation/identity"
 	"github.com/remisb/foundation/kit/apperr"
 	"github.com/remisb/ppe-next2/internal/aiusage"
 	"github.com/remisb/ppe-next2/internal/audit"
@@ -52,6 +53,11 @@ var errorStatusCases = []struct {
 	{"errTooManyAttempts", errTooManyAttempts, http.StatusTooManyRequests},
 	{"errCrossOrigin", errCrossOrigin, http.StatusForbidden},
 	{"errRecentSignInRequired", errRecentSignInRequired, http.StatusForbidden},
+	{"errSecondFactorRequired", errSecondFactorRequired, http.StatusForbidden},
+	{"identity.ErrWrongCode", identity.ErrWrongCode, http.StatusBadRequest},
+	{"identity.ErrNoTOTP", identity.ErrNoTOTP, http.StatusConflict},
+	{"identity.ErrEnrollmentExpired", identity.ErrEnrollmentExpired, http.StatusGone},
+	{"identity.ErrStepUp", identity.ErrStepUp, http.StatusForbidden},
 	{"user.ErrNotPermitted", user.ErrNotPermitted, http.StatusForbidden},
 	{"role.ErrNotPermitted", role.ErrNotPermitted, http.StatusForbidden},
 	{"asset.ErrNotPermitted", asset.ErrNotPermitted, http.StatusForbidden},

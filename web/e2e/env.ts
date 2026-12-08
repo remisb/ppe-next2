@@ -143,6 +143,8 @@ export function apiEnv(): Record<string, string> {
     API_SECRETS_KEY: 'e2e3e2e3e2e3e2e3e2e3e2e3e2e3e2e3e2e3e2e3e2e3e2e3e2e3e2e3e2e3e2e3',
     // Document Vault's sealed documents (ADR 0008).
     API_VAULT_KEY: 'e2e4e2e4e2e4e2e4e2e4e2e4e2e4e2e4e2e4e2e4e2e4e2e4e2e4e2e4e2e4e2e4',
+    // The authenticator app's secret (A12-5b): the Administrator signs in with a second factor.
+    API_MFA_KEY: 'e2e5e2e5e2e5e2e5e2e5e2e5e2e5e2e5e2e5e2e5e2e5e2e5e2e5e2e5e2e5e2e5',
     API_OPENAI_BASE_URL: `http://127.0.0.1:${openAIPort}`,
     API_PUBLIC_BASE_URL: webURL,
     API_ORG_TIMEZONE: 'Europe/Vilnius',

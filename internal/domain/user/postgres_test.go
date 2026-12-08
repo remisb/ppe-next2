@@ -20,6 +20,7 @@ import (
 	"github.com/remisb/ppe-next2/internal/db/dbtest"
 	"github.com/remisb/ppe-next2/internal/domain/role"
 	"github.com/remisb/ppe-next2/internal/domain/role/roletest"
+	"github.com/remisb/ppe-next2/internal/platform/identitykeys"
 	"github.com/remisb/ppe-next2/internal/platform/ppeidentity"
 )
 
@@ -76,7 +77,7 @@ func newPostgresIdentity(t *testing.T, pool *pgxpool.Pool) (*identity.Service, *
 		t.Fatal(err)
 	}
 	grants := role.NewGrants(acc, time.Now)
-	ids, err := ppeidentity.New(identitypg.New(pool), ppeidentity.NoLinks{}, acc, grants, emailHash, kit.SystemClock(), ppeidentity.Config())
+	ids, err := ppeidentity.New(identitypg.New(pool), ppeidentity.NoLinks{}, acc, grants, role.HeldNeedsSecondFactor, identitykeys.Ring{EmailHash: emailHash}, kit.SystemClock(), ppeidentity.Config())
 	if err != nil {
 		t.Fatal(err)
 	}

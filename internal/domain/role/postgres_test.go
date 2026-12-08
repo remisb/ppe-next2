@@ -370,7 +370,8 @@ func TestPostgresRolesMigrate(t *testing.T) {
 	if !slices.Equal(grants, want) {
 		t.Errorf("grants = %v, want %v (no deleted role's, no deleted user's)", grants, want)
 	}
-	// The copied built-ins are the code's: putting them back records nothing.
+	// The copied built-ins are the code's but for the second factor A12-5b
+	// asks of three of them: putting them back syncs those alone.
 	var before, after int
 	count := `SELECT count(*) FROM audit_events WHERE event = 'access.builtin_synced'`
 	if err := pool.QueryRow(ctx, count).Scan(&before); err != nil {
@@ -382,8 +383,14 @@ func TestPostgresRolesMigrate(t *testing.T) {
 	if err := pool.QueryRow(ctx, count).Scan(&after); err != nil {
 		t.Fatal(err)
 	}
-	if after != before {
-		t.Errorf("EnsureBuiltins after 0077 synced %d built-ins: the copy differs from the code", after-before)
+	mfa := 0
+	for _, b := range accessBuiltins() {
+		if b.RequiresMFA {
+			mfa++
+		}
+	}
+	if after-before != mfa {
+		t.Errorf("EnsureBuiltins after 0077 synced %d built-ins, want the %d needing a second factor", after-before, mfa)
 	}
 
 	// 0078 drops the tables; its down rebuilds them from access, every role

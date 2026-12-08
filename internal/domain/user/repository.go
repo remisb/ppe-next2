@@ -39,6 +39,11 @@ type Repository interface {
 	// SetPassword sets a live user's password (by someone who manages
 	// users), ending their sign-ins, and writes ev, or is ErrNotFound.
 	SetPassword(ctx context.Context, id uuid.UUID, password string, at time.Time, by uuid.UUID, ev audit.Event) error
+	// ResetSecondFactor clears a live user's authenticator app (identity's
+	// ResetTOTPIn), ending their sign-ins, and writes ev, or is ErrNotFound;
+	// by is uuid.Nil for the reset command, which marks nothing changed on
+	// the user's row.
+	ResetSecondFactor(ctx context.Context, id uuid.UUID, at time.Time, by uuid.UUID, ev audit.Event) error
 	// ChangePassword changes self's own password after checking current
 	// (a wrong one is ErrInvalid naming current_password), ending their other
 	// sign-ins (keep, the one they changed it in, stays), and writes ev.

@@ -331,7 +331,7 @@ publish writes a recorded version's files again when they are missing (a restore
 
 
 **Platform packages** (foundation review P2 and P3, `remisb/foundation` `docs/review/11-ppe-migration.md`): one
-implementation of a feature several domains use. Five come from `github.com/remisb/foundation` (private, required at a tag, v0.17.1,
+implementation of a feature several domains use. Five come from `github.com/remisb/foundation` (private, required at a tag, v0.18.0,
 fetched as `GOPRIVATE` with the same read token as `dbbackup`; `docs/deployment.md`), the same code and the same tests
 as PPE had: `links` (`NewToken`, `HashToken` only, never its Service or tables): public link tokens (an order's
 confirmation link, a Share Link) and the hash stored in their place. `kit.Encode` and `kit.Hash`: the one canonical-JSON
@@ -362,7 +362,13 @@ cookies call it in-process (`cmd/api/identity.go`, `cmd/api/auth-routes.go`), th
 transaction of PPE's row, and `internal/security` only reads it. `internal/platform/ppeidentity` builds it alike for the API
 and the Postgres tests (`New`, its `Access` over `access` and `role.Grants`, `NoLinks`, `Config`), and
 `internal/platform/identitykeys` is its key ring, whose `identity.email` index is PPE's email hash
-(`security.Service.EmailHash`), so the copied security log and the per-email failure counts carry over; it seals nothing
-before A12-5. Its `launcher` replaces `applauncher` only after A12
+(`security.Service.EmailHash`), so the copied security log and the per-email failure counts carry over; since A12-5b it
+seals the authenticator app's secret under `API_MFA_KEY` (its key id in the first two bytes; `-rewrap mfa` reseals
+`identity.totp`) and indexes recovery codes under a key derived from `API_AUTH_KEY`. **A second factor** (A12-5b):
+whoever holds a permission of `role.SecondFactorPermissions` signs in with an authenticator app's code
+(`ppeidentity.Access.RequiresMFA`; the routes `POST /api/v1/auth/totp`, `/totp/enroll`, `/totp/confirm`; the steps in
+`@ppe/app-shell`'s `sign-in.tsx`; migration 0081 adds `mfa_reset` to the security log); `api -reset-second-factor <email>`
+(`make prod-reset-second-factor`) clears one (`cmd/api/reset-second-factor.go`). Spec:
+`docs/specs/session-service.md` "Second factor". Its `launcher` replaces `applauncher` only after A12
 (decided 2026-12-06): it serves published apps from an origin of its own, signed in by `identity`, and has no Stable
 follows deploys or Trials yet; A11-4 moved only the tiles' audiences to the permission keys.

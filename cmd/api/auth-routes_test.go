@@ -81,17 +81,33 @@ type signedInAs struct {
 
 func (s signedInAs) sessionID() uuid.UUID { return s.SessionID }
 
-// login signs email in and returns its sign-in, its session token (which do
-// sends as the cookie) and the session cookie.
+// employee is a new user holding Employee alone, with password123: no
+// second factor is asked of them.
+func (a *testAPI) employee(t *testing.T, email string) user.User {
+	t.Helper()
+	u, err := a.svc.users.Create(context.Background(), user.CreateParams{Email: email, Name: "Emma", Password: "password123", RoleIDs: []uuid.UUID{role.EmployeeID}}, a.admin.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return u
+}
+
+// login signs email in, with the second factor when asked (secondFactor),
+// and returns its sign-in, its session token (which do sends as the cookie)
+// and the session cookie.
 func (a *testAPI) login(t *testing.T, email, password string, keep bool) (signedInAs, string, *http.Cookie) {
 	t.Helper()
-	rec := a.send(t, "POST", "/api/v1/auth/login", browserRequest{origin: appOrigin, body: map[string]any{"email": email, "password": password, "keep_signed_in": keep}})
+	rec := a.send(t, "POST", "/api/v1/auth/login", browserRequest{origin: appOrigin, body: map[string]any{"email": email, "password": password, "keep_signed_in": keep, "second_factor": true}})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("login = %d %s", rec.Code, rec.Body)
 	}
 	c := sessionCookieOf(rec)
 	if c == nil {
 		t.Fatal("login set no session cookie")
+	}
+	// A role needing a second factor (an Administrator's): it is given.
+	if next := decode[nextResponse](t, rec.Body.Bytes()).Next; next != "" {
+		c = a.secondFactor(t, email, c.Value, next)
 	}
 	return a.signedInAs(t, c.Value), c.Value, c
 }
@@ -130,8 +146,10 @@ func (a *testAPI) sessionOf(t *testing.T, c *http.Cookie) uuid.UUID {
 // identity records the sign-in with the request's address, browser and app.
 func TestSignInSetsSessionCookie(t *testing.T) {
 	api := newTestAPI(t)
+	// An Employee, whom no second factor is asked of (second-factor_test.go).
+	emma := api.employee(t, "emma@example.com")
 	rec := api.send(t, "POST", "/api/v1/auth/login", browserRequest{origin: appOrigin, refresh: "old",
-		body: map[string]any{"email": "admin@example.com", "password": "password123", "keep_signed_in": true}})
+		body: map[string]any{"email": "emma@example.com", "password": "password123", "keep_signed_in": true}})
 	c := sessionCookieOf(rec)
 	if rec.Code != http.StatusOK || c == nil || !c.HttpOnly || !c.Secure || c.SameSite != http.SameSiteStrictMode || c.Path != "/" {
 		t.Fatalf("login = %d, cookie %+v", rec.Code, c)
@@ -146,8 +164,8 @@ func TestSignInSetsSessionCookie(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &answer); err != nil || len(answer) != 1 || answer["user"] == nil || rec.Header().Get("Cache-Control") != "no-store" {
 		t.Errorf("login's answer = %s (Cache-Control %q), want the user alone, no-store", rec.Body, rec.Header().Get("Cache-Control"))
 	}
-	if u := decode[loginJSON](t, rec.Body.Bytes()).User; u.ID != api.admin.ID {
-		t.Errorf("login's user = %v, want the admin", u.ID)
+	if u := decode[loginJSON](t, rec.Body.Bytes()).User; u.ID != emma.ID {
+		t.Errorf("login's user = %v, want Emma", u.ID)
 	}
 	sid := api.sessionOf(t, c)
 	var signIn *identity.AuthEvent
@@ -160,7 +178,7 @@ func TestSignInSetsSessionCookie(t *testing.T) {
 		t.Errorf("the sign-in's event = %+v", signIn)
 	}
 
-	_, _, c = api.login(t, "admin@example.com", "password123", false)
+	_, _, c = api.login(t, "emma@example.com", "password123", false)
 	if c == nil || c.MaxAge != 0 || !c.Expires.IsZero() {
 		t.Errorf("browser-session cookie = %+v, want no Max-Age or Expires", c)
 	}
@@ -170,7 +188,7 @@ func TestSignInSetsSessionCookie(t *testing.T) {
 	cfg := testConfig()
 	cfg.PublicBaseURL = "http://localhost:5180"
 	api.handler = routes(cfg, api.svc, kit.SystemClock(), testLogger)
-	rec = api.send(t, "POST", "/api/v1/auth/login", browserRequest{body: map[string]any{"email": "admin@example.com", "password": "password123"}})
+	rec = api.send(t, "POST", "/api/v1/auth/login", browserRequest{body: map[string]any{"email": "emma@example.com", "password": "password123"}})
 	if c := setCookie(rec, "ppe_session"); c == nil || c.Secure {
 		t.Errorf("development cookie = %+v, want not Secure", c)
 	}
@@ -250,7 +268,7 @@ func TestCookieRoutesRefuseOtherSites(t *testing.T) {
 	api := newTestAPI(t)
 	_, _, c := api.login(t, "admin@example.com", "password123", true)
 	login := map[string]any{"email": "admin@example.com", "password": "password123"}
-	for _, path := range []string{"/api/v1/auth/login", "/api/v1/auth/session", "/api/v1/auth/logout"} {
+	for _, path := range []string{"/api/v1/auth/login", "/api/v1/auth/session", "/api/v1/auth/logout", "/api/v1/auth/totp", "/api/v1/auth/totp/enroll", "/api/v1/auth/totp/confirm"} {
 		rec := api.send(t, "POST", path, browserRequest{cookie: c.Value, origin: "https://evil.example", body: login})
 		if rec.Code != http.StatusForbidden {
 			t.Errorf("%s from another site = %d, want 403", path, rec.Code)
@@ -260,7 +278,7 @@ func TestCookieRoutesRefuseOtherSites(t *testing.T) {
 		t.Error("another site's sign-out ended the sign-in")
 	}
 	// The request's own host (the Vite dev server on another port) is the app too.
-	req := httptest.NewRequest("POST", "/api/v1/auth/login", strings.NewReader(`{"email":"admin@example.com","password":"password123"}`))
+	req := httptest.NewRequest("POST", "/api/v1/auth/login", strings.NewReader(`{"email":"admin@example.com","password":"password123","second_factor":true}`))
 	req.Host = "localhost:5182"
 	req.Header.Set("Origin", "http://localhost:5182")
 	rec := httptest.NewRecorder()

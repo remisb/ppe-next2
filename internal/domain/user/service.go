@@ -30,7 +30,11 @@ const (
 	EventPasswordReset = "user.password_reset"
 	// EventDeleted: a soft delete.
 	EventDeleted = "user.deleted"
-	auditEntity  = "user"
+	// EventSecondFactorReset: the user's authenticator app was cleared, by
+	// someone who manages users or by the reset command on the server (no
+	// actor, which the Audit log shows as no one signed in); it holds no value.
+	EventSecondFactorReset = "user.second_factor_reset"
+	auditEntity            = "user"
 )
 
 // event is an audit event on user id by actor.
@@ -354,6 +358,20 @@ func (s *Service) SetPassword(ctx context.Context, id uuid.UUID, password string
 		return err
 	}
 	return s.repo.SetPassword(ctx, id, password, now, actor, ev)
+}
+
+// ResetSecondFactorByCommand clears live user id's authenticator app and
+// recovery codes and ends their sign-ins, as the reset command on the server
+// does (api -reset-second-factor): an Administrator who lost theirs gets
+// back in so, setting one up again at the next sign-in. No one is its actor:
+// user.second_factor_reset records none, and no values.
+func (s *Service) ResetSecondFactorByCommand(ctx context.Context, id uuid.UUID) error {
+	now := s.now()
+	ev, err := audit.New(s.newID(), nil, EventSecondFactorReset, auditEntity, id, now, nil, nil)
+	if err != nil {
+		return err
+	}
+	return s.repo.ResetSecondFactor(ctx, id, now, uuid.Nil, ev)
 }
 
 // ChangePassword lets a user replace their own password after proving the

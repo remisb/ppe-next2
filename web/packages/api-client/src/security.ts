@@ -7,13 +7,18 @@
 export const SECURITY_KINDS = [
   'sign_in',
   'sign_in_failed',
+  'mfa_failed',
+  'recovery_code_used',
   'reauth',
   'reauth_failed',
+  'step_up',
   'signed_out',
   'sessions_ended',
   'session_ended',
   'password_set',
   'password_failed',
+  'mfa_enrolled',
+  'mfa_reset',
   'refresh_reused',
 ] as const
 
@@ -42,6 +47,9 @@ export const SECURITY_REASONS = [
   'deactivated',
   'deleted',
   'reused',
+  'mfa_pending',
+  'otp',
+  'recovery',
 ] as const
 
 export type SecurityReason = (typeof SECURITY_REASONS)[number]

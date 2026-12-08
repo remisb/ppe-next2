@@ -195,5 +195,7 @@ Every change to an account is recorded ([audit-service.md](audit-service.md)): `
 (name, email, role ids, active; never the password), `user.updated` (the changed name or email
 from an edit, or the language its user set), `user.roles_changed`, `user.activated`,
 `user.deactivated`, `user.password_changed` (by its user) and `user.password_reset` (by an
-administrator), both with no values, and `user.deleted`. Each is written in the transaction
+administrator), both with no values, `user.second_factor_reset` (the authenticator app cleared:
+by the reset command, with no actor and no values, A12-5b; by an administrator at
+A12-5c) and `user.deleted`. Each is written in the transaction
 of its change.

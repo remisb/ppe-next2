@@ -6,6 +6,16 @@ errCrossOrigin 403 {"error":"cross-origin request refused","code":"request.cross
 errCrossOrigin 403 {"error":"cross-origin request refused: x","code":"request.cross_origin"}
 errRecentSignInRequired 403 {"error":"recent sign-in required","code":"auth.recent_sign_in_required"}
 errRecentSignInRequired 403 {"error":"recent sign-in required: x","code":"auth.recent_sign_in_required"}
+errSecondFactorRequired 403 {"error":"Reload the app to sign in with your authenticator code, or sign in in Workwear first","code":"auth.second_factor_required"}
+errSecondFactorRequired 403 {"error":"Reload the app to sign in with your authenticator code, or sign in in Workwear first: x","code":"auth.second_factor_required"}
+identity.ErrWrongCode 400 {"error":"the code is wrong or was used already","code":"identity.wrong_code"}
+identity.ErrWrongCode 400 {"error":"the code is wrong or was used already: x","code":"identity.wrong_code"}
+identity.ErrNoTOTP 409 {"error":"set up an authenticator app first","code":"identity.mfa_not_enrolled"}
+identity.ErrNoTOTP 409 {"error":"set up an authenticator app first: x","code":"identity.mfa_not_enrolled"}
+identity.ErrEnrollmentExpired 410 {"error":"set up the authenticator app again","code":"identity.enrollment_expired"}
+identity.ErrEnrollmentExpired 410 {"error":"set up the authenticator app again: x","code":"identity.enrollment_expired"}
+identity.ErrStepUp 403 {"error":"confirm with your second factor first","code":"auth.step_up_required"}
+identity.ErrStepUp 403 {"error":"confirm with your second factor first: x","code":"auth.step_up_required"}
 user.ErrNotPermitted 403 {"error":"you cannot manage permissions you do not have","code":"user.not_permitted"}
 user.ErrNotPermitted 403 {"error":"you cannot manage permissions you do not have: x","code":"user.not_permitted"}
 role.ErrNotPermitted 403 {"error":"you cannot grant permissions you do not have","code":"role.not_permitted"}

@@ -28,8 +28,11 @@ published apps get their profile's policy, the `device` one (Scan SIMs) alone `'
 `.env.prod` needs `API_SIM_CODES_KEY` (`openssl rand -hex 32`, kept offline too: a restore
 needs the same key; `docs/backups.md`), or the API does not start. Changing it: the new key with
 `API_SIM_CODES_KEY_ID`, the old in `API_SIM_CODES_PREVIOUS_KEYS`, then `make prod-rewrap PURPOSE=sim_codes`
-(`docs/backups.md` "Changing a sealing key", the same for the personnel, vault and secrets keys).
-`make prod-build`, `prod-up`, `prod-down`, `prod-ps`, `prod-logs`, `prod-seed-admin`,
+(`docs/backups.md` "Changing a sealing key", the same for the personnel, vault, secrets and MFA keys).
+It needs `API_MFA_KEY` too (A12-5b: it seals the authenticator apps' secrets; another
+`openssl rand -hex 32`, kept offline the same way), or neither the API nor any `prod-*` target
+that reads the compose file starts: add it to `.env.prod` before deploying A12-5b.
+`make prod-build`, `prod-up`, `prod-down`, `prod-ps`, `prod-logs`, `prod-seed-admin`, `prod-reset-second-factor`,
 `prod-seed-demo`, `prod-import-sims` (the list on standard input), `prod-backup`, `prod-backups`, `prod-restore`, `prod-drill` (the monthly restore drill into a throwaway database, `deploy/restore-drill.sh`); they run compose under `env -i` so `.env` values cannot leak in.
 The `backup` service (dbbackup agent) is built by `deploy/backup.Dockerfile`
 (`go install` of dbbackup `DBBACKUP_VERSION`) on `POSTGRES_IMAGE`, the image `db` and
@@ -83,6 +86,20 @@ grants and `migrate` puts them back.
 Accounts need a password, so the first admin is created by a person: set
 `API_SEED_USER_EMAIL`/`_PASSWORD` in `.env.prod`, run `make prod-seed-admin`, then blank
 the password line. `make prod-seed-demo` needs only the email and refuses a non-empty database.
+
+**A second factor** (A12-5b). Whoever's roles hold a sensitive permission (managing users or
+roles, identity or employment documents: `role.SecondFactorPermissions`) signs in with an
+authenticator app's code after the password; the first admin too, who sets one up at the first
+sign-in. Someone who lost their phone and their recovery codes is let back in with
+`make prod-reset-second-factor EMAIL=<their email>`: it clears their authenticator app and
+recovery codes and ends their sign-ins (recorded as `user.second_factor_reset` with no actor, and
+`mfa_reset` in the security log), and their next sign-in sets up a new one. It is the way back for
+the last Administrator; anyone else can also be reset by an Administrator on the Users screen
+(A12-5c). Sign-ins made before A12-5b are left to end on their own. A rollback past migration
+0081 deletes every authenticator (`docs/backups.md`). The apps from A12-5b send `second_factor`
+with every sign-in, which the API before it refuses (400, an unknown field): after a rollback to
+A12-4d, a page loaded before it cannot sign in until it is reloaded, and in the seconds of the
+deploy itself before the API restarts, a sign-in from the new apps may need a second try.
 
 
 **Rolling back across a migration that moves data** (such as 0079, A12-4b: users, sign-ins and

@@ -22,6 +22,7 @@ type Identity interface {
 	SetPasswordIn(ctx context.Context, tx pgx.Tx, p kit.Principal, id uuid.UUID, pw string) error
 	ChangePasswordIn(ctx context.Context, tx pgx.Tx, p kit.Principal, current, next string) error
 	DeleteUserIn(ctx context.Context, tx pgx.Tx, p kit.Principal, id uuid.UUID) error
+	ResetTOTPIn(ctx context.Context, tx pgx.Tx, p kit.Principal, id uuid.UUID) error
 }
 
 var _ Identity = (*identity.Service)(nil)

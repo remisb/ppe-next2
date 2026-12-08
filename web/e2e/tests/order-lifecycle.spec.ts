@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { type Browser, type BrowserContext, type Download, type Page, chromium, devices as deviceProfiles, expect, test } from '@playwright/test'
 import pg from 'pg'
 
+import { signInWith } from '../second-factor.ts'
 import { admin, apiEnv, caddyMode, dbDSN, giveRoleSQL, openAIPort, publishBuild, repoRoot, runsApp, takeRoleSQL, webURL } from '../env.ts'
 import { unzipStored } from '../../packages/ui/src/lib/table-export.ts'
 import { mrzOf, specimenDocuments } from '../fixtures/documents/specimens.ts'
@@ -187,7 +188,7 @@ test('sign in', async () => {
   await page.getByRole('button', { name: 'Hide password' }).click()
   await expect(password).toHaveAttribute('type', 'password')
   await show.click()
-  await page.getByRole('button', { name: 'Sign in' }).click()
+  await signInWith(page, admin.email, { wrongCodeFirst: true })
   // An administrator has several apps, so signing in lands on App Launcher (ADR 0006); Workwear's tile opens it.
   await throughLauncher(page)
   // An administrator starts on the Dashboard; an empty database still gives a whole one.
@@ -1011,7 +1012,8 @@ test('the draft survives a closed tab, for the same user only', async ({ browser
   await other.goto(webURL + '/')
   await other.getByLabel('Email').fill(admin.email)
   await other.getByLabel(/^Password/).fill(admin.password)
-  await other.getByRole('button', { name: 'Sign in' }).click()
+  // On this device the Administrator has no phone at hand: one of the recovery codes signs in instead.
+  await signInWith(other, admin.email, { recoveryCode: true })
   await expect(other).toHaveURL(/\/apps\/$/)
   await other.goto(webURL + '/orders/new')
   await expect(other.getByText('No items yet.')).toBeVisible()
@@ -1605,10 +1607,10 @@ test('Security: a failed attempt and a sign-in elsewhere are recorded; an admini
   await phone.goto(webURL + '/')
   await phone.getByLabel('Email').fill(admin.email)
   await phone.getByLabel(/^Password/).fill('not-the-password')
-  await phone.getByRole('button', { name: 'Sign in' }).click()
+  await signInWith(phone, admin.email)
   await expect(phone.getByRole('alert')).toBeVisible()
   await phone.getByLabel(/^Password/).fill(admin.password)
-  await phone.getByRole('button', { name: 'Sign in' }).click()
+  await signInWith(phone, admin.email)
   await throughLauncher(phone)
   await expect(phone.getByRole('navigation', { name: 'Main' })).toBeVisible()
 
@@ -3420,7 +3422,7 @@ async function signInElsewhere(browser: Browser, email: string, password: string
   await other.goto(webURL + '/')
   await other.getByLabel('Email').fill(email)
   await other.getByLabel(/^Password/).fill(password)
-  await other.getByRole('button', { name: 'Sign in' }).click()
+  await signInWith(other, email)
   return other
 }
 
@@ -4025,7 +4027,7 @@ test('a sign-in from before the session cookie signs in again, and a sign-in is 
   await tab.goto('/manager')
   await tab.getByLabel('Email').fill('mia@example.com')
   await tab.getByLabel(/^Password/).fill('mia-password-2')
-  await tab.getByRole('button', { name: 'Sign in' }).click()
+  await signInWith(tab, 'mia@example.com')
   await expect(tab.getByRole('heading', { name: 'Manager Dashboard' })).toBeVisible()
   await tab.close()
 
@@ -4045,7 +4047,7 @@ test('a sign-in from before the session cookie signs in again, and a sign-in is 
   await b.close()
   await a.getByLabel('Email').fill('mia@example.com')
   await a.getByLabel(/^Password/).fill('mia-password-2')
-  await a.getByRole('button', { name: 'Sign in' }).click()
+  await signInWith(a, 'mia@example.com')
   await expect(a.getByRole('heading', { name: 'Manager Dashboard' })).toBeVisible()
   // Signing in clears the old refresh cookie.
   expect(await refreshCookie(context)).toBeUndefined()
@@ -4074,7 +4076,7 @@ test('Keep me signed in unticked: signed in until the browser closes, and rememb
   await tab.getByLabel('Email').fill('eli@example.com')
   await tab.getByLabel(/^Password/).fill('eli-password-1')
   await tab.getByRole('checkbox', { name: /^Keep me signed in/ }).uncheck()
-  await tab.getByRole('button', { name: 'Sign in' }).click()
+  await signInWith(tab, 'eli@example.com')
   await expect(tab.getByRole('heading', { name: 'Employee Dashboard' })).toBeVisible()
   // A browser-session cookie: no expiry of its own.
   expect((await sessionCookie(context))?.expires).toBe(-1)
@@ -4092,7 +4094,7 @@ test('a tab still open for someone else starts again as whoever signs in on this
   await tab.goto('/account')
   await tab.getByLabel('Email').fill('mia@example.com')
   await tab.getByLabel(/^Password/).fill('mia-password-2')
-  await tab.getByRole('button', { name: 'Sign in' }).click()
+  await signInWith(tab, 'mia@example.com')
   await expect(tab.getByRole('link', { name: 'Mia Manager' })).toBeVisible()
   await tab.evaluate(() => Object.assign(window, { notReloaded: true }))
 
@@ -4128,7 +4130,7 @@ test('a browser that keeps no cookies is told so at Sign in, not that the passwo
   await tab.goto('/manager')
   await tab.getByLabel('Email').fill('mia@example.com')
   await tab.getByLabel(/^Password/).fill('mia-password-2')
-  await tab.getByRole('button', { name: 'Sign in' }).click()
+  await signInWith(tab, 'mia@example.com')
   await expect(tab.getByText('Your password is right, but this browser blocks cookies for this site')).toBeVisible()
   expect(await sessionCookie(context)).toBeUndefined()
   // The sign-in the login made, which no cookie can carry, is left to expire unused (A12-4c).
@@ -4186,7 +4188,7 @@ test('Account: Install app takes the browser’s prompt, says how on an iPhone, 
   await phone.goto('/')
   await phone.getByLabel('Email').fill(admin.email)
   await phone.getByLabel(/^Password/).fill(admin.password)
-  await phone.getByRole('button', { name: 'Sign in' }).click()
+  await signInWith(phone, admin.email)
   await expect(phone).toHaveURL(/\/apps\/$/)
   await phone.goto('/account')
   const phoneCard = phone.locator('[data-slot=install-app]')
@@ -4235,11 +4237,11 @@ test('Account: change password, then only the new one signs in, and the other de
   await page.reload()
   await page.getByLabel('Email').fill(admin.email)
   await page.getByLabel(/^Password/).fill(admin.password)
-  await page.getByRole('button', { name: 'Sign in' }).click()
+  await signInWith(page, admin.email)
   await expect(page.getByText('Wrong email or password.')).toBeVisible()
 
   await page.getByLabel(/^Password/).fill(newPassword)
-  await page.getByRole('button', { name: 'Sign in' }).click()
+  await signInWith(page, admin.email)
   await expect(page.getByRole('link', { name: admin.name })).toBeVisible()
 })
 
@@ -4250,12 +4252,12 @@ test('Sign in: too many failed attempts for one account are refused for a while'
   await other.getByLabel('Email').fill('nobody@example.com')
   for (let i = 0; i < 10; i++) {
     await other.getByLabel(/^Password/).fill(`guess-${i}`)
-    await other.getByRole('button', { name: 'Sign in' }).click()
+    await signInWith(other, 'nobody@example.com')
     await expect(other.getByText('Wrong email or password.')).toBeVisible()
     await other.getByLabel(/^Password/).fill('')
   }
   await other.getByLabel(/^Password/).fill('guess-10')
-  await other.getByRole('button', { name: 'Sign in' }).click()
+  await signInWith(other, 'nobody@example.com')
   await expect(other.getByText('Too many sign-in attempts. Wait a few minutes, then try again.')).toBeVisible()
   await other.context().close()
 })
@@ -4619,7 +4621,7 @@ test('Import Documents, live: the camera reads a passport held inside its frame,
     await live.goto(webURL + '/apps/docs-import/')
     await live.getByLabel('Email').fill(clerk.email)
     await live.getByLabel(/^Password/).fill(clerk.password)
-    await live.getByRole('button', { name: 'Sign in' }).click()
+    await signInWith(live, clerk.email)
     await live.getByRole('button', { name: 'New Employee from Document' }).click()
     await live.getByRole('button', { name: 'Camera', exact: true }).click()
     await expect(live.getByLabel('The camera’s picture')).toBeVisible()
@@ -4861,7 +4863,7 @@ test('Scan Documents: read first, the printed names offered, then the person fou
   if (await page.getByRole('heading', { name: 'Sign in' }).isVisible({ timeout: 5_000 }).catch(() => false)) {
     await page.getByLabel('Email').fill(admin.email)
     await page.getByLabel(/^Password/).fill(admin.password)
-    await page.getByRole('button', { name: 'Sign in' }).click()
+    await signInWith(page, admin.email)
   }
   await expect(page.getByRole('heading', { name: 'Scans', level: 1 })).toBeVisible()
 
