@@ -24,8 +24,8 @@ const appHeader = "X-PPE-App"
 const appVersionHeader = "X-PPE-App-Version"
 
 // requestContext gives every request an ID, returned as X-Request-ID, and puts
-// the audit.Request on its context: that ID, the sign-in its access token
-// belongs to, and where it comes from. audit.Insert records them with every
+// the audit.Request on its context: that ID, the sign-in its session cookie
+// holds, and where it comes from. audit.Insert records them with every
 // change the request makes; the domain services never read them. The user,
 // address and browser are there for the security log (internal/security).
 //
@@ -54,7 +54,7 @@ func requestContext(rs *resolver, isApp func(slug string) bool) middleware.Middl
 			r = r.WithContext(kit.WithRequest(r.Context(), kit.Request{
 				ID: req.ID, IP: req.IP, UserAgent: ua, App: string(req.Source),
 			}))
-			// The sign-in, by access token or session cookie, resolved once
+			// The sign-in, by its session cookie, resolved once
 			// for the whole request (authn.go). One that does not resolve
 			// names no sign-in; the router refuses its request before it
 			// could change anything.

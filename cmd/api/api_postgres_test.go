@@ -17,7 +17,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -143,9 +142,8 @@ func newPostgresAPI(t *testing.T) (*testAPI, *pgxpool.Pool) {
 	if err := svc.launcher.Refresh(ctx); err != nil {
 		t.Fatal(err)
 	}
-	tok := testTokens(time.Now())
 	svc.ready = dbReadiness{pool: pool, want: db.Migrations()}
-	return &testAPI{handler: routes(testConfig(), svc, tok, testLogger), svc: svc, tokens: tok, admin: admin, files: vaultFiles, pool: owner}, owner
+	return &testAPI{handler: routes(testConfig(), svc, kit.SystemClock(), testLogger), svc: svc, admin: admin, files: vaultFiles, pool: owner}, owner
 }
 
 func decode[T any](t *testing.T, body []byte) T {
@@ -974,7 +972,7 @@ func (a *testAPI) upload(t *testing.T, path, token, name string, data []byte) *h
 	mw.Close()
 	req := httptest.NewRequest("POST", path, &body)
 	req.Header.Set("Content-Type", mw.FormDataContentType())
-	req.Header.Set("Authorization", "Bearer "+token)
+	withSession(req, token)
 	rec := httptest.NewRecorder()
 	a.handler.ServeHTTP(rec, req)
 	return rec
@@ -1888,7 +1886,7 @@ func TestPostgresSuppliersHTTP(t *testing.T) {
 
 // TestPostgresSessionsHTTP: a sign-in is identity's, in its schema, as
 // ppe_app writes it (A12-4b): login, the session cookie, a password change
-// keeping this sign-in, deactivation ending it and its access token. PPE's
+// keeping this sign-in, deactivation ending it. PPE's
 // own tables are left alone.
 func TestPostgresSessionsHTTP(t *testing.T) {
 	api, pool := newPostgresAPI(t)
@@ -1896,17 +1894,14 @@ func TestPostgresSessionsHTTP(t *testing.T) {
 	u, _ := api.userWith(t, role.KeyEmployee)
 	claims, access, c := api.login(t, u.Email, "password123", true)
 	if rec := api.do(t, "GET", "/api/v1/auth/sessions", access, nil); rec.Code != http.StatusOK {
-		t.Fatalf("sessions with a fresh token = %d %s", rec.Code, rec.Body)
-	}
-	if api.sessionOf(t, c) != claims.sessionID() {
-		t.Fatal("the cookie and the token name other sign-ins")
+		t.Fatalf("sessions with a fresh sign-in = %d %s", rec.Code, rec.Body)
 	}
 	var ip, source string
 	if err := pool.QueryRow(ctx, `SELECT ip, source FROM identity.auth_events WHERE kind = 'sign_in' AND session_id = $1`, claims.sessionID()).Scan(&ip, &source); err != nil || ip == "" || source != "api" {
 		t.Errorf("the sign-in's event: ip %q, source %q, %v", ip, source, err)
 	}
 	_, _, other := api.login(t, u.Email, "password123", false)
-	if rec := api.send(t, "PUT", "/api/v1/users/me/password", browserRequest{token: access, body: map[string]string{"current_password": "password123", "new_password": "password456"}}); rec.Code != http.StatusNoContent {
+	if rec := api.send(t, "PUT", "/api/v1/users/me/password", browserRequest{cookie: access, body: map[string]string{"current_password": "password123", "new_password": "password456"}}); rec.Code != http.StatusNoContent {
 		t.Fatalf("change password = %d %s", rec.Code, rec.Body)
 	}
 	if !api.signedIn(t, c) || api.signedIn(t, other) {
@@ -1925,17 +1920,10 @@ func TestPostgresSessionsHTTP(t *testing.T) {
 	if api.signedIn(t, c) {
 		t.Error("a deactivated user's cookie still signs in")
 	}
-	// The access token issued before is not yet expired, but its sign-in
-	// ended: once the live check's window has passed it is refused too.
-	at := api.tokens.now()
-	api.tokens.now = func() time.Time { return at.Add(liveCheckEvery) }
-	if rec := api.do(t, "GET", "/api/v1/auth/sessions", access, nil); rec.Code != http.StatusUnauthorized {
-		t.Errorf("access token after deactivation = %d, want 401", rec.Code)
-	}
 }
 
 // Roles against the real repositories: a role added, its name unique among
-// live roles, given to a user whose next token grants it, refused deletion
+// live roles, given to a user whose next request has it, refused deletion
 // while held; the built-in Administrator as the database holds it.
 func TestPostgresRolesHTTP(t *testing.T) {
 	api, pool := newPostgresAPI(t)
@@ -1962,11 +1950,10 @@ func TestPostgresRolesHTTP(t *testing.T) {
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("add a user = %d %s", rec.Code, rec.Body)
 	}
-	login := api.do(t, "POST", "/api/v1/auth/login", "", map[string]any{"email": "k@example.com", "password": "password123"})
-	claims, err := api.tokens.parse(decode[tokenJSON](t, login.Body.Bytes()).AccessToken)
-	want := role.Strings([]role.Permission{role.DataExport, role.EmployeeProfilesRead, role.EmployeeProfilesManage, role.EmployeeSizesRead, role.EmployeeSizesManage, role.CatalogueManage, role.ItemSetsRead, role.SIMCardsRead, role.DashboardEmployee})
-	if err != nil || !slices.Equal(claims.Perms, want) {
-		t.Errorf("k's token perms %v, %v", claims.Perms, err)
+	_, _, k := api.login(t, "k@example.com", "password123", false)
+	want := []role.Permission{role.DataExport, role.EmployeeProfilesRead, role.EmployeeProfilesManage, role.EmployeeSizesRead, role.EmployeeSizesManage, role.CatalogueManage, role.ItemSetsRead, role.SIMCardsRead, role.DashboardEmployee}
+	if got := api.signedInAs(t, k.Value).Perms; !slices.Equal(got, want) {
+		t.Errorf("k's permissions %v", got)
 	}
 	if rec := api.do(t, "DELETE", "/api/v1/roles/"+store.ID.String(), adminTok, nil); rec.Code != http.StatusConflict {
 		t.Errorf("delete a held role = %d", rec.Code)
@@ -2007,7 +1994,7 @@ func TestPostgresAuditLogHTTP(t *testing.T) {
 	fromApp := func(method, path, token, app string, body any) *httptest.ResponseRecorder {
 		b, _ := json.Marshal(body)
 		req := httptest.NewRequest(method, path, bytes.NewReader(b))
-		req.Header.Set("Authorization", "Bearer "+token)
+		withSession(req, token)
 		req.Header.Set(appHeader, app)
 		rec := httptest.NewRecorder()
 		api.handler.ServeHTTP(rec, req)
@@ -2372,7 +2359,7 @@ func TestPostgresAuditExportHTTP(t *testing.T) {
 func TestPostgresScanSIMsHTTP(t *testing.T) {
 	api, pool := newPostgresAPI(t)
 	_, mgr := api.userWith(t, role.KeyManager)
-	_, admin := api.userWith(t, role.KeyAdmin)
+	adminUser, admin := api.userWith(t, role.KeyAdmin)
 	const a, b = "8937099000000000015", "8937099000000000023"
 	body := map[string]any{"provider": "Bitė", "plan": "Business", "non_return_value_cents": 5000,
 		"cards": []map[string]string{{"sim_no": a, "pin": "0306", "puk": "93691381"}, {"sim_no": b}, {"sim_no": b + "F"}}}
@@ -2416,12 +2403,7 @@ func TestPostgresScanSIMsHTTP(t *testing.T) {
 		rec.Header().Get("Cache-Control") != "no-store" {
 		t.Errorf("Show = %d %s %v", rec.Code, rec.Body, rec.Header())
 	}
-	claims, err := api.tokens.parse(admin)
-	if err != nil {
-		t.Fatal(err)
-	}
-	claims.AuthTime = jwt.NewNumericDate(time.Now().Add(-13 * time.Hour))
-	stale := signClaims(t, jwt.SigningMethodHS256, []byte(testSecret), claims)
+	_, stale := api.startSessionAt(t, adminUser.ID, time.Now().Add(-13*time.Hour))
 	if rec := api.do(t, "POST", "/api/v1/assets/"+id+"/sim-codes/show", stale, nil); rec.Code != http.StatusOK {
 		t.Errorf("Show with a sign-in 13 hours old = %d %s", rec.Code, rec.Body)
 	}
@@ -2549,7 +2531,7 @@ func TestPostgresLauncherHTTP(t *testing.T) {
 	sent := func(app string) {
 		b, _ := json.Marshal(poc)
 		req := httptest.NewRequest("PUT", "/api/v1/apps/size-helper", bytes.NewReader(b))
-		req.Header.Set("Authorization", "Bearer "+admin)
+		withSession(req, admin)
 		req.Header.Set(appHeader, app)
 		rec := httptest.NewRecorder()
 		api.handler.ServeHTTP(rec, req)
@@ -2602,7 +2584,7 @@ func TestPostgresPublishedAppsHTTP(t *testing.T) {
 	_, tester := api.userWith(t, role.KeyManager, role.KeyTesters)
 	cfg := testConfig()
 	cfg.AppsDir = t.TempDir()
-	handler := routes(cfg, api.svc, api.tokens, testLogger)
+	handler := routes(cfg, api.svc, kit.SystemClock(), testLogger)
 	get := func(path string) *httptest.ResponseRecorder {
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, httptest.NewRequest("GET", path, nil))
@@ -2766,7 +2748,7 @@ func TestPostgresPublishedAppsHTTP(t *testing.T) {
 	fromScanSIMs := func(method, path string, body any) *httptest.ResponseRecorder {
 		b, _ := json.Marshal(body)
 		req := httptest.NewRequest(method, path, bytes.NewReader(b))
-		req.Header.Set("Authorization", "Bearer "+tester)
+		withSession(req, tester)
 		req.Header.Set(appHeader, "sim-scan")
 		req.Header.Set(appVersionHeader, "2027.11.04-aaa")
 		rec := httptest.NewRecorder()

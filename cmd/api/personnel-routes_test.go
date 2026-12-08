@@ -153,7 +153,7 @@ func (a *testAPI) saveDocument(t *testing.T, token string, doc map[string]any, c
 	mw.Close()
 	req := httptest.NewRequest("POST", "/api/v1/personnel/documents", &body)
 	req.Header.Set("Content-Type", mw.FormDataContentType())
-	req.Header.Set("Authorization", "Bearer "+token)
+	withSession(req, token)
 	rec := httptest.NewRecorder()
 	a.handler.ServeHTTP(rec, req)
 	return rec

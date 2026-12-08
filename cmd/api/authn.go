@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -15,23 +14,17 @@ import (
 	"github.com/remisb/ppe-next2/internal/domain/role"
 )
 
-// A request's sign-in (A11-3, foundation step P6) comes one of two ways:
-//   - the session cookie, a sign-in's opaque session token, as the apps send
-//     it since A11-3b, which the foundation's identity module resolves since
-//     A12-4b;
-//   - an Authorization: Bearer access token, for clients that are not
-//     browsers (the Go tests, a future mobile app). Only login and reauth
-//     issue one, both on the password; since A11-3c no cookie mints one.
+// A request's sign-in (A11-3, foundation step P6) is its session cookie, a
+// sign-in's opaque session token, which the foundation's identity module
+// resolves (A12-4b). Since A12-4c there is no other way: the JWT access token
+// a Bearer header carried is gone, and an Authorization header is ignored.
+// Identity's API tokens, for clients that are not browsers, will be a step of
+// their own.
 //
-// Either way its permissions are the user's grants now, as the foundation's
-// access holds them (A12-2b): access caches each user's by a version every
-// change bumps, so a role given or taken reaches the next request, a token's
-// too. The token's perms claim is information only.
-//
-// An Authorization header, when there is one, alone decides: a request
-// carrying both is the access token's, and needs no CSRF header: a page on
-// another site has no token to put in it, since a browser holds none and no
-// cookie mints one.
+// Its permissions are the user's grants now, as the foundation's access holds
+// them (A12-2b): access caches each user's by a version every change bumps,
+// so a role given or taken reaches the next request. An unsafe method needs
+// the CSRF header (router.go's authed).
 
 // authn is who a request acts for, resolved once by requestContext.
 type authn struct {
@@ -40,9 +33,6 @@ type authn struct {
 	// AuthTime is when the password was last entered in the sign-in.
 	AuthTime time.Time
 	Perms    []role.Permission
-	// ByCookie: the session cookie signed the request in, so an unsafe
-	// method needs the CSRF header.
-	ByCookie bool
 }
 
 type authnKey struct{}
@@ -73,11 +63,11 @@ func authnErr(ctx context.Context) error {
 	return res.err
 }
 
-// errNoSignIn: neither an access token nor the session cookie.
-var errNoSignIn = errors.New("missing or malformed authorization header")
+// errNoSignIn: no session cookie.
+var errNoSignIn = errors.New("not signed in")
 
-// csrfHeader is the header a request signed in by the session cookie must
-// send with an unsafe method: the foundation's (httpx.CSRFHeader). Another
+// csrfHeader is the header a signed-in request must send with an unsafe
+// method: the foundation's (httpx.CSRFHeader). Another
 // site's form or image cannot set it, and a cross-origin script that could
 // is refused by CORS before it sends.
 const csrfHeader = "X-Requested-With"
@@ -104,7 +94,6 @@ type requestAccess interface {
 
 // resolver resolves a request's sign-in.
 type resolver struct {
-	live     *liveTokens
 	sessions sessionTokens
 	access   requestAccess
 	cookies  sessionCookie
@@ -114,25 +103,13 @@ type resolver struct {
 	timeout time.Duration
 }
 
-// resolve is the request's sign-in, by its access token when it sends an
-// Authorization header, else by its session cookie.
+// resolve is the request's sign-in, by its session cookie. An Authorization
+// header is not read (A12-4c).
 func (rs *resolver) resolve(r *http.Request) (authn, error) {
 	if rs.timeout > 0 {
 		ctx, cancel := context.WithTimeout(r.Context(), rs.timeout)
 		defer cancel()
 		r = r.WithContext(ctx)
-	}
-	if h := r.Header.Get("Authorization"); h != "" {
-		raw, ok := strings.CutPrefix(h, "Bearer ")
-		if !ok || strings.TrimSpace(raw) == "" {
-			return authn{}, errNoSignIn
-		}
-		c, err := rs.live.check(r.Context(), strings.TrimSpace(raw))
-		if err != nil {
-			return authn{}, err
-		}
-		id, _ := uuid.Parse(c.Subject) // parse has checked it
-		return rs.held(r.Context(), authn{UserID: id, SessionID: c.sessionID(), AuthTime: c.signedInAt()})
 	}
 	raw := rs.cookies.value(r)
 	if raw == "" || rs.sessions == nil {
@@ -145,7 +122,7 @@ func (rs *resolver) resolve(r *http.Request) (authn, error) {
 	if err != nil {
 		return authn{}, err
 	}
-	return rs.held(r.Context(), authn{UserID: p.UserID, SessionID: p.SessionID, AuthTime: p.AuthTime, ByCookie: true})
+	return rs.held(r.Context(), authn{UserID: p.UserID, SessionID: p.SessionID, AuthTime: p.AuthTime})
 }
 
 // held is a with its user's permissions now: their grants in access, those

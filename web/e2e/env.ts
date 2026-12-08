@@ -132,7 +132,9 @@ export function apiEnv(): Record<string, string> {
     ...(process.env as Record<string, string>),
     API_ADDR: `:${apiPort}`,
     API_DB_DSN: appDSN(),
-    API_JWT_SECRET: 'e2e-secret-e2e-secret-e2e-secret-e2e',
+    API_AUTH_KEY: 'e2e-auth-e2e-auth-e2e-auth-e2e-auth-e2e',
+    // The e2e API runs on its own key alone, not a legacy secret from the developer's .env.
+    API_JWT_SECRET: '',
     API_SIM_CODES_KEY: 'e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e0',
     // Personnel files (ADR 0007): on, for Import Documents' steps.
     API_PERSONNEL_KEY: 'e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1',
@@ -142,7 +144,6 @@ export function apiEnv(): Record<string, string> {
     // Document Vault's sealed documents (ADR 0008).
     API_VAULT_KEY: 'e2e4e2e4e2e4e2e4e2e4e2e4e2e4e2e4e2e4e2e4e2e4e2e4e2e4e2e4e2e4e2e4',
     API_OPENAI_BASE_URL: `http://127.0.0.1:${openAIPort}`,
-    API_JWT_TTL: '1h',
     API_PUBLIC_BASE_URL: webURL,
     API_ORG_TIMEZONE: 'Europe/Vilnius',
     API_LOGIN_RATE_LIMIT: '100',

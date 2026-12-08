@@ -149,7 +149,7 @@ func (a *testAPI) colorize(t *testing.T, token string, portrait []byte) *httptes
 	mw.Close()
 	req := httptest.NewRequest("POST", "/api/v1/personnel/portraits/colorize", &body)
 	req.Header.Set("Content-Type", mw.FormDataContentType())
-	req.Header.Set("Authorization", "Bearer "+token)
+	withSession(req, token)
 	rec := httptest.NewRecorder()
 	a.handler.ServeHTTP(rec, req)
 	return rec

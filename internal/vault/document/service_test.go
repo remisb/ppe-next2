@@ -726,7 +726,7 @@ func (m *memRepo) DeleteRender(_ context.Context, id uuid.UUID) error {
 	return nil
 }
 
-// readerOf is a user holding perms, as the access token carries them.
+// readerOf is a user holding perms, as a sign-in holds them.
 func readerOf(id uuid.UUID, perms ...string) Reader {
 	actions := make([]kit.Action, len(perms))
 	for i, p := range perms {

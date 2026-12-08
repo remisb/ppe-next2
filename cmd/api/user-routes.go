@@ -12,8 +12,7 @@ import (
 )
 
 type userHandler struct {
-	users  *user.Service
-	tokens *tokens
+	users *user.Service
 }
 
 // registerUserRoutes mounts /api/v1/users.
@@ -27,8 +26,8 @@ type userHandler struct {
 // or reset someone's password without the password, and the user's roles
 // must still allow it. Changing one's own password asks for the current one
 // anyway.
-func registerUserRoutes(rt *router, users *user.Service, tok *tokens, sensitive func(role.Permission, http.HandlerFunc) http.HandlerFunc) {
-	h := &userHandler{users: users, tokens: tok}
+func registerUserRoutes(rt *router, users *user.Service, sensitive func(role.Permission, http.HandlerFunc) http.HandlerFunc) {
+	h := &userHandler{users: users}
 
 	rt.authenticated("GET /api/v1/users/me", h.me)
 	rt.authenticated("PUT /api/v1/users/me/password", h.changeOwnPassword)

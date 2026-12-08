@@ -9,6 +9,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/remisb/foundation/kit"
 )
 
 // stubReady answers Ready with err.
@@ -30,7 +32,7 @@ func TestReady(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			api := newTestAPI(t)
 			api.svc.ready = stubReady{tc.err}
-			api.handler = routes(testConfig(), api.svc, api.tokens, testLogger)
+			api.handler = routes(testConfig(), api.svc, kit.SystemClock(), testLogger)
 			rec := api.do(t, "GET", "/ready", "", nil)
 			if rec.Code != tc.wantStatus {
 				t.Fatalf("status = %d, want %d: %s", rec.Code, tc.wantStatus, rec.Body)

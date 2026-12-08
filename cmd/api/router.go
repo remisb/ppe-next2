@@ -35,11 +35,11 @@ func newRouter() *router {
 	return &router{mux: http.NewServeMux()}
 }
 
-// authed admits a request signed in (requestContext resolved it, by access
-// token or session cookie) holding one of perms, any when there are none:
-// 401 without a sign-in, 403 "forbidden: insufficient role" without the
-// permission, as muxstack's Authenticator and Authorizer answered. A request
-// signed in by the session cookie needs the CSRF header for an unsafe method.
+// authed admits a request signed in (requestContext resolved it by the
+// session cookie) holding one of perms, any when there are none: 401 without
+// a sign-in, 403 "forbidden: insufficient role" without the permission, as
+// muxstack's Authenticator and Authorizer answered. An unsafe method needs
+// the CSRF header.
 func authed(h http.Handler, perms ...role.Permission) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		a, ok := authnFrom(r.Context())
@@ -47,14 +47,14 @@ func authed(h http.Handler, perms ...role.Permission) http.Handler {
 			switch err := authnErr(r.Context()); {
 			case errors.Is(err, errNoSignIn):
 				http.Error(w, errtext.Of(err), http.StatusUnauthorized)
-			case errors.Is(err, errUnauthenticated), errors.Is(err, errInvalidToken):
+			case errors.Is(err, errUnauthenticated):
 				http.Error(w, "unauthorized: "+errtext.Of(err), http.StatusUnauthorized)
 			default:
 				writeError(w, r, err)
 			}
 			return
 		}
-		if a.ByCookie && !safeMethod(r.Method) && r.Header.Get(csrfHeader) == "" {
+		if !safeMethod(r.Method) && r.Header.Get(csrfHeader) == "" {
 			writeError(w, r, errCSRF)
 			return
 		}

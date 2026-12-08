@@ -190,9 +190,10 @@ To go back, remove the two lines and run `make prod-up`.
 ## The sign-in key (`API_AUTH_KEY`)
 
 Without `API_AUTH_KEY` the API logs at start-up *no API_AUTH_KEY: the sign-in email hash uses a
-key derived from API_JWT_SECRET*, and one secret then stands for both. Since A12-4b the key keys
-only that hash, the foundation's identity's email index (`emailKey`, `cmd/api/main.go`): there
-are no refresh tokens. To give it a key of its own:
+key derived from API_JWT_SECRET*. The key keys only that hash, the foundation's identity's
+email index (`emailKey`, `cmd/api/main.go`): there are no refresh tokens since A12-4b, and no
+JWT since A12-4c, so `API_JWT_SECRET` is read for this alone, and only without `API_AUTH_KEY`.
+One of the two is required. To give it a key of its own:
 
 1. Add it to `.env.prod` on the droplet without showing it:
 
@@ -203,16 +204,12 @@ are no refresh tokens. To give it a key of its own:
 2. Run `make prod-up`. Nobody is signed out. The per-email sign-in limit forgets, once, the
    failures of the last 15 minutes.
 
-The old third step, `API_AUTH_LEGACY_REFRESH=off`, went with the refresh tokens at A12-4b: the
-API no longer reads it, and a line left in `.env.prod` changes nothing.
+Once it is set, `API_JWT_SECRET` is unused: its line in `.env.prod` may stay or go. The old
+third step, `API_AUTH_LEGACY_REFRESH=off`, went with the refresh tokens at A12-4b, and
+`API_JWT_TTL` and `API_JWT_ISSUER` with the JWT at A12-4c: the API reads none of them, and a
+line left in `.env.prod` changes nothing.
 
-A restore needs neither this key nor `API_JWT_SECRET`: a new `API_JWT_SECRET` only ends the
-access tokens in use (the apps sign in by the session cookie), and a new email-hash key does
-what step 2 says.
-
-If the log shows *access token accepted without its session checked*, the API could not read
-the session table while verifying a token and let the signed token through: look at the
-database first (System → Status).
+A restore does not need the same key: a new one (`openssl rand -hex 32`) does what step 2 says.
 
 ## Later phases
 

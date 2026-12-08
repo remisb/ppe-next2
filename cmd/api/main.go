@@ -278,7 +278,7 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 
 	srv := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           routes(cfg, svc, newTokens(cfg), logger),
+		Handler:           routes(cfg, svc, kit.SystemClock(), logger),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      cfg.RequestTimeout + 5*time.Second,
@@ -418,16 +418,16 @@ func newServices(loc *time.Location, confirmTTL, auditRetention time.Duration, i
 }
 
 // buildRouter is the single composition point: every route is mounted here.
-func buildRouter(cfg config, svc services, tok *tokens) *router {
+func buildRouter(cfg config, svc services, clock kit.Clock) *router {
 	rt := newRouter()
 	rt.public("GET /health", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	}))
 	rt.public("GET /ready", readyHandler(svc.ready))
-	registerAuthRoutes(rt, svc, tok, cfg)
-	sensitive := requireSensitive(tok, cfg.RecentSignIn)
+	registerAuthRoutes(rt, svc, clock, cfg)
+	sensitive := requireSensitive(clock, cfg.RecentSignIn)
 	registerSecurityRoutes(rt, svc, sensitive)
-	registerUserRoutes(rt, svc.users, tok, sensitive)
+	registerUserRoutes(rt, svc.users, sensitive)
 	registerRoleRoutes(rt, svc.roles, sensitive)
 	registerEmployeeRoutes(rt, svc.employees)
 	registerEmployeePhotoRoutes(rt, svc.photos)
@@ -455,7 +455,7 @@ func buildRouter(cfg config, svc services, tok *tokens) *router {
 	registerPublishedAppRoutes(rt, svc.launcher, cfg)
 	registerBackupRoutes(rt, svc.backups)
 	registerAuditRoutes(rt, svc)
-	registerSystemRoutes(rt, svc, cfg, tok)
+	registerSystemRoutes(rt, svc, cfg)
 	rt.restricted("GET /api/v1/usage", func(w http.ResponseWriter, r *http.Request) {
 		report, err := svc.usage.Report(r.Context())
 		if err != nil {
@@ -468,15 +468,15 @@ func buildRouter(cfg config, svc services, tok *tokens) *router {
 }
 
 // routes wraps the router in the global middleware.
-func routes(cfg config, svc services, tok *tokens, logger *slog.Logger) http.Handler {
-	mux := buildRouter(cfg, svc, tok).mux
+func routes(cfg config, svc services, clock kit.Clock, logger *slog.Logger) http.Handler {
+	mux := buildRouter(cfg, svc, clock).mux
 
 	global := []middleware.Middleware{
 		middleware.Recoverer(logger),
 		// Before Logger and the rate limiters, which read the client it resolves.
 		middleware.ClientIP(middleware.ClientIPConfig{TrustedProxies: cfg.TrustedProxies}),
 		requestContext(&resolver{
-			live: newLiveTokens(tok, svc.identity), sessions: svc.identity, access: svc.access,
+			sessions: svc.identity, access: svc.access,
 			cookies: sessionCookie{secure: strings.HasPrefix(cfg.PublicBaseURL, "https://")}, timeout: cfg.RequestTimeout,
 		}, svc.launcher.IsApp),
 		middleware.Logger(logger),
@@ -495,9 +495,9 @@ func routes(cfg config, svc services, tok *tokens, logger *slog.Logger) http.Han
 }
 
 // emailKey is the key of the email hash (security.Service.EmailHash), which
-// is identity's email index since A12-4b: derived from API_AUTH_KEY, so it
-// and the JWT secret can leak or change apart, or from the JWT secret
-// without it, as before. A new key forgets, once, the per-email failures of
+// is identity's email index since A12-4b: derived from API_AUTH_KEY, or
+// from API_JWT_SECRET without it, as before 2026-11 (the JWT itself went at
+// A12-4c; the secret is read for this alone). A new key forgets, once, the per-email failures of
 // the last API_LOGIN_EMAIL_INTERVAL and the copied log's email references.
 func emailKey(cfg config) []byte {
 	if cfg.AuthKey == "" {

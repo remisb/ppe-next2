@@ -60,8 +60,8 @@ func TestDomainActionsAreTheCatalogues(t *testing.T) {
 	}
 }
 
-// A request's principal is always its sign-in's user (by access token or
-// session cookie, authn), whose grants in access decide (no action ceiling):
+// A request's principal is always its sign-in's user (by its session cookie,
+// authn), whose grants in access decide (no action ceiling):
 // never the system principal, which may do everything.
 func TestPrincipalOfARequestIsItsUser(t *testing.T) {
 	if p := principalOf(httptest.NewRequest("GET", "/", nil)); p.Kind != kit.PrincipalUser || p.UserID != uuid.Nil || p.Actions != nil {
@@ -69,7 +69,7 @@ func TestPrincipalOfARequestIsItsUser(t *testing.T) {
 	}
 	sub, sid := uuid.New(), uuid.New()
 	r := httptest.NewRequest("GET", "/", nil)
-	r = r.WithContext(withAuthn(r.Context(), authnResult{a: authn{UserID: sub, SessionID: sid, Perms: role.Known([]string{"asset.sim.read"}), ByCookie: true}}))
+	r = r.WithContext(withAuthn(r.Context(), authnResult{a: authn{UserID: sub, SessionID: sid, Perms: role.Known([]string{"asset.sim.read"})}}))
 	p := principalOf(r)
 	if p.Kind != kit.PrincipalUser || p.UserID != sub || p.ID != sub || p.SessionID != sid || p.Actions != nil {
 		t.Errorf("principal = %+v", p)

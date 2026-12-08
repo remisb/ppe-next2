@@ -46,7 +46,7 @@ Rules for using it:
   their next request. Every route's permission is pinned in
   `cmd/api/routes_test.go`.
 - **Code:** `internal/domain/role` (`role.KeyAdmin`, `KeyManager`, `KeyEmployee`,
-  `KeyEquipment`); JWT `perms` claim. **UI:** Administrator, Manager, Employee, Equipment
+  `KeyEquipment`); a user's grants in `access`. **UI:** Administrator, Manager, Employee, Equipment
   Assignments.
 
 ### Permission
@@ -90,7 +90,7 @@ Rules for using it:
 
 ### Actor
 - **Brief:** the user a change is attributed to.
-- **Detail:** taken from the JWT `sub`, passed explicitly to every service call
+- **Detail:** taken from the request's sign-in (`actorID`), passed explicitly to every service call
   (`Create(ctx, params, actorID)`), never from the request body. Recorded on audit events
   and `*_by_user_id` columns.
 - **Code:** `actorID(r)` in `cmd/api/auth.go`.

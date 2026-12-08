@@ -52,7 +52,6 @@ var errorStatusCases = []struct {
 	{"errTooManyAttempts", errTooManyAttempts, http.StatusTooManyRequests},
 	{"errCrossOrigin", errCrossOrigin, http.StatusForbidden},
 	{"errRecentSignInRequired", errRecentSignInRequired, http.StatusForbidden},
-	{"errReauthNeedsCookie", errReauthNeedsCookie, http.StatusBadRequest},
 	{"user.ErrNotPermitted", user.ErrNotPermitted, http.StatusForbidden},
 	{"role.ErrNotPermitted", role.ErrNotPermitted, http.StatusForbidden},
 	{"asset.ErrNotPermitted", asset.ErrNotPermitted, http.StatusForbidden},
@@ -318,9 +317,8 @@ func TestRouterUnauthenticatedText(t *testing.T) {
 		res  *authnResult
 		want string
 	}{
-		{"no sign-in", nil, "missing or malformed authorization header\n"},
+		{"no sign-in", nil, "not signed in\n"},
 		{"an ended sign-in", &authnResult{err: errUnauthenticated}, "unauthorized: unauthenticated\n"},
-		{"a bad token", &authnResult{err: errInvalidToken}, "unauthorized: invalid token\n"},
 	} {
 		r := httptest.NewRequest(http.MethodGet, "/", nil)
 		if c.res != nil {

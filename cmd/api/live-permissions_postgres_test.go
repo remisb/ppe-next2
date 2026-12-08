@@ -10,22 +10,18 @@ import (
 )
 
 // A request's permissions are its user's grants now (A12-2b): a role taken
-// from a user refuses their very next request, by access token and by
-// session cookie alike, though the token's claim still names it; given back,
-// it is allowed again. access sees the change through the version every
+// from a user refuses their very next request in the same sign-in; given
+// back, it is allowed again. access sees the change through the version every
 // change bumps.
 func TestPostgresPermissionsAreLive(t *testing.T) {
 	api, _ := newPostgresAPI(t)
-	manager, bearer := api.userWith(t, role.KeyManager)
-	cookie := api.cookieSession(t, manager)
+	manager, cookie := api.userWith(t, role.KeyManager)
 	adminTok := api.signIn(t, api.admin)
 	allowed := func(want bool, when string) {
 		t.Helper()
-		for name, c := range map[string]call{"token": {bearer: bearer}, "cookie": {cookie: cookie}} {
-			rec := api.sendAs(t, "GET", "/api/v1/users", c, nil) // identity.user.read: Manager's
-			if got := rec.Code == http.StatusOK; got != want {
-				t.Errorf("%s, by %s: GET /users = %d, want allowed %v", when, name, rec.Code, want)
-			}
+		rec := api.sendAs(t, "GET", "/api/v1/users", call{cookie: cookie}, nil) // identity.user.read: Manager's
+		if got := rec.Code == http.StatusOK; got != want {
+			t.Errorf("%s: GET /users = %d, want allowed %v", when, rec.Code, want)
 		}
 	}
 	allowed(true, "a manager")

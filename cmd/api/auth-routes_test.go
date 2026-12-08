@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 
 	"github.com/remisb/foundation/identity"
+	"github.com/remisb/foundation/kit"
 
 	"github.com/remisb/ppe-next2/internal/audit"
 	"github.com/remisb/ppe-next2/internal/domain/role"
@@ -27,8 +27,11 @@ import (
 // client that is not a browser, and the refresh cookie of a browser signed in
 // before A11-3a.
 type browserRequest struct {
-	token, cookie, refresh, origin string
-	body                           any
+	cookie, refresh, origin string
+	// bearer is an Authorization: Bearer header, which signs nothing in
+	// since A12-4c (TestAuthorizationHeaderIsNoSignIn).
+	bearer string
+	body   any
 }
 
 func (a *testAPI) send(t *testing.T, method, path string, br browserRequest) *httptest.ResponseRecorder {
@@ -39,8 +42,8 @@ func (a *testAPI) send(t *testing.T, method, path string, br browserRequest) *ht
 		r = bytes.NewReader(b)
 	}
 	req := httptest.NewRequest(method, path, r)
-	if br.token != "" {
-		req.Header.Set("Authorization", "Bearer "+br.token)
+	if br.bearer != "" {
+		req.Header.Set("Authorization", "Bearer "+br.bearer)
 	}
 	if br.cookie != "" {
 		req.AddCookie(&http.Cookie{Name: testSessionCookie.name(), Value: br.cookie})
@@ -64,25 +67,44 @@ func sessionCookieOf(rec *httptest.ResponseRecorder) *http.Cookie {
 	return setCookie(rec, testSessionCookie.name())
 }
 
-type tokenJSON struct {
-	AccessToken string    `json:"access_token"`
-	User        user.User `json:"user"`
+// loginJSON is login's and reauth's answer: the user alone since A12-4c.
+type loginJSON struct {
+	User user.User `json:"user"`
 }
 
-// login signs email in and returns the access token's claims, the token and
-// the session cookie.
-func (a *testAPI) login(t *testing.T, email, password string, keep bool) (accessClaims, string, *http.Cookie) {
+// signedInAs is a sign-in as GET /auth/session reads it.
+type signedInAs struct {
+	SessionID uuid.UUID
+	Perms     []role.Permission
+	AuthTime  time.Time
+}
+
+func (s signedInAs) sessionID() uuid.UUID { return s.SessionID }
+
+// login signs email in and returns its sign-in, its session token (which do
+// sends as the cookie) and the session cookie.
+func (a *testAPI) login(t *testing.T, email, password string, keep bool) (signedInAs, string, *http.Cookie) {
 	t.Helper()
 	rec := a.send(t, "POST", "/api/v1/auth/login", browserRequest{origin: appOrigin, body: map[string]any{"email": email, "password": password, "keep_signed_in": keep}})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("login = %d %s", rec.Code, rec.Body)
 	}
-	tok := decode[tokenJSON](t, rec.Body.Bytes()).AccessToken
-	claims, err := a.tokens.parse(tok)
-	if err != nil {
-		t.Fatal(err)
+	c := sessionCookieOf(rec)
+	if c == nil {
+		t.Fatal("login set no session cookie")
 	}
-	return claims, tok, sessionCookieOf(rec)
+	return a.signedInAs(t, c.Value), c.Value, c
+}
+
+// signedInAs is the sign-in session token raw holds.
+func (a *testAPI) signedInAs(t *testing.T, raw string) signedInAs {
+	t.Helper()
+	rec := a.send(t, "GET", "/api/v1/auth/session", browserRequest{cookie: raw})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("session = %d %s", rec.Code, rec.Body)
+	}
+	s := decode[sessionResponse](t, rec.Body.Bytes())
+	return signedInAs{SessionID: uuid.MustParse(s.SessionID), Perms: role.Known(s.Permissions), AuthTime: s.AuthTime}
 }
 
 // signedIn reports whether the session cookie c still signs a request in.
@@ -103,9 +125,9 @@ func (a *testAPI) sessionOf(t *testing.T, c *http.Cookie) uuid.UUID {
 
 // Sign-in sets the session cookie: HttpOnly, Secure over https,
 // SameSite=Strict, for the whole site; with Keep me signed in it lasts 30
-// days, without it ends with the browser. The access token names its
-// session. A refresh cookie from before A11-3a is cleared. identity records
-// the sign-in with the request's address, browser and app.
+// days, without it ends with the browser. The answer is the user, no token
+// (A12-4c), and uncached. A refresh cookie from before A11-3a is cleared.
+// identity records the sign-in with the request's address, browser and app.
 func TestSignInSetsSessionCookie(t *testing.T) {
 	api := newTestAPI(t)
 	rec := api.send(t, "POST", "/api/v1/auth/login", browserRequest{origin: appOrigin, refresh: "old",
@@ -120,13 +142,17 @@ func TestSignInSetsSessionCookie(t *testing.T) {
 	if old := setCookie(rec, refreshCookie); old == nil || old.MaxAge >= 0 {
 		t.Errorf("the refresh cookie is left: %+v", old)
 	}
-	claims, _ := api.tokens.parse(decode[tokenJSON](t, rec.Body.Bytes()).AccessToken)
-	if claims.sessionID() != api.sessionOf(t, c) {
-		t.Errorf("token sid %v, cookie's %v", claims.sessionID(), api.sessionOf(t, c))
+	var answer map[string]json.RawMessage
+	if err := json.Unmarshal(rec.Body.Bytes(), &answer); err != nil || len(answer) != 1 || answer["user"] == nil || rec.Header().Get("Cache-Control") != "no-store" {
+		t.Errorf("login's answer = %s (Cache-Control %q), want the user alone, no-store", rec.Body, rec.Header().Get("Cache-Control"))
 	}
+	if u := decode[loginJSON](t, rec.Body.Bytes()).User; u.ID != api.admin.ID {
+		t.Errorf("login's user = %v, want the admin", u.ID)
+	}
+	sid := api.sessionOf(t, c)
 	var signIn *identity.AuthEvent
 	for _, e := range api.ids.Events() {
-		if e.Kind == identity.EventSignIn && e.SessionID == claims.sessionID() {
+		if e.Kind == identity.EventSignIn && e.SessionID == sid {
 			signIn = &e
 		}
 	}
@@ -143,7 +169,7 @@ func TestSignInSetsSessionCookie(t *testing.T) {
 	// Secure, so every browser keeps it.
 	cfg := testConfig()
 	cfg.PublicBaseURL = "http://localhost:5180"
-	api.handler = routes(cfg, api.svc, api.tokens, testLogger)
+	api.handler = routes(cfg, api.svc, kit.SystemClock(), testLogger)
 	rec = api.send(t, "POST", "/api/v1/auth/login", browserRequest{body: map[string]any{"email": "admin@example.com", "password": "password123"}})
 	if c := setCookie(rec, "ppe_session"); c == nil || c.Secure {
 		t.Errorf("development cookie = %+v, want not Secure", c)
@@ -206,9 +232,8 @@ func TestExchangeIsGone(t *testing.T) {
 	}
 }
 
-// A browser's cookie never mints an access token (A11-3c): the refresh route
-// is gone, so a script in a page cannot carry a Bearer token off. Only login
-// and reauth, both on the password, return one.
+// The refresh route that traded a cookie for an access token is gone
+// (A11-3c), as the access token is since A12-4c.
 func TestNoRefreshRoute(t *testing.T) {
 	api := newTestAPI(t)
 	_, _, c := api.login(t, "admin@example.com", "password123", true)
@@ -269,59 +294,42 @@ func TestLogout(t *testing.T) {
 
 // Managing users needs the password entered within API_RECENT_SIGN_IN: an
 // older sign-in gets a 403 until the password is confirmed (reauth, in the
-// session cookie's sign-in), which a wrong password does not do and does not
-// sign out (400, not 401). A client with an access token alone cannot (400).
+// session cookie's sign-in, which rotates its token), which a wrong password
+// does not do and does not sign out (400, not 401).
 func TestRecentSignIn(t *testing.T) {
 	api := newTestAPI(t)
-	_, fresh, c := api.login(t, "admin@example.com", "password123", true)
-	claims, err := api.tokens.parse(fresh)
-	if err != nil {
-		t.Fatal(err)
-	}
+	// The admin's sign-in, its password entered 13 hours ago.
+	s, stale := api.startSessionAt(t, api.admin.ID, time.Now().Add(-13*time.Hour))
 	newUser := map[string]any{"email": "new@example.com", "name": "New", "password": "password123", "role_ids": []uuid.UUID{role.EmployeeID}}
 
-	// The same sign-in, its password entered 13 hours ago.
-	claims.AuthTime = jwt.NewNumericDate(time.Now().Add(-13 * time.Hour))
-	stale := signClaims(t, jwt.SigningMethodHS256, []byte(testSecret), claims)
-	rec := api.send(t, "POST", "/api/v1/users", browserRequest{token: stale, body: newUser})
+	rec := api.send(t, "POST", "/api/v1/users", browserRequest{cookie: stale, body: newUser})
 	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "recent sign-in required") {
 		t.Fatalf("stale sign-in = %d %s, want 403 recent sign-in required", rec.Code, rec.Body)
 	}
 	// Everything else still works.
-	if rec := api.send(t, "GET", "/api/v1/users", browserRequest{token: stale}); rec.Code != http.StatusOK {
+	if rec := api.send(t, "GET", "/api/v1/users", browserRequest{cookie: stale}); rec.Code != http.StatusOK {
 		t.Errorf("list users with a stale sign-in = %d", rec.Code)
 	}
 
-	if rec := api.send(t, "POST", "/api/v1/auth/reauth", browserRequest{token: stale, body: map[string]string{"password": "password123"}}); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "auth.session_cookie_required") {
-		t.Errorf("reauth with an access token alone = %d %s, want 400", rec.Code, rec.Body)
-	}
-	// Someone else's cookie beside the token is refused before it is confirmed:
-	// its sign-in keeps its token.
-	someone, _ := api.userWith(t, role.KeyEmployee)
-	_, _, theirs := api.login(t, someone.Email, "password123", true)
-	if rec := api.send(t, "POST", "/api/v1/auth/reauth", browserRequest{token: stale, cookie: theirs.Value, body: map[string]string{"password": "password123"}}); rec.Code != http.StatusUnauthorized {
-		t.Errorf("reauth with another's cookie = %d %s, want 401", rec.Code, rec.Body)
-	}
-	if !api.signedIn(t, theirs) {
-		t.Error("another's cookie was rotated away")
-	}
-	rec = api.send(t, "POST", "/api/v1/auth/reauth", browserRequest{token: stale, cookie: c.Value, body: map[string]string{"password": "wrong-password"}})
+	rec = api.send(t, "POST", "/api/v1/auth/reauth", browserRequest{cookie: stale, body: map[string]string{"password": "wrong-password"}})
 	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "password is incorrect") {
 		t.Fatalf("wrong password = %d %s, want 400", rec.Code, rec.Body)
 	}
-	rec = api.send(t, "POST", "/api/v1/auth/reauth", browserRequest{token: stale, cookie: c.Value, body: map[string]string{"password": "password123"}})
+	rec = api.send(t, "POST", "/api/v1/auth/reauth", browserRequest{cookie: stale, body: map[string]string{"password": "password123"}})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("reauth = %d %s", rec.Code, rec.Body)
 	}
+	if u := decode[loginJSON](t, rec.Body.Bytes()).User; u.ID != api.admin.ID || rec.Header().Get("Cache-Control") != "no-store" {
+		t.Errorf("reauth's answer = %s", rec.Body)
+	}
 	rotated := sessionCookieOf(rec)
-	if rotated == nil || rotated.Value == c.Value || api.signedIn(t, c) {
-		t.Errorf("reauth's cookie %+v; the old one still signs in: %v", rotated, api.signedIn(t, c))
+	if rotated == nil || rotated.Value == stale || api.signedIn(t, &http.Cookie{Value: stale}) {
+		t.Fatalf("reauth's cookie %+v; the old one still signs in", rotated)
 	}
-	confirmed := decode[tokenJSON](t, rec.Body.Bytes()).AccessToken
-	if got, _ := api.tokens.parse(confirmed); got.sessionID() != claims.sessionID() || time.Since(got.signedInAt()) > time.Minute {
-		t.Errorf("confirmed token: sid %v, auth_time %v", got.sessionID(), got.signedInAt())
+	if got := api.signedInAs(t, rotated.Value); got.SessionID != s.ID || time.Since(got.AuthTime) > time.Minute {
+		t.Errorf("confirmed sign-in: %v, auth_time %v", got.SessionID, got.AuthTime)
 	}
-	if rec := api.send(t, "POST", "/api/v1/users", browserRequest{token: confirmed, body: newUser}); rec.Code != http.StatusCreated {
+	if rec := api.send(t, "POST", "/api/v1/users", browserRequest{cookie: rotated.Value, body: newUser}); rec.Code != http.StatusCreated {
 		t.Errorf("create after reauth = %d %s", rec.Code, rec.Body)
 	}
 	if k := api.kinds(t); !slices.Contains(k, "reauth_failed:bad_password") || !slices.Contains(k, "reauth") {
@@ -332,7 +340,7 @@ func TestRecentSignIn(t *testing.T) {
 	if err := api.svc.identity.EndUserSessions(context.Background(), actingSystem(api.admin.ID), api.admin.ID, uuid.NullUUID{}); err != nil {
 		t.Fatal(err)
 	}
-	if rec := api.send(t, "POST", "/api/v1/auth/reauth", browserRequest{token: confirmed, cookie: rotated.Value, body: map[string]string{"password": "password123"}}); rec.Code != http.StatusUnauthorized {
+	if rec := api.send(t, "POST", "/api/v1/auth/reauth", browserRequest{cookie: rotated.Value, body: map[string]string{"password": "password123"}}); rec.Code != http.StatusUnauthorized {
 		t.Errorf("reauth in an ended sign-in = %d, want 401", rec.Code)
 	}
 }
@@ -352,7 +360,7 @@ func TestSignedInDevices(t *testing.T) {
 		Current bool   `json:"current"`
 	}
 	list := func() []device {
-		rec := api.send(t, "GET", "/api/v1/auth/sessions", browserRequest{token: tok})
+		rec := api.send(t, "GET", "/api/v1/auth/sessions", browserRequest{cookie: tok})
 		if rec.Code != http.StatusOK {
 			t.Fatalf("list = %d %s", rec.Code, rec.Body)
 		}
@@ -374,16 +382,16 @@ func TestSignedInDevices(t *testing.T) {
 	}
 
 	phoneID := api.sessionOf(t, phone).String()
-	if rec := api.send(t, "DELETE", "/api/v1/auth/sessions/"+phoneID, browserRequest{token: adminTok}); rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), "session.not_found") {
+	if rec := api.send(t, "DELETE", "/api/v1/auth/sessions/"+phoneID, browserRequest{cookie: adminTok}); rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), "session.not_found") {
 		t.Errorf("another user's device = %d %s, want 404", rec.Code, rec.Body)
 	}
-	if rec := api.send(t, "DELETE", "/api/v1/auth/sessions/"+phoneID, browserRequest{token: tok}); rec.Code != http.StatusNoContent {
+	if rec := api.send(t, "DELETE", "/api/v1/auth/sessions/"+phoneID, browserRequest{cookie: tok}); rec.Code != http.StatusNoContent {
 		t.Fatalf("sign out the phone = %d %s", rec.Code, rec.Body)
 	}
 	if api.signedIn(t, phone) {
 		t.Error("the phone is still signed in")
 	}
-	if rec := api.send(t, "DELETE", "/api/v1/auth/sessions", browserRequest{token: tok}); rec.Code != http.StatusNoContent {
+	if rec := api.send(t, "DELETE", "/api/v1/auth/sessions", browserRequest{cookie: tok}); rec.Code != http.StatusNoContent {
 		t.Fatalf("sign out the others = %d", rec.Code)
 	}
 	if got := list(); len(got) != 1 || !got[0].Current {
@@ -405,9 +413,9 @@ func TestPasswordChangeLimit(t *testing.T) {
 	u, _ := api.userWith(t, role.KeyEmployee)
 	_, tok, _ := api.login(t, u.Email, "password123", true)
 	for range 10 {
-		api.send(t, "PUT", "/api/v1/users/me/password", browserRequest{token: tok, body: map[string]string{"current_password": "wrong-password", "new_password": "password456"}})
+		api.send(t, "PUT", "/api/v1/users/me/password", browserRequest{cookie: tok, body: map[string]string{"current_password": "wrong-password", "new_password": "password456"}})
 	}
-	rec := api.send(t, "PUT", "/api/v1/users/me/password", browserRequest{token: tok, body: map[string]string{"current_password": "password123", "new_password": "password456"}})
+	rec := api.send(t, "PUT", "/api/v1/users/me/password", browserRequest{cookie: tok, body: map[string]string{"current_password": "password123", "new_password": "password456"}})
 	if rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") == "" || !strings.Contains(rec.Body.String(), "auth.too_many_attempts") {
 		t.Errorf("blocked = %d %s, Retry-After %q", rec.Code, rec.Body, rec.Header().Get("Retry-After"))
 	}
@@ -421,11 +429,11 @@ func TestPasswordChangesEndSessions(t *testing.T) {
 	_, tok, here := api.login(t, u.Email, "password123", true)
 	_, _, elsewhere := api.login(t, u.Email, "password123", true)
 
-	rec := api.send(t, "PUT", "/api/v1/users/me/password", browserRequest{token: tok, body: map[string]string{"current_password": "wrong-password", "new_password": "password456"}})
+	rec := api.send(t, "PUT", "/api/v1/users/me/password", browserRequest{cookie: tok, body: map[string]string{"current_password": "wrong-password", "new_password": "password456"}})
 	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "current_password") {
 		t.Fatalf("a wrong current password = %d %s", rec.Code, rec.Body)
 	}
-	rec = api.send(t, "PUT", "/api/v1/users/me/password", browserRequest{token: tok, body: map[string]string{"current_password": "password123", "new_password": "password456"}})
+	rec = api.send(t, "PUT", "/api/v1/users/me/password", browserRequest{cookie: tok, body: map[string]string{"current_password": "password123", "new_password": "password456"}})
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("change password = %d %s", rec.Code, rec.Body)
 	}
@@ -437,7 +445,7 @@ func TestPasswordChangesEndSessions(t *testing.T) {
 	}
 
 	_, adminTok, _ := api.login(t, "admin@example.com", "password123", true)
-	if rec := api.send(t, "PUT", "/api/v1/users/"+u.ID.String()+"/password", browserRequest{token: adminTok, body: map[string]string{"password": "password789"}}); rec.Code != http.StatusNoContent {
+	if rec := api.send(t, "PUT", "/api/v1/users/"+u.ID.String()+"/password", browserRequest{cookie: adminTok, body: map[string]string{"password": "password789"}}); rec.Code != http.StatusNoContent {
 		t.Fatalf("reset = %d %s", rec.Code, rec.Body)
 	}
 	if api.signedIn(t, here) {
@@ -448,7 +456,7 @@ func TestPasswordChangesEndSessions(t *testing.T) {
 	}
 
 	_, _, again := api.login(t, u.Email, "password789", true)
-	if rec := api.send(t, "DELETE", "/api/v1/users/"+u.ID.String(), browserRequest{token: adminTok}); rec.Code != http.StatusNoContent {
+	if rec := api.send(t, "DELETE", "/api/v1/users/"+u.ID.String(), browserRequest{cookie: adminTok}); rec.Code != http.StatusNoContent {
 		t.Fatalf("delete = %d", rec.Code)
 	}
 	if api.signedIn(t, again) {
@@ -456,10 +464,9 @@ func TestPasswordChangesEndSessions(t *testing.T) {
 	}
 }
 
-// An access token works only while its sign-in is live: after Sign out, or
-// after that device is signed out from another sign-in, it is refused once the
-// live check's window has passed, though it has not expired.
-func TestEndedSignInStopsItsAccessToken(t *testing.T) {
+// A sign-in's cookie works only while it is live: after Sign out, or after
+// that device is signed out from another sign-in, it is refused at once.
+func TestEndedSignInSignsNothingIn(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		end  func(t *testing.T, api *testAPI, u user.User, sid uuid.UUID, cookie *http.Cookie)
@@ -484,8 +491,6 @@ func TestEndedSignInStopsItsAccessToken(t *testing.T) {
 				t.Fatalf("sessions = %d %s", rec.Code, rec.Body)
 			}
 			tc.end(t, api, u, claims.sessionID(), cookie)
-			at := api.tokens.now()
-			api.tokens.now = func() time.Time { return at.Add(liveCheckEvery) }
 			if rec := api.do(t, "GET", "/api/v1/auth/sessions", access, nil); rec.Code != http.StatusUnauthorized {
 				t.Errorf("after the sign-in ended = %d, want 401", rec.Code)
 			}

@@ -26,14 +26,15 @@ type config struct {
 	RequestTimeout  time.Duration
 	ShutdownTimeout time.Duration
 
+	// AuthKey (API_AUTH_KEY, at least 32 bytes) is where the email-hash key,
+	// identity's email index, is derived from (emailKey). Without it the key
+	// is derived from JWTSecret (API_JWT_SECRET), as before 2026-11, the one
+	// use left of that secret since the JWT access token went (A12-4c). One
+	// of the two is required. (Refresh tokens went with A12-4b, and
+	// API_AUTH_LEGACY_REFRESH with them; API_JWT_TTL and API_JWT_ISSUER went
+	// with A12-4c: none is read.)
+	AuthKey   string
 	JWTSecret string
-	JWTIssuer string
-	// AuthKey (API_AUTH_KEY, optional, at least 32 bytes) is where the
-	// email-hash key, identity's email index, is derived from (emailKey).
-	// Without it it is derived from JWTSecret, as before 2026-11. (Refresh
-	// tokens, also keyed by it, went with A12-4b, and API_AUTH_LEGACY_REFRESH
-	// with them: it is no longer read.)
-	AuthKey string
 	// SIMCodesKey seals SIM cards' PIN and PUK (internal/sealbox): 64 hex
 	// characters, kept apart from the database and its backups (ADR 0005).
 	// SIMCodesKeyID names it on each row it seals; SIMCodesPreviousKeys
@@ -73,7 +74,6 @@ type config struct {
 	// OpenAIBaseURL is where OpenAI's API is: https://api.openai.com, or a
 	// test's fake (the e2e suite's).
 	OpenAIBaseURL string
-	JWTTTL        time.Duration
 	// SessionMaxAge ends a sign-in without "Keep me signed in" this long after
 	// it began; its cookie also ends with the browser.
 	SessionMaxAge time.Duration
@@ -203,14 +203,13 @@ type config struct {
 }
 
 // loadConfig reads env vars, then lets flags override the non-secret ones.
-// Secrets (JWT secret, seed password) have no flag so they never appear in ps.
+// Secrets (keys, seed password) have no flag so they never appear in ps.
 func loadConfig(args []string) (config, error) {
 	c := config{
 		Addr:             env("API_ADDR", ":8090"),
 		DBDSN:            env("API_DB_DSN", ""),
-		JWTSecret:        env("API_JWT_SECRET", ""),
-		JWTIssuer:        env("API_JWT_ISSUER", "ppe-next2"),
 		AuthKey:          env("API_AUTH_KEY", ""),
+		JWTSecret:        env("API_JWT_SECRET", ""),
 		SIMCodesKey:      env("API_SIM_CODES_KEY", ""),
 		SeedUserEmail:    env("API_SEED_USER_EMAIL", ""),
 		SeedUserPassword: env("API_SEED_USER_PASSWORD", ""),
@@ -282,7 +281,6 @@ func loadConfig(args []string) (config, error) {
 	}{
 		{&c.RequestTimeout, "API_REQUEST_TIMEOUT", 10 * time.Second},
 		{&c.ShutdownTimeout, "API_SHUTDOWN_TIMEOUT", 10 * time.Second},
-		{&c.JWTTTL, "API_JWT_TTL", 15 * time.Minute},
 		{&c.SessionMaxAge, "API_SESSION_MAX_AGE", 12 * time.Hour},
 		{&c.SessionKeepMaxAge, "API_SESSION_KEEP_MAX_AGE", 30 * 24 * time.Hour},
 		{&c.SessionKeepIdle, "API_SESSION_KEEP_IDLE", 14 * 24 * time.Hour},
@@ -429,10 +427,6 @@ func (c config) validate() error {
 		}
 		return errors.Join(errs...)
 	}
-	// HS256 with a short secret is brute-forceable offline from any issued token.
-	if len(c.JWTSecret) < 32 {
-		errs = append(errs, errors.New("API_JWT_SECRET must be at least 32 bytes"))
-	}
 	errs = append(errs, c.authKeyErrors()...)
 	errs = append(errs, c.simCodesKey().errors()...)
 	errs = append(errs, c.personnelKeyErrors()...)
@@ -442,17 +436,14 @@ func (c config) validate() error {
 	if u, err := url.Parse(c.OpenAIBaseURL); c.OpenAIBaseURL != "" && (err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "") {
 		errs = append(errs, errors.New("API_OPENAI_BASE_URL must be an http(s) address"))
 	}
-	if c.JWTTTL < time.Minute || c.JWTTTL > 24*time.Hour {
-		errs = append(errs, errors.New("API_JWT_TTL must be between 1m and 24h"))
-	}
-	if c.SessionMaxAge < c.JWTTTL || c.SessionMaxAge > 30*24*time.Hour {
-		errs = append(errs, errors.New("API_SESSION_MAX_AGE must be at least API_JWT_TTL and at most 720h"))
+	if c.SessionMaxAge < minSessionAge || c.SessionMaxAge > 30*24*time.Hour {
+		errs = append(errs, errors.New("API_SESSION_MAX_AGE must be at least 15m and at most 720h"))
 	}
 	if c.SessionKeepMaxAge < c.SessionMaxAge || c.SessionKeepMaxAge > 90*24*time.Hour {
 		errs = append(errs, errors.New("API_SESSION_KEEP_MAX_AGE must be at least API_SESSION_MAX_AGE and at most 2160h"))
 	}
-	if c.SessionKeepIdle < c.JWTTTL || c.SessionKeepIdle > c.SessionKeepMaxAge {
-		errs = append(errs, errors.New("API_SESSION_KEEP_IDLE must be at least API_JWT_TTL and at most API_SESSION_KEEP_MAX_AGE"))
+	if c.SessionKeepIdle < minSessionAge || c.SessionKeepIdle > c.SessionKeepMaxAge {
+		errs = append(errs, errors.New("API_SESSION_KEEP_IDLE must be at least 15m and at most API_SESSION_KEEP_MAX_AGE"))
 	}
 	if c.RecentSignIn < 5*time.Minute || c.RecentSignIn > c.SessionKeepMaxAge {
 		errs = append(errs, errors.New("API_RECENT_SIGN_IN must be at least 5m and at most API_SESSION_KEEP_MAX_AGE"))
@@ -591,11 +582,23 @@ func (c config) location() (*time.Location, error) {
 	return time.LoadLocation(c.OrgTimezone)
 }
 
-// authKeyErrors checks API_AUTH_KEY: optional, but when set long enough.
-// That it is no other secret is keyReuseErrors'.
+// minSessionAge is the least API_SESSION_MAX_AGE and API_SESSION_KEEP_IDLE
+// may be: API_JWT_TTL's default, their bound until A12-4c.
+const minSessionAge = 15 * time.Minute
+
+// authKeyErrors checks the email-hash key's source (emailKey): API_AUTH_KEY,
+// or without it API_JWT_SECRET, each at least 32 bytes when set. That it is
+// no other secret is keyReuseErrors'.
 func (c config) authKeyErrors() []error {
-	if c.AuthKey != "" && len(c.AuthKey) < 32 {
-		return []error{errors.New("API_AUTH_KEY must be at least 32 bytes")}
+	var errs []error
+	if c.AuthKey == "" && c.JWTSecret == "" {
+		errs = append(errs, errors.New("API_AUTH_KEY must be set (openssl rand -hex 32); a deployment from before it may keep API_JWT_SECRET instead"))
 	}
-	return nil
+	if c.AuthKey != "" && len(c.AuthKey) < 32 {
+		errs = append(errs, errors.New("API_AUTH_KEY must be at least 32 bytes"))
+	}
+	if c.JWTSecret != "" && len(c.JWTSecret) < 32 {
+		errs = append(errs, errors.New("API_JWT_SECRET must be at least 32 bytes"))
+	}
+	return errs
 }

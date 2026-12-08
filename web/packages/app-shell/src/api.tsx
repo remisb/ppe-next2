@@ -1,4 +1,4 @@
-import { type AppName, type Client, NetworkError, type SessionResponse, createClient, decodeToken } from '@ppe/api-client'
+import { type AppName, type Client, NetworkError, type SessionResponse, createClient } from '@ppe/api-client'
 import { type Lang, deviceLanguage, isLang, rememberDeviceLanguage } from '@ppe/i18n'
 import { appVersion } from '@ppe/routing'
 import { Fragment, type ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
@@ -190,21 +190,15 @@ export function ApiProvider({ children, app, setLanguage, onSignOut, onSignedIn 
 
   const signIn = useCallback(
     async (email: string, password: string, keepSignedIn: boolean) => {
-      // The server sets the cookies; the access token it also answers with is
-      // for clients that are not browsers, and used here only below.
-      const login = await client.login(email, password, keepSignedIn)
+      // The server sets the session cookie.
+      await client.login(email, password, keepSignedIn)
       // Read as at start-up (readSession), so a read that fails once is not
       // taken for a wrong password; none at all means no cookie was kept.
       const res = await readSession(client)
       if (!res) {
-        // The sign-in the login made can never be used: end it with the
-        // access token the login answered with, so it is not left among the
+        // The sign-in the login made can never be used, and nothing here can
+        // end it: it expires unused (A12-4c), listed meanwhile among the
         // user's devices.
-        const sid = decodeToken(login.access_token)?.sid
-        if (sid) {
-          const once = createClient({ app, ...(appVersion ? { appVersion } : {}), getToken: () => login.access_token })
-          await once.sessions.end(sid).catch(() => {})
-        }
         throw new CookiesBlockedError()
       }
       sessionRef.current = null
@@ -221,7 +215,7 @@ export function ApiProvider({ children, app, setLanguage, onSignOut, onSignedIn 
       const leaving = await Promise.resolve(signedIn(s, client)).catch(() => false)
       setStatus(leaving ? 'starting' : 'ready')
     },
-    [client, apply, app],
+    [client, apply],
   )
 
   // Sign out ends this browser's sign-in on the server (and its cookie), and
