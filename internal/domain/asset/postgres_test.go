@@ -32,7 +32,7 @@ func newTestPool(t *testing.T) (app, owner *pgxpool.Pool, actor uuid.UUID, emps 
 		t.Fatal(err)
 	}
 	t.Cleanup(owner.Close)
-	if _, err := owner.Exec(ctx, `SET LOCAL ppe.allow_truncate = on; TRUNCATE users, asset_number_counters CASCADE`); err != nil {
+	if _, err := owner.Exec(ctx, `SET LOCAL ppe.allow_truncate = on; SET LOCAL identity.allow_truncate = on; TRUNCATE identity.users, identity.auth_events, users, asset_number_counters CASCADE`); err != nil {
 		t.Fatalf("truncate: %v", err)
 	}
 	actor = uuid.New()

@@ -98,22 +98,22 @@ Rules for using it:
 ### Sign-in (session)
 - **Brief:** one browser's signed-in state for one user, which lasts across closed tabs,
   reloads and a sleeping device.
-- **Detail:** kept by the server as a session and in the browser as two HttpOnly cookies
-  that no script can read, the session cookie every request carries and the refresh cookie
-  (A11-3); the apps hold no token. With **Keep me signed in** a sign-in lasts up to 30 days and ends
+- **Detail:** kept by the server as a session and in the browser as the HttpOnly session
+  cookie, which no script can read and every request carries (A11-3; the refresh cookie went
+  with A12-4b); the apps hold no token. With **Keep me signed in** a sign-in lasts up to 30 days and ends
   after 14 days unused; without it, it ends when the browser closes and at most 12 hours
   after signing in. It also ends on **Sign out**, when signed out from another device,
   when the password is changed elsewhere or reset by an administrator, and when the account
   is deactivated or deleted. A role change applies to requests within seconds and to the controls shown at the app's next
   read of the sign-in (every 5 minutes, or when the tab is shown again).
 - **UI:** Sign in, Sign out.
-- **Code:** `internal/domain/session`, `cmd/api/auth-routes.go`; spec
-  `docs/specs/session-service.md`.
+- **Code:** the foundation's identity module (since A12-4b), called from `cmd/api/identity.go`
+  and `cmd/api/auth-routes.go`; spec `docs/specs/session-service.md`.
 
 ### Cookie
 - **Brief:** what the browser keeps for this site to hold a **Sign-in**; the user meets the
   word only when their browser blocks cookies for this site and so cannot stay signed in.
-- **Detail:** the session cookie and the refresh cookie (see **Sign-in**), both HttpOnly.
+- **Detail:** the session cookie (see **Sign-in**), HttpOnly.
   Sign in says the password was right but cookies are blocked, rather than "wrong password".
 - **UI:** cookies (in Sign in's message only).
 - **Code:** `CookiesBlockedError` in `@ppe/app-shell`.
@@ -180,14 +180,17 @@ Rules for using it:
   `docs/specs/security-service.md`.
 
 ### Security event (sign-in record)
-- **Brief:** a record of a sign-in, a failed attempt, a confirmed password, a sign-out or a
-  sign-in ending, with the address and browser it came from.
+- **Brief:** a record of a sign-in, a failed attempt, a confirmed password, a password set or
+  failed change, a sign-out or a sign-in ending, with the address and browser it came from.
 - **Detail:** kept 180 days (`API_AUTH_EVENTS_RETENTION`), apart from the audit trail,
   because addresses are personal data (ADR 0003). The email of a failed attempt is kept only
   as a hash; an attempt at an email nobody has shows as **Unknown account**. A **copied
-  sign-in** is a replaced refresh token used again: the sign-in is ended everywhere it was.
-- **Code:** `internal/security`, table `auth_events`. **UI:** the Sign-ins tab; events
-  "Signed in", "Sign-in failed", "Sign-in ended" and so on.
+  sign-in** is a replaced refresh token used again: the sign-in is ended everywhere it was;
+  only events from before A12-4b, which removed refresh tokens, can be one.
+- **Code:** `internal/security` (reads only), table `identity.auth_events`, written by the
+  foundation's identity module since A12-4b. **UI:** the Sign-ins tab; events
+  "Signed in", "Sign-in failed", "Sign-in ended", "Signed out other devices", "Password set",
+  "Password change failed" and so on.
 
 ### Access review
 - **Brief:** the periodic check that every user still needs the access their roles give.
@@ -1633,6 +1636,7 @@ confirmation page, hand-over mode and the Items Given Record stay English / Russ
 | Usage / Active people | Naudojimas / Aktyvūs asmenys | Использование / Активные люди |
 | System / Errors / Status | Sistema / Klaidos / Būsena | Система / Ошибки / Состояние |
 | Sign-ins / Sign-in failed / Unknown account | Prisijungimai / Prisijungti nepavyko / Nežinoma paskyra | Входы / Неудачный вход / Неизвестная учётная запись |
+| Signed out other devices / Password set / Password change failed | Atjungė kitus įrenginius / Slaptažodis nustatytas / Slaptažodžio pakeisti nepavyko | Выход на других устройствах / Пароль установлен / Не удалось сменить пароль |
 | Access review / Mark as reviewed | Prieigos peržiūra / Pažymėti kaip peržiūrėtą | Проверка доступа / Отметить как проверенный |
 
 The dictionaries in `web/apps/workwear/src/i18n/{en,lt,ru}` are the source; this

@@ -84,3 +84,42 @@ Accounts need a password, so the first admin is created by a person: set
 `API_SEED_USER_EMAIL`/`_PASSWORD` in `.env.prod`, run `make prod-seed-admin`, then blank
 the password line. `make prod-seed-demo` needs only the email and refuses a non-empty database.
 
+
+**Rolling back across a migration that moves data** (such as 0079, A12-4b: users, sign-ins and
+the security log into the foundation's `identity` schema). The older image cannot read what the
+newer one wrote: after 0079, users made since have no email or password in `users`. So first
+build the older commit's images while the running API serves on (the older commit has no down
+file: keep it aside first). Then run the migration's down as the owner and forget it, in one
+transaction (as `make migrate-down` does), and start the older images straight after, only if
+that succeeded: the running API fails every signed-in request from the down until it is replaced.
+
+```bash
+cd /opt/ppe-next2 && make prod-backup \
+  && cp internal/db/migrations/0079_identity.down.sql /tmp/0079_identity.down.sql \
+  && git checkout <the older commit> && make prod-build \
+  && test -s /tmp/0079_identity.down.sql \
+  && { echo 'BEGIN;'; cat /tmp/0079_identity.down.sql; echo "DELETE FROM schema_migrations WHERE filename = '0079_identity.up.sql';"; echo 'COMMIT;'; } \
+  | docker compose -p ppe-next2-prod exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
+  && make prod-up
+```
+
+It is one command: a failed backup or build stops it before the down, and `test -s` stops it if
+the kept down file is missing. To go on from there (after a reboot, which clears `/tmp`, say),
+write the file again with `git show main:internal/db/migrations/0079_identity.down.sql >
+/tmp/0079_identity.down.sql` and run the command from `test -s` on; never run the rest without
+it, or 0079 is forgotten with nothing reverted.
+
+A failure anywhere in the down leaves the database as it was and the running API serving; the
+older images are built but not started. Either way the checkout is now on the older commit, off
+any branch, where `git pull` refuses to run: to deploy main again (the fix, once merged, or
+after a failed down), use `git checkout main && git pull` in place of `git pull`.
+
+0079's down gives `users` back each user's email, password hash, activity and last sign-in from
+identity (users made since included); sign-ins and security events made since are lost, so those
+browsers sign in again. A sign-in 0079 copied keeps what identity did to it: one ended since
+(signed out, by an administrator or a new password) stays ended, and one whose token was rotated
+(Confirm your password) is good only with the new token. A sign-in identity no longer holds stays
+signed out: one held by a refresh token alone, which 0079 did not copy, and one ended since that
+the upkeep has deleted. While `migrate` runs, the old API still serves for a few seconds: a
+sign-in or user change in that moment may fail or be lost, so deploy such a migration when
+nobody is changing users.

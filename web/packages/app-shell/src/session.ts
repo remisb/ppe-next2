@@ -59,14 +59,14 @@ const unauthenticated = (err: unknown) => err instanceof ApiError && err.status 
 /**
  * Who this browser is signed in as, or null when no one is.
  *
- * The session cookie answers first. When it does not (a sign-in made before
- * login set it, or a session token rotated by another tab's Confirm your
- * password), the refresh cookie is traded for one (exchangeSession), with the
- * tabs taking turns (withRefreshLock): each asks again first, since the tab
- * before it may have got the cookie for all, and only then trades, so no two
- * tabs spend the same refresh cookie. A network or server error is thrown.
+ * The session cookie answers. When it does not, it asks once more, after
+ * the other tabs (withRefreshLock): another tab's Confirm your password may
+ * have rotated the session token meanwhile, and the browser holds the new one
+ * now. A browser holding only the refresh cookie of a sign-in from before
+ * A11-3a signs in again: the server traded those for session cookies until
+ * A12-4b. A network or server error is thrown.
  */
-export async function readSession(client: Pick<Client, 'session' | 'exchangeSession'>): Promise<SessionResponse | null> {
+export async function readSession(client: Pick<Client, 'session'>): Promise<SessionResponse | null> {
   try {
     return await client.session()
   } catch (err) {
@@ -75,11 +75,6 @@ export async function readSession(client: Pick<Client, 'session' | 'exchangeSess
   return withRefreshLock(async () => {
     try {
       return await client.session()
-    } catch (err) {
-      if (!unauthenticated(err)) throw err
-    }
-    try {
-      return await client.exchangeSession()
     } catch (err) {
       if (unauthenticated(err)) return null
       throw err
@@ -144,9 +139,9 @@ export function rememberKeepSignedIn(keep: boolean): void {
 
 /**
  * Runs fn with the browser's lock on it where there is one (Web Locks), so
- * tabs trading the refresh cookie at the same moment take turns: each sends
- * the cookie the one before it received. The lock's name is the one builds
- * before A11-3b took for their refresh, so they and these take turns too.
+ * tabs reading the sign-in again take turns after one confirms the password,
+ * which rotates the session token. The lock's name is the one builds before
+ * A11-3b took for their refresh, so they and these take turns too.
  */
 export function withRefreshLock<T>(fn: () => Promise<T>): Promise<T> {
   const locks = (globalThis.navigator as Navigator | undefined)?.locks

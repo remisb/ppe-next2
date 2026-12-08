@@ -16,14 +16,8 @@ import (
 // Store is the security log's persistence. Implementations translate storage
 // errors and never validate: Service checks everything first.
 type Store interface {
-	// Insert writes ev on its own (Insert, in a transaction of its own).
-	Insert(ctx context.Context, ev Event) error
 	// List returns up to q.Limit events matching q, newest first.
 	List(ctx context.Context, q Query) ([]Entry, error)
-	// Failures returns when emailHash's counted failures happened (reasons
-	// failureReasons) after since and after its last sign_in or reauth,
-	// newest first, at most limit.
-	Failures(ctx context.Context, emailHash []byte, since time.Time, limit int) ([]time.Time, error)
 	// LiveSessions lists every live user's sessions live at now, last used first.
 	LiveSessions(ctx context.Context, now time.Time) ([]LiveSession, error)
 	// Review reads the access review's users, unused roles and last review.
@@ -40,19 +34,16 @@ type Store interface {
 
 // Config is the service's policy, from the API's configuration.
 type Config struct {
-	// Key keys the email hash (at least 32 bytes, kept secret).
+	// Key keys the email hash (at least 32 bytes, kept secret), which is
+	// identity's email index since A12-4b (internal/platform/identitykeys).
 	Key []byte
-	// Failures failed attempts at one email within Interval since its last
-	// success refuse it until the oldest leaves the window. 0 switches the
-	// per-email limit off (tests that build a config by hand).
-	Failures int
-	Interval time.Duration
 	// Retention is how long events are kept (Purge).
 	Retention time.Duration
 }
 
-// Service is the security log's read side, the per-email sign-in limit, the
-// access review and the purge.
+// Service is the security log's read side (identity writes it, and keeps the
+// per-email sign-in limit, since A12-4b), the email hash identity indexes by,
+// the access review and the purge.
 type Service struct {
 	store Store
 	cfg   Config
@@ -93,42 +84,6 @@ func (s *Service) EmailHash(email string) []byte {
 	h := hmac.New(sha256.New, s.cfg.Key)
 	h.Write([]byte(strings.ToLower(strings.TrimSpace(email))))
 	return h.Sum(nil)
-}
-
-// Blocked reports how long emailHash is still refused by the per-email limit;
-// 0 when it is not. Only failures since the email's last success count, so a
-// user who signs in normally is never limited.
-func (s *Service) Blocked(ctx context.Context, emailHash []byte) (time.Duration, error) {
-	if s.cfg.Failures < 1 {
-		return 0, nil
-	}
-	now := s.now()
-	times, err := s.store.Failures(ctx, emailHash, now.Add(-s.cfg.Interval), s.cfg.Failures)
-	if err != nil || len(times) < s.cfg.Failures {
-		return 0, err
-	}
-	// The oldest of the last Failures failures: once it leaves the window,
-	// fewer than Failures remain.
-	if wait := times[s.cfg.Failures-1].Add(s.cfg.Interval).Sub(now); wait > 0 {
-		return wait, nil
-	}
-	return 0, nil
-}
-
-// Refused records a failed sign-in or reauth: kind KindSignInFailed or
-// KindReauthFailed, the account when the email named one, and why.
-func (s *Service) Refused(ctx context.Context, kind Kind, emailHash []byte, userID uuid.UUID, reason string) error {
-	if kind != KindSignInFailed && kind != KindReauthFailed {
-		return fieldError("kind", "is not a failure")
-	}
-	if reason != ReasonTooManyAttempts && !slices.Contains(failureReasons, reason) {
-		return fieldError("reason", "is not known")
-	}
-	ev := Event{ID: s.newID(), OccurredAt: s.now(), Kind: kind, EmailHash: emailHash, Reason: reason}
-	if userID != uuid.Nil {
-		ev.UserID = &userID
-	}
-	return s.store.Insert(ctx, ev)
 }
 
 // List is one page of the security log, newest first.

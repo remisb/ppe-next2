@@ -24,6 +24,8 @@ import (
 
 	"github.com/remisb/applauncher/launcher"
 	accessmod "github.com/remisb/foundation/access"
+	"github.com/remisb/foundation/identity"
+	"github.com/remisb/foundation/identity/identitypg"
 	"github.com/remisb/foundation/jobs"
 	"github.com/remisb/foundation/kit"
 	"github.com/remisb/ppe-next2/internal/aiusage"
@@ -40,7 +42,6 @@ import (
 	"github.com/remisb/ppe-next2/internal/domain/mailtemplate"
 	"github.com/remisb/ppe-next2/internal/domain/order"
 	"github.com/remisb/ppe-next2/internal/domain/role"
-	"github.com/remisb/ppe-next2/internal/domain/session"
 	"github.com/remisb/ppe-next2/internal/domain/settings"
 	"github.com/remisb/ppe-next2/internal/domain/share"
 	"github.com/remisb/ppe-next2/internal/domain/supplier"
@@ -51,6 +52,7 @@ import (
 	"github.com/remisb/ppe-next2/internal/personnel/colour"
 	"github.com/remisb/ppe-next2/internal/personnel/document"
 	"github.com/remisb/ppe-next2/internal/personnel/scan"
+	"github.com/remisb/ppe-next2/internal/platform/ppeidentity"
 	"github.com/remisb/ppe-next2/internal/sealbox"
 	"github.com/remisb/ppe-next2/internal/security"
 	"github.com/remisb/ppe-next2/internal/system"
@@ -98,9 +100,8 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	sessions := newSessions(session.NewPostgresRepository(pool), cfg)
 	if cfg.AuthKey == "" {
-		logger.Warn("no API_AUTH_KEY: refresh tokens and the sign-in email hash use keys derived from API_JWT_SECRET (docs/monitoring.md)")
+		logger.Warn("no API_AUTH_KEY: the sign-in email hash uses a key derived from API_JWT_SECRET (docs/monitoring.md)")
 	}
 	// Roles live in the foundation's access module (A12-2a).
 	acc, err := role.NewAccess(pool, cfg.RecentSignIn, kit.SystemClock(), authorization())
@@ -108,6 +109,13 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 		return err
 	}
 	roles := role.NewService(role.NewAccessRepository(acc, time.Now))
+	// Users sign in through the foundation's identity module (A12-4b).
+	sec := security.NewService(security.NewPostgresStore(pool), securityConfig(cfg), security.WithLocation(loc))
+	grants := role.NewGrants(acc, time.Now)
+	ids, err := newIdentity(identitypg.New(pool), ppeidentity.NoLinks{}, acc, grants, sec.EmailHash, cfg, loc, kit.SystemClock())
+	if err != nil {
+		return err
+	}
 	store, err := files.Open(cfg.FilesTarget, cfg.FilesAccessKey, cfg.FilesSecretKey)
 	if err != nil {
 		return err
@@ -130,11 +138,8 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 	apps := launcher.NewPostgresRepository(pool, launcherConfig, launcherAudit{})
 	svc := newServices(
 		loc, cfg.ConfirmTTL, cfg.AuditRetention,
-		sessions,
-		security.NewService(security.NewPostgresStore(pool), securityConfig(cfg), security.WithLocation(loc)),
-		roles, acc,
-		user.NewService(user.NewPostgresRepository(pool, role.NewGrants(acc, time.Now)), user.WithSessions(sessions),
-			user.WithRoles(roles), user.WithGuardRole(role.AdminID)),
+		ids, sec, roles, acc,
+		user.NewService(user.NewPostgresRepository(pool, grants, ids), user.WithRoles(roles), user.WithGuardRole(role.AdminID)),
 		employee.NewPostgresRepository(pool),
 		employeephoto.NewPostgresRepository(pool),
 		catalogue.NewPostgresRepository(pool),
@@ -319,7 +324,9 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 
 // services are the domain services the API exposes.
 type services struct {
-	sessions *session.Service
+	// identity keeps users' sign-ins, passwords and the security log
+	// (A12-4b, identity.go).
+	identity *identity.Service
 	// access is the foundation's access (A12-2b): every request's
 	// permissions (authn.go) and every access question (the Authorizer).
 	access    *accessmod.Service
@@ -373,10 +380,10 @@ type services struct {
 
 // newServices builds every service from its repository and wires the
 // cross-domain adapters in checkers.go.
-func newServices(loc *time.Location, confirmTTL, auditRetention time.Duration, sessions *session.Service, sec *security.Service, roles *role.Service, acc *accessmod.Service, users *user.Service, employees employee.Repository, photos employeephoto.Repository, items catalogue.Repository, suppliers supplier.Repository, companies company.Repository, sets itemset.Repository, orders order.Repository, assets asset.Repository, store files.Store, codes asset.Sealer, board dashboard.Repository, prefs settings.Repository, templates mailtemplate.Repository, apps launcher.Repository, backups backup.Repository, trail audit.Store, sys system.Store, use usage.Store, pool *pgxpool.Pool) services {
+func newServices(loc *time.Location, confirmTTL, auditRetention time.Duration, ids *identity.Service, sec *security.Service, roles *role.Service, acc *accessmod.Service, users *user.Service, employees employee.Repository, photos employeephoto.Repository, items catalogue.Repository, suppliers supplier.Repository, companies company.Repository, sets itemset.Repository, orders order.Repository, assets asset.Repository, store files.Store, codes asset.Sealer, board dashboard.Repository, prefs settings.Repository, templates mailtemplate.Repository, apps launcher.Repository, backups backup.Repository, trail audit.Store, sys system.Store, use usage.Store, pool *pgxpool.Pool) services {
 	metrics := monitor.NewMetrics(pool)
 	s := services{
-		sessions:  sessions,
+		identity:  ids,
 		access:    acc,
 		security:  sec,
 		roles:     roles,
@@ -469,7 +476,7 @@ func routes(cfg config, svc services, tok *tokens, logger *slog.Logger) http.Han
 		// Before Logger and the rate limiters, which read the client it resolves.
 		middleware.ClientIP(middleware.ClientIPConfig{TrustedProxies: cfg.TrustedProxies}),
 		requestContext(&resolver{
-			live: newLiveTokens(tok, svc.sessions), sessions: svc.sessions, access: svc.access,
+			live: newLiveTokens(tok, svc.identity), sessions: svc.identity, access: svc.access,
 			cookies: sessionCookie{secure: strings.HasPrefix(cfg.PublicBaseURL, "https://")}, timeout: cfg.RequestTimeout,
 		}, svc.launcher.IsApp),
 		middleware.Logger(logger),
@@ -487,40 +494,16 @@ func routes(cfg config, svc services, tok *tokens, logger *slog.Logger) http.Han
 	return middleware.Chain(mux, global...)
 }
 
-// sessionKey is the refresh tokens' key derived from the JWT secret, as it was
-// before API_AUTH_KEY: one secret for both, neither key standing in for the
-// other. It is the key without API_AUTH_KEY, and a previous key with it.
-func sessionKey(secret string) []byte { return derive(secret, "ppe-next2 refresh tokens v1") }
-
-// authKeySet is the keys sign-in uses besides the JWT secret.
-type authKeySet struct {
-	// refresh signs refresh tokens; previous only checks them, so changing
-	// the key signs no one out (session.WithPreviousKeys).
-	refresh  []byte
-	previous [][]byte
-	// email is the security log's email-hash key. A new one forgets, once,
-	// the per-email failures of the last API_LOGIN_EMAIL_INTERVAL: the hash
-	// is read by nothing else (security.Service.Blocked).
-	email []byte
-}
-
-// authKeys derives the sign-in keys from API_AUTH_KEY, so it and the JWT
-// secret can leak or change apart. Without it they are derived from the JWT
-// secret, exactly as before, and the refresh key has no previous one. With
-// it, the JWT secret's refresh key stays a previous key while
-// API_AUTH_LEGACY_REFRESH is on (the default), and goes once it is off.
-func authKeys(cfg config) authKeySet {
+// emailKey is the key of the email hash (security.Service.EmailHash), which
+// is identity's email index since A12-4b: derived from API_AUTH_KEY, so it
+// and the JWT secret can leak or change apart, or from the JWT secret
+// without it, as before. A new key forgets, once, the per-email failures of
+// the last API_LOGIN_EMAIL_INTERVAL and the copied log's email references.
+func emailKey(cfg config) []byte {
 	if cfg.AuthKey == "" {
-		return authKeySet{refresh: sessionKey(cfg.JWTSecret), email: derive(cfg.JWTSecret, "ppe-next2 sign-in emails v1")}
+		return derive(cfg.JWTSecret, "ppe-next2 sign-in emails v1")
 	}
-	keys := authKeySet{
-		refresh: derive(cfg.AuthKey, "ppe-next2 refresh tokens v2"),
-		email:   derive(cfg.AuthKey, "ppe-next2 sign-in emails v2"),
-	}
-	if !cfg.AuthLegacyRefreshOff {
-		keys.previous = [][]byte{sessionKey(cfg.JWTSecret)}
-	}
-	return keys
+	return derive(cfg.AuthKey, "ppe-next2 sign-in emails v2")
 }
 
 // derive is the HMAC-SHA256 of label under secret: a key of its own per label.
@@ -530,23 +513,10 @@ func derive(secret, label string) []byte {
 	return h.Sum(nil)
 }
 
-// newSessions is the session service with cfg's keys and limits.
-func newSessions(repo session.Repository, cfg config) *session.Service {
-	keys := authKeys(cfg)
-	return session.NewService(repo, keys.refresh, sessionLimits(cfg), session.WithPreviousKeys(keys.previous...))
-}
-
-// securityConfig is the security log's policy: the per-email sign-in limit,
-// the retention, and the key of the email hash (authKeys).
+// securityConfig is the security log's policy: the retention, and the key
+// of the email hash (emailKey).
 func securityConfig(cfg config) security.Config {
-	return security.Config{
-		Key: authKeys(cfg).email, Failures: cfg.LoginEmailFailures, Interval: cfg.LoginEmailInterval,
-		Retention: cfg.AuthEventsRetention,
-	}
-}
-
-func sessionLimits(cfg config) session.Limits {
-	return session.Limits{MaxAge: cfg.SessionMaxAge, KeepMaxAge: cfg.SessionKeepMaxAge, KeepIdle: cfg.SessionKeepIdle}
+	return security.Config{Key: emailKey(cfg), Retention: cfg.AuthEventsRetention}
 }
 
 func openDB(ctx context.Context, cfg config) (*pgxpool.Pool, error) {

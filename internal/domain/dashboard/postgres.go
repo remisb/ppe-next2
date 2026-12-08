@@ -221,11 +221,11 @@ func readSetup(ctx context.Context, tx pgx.Tx, _ Window, o *Overview) error {
 		(SELECT count(*) FROM catalogue_items WHERE deleted_at IS NULL AND active
 			AND (accounting_price_cents IS NULL OR service_period_months IS NULL)),
 		(SELECT count(*) FROM item_sets WHERE deleted_at IS NULL AND active),
-		(SELECT count(*) FROM users WHERE deleted_at IS NULL AND is_active),
-		(SELECT count(*) FROM users u JOIN access.grants g ON g.principal_kind = 'user' AND g.principal_id = u.id
+		(SELECT count(*) FROM identity.users WHERE deleted_at IS NULL AND active),
+		(SELECT count(*) FROM identity.users u JOIN access.grants g ON g.principal_kind = 'user' AND g.principal_id = u.id
 			AND g.scope_type = 'tenant' AND (g.expires_at IS NULL OR g.expires_at > now())
 			JOIN access.roles r ON r.id = g.role_id AND r.key = 'admin'
-			WHERE u.deleted_at IS NULL AND u.is_active)`).
+			WHERE u.deleted_at IS NULL AND u.active)`).
 		Scan(&s.Employees, &s.EmployeesMissingSizes, &s.CatalogueActive, &s.CatalogueUnpriced, &s.ItemSetsActive, &s.Users, &s.Admins)
 }
 

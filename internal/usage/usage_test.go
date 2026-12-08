@@ -52,7 +52,7 @@ func TestPostgresReport(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(owner.Close)
-	if _, err := owner.Exec(ctx, `SET LOCAL ppe.allow_truncate = on; TRUNCATE users, audit_seals, audit_purges, data_quality_samples CASCADE`); err != nil {
+	if _, err := owner.Exec(ctx, `SET LOCAL ppe.allow_truncate = on; SET LOCAL identity.allow_truncate = on; TRUNCATE identity.users, identity.auth_events, users, audit_seals, audit_purges, data_quality_samples CASCADE`); err != nil {
 		t.Fatal(err)
 	}
 	app := dbtest.AppPool(t, owner, dsn)
@@ -62,9 +62,13 @@ func TestPostgresReport(t *testing.T) {
 
 	ona := uuid.New()
 	if _, err := owner.Exec(ctx, `
-		INSERT INTO users (id, email, name, password_hash, created_at, updated_at, created_by_user_id, updated_by_user_id, language)
-		VALUES ($1, 'ona@example.com', 'Ona', 'x', now(), now(), $1, $1, 'lt');
-		`, ona); err != nil {
+		INSERT INTO users (id, name, created_at, updated_at, created_by_user_id, updated_by_user_id, language)
+		VALUES ($1, 'Ona', now(), now(), $1, $1, 'lt')`, ona); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := owner.Exec(ctx, `
+		INSERT INTO identity.users (id, email, name, locale, password_hash, created_at, updated_at)
+		VALUES ($1, 'ona@example.com', 'Ona', 'lt', 'x', now(), now())`, ona); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := owner.Exec(ctx, `

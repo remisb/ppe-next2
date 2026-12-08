@@ -59,9 +59,10 @@ web/
 ```
 
 **Two apps, one origin, one sign-in.** Administration is a separate app (ADR 0002) on the
-staff app's origin, so both share the session and refresh cookies, and so everything the session code
-keeps per origin: the Web Lock `workwear.refresh` (tabs of both apps take turns to
-trade the refresh cookie), the BroadcastChannel `workwear.session` (Sign out in one signs out every tab of
+staff app's origin, so both share the session cookie, and so everything the session code
+keeps per origin: the Web Lock `workwear.refresh` (`withRefreshLock`: tabs of both apps take turns
+to read a refused sign-in again, since another tab's Confirm your password may have rotated the
+cookie; the refresh cookie and its exchange are gone since A12-4b), the BroadcastChannel `workwear.session` (Sign out in one signs out every tab of
 both; Sign in in one makes the others read the sign-in again, and one that finds another user reloads) and the device's `workwear.theme`, `workwear.language`, `workwear.keepSignedIn` and
 `workwear.density.*`. Never rename these per app. A link from one app to the other is a
 plain `<a href>` (`staffHref`, `adminHref`), a full page load. In development open

@@ -9,7 +9,6 @@ import (
 
 	"github.com/remisb/ppe-next2/internal/audit"
 	"github.com/remisb/ppe-next2/internal/domain/role"
-	"github.com/remisb/ppe-next2/internal/domain/session"
 	"github.com/remisb/ppe-next2/internal/security"
 )
 
@@ -55,15 +54,17 @@ func registerSecurityRoutes(rt *router, svc services, sensitive func(role.Permis
 		if !ok {
 			return
 		}
-		s, err := svc.sessions.Live(r.Context(), id)
+		// Its user, found among the live sign-ins without recording a use
+		// (LiveSession would), before the actor is checked against them.
+		owner, err := sessionOwner(r.Context(), svc.identity, actor, id)
 		if err == nil {
-			err = svc.users.MayManage(r.Context(), s.UserID, actor)
+			err = svc.users.MayManage(r.Context(), owner, actor)
 		}
 		if err == nil {
-			err = svc.sessions.EndByAdministrator(r.Context(), s.UserID, id)
+			err = svc.identity.EndUserSessions(r.Context(), actingSystem(actor), owner, uuid.NullUUID{UUID: id, Valid: true})
 		}
 		if err != nil {
-			writeError(w, r, err)
+			writeError(w, r, sessionError(err))
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)
@@ -81,7 +82,7 @@ func registerSecurityRoutes(rt *router, svc services, sensitive func(role.Permis
 			err = svc.users.MayManage(r.Context(), userID, actor)
 		}
 		if err == nil {
-			err = svc.sessions.EndAll(r.Context(), userID, uuid.Nil, session.ReasonEndedByAdministrator)
+			err = svc.identity.EndUserSessions(r.Context(), actingSystem(actor), userID, uuid.NullUUID{})
 		}
 		if err != nil {
 			writeError(w, r, err)

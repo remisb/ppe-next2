@@ -178,14 +178,14 @@ func (s *PostgresStore) Read(ctx context.Context, w Window) (Report, error) {
 		if err := tx.QueryRow(ctx, `SELECT
 				(SELECT count(DISTINCT user_id) FROM user_activity WHERE day >= $1::date),
 				(SELECT count(DISTINCT user_id) FROM user_activity WHERE day >= $2::date),
-				(SELECT count(*) FROM users WHERE deleted_at IS NULL AND is_active)`, last7, first).
+				(SELECT count(*) FROM identity.users WHERE deleted_at IS NULL AND active)`, last7, first).
 			Scan(&r.Active.Last7, &r.Active.Last30, &r.Active.Users); err != nil {
 			return err
 		}
 
 		// Sign-ins and failures per day, in the organisation's calendar.
-		if err := eachRow(ctx, tx, `SELECT (occurred_at AT TIME ZONE $2)::date, kind, count(*) FROM auth_events
-			WHERE kind IN ('sign_in', 'sign_in_failed') AND (occurred_at AT TIME ZONE $2)::date >= $1::date GROUP BY 1, 2`,
+		if err := eachRow(ctx, tx, `SELECT (at AT TIME ZONE $2)::date, kind, count(*) FROM identity.auth_events
+			WHERE kind IN ('sign_in', 'sign_in_failed') AND (at AT TIME ZONE $2)::date >= $1::date GROUP BY 1, 2`,
 			[]any{first, tz}, func(row pgx.Rows) error {
 				var day time.Time
 				var kind string
@@ -205,8 +205,12 @@ func (s *PostgresStore) Read(ctx context.Context, w Window) (Report, error) {
 			return err
 		}
 
-		// Browsers used in the window, by the people using them.
-		if err := eachRow(ctx, tx, `SELECT s.user_agent, count(DISTINCT s.user_id) FROM user_sessions s
+		// Browsers used in the window, by the people using them: identity's
+		// sign-ins, and until A12-4d those 0079 did not copy (held by a
+		// refresh token alone), which PPE's frozen user_sessions keeps.
+		if err := eachRow(ctx, tx, `SELECT s.user_agent, count(DISTINCT s.user_id) FROM (
+				SELECT user_id, user_agent, last_used_at FROM identity.sessions
+				UNION ALL SELECT user_id, user_agent, last_used_at FROM user_sessions WHERE token_hash IS NULL) s
 			JOIN users u ON u.id = s.user_id AND u.deleted_at IS NULL
 			WHERE s.last_used_at >= $1 GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT $2`,
 			[]any{w.FirstDay, DeviceLimit}, func(row pgx.Rows) error {
@@ -221,7 +225,8 @@ func (s *PostgresStore) Read(ctx context.Context, w Window) (Report, error) {
 		}
 
 		// Languages: users' interface, employees' preferred ("" for none).
-		if err := eachRow(ctx, tx, `SELECT 'user', language, count(*) FROM users WHERE deleted_at IS NULL AND is_active GROUP BY 2
+		if err := eachRow(ctx, tx, `SELECT 'user', u.language, count(*) FROM users u JOIN identity.users i ON i.id = u.id
+			WHERE u.deleted_at IS NULL AND i.active GROUP BY 2
 			UNION ALL
 			SELECT 'employee', coalesce(preferred_language, ''), count(*) FROM employees WHERE deleted_at IS NULL GROUP BY 2`, nil,
 			func(row pgx.Rows) error {

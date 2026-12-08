@@ -45,7 +45,7 @@ make test-db          # all tests incl. Postgres ones, packages in parallel, eac
 make db-test-clean    # drop the Go tests' databases (ppe2_t_*) and templates (ppe2_tmpl_*)
 make e2e              # Playwright end-to-end; empties the _test DB, starts API :18090 + Vite :5181
 make e2e-caddy        # the same behind deploy/Caddyfile, Caddy in Docker at CI's version (as CI runs it)
-go test ./internal/domain/user -run TestAuthenticate   # single test
+go test ./internal/domain/user -run TestPasswords   # single test
 cd web/e2e && pnpm e2e -g "paper confirmation"   # one e2e step (suite is serial; pnpm e2e waits for the test database's lock)
 E2E_APPS= make e2e    # start or publish no published app (E2E_APPS=sim-scan: only it); their steps are skipped
 cd web/e2e && pnpm guide   # Help screenshots on phone, tablet, desktop in EN, LT, RU; docs/guide from src/help (empties the _test DB; stamps its seals with DigiCert, so needs the internet; GUIDE_TSA_URL='' skips that)
@@ -91,11 +91,12 @@ first on `PATH`.
 
 ### Go
 
-- `service_test.go`: table-driven against an in-memory fake repository — no DB; use
-  `WithHasher` to skip bcrypt.
+- `service_test.go`: table-driven against an in-memory fake repository — no DB (passwords
+  are identity's, which hashes them, so the user service's fake keeps them as typed).
 - `postgres_test.go`: real Postgres via `dbtest.DSN(t)` (`t.Skip` when `API_TEST_DB_DSN` is
   unset), truncates first.
-- `cmd/api/routes_test.go` pins the access policy of every route (stub repos; no DB).
+- `cmd/api/routes_test.go` pins the access policy of every route (stub repos and identity over
+  `identitytest`; no DB).
   `cmd/api/api_postgres_test.go` runs HTTP flows against the real repositories, connected
   as `ppe_app` (`internal/db/dbtest.AppPool`, which sets its test password through the
   owner); `TestPostgresAPIRoleIsLeastPrivileged` pins what that role may not do.
@@ -133,8 +134,8 @@ the Caddy mode and the published apps: `.claude/rules/e2e.md`.
 - `github.com/remisb/foundation` (private, required at a tag, read as applauncher is): PPE uses its
   `links`, `kit.Hash`, `retention`, `jobs`, since A11-6 `kit/apperr`, since A11-7 `kit.Auditor`
   (`audit.Auditor`), since A12-2a `access`, which stores the roles, and since A12-2b answers every request's
-  permissions as the authorizer (`docs/project-map.md`, "Platform packages"); its `identity` comes at A12-4 and its `launcher` after
-  A12 (its `docs/review/11-ppe-migration.md`).
+  permissions as the authorizer (`docs/project-map.md`, "Platform packages"), and since A12-4b `identity`, which holds the
+  users' sign-in details, the sign-ins and the security log; its `launcher` comes after A12 (its `docs/review/11-ppe-migration.md`).
 - `docs/domain-service-contract.md` — binding rules for every Go domain service. Read it
   before touching `internal/domain/` or `cmd/api/`.
 - `docs/specs/<name>-service.md` — per-service requirements (`user-service.md` and

@@ -6,6 +6,8 @@ errCrossOrigin 403 {"error":"cross-origin request refused","code":"request.cross
 errCrossOrigin 403 {"error":"cross-origin request refused: x","code":"request.cross_origin"}
 errRecentSignInRequired 403 {"error":"recent sign-in required","code":"auth.recent_sign_in_required"}
 errRecentSignInRequired 403 {"error":"recent sign-in required: x","code":"auth.recent_sign_in_required"}
+errReauthNeedsCookie 400 {"error":"confirming the password needs the session cookie","code":"auth.session_cookie_required"}
+errReauthNeedsCookie 400 {"error":"confirming the password needs the session cookie: x","code":"auth.session_cookie_required"}
 user.ErrNotPermitted 403 {"error":"you cannot manage permissions you do not have","code":"user.not_permitted"}
 user.ErrNotPermitted 403 {"error":"you cannot manage permissions you do not have: x","code":"user.not_permitted"}
 role.ErrNotPermitted 403 {"error":"you cannot grant permissions you do not have","code":"role.not_permitted"}
@@ -28,8 +30,6 @@ user.ErrInvalidCredentials 401 {"error":"unauthenticated"}
 user.ErrInvalidCredentials 401 {"error":"unauthenticated"}
 user.ErrActorNotFound 401 {"error":"unauthenticated"}
 user.ErrActorNotFound 401 {"error":"unauthenticated"}
-session.ErrInvalidToken 401 {"error":"unauthenticated"}
-session.ErrInvalidToken 401 {"error":"unauthenticated"}
 employee.ErrActorNotFound 401 {"error":"unauthenticated"}
 employee.ErrActorNotFound 401 {"error":"unauthenticated"}
 catalogue.ErrActorNotFound 401 {"error":"unauthenticated"}
@@ -68,8 +68,8 @@ user.ErrNotFound 404 {"error":"user not found","code":"user.not_found"}
 user.ErrNotFound 404 {"error":"user not found: x","code":"user.not_found"}
 role.ErrNotFound 404 {"error":"role not found","code":"role.not_found"}
 role.ErrNotFound 404 {"error":"role not found: x","code":"role.not_found"}
-session.ErrNotFound 404 {"error":"session not found","code":"session.not_found"}
-session.ErrNotFound 404 {"error":"session not found: x","code":"session.not_found"}
+errNoSuchSession 404 {"error":"session not found","code":"session.not_found"}
+errNoSuchSession 404 {"error":"session not found: x","code":"session.not_found"}
 employee.ErrNotFound 404 {"error":"employee not found","code":"employee.not_found"}
 employee.ErrNotFound 404 {"error":"employee not found: x","code":"employee.not_found"}
 employee.ErrEmploymentNotFound 404 {"error":"employment not found","code":"employee.employment_not_found"}
@@ -274,8 +274,6 @@ user.ErrInvalid 400 {"error":"invalid user","code":"user.invalid"}
 user.ErrInvalid 400 {"error":"invalid user: x","code":"user.invalid"}
 role.ErrInvalid 400 {"error":"invalid role","code":"role.invalid"}
 role.ErrInvalid 400 {"error":"invalid role: x","code":"role.invalid"}
-session.ErrInvalid 400 {"error":"invalid session","code":"session.invalid"}
-session.ErrInvalid 400 {"error":"invalid session: x","code":"session.invalid"}
 employee.ErrInvalid 400 {"error":"invalid employee","code":"employee.invalid"}
 employee.ErrInvalid 400 {"error":"invalid employee: x","code":"employee.invalid"}
 employee.ErrCompanyNotFound 400 {"error":"company not found","code":"employee.company_not_found"}

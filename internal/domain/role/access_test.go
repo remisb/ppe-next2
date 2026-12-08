@@ -2,11 +2,13 @@ package role
 
 import (
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/remisb/foundation/access"
+	"github.com/remisb/foundation/kit"
 	"github.com/remisb/foundation/kit/apperr"
 )
 
@@ -65,5 +67,28 @@ func TestGrantError(t *testing.T) {
 	}
 	if grantError(nil) != nil {
 		t.Error("nil")
+	}
+}
+
+// identity registers the user actions PPE's catalogue holds (A12-4b), and
+// no built-in asks a second factor: PPE has no authenticator screens before
+// A12-5, so a role that did would keep its holders out.
+func TestRegistryHasIdentitysActionsAndNoBuiltinNeedsMFA(t *testing.T) {
+	reg, err := Registry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []Permission{UsersRead, UsersManage} {
+		if _, ok := reg.Action(kit.Action(p)); !ok {
+			t.Errorf("%s is not registered", p)
+		}
+	}
+	if w, _ := reg.Action(kit.Action(UsersManage)); !slices.Contains(w.Implies, kit.Action(UsersRead)) {
+		t.Errorf("%s is identity's: %+v", UsersManage, w)
+	}
+	for _, b := range accessBuiltins() {
+		if b.RequiresMFA {
+			t.Errorf("%s requires a second factor", b.Key)
+		}
 	}
 }

@@ -8,53 +8,57 @@ are [ADR 0003](../architecture/adr/0003-audit-integrity-and-retention.md).
 
 ## What is recorded
 
-`internal/security` is infrastructure, like `internal/audit`:
+Since A12-4b (migration 0079) the foundation's **identity** module writes the log, in its
+schema (`identity.auth_events`), in the transaction of the change it records, with the
+request's ID, address, browser and app (`kit.Request`, which `requestContext` sets). PPE's
+`internal/security` reads it for the Security screen and the Overview, and purges it. PPE's
+own `auth_events` (migration 0024) stays one release, frozen (`grants.sql`: `ppe_app` only
+reads it), for a rollback; 0079 copied every row into identity's (`occurred_at` as `at`,
+`email_hash` as `email_index`, NULLs as `''`); A12-4d drops it.
 
-- The session repository calls `security.Insert` in the transaction that starts, refreshes
-  or ends a session. Its `Mutation` returns the event beside the session (nil for none).
-- The sign-in handlers record failures, which change nothing else, through
-  `Service.Refused`.
-
-Table `auth_events` (migration `0024`):
+Table `identity.auth_events` (identity's migrations 0001–0005, copied by 0079):
 
 | Column | Notes |
 | --- | --- |
-| `kind` | `sign_in`, `sign_in_failed`, `reauth`, `reauth_failed`, `signed_out`, `session_ended`, `refresh_reused` |
-| `user_id` | The account. NULL for an attempt at an email nobody has. FK to `users`, so `TRUNCATE users CASCADE` empties the table |
-| `actor_user_id` | The signed-in user who made it happen, from the request's token: an administrator ending a session, or the user ending their other devices |
-| `email_hash` | HMAC-SHA256 of the email typed (trimmed, lower-cased) under the email-hash key (`authKeys`: from `API_AUTH_KEY` when set, else from `API_JWT_SECRET`). Never the email itself. Only `Blocked` reads it, so a new key forgets, once, the per-email failures of the last `API_LOGIN_EMAIL_INTERVAL` |
-| `session_id` | The session concerned. No FK: ended sessions are deleted after 30 days |
-| `reason` | Failures: `unknown_email`, `bad_password`, `inactive`, `too_many_attempts`. `session_ended`: the session's end reason (`ended_elsewhere`, `ended_by_administrator`, `password_changed`, `password_reset`, `deactivated`, `deleted`) |
-| `ip`, `user_agent`, `request_id`, `source` | The request's (`audit.Request`, set by `requestContext`). NULL for work without a request (seeding, tests) |
+| `kind` | Those PPE writes: `sign_in`, `sign_in_failed`, `reauth`, `reauth_failed`, `signed_out`, `sessions_ended`, `session_ended`, `password_set`, `password_failed`; `refresh_reused` in rows from before A12-4b. The list is `security.Kinds()`, mirrored by `@ppe/api-client`'s `SECURITY_KINDS` |
+| `user_id` | The account. NULL for an attempt at an email nobody has. No FK: `TRUNCATE identity.users CASCADE` does not empty it, so test resets name it (with `identity.allow_truncate`) |
+| `actor_user_id` | Who acted when not the user: an administrator ending a session or setting a password |
+| `email_index` | The email typed (trimmed, lower-cased), as PPE's HMAC-SHA256 email hash under the email-hash key (`emailKey`: from `API_AUTH_KEY` when set, else from `API_JWT_SECRET`), which PPE gives identity as its `identity.email` index (`internal/platform/identitykeys`). Never the email itself. A new key forgets, once, the per-email failures of the last `API_LOGIN_EMAIL_INTERVAL` |
+| `session_id` | The session concerned. No FK |
+| `reason` | `''` for none. Failures: `unknown_email`, `no_password`, `bad_password`, `inactive`, `too_many_attempts`. `session_ended`: the session's end reason (`ended_by_administrator`, and in rows from before `ended_elsewhere`, `password_changed`, `password_reset`, `deactivated`, `deleted`, `reused`). `sessions_ended`: `one` or `all_but_this`. `password_set`: `changed` or `set_by_administrator` |
+| `ip`, `user_agent`, `request_id`, `source` | The request's; `''` for work without a request |
 
 Each case records the following:
 
-| When | Kind | Written by |
-| --- | --- | --- |
-| Sign-in succeeds | `sign_in` with the email hash, plus `users.last_sign_in_at` | session `Create`, one transaction |
-| Wrong password, unknown email, inactive account | `sign_in_failed` with the reason (`user.SignInRefused`) | `login` handler |
-| The per-email limit refuses | `sign_in_failed` / `reauth_failed`, reason `too_many_attempts` (not counted by the limit) | `limited` |
-| Password confirmed (reauth) | `reauth` with the email hash | session `Reauthenticated` |
-| Wrong password at reauth | `reauth_failed`, `bad_password` | `reauth` handler |
-| Sign out | `signed_out` | session `SignOut` |
-| Signed out from another device, from Security, by a password change or reset, deactivation or deletion | `session_ended`, one per session | session `End`, `EndByAdministrator`, `EndAll` |
-| A replaced refresh token comes back | `refresh_reused` (the session ends) | session `Refresh` |
+| When | Kind |
+| --- | --- |
+| Sign-in succeeds | `sign_in` with the email's index, plus identity's `users.last_sign_in_at` |
+| Wrong password, unknown email, no password, inactive account | `sign_in_failed` with the reason |
+| The per-email limit refuses | `sign_in_failed`, `reauth_failed` or `password_failed`, reason `too_many_attempts` (not counted by the limit) |
+| Password confirmed (reauth) | `reauth` with the email's index |
+| Wrong password at reauth | `reauth_failed`, `bad_password` |
+| Sign out | `signed_out` |
+| The user signs out another device or all but this one (Account) | `sessions_ended`, `one` or `all_but_this` |
+| An administrator signs a device, or every device, out (Security) | `session_ended`, `ended_by_administrator`, one per session, naming them |
+| The user changes their password, or an administrator sets one | `password_set`, `changed` or `set_by_administrator` (naming them); the other sign-ins end with it |
+| Wrong current password at a password change | `password_failed`, `bad_password` |
 
-A refresh that only rotates the token records nothing.
+A deactivation or deletion ends the user's sign-ins without an event per session: the audit
+trail records `user.deactivated` and `user.deleted`.
 
-A trigger refuses every UPDATE. It refuses a DELETE unless the transaction has set
-`ppe.purge_auth_events`, and refuses a row younger than 30 days even then.
+A trigger refuses every UPDATE, and a DELETE but through the owner's
+`identity.purge_auth_events`, which refuses a row younger than 30 days; TRUNCATE passes only
+where the transaction sets `identity.allow_truncate` (test resets).
 
 ## The per-email sign-in limit
 
-`Service.Blocked(emailHash)` reads, newest first, at most `API_LOGIN_EMAIL_FAILURES` of
-that email's failures with reasons `unknown_email`, `bad_password` or `inactive`. It counts
-only failures within `API_LOGIN_EMAIL_INTERVAL` and after the email's last `sign_in` or
-`reauth`. When there are that many, the email is refused until the oldest of them leaves the
-interval. The answer is a 429 with `Retry-After`, recorded as `too_many_attempts`.
-
-Login and reauth share the count (reauth uses the user's own email). The per-address limit
-is middleware and stays in memory. Index: `auth_events_email_idx (email_hash, occurred_at DESC)`.
+identity's (`Config.FailureLimit` = `API_LOGIN_EMAIL_FAILURES`, `FailureWindow` =
+`API_LOGIN_EMAIL_INTERVAL`): it counts the email's `sign_in_failed`, `reauth_failed` and
+`password_failed` (but `too_many_attempts`) within the interval and after its last
+`sign_in`, `reauth` or `password_set`. When there are that many, the email is refused until
+the earliest of them leaves the interval: a 429 with `Retry-After`, recorded as
+`too_many_attempts`. Login, reauth and the password change share the count (reauth and the
+change use the user's own email). The per-address limit is middleware and stays in memory.
 
 ## Retention
 
@@ -62,11 +66,10 @@ is middleware and stays in memory. Index: `auth_events_email_idx (email_hash, oc
 - The upkeep (`cmd/api/jobs.go`) deletes older rows when the API starts and then hourly.
   - It holds `pg_try_advisory_xact_lock(hashtext('ppe.purge_auth_events'))`, so with
     several instances one purges.
-  - It deletes through `purge_auth_events(boundary)` (migration 0026), a `SECURITY DEFINER`
+  - It deletes through `identity.purge_auth_events(boundary)`, a `SECURITY DEFINER`
     function owned by the owner, because the API's role `ppe_app` has no DELETE here. The
     function refuses a boundary under 30 days old.
-- `users.last_sign_in_at` outlives the events. Migration `0024` fills it from the sessions
-  still kept.
+- identity's `users.last_sign_in_at` outlives the events.
 
 ## API
 
@@ -74,7 +77,7 @@ is middleware and stays in memory. Index: `auth_events_email_idx (email_hash, oc
 | --- | --- | --- |
 | `GET /api/v1/security/events` | `workwear.security_log.read` | The log, newest first, a page at a time |
 | `GET /api/v1/security/sessions` | `workwear.security_log.read` | Every live user's live sessions, last used first |
-| `DELETE /api/v1/security/sessions/{id}` | `identity.user.write` + recent sign-in | Ends a live session. The actor must be allowed to manage its user (`user.Service.MayManage`), as on Users, so 403 otherwise. 404 when it is not live |
+| `DELETE /api/v1/security/sessions/{id}` | `identity.user.write` + recent sign-in | Ends a live session (identity's `EndUserSessions`, the system naming the actor). The actor must be allowed to manage its user (`user.Service.MayManage`), as on Users, so 403 otherwise. 404 `session.not_found` when it is not live |
 | `DELETE /api/v1/security/users/{id}/sessions` | `identity.user.write` + recent sign-in | Ends every live session of the user, each recorded as `ended_by_administrator`, with the same check (`MayManage`; 404 for an unknown user). 204 also when there were none |
 | `GET /api/v1/security/access-review` | `workwear.security_log.read` | The review |
 | `POST /api/v1/security/access-review` | `workwear.security_log.read` | Mark as reviewed: records `access_review.completed` on the audit trail and returns the review. It changes no access, so reading is enough |
@@ -84,7 +87,7 @@ is middleware and stays in memory. Index: `auth_events_email_idx (email_hash, oc
 - An unknown parameter, a repeated one, a malformed id or an unknown kind is 400.
 - `from` and `to` are inclusive days in `API_ORG_TIMEZONE`.
 - `page_size` is 1–200, default 50.
-- Paging is keyset on `(occurred_at, id)` with the Audit log's cursor.
+- Paging is keyset on identity's `(at, id)` with the Audit log's cursor.
 - An entry adds the account's and the actor's current name and email.
 - `email_ref`, the first 8 hex digits of the email hash, tells attempts at different unknown
   emails apart.

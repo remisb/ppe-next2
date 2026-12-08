@@ -142,7 +142,7 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod exec caddy wget -
 | --- | --- |
 | `ppe_http_requests_total` | `route`, `method`, `status` (499: the client went away) |
 | `ppe_http_request_duration_seconds` | `route` (histogram) |
-| `ppe_sign_in_failures_total` | `reason` (`bad_password`, `unknown_email`, `inactive`, `too_many_attempts`) |
+| `ppe_sign_in_failures_total` | `reason` (`bad_password`, `unknown_email`, `no_password`, `inactive`, `too_many_attempts`; identity's refusal) |
 | `ppe_error_events_total` | `kind` |
 | `ppe_db_pool_connections`, `ppe_db_pool_max_connections`, `ppe_db_pool_waits_total`, `ppe_db_pool_wait_seconds_total` | `state` for the first |
 | Go runtime and process | the client library's collectors |

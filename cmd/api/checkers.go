@@ -15,7 +15,6 @@ import (
 	"github.com/remisb/ppe-next2/internal/domain/itemset"
 	"github.com/remisb/ppe-next2/internal/domain/mailtemplate"
 	"github.com/remisb/ppe-next2/internal/domain/order"
-	"github.com/remisb/ppe-next2/internal/domain/session"
 	"github.com/remisb/ppe-next2/internal/domain/settings"
 	"github.com/remisb/ppe-next2/internal/domain/supplier"
 	"github.com/remisb/ppe-next2/internal/domain/user"
@@ -137,15 +136,9 @@ func (o orderItemSets) ActiveSetLines(ctx context.Context, id uuid.UUID) ([]orde
 	return out, nil
 }
 
-// The session service answers user.Sessions (the user service ends sign-ins
-// when a password changes or an account is deactivated or deleted; its End*
-// reasons are the session service's), and the asset service answers
-// employee.Holdings (Delete employee refuses an employee who holds company
-// assets), as they are.
-var (
-	_ user.Sessions     = (*session.Service)(nil)
-	_ employee.Holdings = (*asset.Service)(nil)
-)
+// The asset service answers employee.Holdings (Delete employee refuses an
+// employee who holds company assets) as it is.
+var _ employee.Holdings = (*asset.Service)(nil)
 
 // personnelPeople answers document.People: Scan Documents' Find Employee
 // offers employees whose names are alike (the employee service's rule), with

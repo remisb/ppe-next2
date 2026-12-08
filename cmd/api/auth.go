@@ -10,10 +10,10 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
+	"github.com/remisb/foundation/identity"
 	"github.com/remisb/foundation/kit"
 
 	"github.com/remisb/ppe-next2/internal/domain/role"
-	"github.com/remisb/ppe-next2/internal/domain/session"
 	"github.com/remisb/ppe-next2/internal/domain/user"
 )
 
@@ -86,9 +86,10 @@ func (t *tokens) sign(u user.User, keys []string, sid uuid.UUID, authTime time.T
 // the database again: an ended sign-in stops its access tokens within this.
 const liveCheckEvery = 5 * time.Second
 
-// liveSessions is what liveTokens needs of the session service.
+// liveSessions is what liveTokens needs of identity (A12-4b): the sign-in a
+// token names, while it is live (*identity.Service).
 type liveSessions interface {
-	Live(ctx context.Context, id uuid.UUID) (session.Session, error)
+	LiveSession(ctx context.Context, id uuid.UUID) (identity.Session, identity.User, error)
 }
 
 // liveTokens checks access tokens for the resolver (authn.go): the token's
@@ -132,9 +133,9 @@ func (l *liveTokens) check(ctx context.Context, raw string) (accessClaims, error
 	}
 	user, _ := uuid.Parse(claims.Subject) // parse has checked it
 	if !l.recently(sid, user) {
-		cur, err := l.sessions.Live(ctx, sid)
+		cur, _, err := l.sessions.LiveSession(ctx, sid)
 		switch {
-		case errors.Is(err, session.ErrNotFound):
+		case errors.Is(err, identity.ErrSessionNotFound), errors.Is(err, identity.ErrUnsupported):
 			l.forget(sid)
 			return accessClaims{}, errInvalidToken
 		case err != nil:

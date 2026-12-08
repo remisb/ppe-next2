@@ -89,5 +89,18 @@ GRANT EXECUTE ON FUNCTION outbox.purge_jobs(TIMESTAMPTZ, TIMESTAMPTZ) TO ppe_app
 GRANT USAGE ON SCHEMA access TO ppe_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA access TO ppe_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA access GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ppe_app;
+-- Users, their sign-ins and the security log (the foundation's identity
+-- module, A12-4b, migration 0079), in its own schema: the same DML, except
+-- that its security log is only inserted and read (its trigger refuses the
+-- rest too), and purged only through the owner's identity.purge_auth_events.
+GRANT USAGE ON SCHEMA identity TO ppe_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA identity TO ppe_app;
+ALTER DEFAULT PRIVILEGES IN SCHEMA identity GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ppe_app;
+REVOKE UPDATE, DELETE ON identity.auth_events FROM ppe_app;
+REVOKE EXECUTE ON FUNCTION identity.purge_auth_events(TIMESTAMPTZ) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION identity.purge_auth_events(TIMESTAMPTZ) TO ppe_app;
+-- PPE's own sign-ins and security log, frozen since 0079 for one release (a
+-- rollback reads them): only read.
+REVOKE INSERT, UPDATE, DELETE ON user_sessions, auth_events FROM ppe_app;
 -- Other sessions' state on System (connections, the oldest transaction).
 GRANT pg_read_all_stats TO ppe_app;

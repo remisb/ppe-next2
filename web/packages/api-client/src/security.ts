@@ -10,7 +10,10 @@ export const SECURITY_KINDS = [
   'reauth',
   'reauth_failed',
   'signed_out',
+  'sessions_ended',
   'session_ended',
+  'password_set',
+  'password_failed',
   'refresh_reused',
 ] as const
 
@@ -23,9 +26,14 @@ export type SecurityKind = (typeof SECURITY_KINDS)[number]
  */
 export const SECURITY_REASONS = [
   'unknown_email',
+  'no_password',
   'bad_password',
   'inactive',
   'too_many_attempts',
+  'one',
+  'all_but_this',
+  'changed',
+  'set_by_administrator',
   'signed_out',
   'ended_elsewhere',
   'ended_by_administrator',

@@ -21,8 +21,8 @@ request_id, session_id, source)`:
   older rows, meaning "not recorded".
   - `request_id` is the request's `X-Request-ID`, made by the API for every request
     (`cmd/api/request.go`); a client's own value is ignored.
-  - `session_id` is the sign-in (`user_sessions.id`) of the access token. There is no
-    foreign key, since ended sessions are deleted after 30 days and the event outlives them.
+  - `session_id` is the sign-in (`identity.sessions.id` since A12-4b, `user_sessions.id`
+    before) of the request. There is no foreign key: the event outlives the session.
   - `source` is one of:
     - `workwear`, `admin` or another registered app's slug (`launcher`, `sim-scan`,
       `docs-import` …): the `X-PPE-App` header that `@ppe/api-client` sends, when it names
@@ -97,8 +97,9 @@ mutations return `[]audit.Event`.
 
 A save that changes nothing records nothing.
 
-Sign-ins and sessions are not audit events: they are the security log (`auth_events`,
-ADR 0003), shown on Security.
+Sign-ins and sessions are not audit events: they are the security log
+(`identity.auth_events` since A12-4b, which the foundation's identity writes; ADR 0003),
+shown on Security.
 
 **Not recorded yet:**
 - writes the data sync makes directly in the database as the sync user (migration `0011`).
@@ -151,7 +152,8 @@ ADR 0003), shown on Security.
   icon, a mail template's use case key or an App Launcher tile's English name. Deleted
   records keep it, with `entity_deleted: true`.
 - `actor_name`: the user's current name.
-- `session_user_agent`: from `user_sessions` while that row is kept.
+- `session_user_agent`: from `identity.sessions` while that row is kept, else (until A12-4d)
+  from PPE's frozen `user_sessions`, for the sign-ins migration 0079 did not copy.
 
 Indexes (migration `0023`): `(occurred_at DESC, id DESC)`, `(actor_user_id, occurred_at
 DESC, id DESC)` and `(event, occurred_at DESC, id DESC)`, beside `0002`'s
@@ -267,10 +269,12 @@ an earlier time.
   gives the role that password.
 - What `ppe_app` may do:
   - it may: SELECT, INSERT, UPDATE and DELETE the business tables; INSERT and SELECT only
-    on the append-only tables (`grants.sql`'s REVOKE line: `audit_events`, `auth_events`,
+    on the append-only tables (`grants.sql`'s REVOKE lines: `audit_events`,
     `audit_seals`, `audit_seal_stamps`, `audit_purges`, `order_lines`, `asset_numbers`,
-    `ai_usage`, the vault's versions and files); SELECT only on `asset_signed_copies`, frozen
-    since signed copies moved into the vault (migration 0065);
+    `ai_usage`, the vault's versions and files, `identity.auth_events`); SELECT only on
+    `asset_signed_copies`, frozen since signed copies moved into the vault (migration 0065),
+    and on PPE's `auth_events` and `user_sessions`, frozen since A12-4b until A12-4d drops
+    them; DML on the rest of schema `identity`, and EXECUTE on `identity.purge_auth_events`;
   - it may not: truncate, alter, or create anything.
 - The owner runs the migrations, the backups and the purge functions.
 - `grants.sql` is applied after the migrations on **every** run. That keeps it right for
@@ -282,7 +286,9 @@ an earlier time.
 **TRUNCATE guard.** A statement trigger refuses TRUNCATE on the six trails (`audit_events`,
 `auth_events`, `audit_seals`, `audit_purges`, `order_lines`; `audit_seal_stamps` from
 migration 0028), which a cascade from `users` would reach, unless the transaction says
-`SET LOCAL ppe.allow_truncate = on`. Test setup does.
+`SET LOCAL ppe.allow_truncate = on`. Test setup does. `identity.auth_events` has identity's
+own guard (`SET LOCAL identity.allow_truncate = on`); no cascade from `users` reaches
+identity's tables, so test setup names `identity.users` and `identity.auth_events` too.
 
 ## Permission
 

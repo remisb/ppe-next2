@@ -18,13 +18,14 @@ const (
 	maxPasswordLen = 72
 )
 
-// User is an account that can sign in. PasswordHash never leaves the service in
-// a response: it is tagged json:"-".
+// User is an account that can sign in: PPE's row (the name, language and
+// who changed it), with what the foundation's identity module holds of it
+// since A12-4b (the email, whether it may sign in, and the password, which
+// never leaves identity).
 type User struct {
-	ID           uuid.UUID `json:"id"`
-	Email        string    `json:"email"`
-	Name         string    `json:"name"`
-	PasswordHash string    `json:"-"`
+	ID    uuid.UUID `json:"id"`
+	Email string    `json:"email"`
+	Name  string    `json:"name"`
 	// RoleIDs are the roles the user holds (tenant-wide grants in access), in id order.
 	RoleIDs  []uuid.UUID `json:"role_ids"`
 	IsActive bool        `json:"is_active"`

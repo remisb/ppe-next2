@@ -206,11 +206,9 @@ async function sessionCookie(context: BrowserContext) {
 }
 
 test('the sign-in survives a reload and a new tab, kept in cookies no script can read', async () => {
-  // HttpOnly, the refresh cookie sent only to the sign-in routes, neither from another site's page; with Keep me signed in, for 30 days.
-  const refresh = await refreshCookie(page.context())
-  expect(refresh).toMatchObject({ httpOnly: true, sameSite: 'Strict', path: '/api/v1/auth' })
-  expect(refresh!.expires * 1000).toBeGreaterThan(Date.now() + 29 * 24 * 60 * 60_000)
-  // The session cookie, which signs every request in (A11-3).
+  // No refresh cookie since A12-4b: the session cookie alone, which signs every request in (A11-3);
+  // HttpOnly, neither sent from another site's page; with Keep me signed in, for 30 days.
+  expect(await refreshCookie(page.context())).toBeUndefined()
   const session = await sessionCookie(page.context())
   expect(session).toMatchObject({ httpOnly: true, sameSite: 'Strict', path: '/' })
   expect(session!.expires * 1000).toBeGreaterThan(Date.now() + 29 * 24 * 60 * 60_000)
@@ -4015,7 +4013,7 @@ test('Theme: light, dark or the device’s own, kept on this device through a re
   await expect(page.locator('html')).not.toHaveAttribute('data-theme')
 })
 
-test('a sign-in from before the session cookie carries over, the tabs taking turns, and is read again while the app is open', async ({ browser }) => {
+test('a sign-in from before the session cookie signs in again, and a sign-in is read again while the app is open', async ({ browser }) => {
   const context = await browser.newContext({ baseURL: webURL })
   // Every request is signed in by the cookie alone, and says it comes from a script (the API's CSRF check).
   const sent: { method: string; url: string; headers: Record<string, string> }[] = []
@@ -4031,20 +4029,27 @@ test('a sign-in from before the session cookie carries over, the tabs taking tur
   await expect(tab.getByRole('heading', { name: 'Manager Dashboard' })).toBeVisible()
   await tab.close()
 
-  // A browser signed in before A11-3a holds the refresh cookie alone. Two tabs open at once: each is
-  // signed in, and the refresh cookie is traded for a session cookie once (the second tab waits its
-  // turn and finds it), so neither spends a refresh cookie the other replaced.
+  // A browser signed in before A11-3a holds the refresh cookie alone. The server traded those for
+  // session cookies until A12-4b; now each of its tabs asks for the password again, and the app no
+  // longer tries the trade.
   await context.clearCookies({ name: 'ppe_session' })
+  await context.addCookies([{ name: 'ppe_refresh', value: 'a-refresh-token', domain: new URL(webURL).hostname, path: '/api/v1/auth', httpOnly: true, sameSite: 'Strict' }])
   sent.length = 0
   const [a, b] = await Promise.all([context.newPage(), context.newPage()])
   // A fake clock in the first tab only, for the read every 5 minutes below; it runs at real speed till then.
   await a.clock.install()
   await Promise.all([a.goto('/manager'), b.goto('/manager')])
-  await expect(a.getByRole('heading', { name: 'Manager Dashboard' })).toBeVisible()
-  await expect(b.getByRole('heading', { name: 'Manager Dashboard' })).toBeVisible()
-  expect(sent.filter((r) => r.method === 'POST' && r.url.endsWith('/api/v1/auth/session'))).toHaveLength(1)
-  expect(await sessionCookie(context)).toBeDefined()
+  await expect(a.getByRole('button', { name: 'Sign in' })).toBeVisible()
+  await expect(b.getByRole('button', { name: 'Sign in' })).toBeVisible()
+  expect(sent.filter((r) => r.method === 'POST' && r.url.endsWith('/api/v1/auth/session'))).toHaveLength(0)
   await b.close()
+  await a.getByLabel('Email').fill('mia@example.com')
+  await a.getByLabel(/^Password/).fill('mia-password-2')
+  await a.getByRole('button', { name: 'Sign in' }).click()
+  await expect(a.getByRole('heading', { name: 'Manager Dashboard' })).toBeVisible()
+  // Signing in clears the old refresh cookie.
+  expect(await refreshCookie(context)).toBeUndefined()
+  expect(await sessionCookie(context)).toBeDefined()
 
   // While the app is open it reads the sign-in again every 5 minutes.
   tab = a
@@ -4071,13 +4076,11 @@ test('Keep me signed in unticked: signed in until the browser closes, and rememb
   await tab.getByRole('checkbox', { name: /^Keep me signed in/ }).uncheck()
   await tab.getByRole('button', { name: 'Sign in' }).click()
   await expect(tab.getByRole('heading', { name: 'Employee Dashboard' })).toBeVisible()
-  // Browser-session cookies: no expiry of their own.
-  expect((await refreshCookie(context))?.expires).toBe(-1)
+  // A browser-session cookie: no expiry of its own.
   expect((await sessionCookie(context))?.expires).toBe(-1)
   await tab.getByRole('button', { name: 'Sign out', exact: true }).click()
   await expect(tab.getByRole('checkbox', { name: /^Keep me signed in/ })).not.toBeChecked()
-  // Sign out clears both.
-  expect(await refreshCookie(context)).toBeUndefined()
+  // Sign out clears it.
   expect(await sessionCookie(context)).toBeUndefined()
   await context.close()
 })
@@ -4855,7 +4858,7 @@ test('Scan Documents: read first, the printed names offered, then the person fou
     ]) {
       await db.query(
         `INSERT INTO employees (id, first_name, last_name, code, notes, created_at, updated_at, created_by_user_id, updated_by_user_id)
-         SELECT gen_random_uuid(), $2, $3, $4, '', now(), now(), id, id FROM users WHERE email = $1`,
+         SELECT gen_random_uuid(), $2, $3, $4, '', now(), now(), id, id FROM identity.users WHERE email = $1`,
         [admin.email, first, last, code],
       )
     }

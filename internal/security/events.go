@@ -1,21 +1,12 @@
-// Package security keeps the security log (auth_events, migration 0024; ADR
-// 0003): sign-ins, failed attempts and how sessions end. Like internal/audit it
-// is infrastructure, not a domain: the session service decides what happened
-// and its repository calls Insert in the transaction that changes the session;
-// the sign-in handlers record failures, which change nothing else, through
-// Service.Refused. Service is the read side (the Security screen), the per-email
-// sign-in limit, the access review and the purge.
+// Package security reads the security log (ADR 0003): sign-ins, failed
+// attempts and how sessions end. Since A12-4b the foundation's identity
+// module writes it, with the per-email sign-in limit, in its own schema
+// (migration 0079); PPE's auth_events stays frozen a release. Service is the
+// read side (the Security screen and its Overview), the access review, the
+// email hash identity indexes emails by, and the purge.
 package security
 
-import (
-	"context"
-	"slices"
-	"time"
-
-	"github.com/google/uuid"
-
-	"github.com/remisb/ppe-next2/internal/audit"
-)
+import "slices"
 
 // Kind is what happened.
 type Kind string
@@ -36,16 +27,29 @@ const (
 	// deactivation, deletion or an administrator; Reason says which.
 	KindSessionEnded Kind = "session_ended"
 	// KindRefreshReused: a replaced refresh token came back, so a copy of the
-	// cookie is in someone else's hands and the session was ended.
+	// cookie is in someone else's hands and the session was ended. Refresh
+	// tokens went with A12-4b: the log keeps those from before.
 	KindRefreshReused Kind = "refresh_reused"
+	// KindSessionsEnded: the user signed out one of their other devices
+	// (reason one) or every other (all_but_this), from Account (A12-4b,
+	// identity's).
+	KindSessionsEnded Kind = "sessions_ended"
+	// KindPasswordSet: a new password, changed by the user (reason changed)
+	// or set by someone who manages users (set_by_administrator, with the
+	// actor); the user's other sign-ins end with it (A12-4b, identity's).
+	KindPasswordSet Kind = "password_set"
+	// KindPasswordFailed: a wrong current password, or the per-email limit,
+	// at a password change (A12-4b, identity's); it counts towards the limit.
+	KindPasswordFailed Kind = "password_failed"
 )
 
-// kinds is every Kind, in the Security screen filter's order. Migration 0024
-// lists the same values, and @ppe/api-client's SECURITY_KINDS mirrors them
+// kinds is every Kind, in the Security screen filter's order: those
+// identity writes for PPE (migration 0079 lists them, with others PPE
+// never writes), and @ppe/api-client's SECURITY_KINDS mirrors them
 // (TestWebClientListsTheKinds).
 var kinds = []Kind{
 	KindSignIn, KindSignInFailed, KindReauth, KindReauthFailed,
-	KindSignedOut, KindSessionEnded, KindRefreshReused,
+	KindSignedOut, KindSessionsEnded, KindSessionEnded, KindPasswordSet, KindPasswordFailed, KindRefreshReused,
 }
 
 // Kinds returns every Kind in filter order.
@@ -54,11 +58,15 @@ func Kinds() []Kind { return slices.Clone(kinds) }
 // IsKind reports whether k is known.
 func IsKind(k Kind) bool { return slices.Contains(kinds, k) }
 
-// Why a sign-in or reauth failed. A session_ended event's reason is the
-// session's end reason (session.ReasonEndedElsewhere …).
+// Why a sign-in, reauth or password change failed: identity's reasons
+// (identity.Refused*), which the sign-in metric counts. A session_ended
+// event's reason is why the session ended; sessions_ended's is one or
+// all_but_this; password_set's changed or set_by_administrator.
 const (
 	// ReasonUnknownEmail: no live user has the email.
 	ReasonUnknownEmail = "unknown_email"
+	// ReasonNoPassword: the account has no password (the sync user).
+	ReasonNoPassword = "no_password"
 	// ReasonBadPassword: the password was wrong.
 	ReasonBadPassword = "bad_password"
 	// ReasonInactive: the right password for a deactivated account.
@@ -67,58 +75,3 @@ const (
 	// password was checked. Such attempts do not count towards the limit.
 	ReasonTooManyAttempts = "too_many_attempts"
 )
-
-// failureReasons are the failures the per-email limit counts.
-var failureReasons = []string{ReasonUnknownEmail, ReasonBadPassword, ReasonInactive}
-
-// Event is one auth_events row as a writer builds it. The request's address,
-// browser, ID, app and signed-in user are added by Insert from the context.
-type Event struct {
-	ID         uuid.UUID
-	OccurredAt time.Time
-	Kind       Kind
-	// UserID is the account; nil for a failed sign-in naming an unknown email.
-	UserID *uuid.UUID
-	// EmailHash is the email a sign-in or reauth named (Service.EmailHash).
-	EmailHash []byte
-	SessionID *uuid.UUID
-	Reason    string
-}
-
-// maxUserAgent bounds the stored User-Agent, which the client controls; the
-// session keeps the same length.
-const maxUserAgent = 400
-
-// Insert writes ev with the request ctx carries (audit.RequestFrom): its ID,
-// app, address and browser, and the signed-in user as the actor. Call it with
-// the transaction that makes the change ev describes.
-func Insert(ctx context.Context, db audit.Execer, ev Event) error {
-	req := audit.RequestFrom(ctx)
-	ua := req.UserAgent
-	if len(ua) > maxUserAgent {
-		ua = ua[:maxUserAgent]
-	}
-	_, err := db.Exec(ctx, `
-		INSERT INTO auth_events (id, occurred_at, kind, user_id, actor_user_id, email_hash, session_id, reason,
-			ip, user_agent, request_id, source)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
-		ev.ID, ev.OccurredAt, string(ev.Kind), ev.UserID, nilUUID(req.UserID), ev.EmailHash, ev.SessionID,
-		nilString(ev.Reason), nilString(req.IP), nilString(ua), nilString(req.ID), string(req.Source))
-	return err
-}
-
-// nilUUID is id, or NULL for uuid.Nil.
-func nilUUID(id uuid.UUID) *uuid.UUID {
-	if id == uuid.Nil {
-		return nil
-	}
-	return &id
-}
-
-// nilString is s, or NULL when it is empty.
-func nilString(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
-}

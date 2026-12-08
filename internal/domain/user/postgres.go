@@ -12,16 +12,24 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/remisb/foundation/identity"
+	"github.com/remisb/foundation/kit"
+
 	"github.com/remisb/ppe-next2/internal/audit"
 	"github.com/remisb/ppe-next2/internal/domain/role"
 )
 
-// PostgresRepository stores users in the users table (migration 0001); the
-// roles each holds are grants in the foundation's access module (A12-2a,
-// migration 0077), written through Grants in the user's transaction.
+// PostgresRepository stores users in the users table (migration 0001) and
+// the foundation's identity module (A12-4b, migration 0079), which holds
+// their email, password and whether they may sign in; the roles each holds
+// are grants in the foundation's access module (A12-2a, migration 0077).
+// Identity and the grants are written in the user's transaction, after
+// PPE's row, so every write takes its locks in one order: PPE's row,
+// identity's user, then access's guard lock.
 type PostgresRepository struct {
-	pool   *pgxpool.Pool
-	grants Grants
+	pool     *pgxpool.Pool
+	grants   Grants
+	identity Identity
 }
 
 var _ Repository = (*PostgresRepository)(nil)
@@ -41,24 +49,27 @@ type Grants interface {
 }
 
 // NewPostgresRepository is the user repository over pool, keeping roles with
-// grants.
-func NewPostgresRepository(pool *pgxpool.Pool, grants Grants) *PostgresRepository {
-	return &PostgresRepository{pool: pool, grants: grants}
+// grants and each user's sign-in with identity.
+func NewPostgresRepository(pool *pgxpool.Pool, grants Grants, identity Identity) *PostgresRepository {
+	return &PostgresRepository{pool: pool, grants: grants, identity: identity}
 }
 
-// userColumns reads a user with the roles they hold by a live tenant-wide
-// grant, in id order.
-const userColumns = `id, email, name, password_hash,
+// userColumns reads a user, with identity's email and activity, and the roles
+// they hold by a live tenant-wide grant, in id order; userFrom is its FROM.
+const (
+	userColumns = `users.id, i.email, users.name,
 	coalesce((SELECT array_agg(g.role_id ORDER BY g.role_id::text) FROM access.grants g
 		WHERE g.principal_kind = 'user' AND g.principal_id = users.id AND g.scope_type = 'tenant'
 			AND (g.expires_at IS NULL OR g.expires_at > now())), '{}'),
-	is_active, language,
-	created_at, updated_at, deleted_at, created_by_user_id, updated_by_user_id, deleted_by_user_id`
+	i.active, users.language,
+	users.created_at, users.updated_at, users.deleted_at, users.created_by_user_id, users.updated_by_user_id, users.deleted_by_user_id`
+	userFrom = ` FROM users JOIN identity.users i ON i.id = users.id`
+)
 
 // scanUser reads a row of userColumns, times in UTC; no row is ErrNotFound.
 func scanUser(row pgx.Row) (User, error) {
 	var u User
-	err := row.Scan(&u.ID, &u.Email, &u.Name, &u.PasswordHash, &u.RoleIDs, &u.IsActive, &u.Language,
+	err := row.Scan(&u.ID, &u.Email, &u.Name, &u.RoleIDs, &u.IsActive, &u.Language,
 		&u.CreatedAt, &u.UpdatedAt, &u.DeletedAt, &u.CreatedByUserID, &u.UpdatedByUserID, &u.DeletedByUserID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return User{}, ErrNotFound
@@ -75,16 +86,20 @@ func scanUser(row pgx.Row) (User, error) {
 	return u, nil
 }
 
-// Create inserts the user, their roles and ev in one transaction.
-func (r *PostgresRepository) Create(ctx context.Context, u User, ev audit.Event) error {
+// Create inserts the user (PPE's row and identity's, with password), their
+// roles and ev in one transaction.
+func (r *PostgresRepository) Create(ctx context.Context, u User, password string, ev audit.Event) error {
 	return translate(pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `
-			INSERT INTO users (id, email, name, password_hash, is_active, language,
-				created_at, updated_at, created_by_user_id, updated_by_user_id)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-			u.ID, u.Email, u.Name, u.PasswordHash, u.IsActive, u.Language,
-			u.CreatedAt, u.UpdatedAt, u.CreatedByUserID, u.UpdatedByUserID); err != nil {
+			INSERT INTO users (id, name, language, created_at, updated_at, created_by_user_id, updated_by_user_id)
+			VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+			u.ID, u.Name, u.Language, u.CreatedAt, u.UpdatedAt, u.CreatedByUserID, u.UpdatedByUserID); err != nil {
 			return err
+		}
+		if _, err := r.identity.CreateUserIn(ctx, tx, systemFor(u.CreatedByUserID), identity.CreateUserParams{
+			ID: u.ID, Email: u.Email, Name: u.Name, Locale: u.Language, Password: password, Inactive: !u.IsActive,
+		}); err != nil {
+			return identityError(err, "password")
 		}
 		// A user attributed to themselves is the first administrator
 		// (Service.Bootstrap): no one holds a role to give them yet.
@@ -146,19 +161,19 @@ func roleError(err error) error {
 // Get reads the live user, or ErrNotFound.
 func (r *PostgresRepository) Get(ctx context.Context, id uuid.UUID) (User, error) {
 	return scanUser(r.pool.QueryRow(ctx,
-		`SELECT `+userColumns+` FROM users WHERE id = $1 AND deleted_at IS NULL`, id))
+		`SELECT `+userColumns+userFrom+` WHERE users.id = $1 AND users.deleted_at IS NULL`, id))
 }
 
 func (r *PostgresRepository) ByEmail(ctx context.Context, email string) (User, error) {
-	// lower(email) = lower($1) matches users_email_live_idx.
+	// identity keeps emails trimmed and lower case (users_email_live_idx).
 	return scanUser(r.pool.QueryRow(ctx,
-		`SELECT `+userColumns+` FROM users WHERE lower(email) = lower($1) AND deleted_at IS NULL`, email))
+		`SELECT `+userColumns+userFrom+` WHERE i.email = lower(btrim($1)) AND i.deleted_at IS NULL AND users.deleted_at IS NULL`, email))
 }
 
 // List reads every live user by name.
 func (r *PostgresRepository) List(ctx context.Context) ([]User, error) {
 	rows, err := r.pool.Query(ctx,
-		`SELECT `+userColumns+` FROM users WHERE deleted_at IS NULL ORDER BY lower(name), id`)
+		`SELECT `+userColumns+userFrom+` WHERE users.deleted_at IS NULL ORDER BY lower(users.name), users.id`)
 	if err != nil {
 		return nil, err
 	}
@@ -174,16 +189,29 @@ func (r *PostgresRepository) List(ctx context.Context) ([]User, error) {
 	return out, rows.Err()
 }
 
-// Update writes the user, their roles and evs; a deactivated user must not be
-// the guard's last active holder.
+// Update writes the user (PPE's row and identity's), their roles and evs; a
+// deactivated user must not be the guard's last active holder, and their
+// sign-ins end.
 func (r *PostgresRepository) Update(ctx context.Context, u User, guard uuid.UUID, evs []audit.Event) error {
 	return translate(pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `
-			UPDATE users SET email = $2, name = $3, is_active = $4, updated_at = $5, updated_by_user_id = $6
+			UPDATE users SET name = $2, updated_at = $3, updated_by_user_id = $4
 			WHERE id = $1 AND deleted_at IS NULL`,
-			u.ID, u.Email, u.Name, u.IsActive, u.UpdatedAt, u.UpdatedByUserID)
+			u.ID, u.Name, u.UpdatedAt, u.UpdatedByUserID)
 		if err := affectedOne(tag, err); err != nil {
 			return err
+		}
+		var active bool
+		if err := tx.QueryRow(ctx, `SELECT active FROM identity.users WHERE id = $1`, u.ID).Scan(&active); err != nil {
+			return err
+		}
+		in := identity.UpdateUserParams{Email: &u.Email, Name: &u.Name}
+		if active != u.IsActive {
+			// Only a change: identity refuses anyone setting their own.
+			in.Active = &u.IsActive
+		}
+		if _, err := r.identity.UpdateUserIn(ctx, tx, systemFor(u.UpdatedByUserID), u.ID, in); err != nil {
+			return identityError(err, "")
 		}
 		// Roles unchanged (a name or email edit): access is left alone, so the
 		// edit does not wait on its guard lock.
@@ -207,42 +235,69 @@ func (r *PostgresRepository) Update(ctx context.Context, u User, guard uuid.UUID
 	}))
 }
 
-// SetPasswordHash writes the hash and ev.
-func (r *PostgresRepository) SetPasswordHash(ctx context.Context, id uuid.UUID, hash string, at time.Time, by uuid.UUID, ev audit.Event) error {
-	return r.writeOne(ctx, ev, `
-		UPDATE users SET password_hash = $2, updated_at = $3, updated_by_user_id = $4
-		WHERE id = $1 AND deleted_at IS NULL`, id, hash, at, by)
+// SetPassword has identity set the password, which ends the user's
+// sign-ins, and writes ev.
+func (r *PostgresRepository) SetPassword(ctx context.Context, id uuid.UUID, password string, at time.Time, by uuid.UUID, ev audit.Event) error {
+	return r.writeOne(ctx, ev, id, at, by, func(tx pgx.Tx) error {
+		return identityError(r.identity.SetPasswordIn(ctx, tx, systemFor(by), id, password), "password")
+	})
 }
 
-// SetLanguage writes the language and ev.
+// ChangePassword has identity check current and set next, which ends self's
+// other sign-ins, and writes ev.
+func (r *PostgresRepository) ChangePassword(ctx context.Context, self, keep uuid.UUID, current, next string, at time.Time, ev audit.Event) error {
+	p := kit.Principal{Kind: kit.PrincipalUser, ID: self, UserID: self, Tenant: kit.DefaultTenant, SessionID: keep}
+	return r.writeOne(ctx, ev, self, at, self, func(tx pgx.Tx) error {
+		return identityError(r.identity.ChangePasswordIn(ctx, tx, p, current, next), "new_password")
+	})
+}
+
+// SetLanguage writes the language (PPE's, and identity's locale) and ev.
 func (r *PostgresRepository) SetLanguage(ctx context.Context, id uuid.UUID, lang string, at time.Time, by uuid.UUID, ev audit.Event) error {
-	return r.writeOne(ctx, ev, `
-		UPDATE users SET language = $2, updated_at = $3, updated_by_user_id = $4
-		WHERE id = $1 AND deleted_at IS NULL`, id, lang, at, by)
+	return translate(pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `
+			UPDATE users SET language = $2, updated_at = $3, updated_by_user_id = $4
+			WHERE id = $1 AND deleted_at IS NULL`, id, lang, at, by)
+		if err := affectedOne(tag, err); err != nil {
+			return err
+		}
+		if _, err := r.identity.UpdateUserIn(ctx, tx, systemFor(by), id, identity.UpdateUserParams{Locale: &lang}); err != nil {
+			return identityError(err, "")
+		}
+		return audit.Insert(ctx, tx, ev)
+	}))
 }
 
-// writeOne runs an UPDATE of one live user and records ev with it.
-func (r *PostgresRepository) writeOne(ctx context.Context, ev audit.Event, sql string, args ...any) error {
+// writeOne marks live user id changed at at by by, runs change (identity's
+// part), and records ev, in one transaction.
+func (r *PostgresRepository) writeOne(ctx context.Context, ev audit.Event, id uuid.UUID, at time.Time, by uuid.UUID, change func(tx pgx.Tx) error) error {
 	return translate(pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, sql, args...)
+		tag, err := tx.Exec(ctx, `UPDATE users SET updated_at = $2, updated_by_user_id = $3 WHERE id = $1 AND deleted_at IS NULL`, id, at, by)
 		if err := affectedOne(tag, err); err != nil {
+			return err
+		}
+		if err := change(tx); err != nil {
 			return err
 		}
 		return audit.Insert(ctx, tx, ev)
 	}))
 }
 
-// Delete soft-deletes the user and writes ev; the user must not be the
+// Delete soft-deletes the user (PPE's row, and identity's, which frees the
+// email and ends their sign-ins) and writes ev; the user must not be the
 // guard's last active holder. Their grants stay, counting for nothing.
 func (r *PostgresRepository) Delete(ctx context.Context, id uuid.UUID, at time.Time, by uuid.UUID, guard uuid.UUID, ev audit.Event) error {
 	return translate(pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
-		if err := r.keepGuard(ctx, tx, guard, id); err != nil {
-			return err
-		}
 		tag, err := tx.Exec(ctx, `
 			UPDATE users SET deleted_at = $2, deleted_by_user_id = $3, updated_at = $2, updated_by_user_id = $3
 			WHERE id = $1 AND deleted_at IS NULL`, id, at, by)
 		if err := affectedOne(tag, err); err != nil {
+			return err
+		}
+		if err := r.identity.DeleteUserIn(ctx, tx, systemFor(by), id); err != nil {
+			return identityError(err, "")
+		}
+		if err := r.keepGuard(ctx, tx, guard, id); err != nil {
 			return err
 		}
 		return audit.Insert(ctx, tx, ev)

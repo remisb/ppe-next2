@@ -314,13 +314,11 @@ export function createClient(options: ClientOptions) {
   const seg = encodeURIComponent
 
   return {
-    /** Sign in; the server also sets the refresh cookie, outliving the browser with keepSignedIn. */
+    /** Sign in; the server sets the session cookie, outliving the browser with keepSignedIn. */
     login: (email: string, password: string, keepSignedIn: boolean) =>
       request<LoginResponse>('POST', '/api/v1/auth/login', { email, password, keep_signed_in: keepSignedIn }, signInRoute),
     /** The sign-in this browser holds by its session cookie (A11-3); 401 when there is none. */
     session: () => request<SessionResponse>('GET', '/api/v1/auth/session', undefined, signInRoute),
-    /** Trade the refresh cookie for a session cookie on the same sign-in, so no one signs in again; 401 when there is none. */
-    exchangeSession: () => request<SessionResponse>('POST', '/api/v1/auth/session', undefined, signInRoute),
     /** Sign out this browser: ends its sign-in and clears the cookie. */
     logout: () => request<void>('POST', '/api/v1/auth/logout', undefined, signInRoute),
     /** Confirm the password for an action that needs a recent sign-in; a new access token. 400 when it is wrong. */

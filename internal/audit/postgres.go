@@ -112,10 +112,11 @@ func (s *PostgresStore) List(ctx context.Context, q Query) ([]Entry, error) {
 		where = append(where, "(a.occurred_at, a.id) < ("+arg(q.After.At)+", "+arg(q.After.ID)+")")
 	}
 	sql := `SELECT a.id, a.occurred_at, a.event, a.entity_type, a.entity_id, ` + entityLabel + `, ` + entityDeleted + `,
-			a.actor_user_id, u.name, a.source, a.request_id, a.session_id, s.user_agent, a.before, a.after
+			a.actor_user_id, u.name, a.source, a.request_id, a.session_id, coalesce(NULLIF(s.user_agent, ''), os.user_agent), a.before, a.after
 		FROM audit_events a
 		LEFT JOIN users u ON u.id = a.actor_user_id
-		LEFT JOIN user_sessions s ON s.id = a.session_id`
+		LEFT JOIN identity.sessions s ON s.id = a.session_id
+		LEFT JOIN user_sessions os ON os.id = a.session_id` // until A12-4d: sign-ins 0079 did not copy
 	if len(where) > 0 {
 		sql += " WHERE " + strings.Join(where, " AND ")
 	}

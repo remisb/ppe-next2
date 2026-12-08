@@ -118,14 +118,15 @@ Postgres on a schedule and records each run in `dbbackup_runs`/`dbbackup_agents`
 (migration 0019, dbbackup's schema copied verbatim); administrators read them on the
 Backups tab of Administration's System and a Dashboard card (`internal/domain/backup`, `GET /api/v1/backups`, read-only;
 spec `docs/specs/backup-service.md`, operations and Postgres upgrades `docs/backups.md`).
-Sign-ins are sessions (`internal/domain/session`, migration 0020, spec
-`docs/specs/session-service.md`): an HttpOnly refresh cookie rotated on every refresh, with
-reuse detection, "Keep me signed in" (30 days, 14 idle; else 12h and the browser's life),
+Sign-ins are sessions, since A12-4b the foundation's `identity` module's (schema `identity`, migration 0079, which
+copied PPE's users, cookie sign-ins and security log into it; spec `docs/specs/session-service.md`): the HttpOnly session
+cookie, "Keep me signed in" (30 days, 14 idle; else 12h and the browser's life),
 signed-in devices on Account, sessions ended on password change or reset, deactivation and
 deletion, and a recent sign-in (password within `API_RECENT_SIGN_IN`) for managing users. An access token works only
-while its session is live (`liveTokens`, checked at most every 5 s); refresh tokens and the email hash use keys derived from
-the optional `API_AUTH_KEY` (else from `API_JWT_SECRET`), the old refresh key kept as a previous one until
-`API_AUTH_LEGACY_REFRESH=off` (`authKeys`).
+while its session is live (`liveTokens`, identity's `LiveSession`, checked at most every 5 s). There are no refresh tokens
+(`internal/domain/session` is gone; `POST /auth/session` always answers 401); `API_AUTH_KEY` (else `API_JWT_SECRET`) keys
+only the email hash (`emailKey`). PPE's `users` keeps the name, language and actor keys, its email, password, active and
+last sign-in columns no longer written; they, `user_sessions` and `auth_events` stay one release, frozen, until A12-4d.
 Access is by **permission** (ADR 0002): a fixed catalogue in `internal/domain/role`
 (`permission.go`), bundled into **roles** that live in the foundation's `access` module
 since A12-2a (schema `access`, migration 0077; `roles`, `role_permissions` and `user_roles` from
@@ -148,10 +149,10 @@ administrator's Dashboard stays in the staff app. The **Audit log** (`audit.even
 sign-in and app it was made in; employees, catalogue items and orders show their own
 **Changes** in the staff app (the glossary's "History" is Orders, so not that word).
 **Security** (`workwear.security_log.read`, migration 0024, spec `docs/specs/security-service.md`, ADR
-0003) reads the security log `auth_events` (`internal/security`): every sign-in, failed
-attempt and ended session with its address, written by the session repository in the
+0003) reads the security log `identity.auth_events` (`internal/security`, read-only): every sign-in, failed
+attempt, password set or failed and ended session with its address, written by identity in the
 session's own transaction, kept `API_AUTH_EVENTS_RETENTION` (180 days) and purged by the hourly
-upkeep (`cmd/api/jobs.go`, in the API or the worker by `API_UPKEEP`, each run recorded in `upkeep_runs`); the per-email sign-in limit counts it. It also lists every
+upkeep (`cmd/api/jobs.go`, `identity.purge_auth_events`, in the API or the worker by `API_UPKEEP`, each run recorded in `upkeep_runs`); identity's per-email sign-in limit counts it. It also lists every
 user's signed-in devices (signing one out takes `identity.user.write`) and the access review, whose
 Mark as reviewed is an audit event. **System** (`ops.system.read`, migration 0025, spec
 `docs/specs/system-service.md`) shows the API (`internal/monitor`: a 24-hour request window
@@ -329,7 +330,7 @@ publish writes a recorded version's files again when they are missing (a restore
 
 
 **Platform packages** (foundation review P2 and P3, `remisb/foundation` `docs/review/11-ppe-migration.md`): one
-implementation of a feature several domains use. Five come from `github.com/remisb/foundation` (private, required at a tag, v0.13.0,
+implementation of a feature several domains use. Five come from `github.com/remisb/foundation` (private, required at a tag, v0.17.1,
 fetched as `GOPRIVATE` with the same read token as `dbbackup`; `docs/deployment.md`), the same code and the same tests
 as PPE had: `links` (`NewToken`, `HashToken` only, never its Service or tables): public link tokens (an order's
 confirmation link, a Share Link) and the hash stored in their place. `kit.Encode` and `kit.Hash`: the one canonical-JSON
@@ -354,7 +355,14 @@ signed in by its access token or, without an `Authorization` header, by the sess
 way the user's grants now (A12-2b; `cmd/api/authn.go`,
 `docs/specs/session-service.md`, "The session cookie"); the apps use the cookie since A11-3b (`@ppe/app-shell`'s
 `readSession`, "Web app" there), and since A11-3c no cookie mints an access token (`/auth/refresh` is gone): the
-access token, from login and reauth only, is for clients that are not browsers (the Go tests, a possible mobile app). The foundation's `identity` comes at P7, onto its own tables, using the `kit/apperr` and `kit.Auditor` above
-(`remisb/foundation` `docs/review/decisions/D-15-ppe-identity.md`). Its `launcher` replaces `applauncher` only after A12
+access token, from login and reauth only, is for clients that are not browsers (the Go tests, a possible mobile app). Since
+A12-4b the foundation's `identity` holds the users' sign-in details, the sessions and the security log in schema `identity`
+(migration 0079, the module's tables; `remisb/foundation` `docs/review/decisions/D-15-ppe-identity.md`): PPE's routes and
+cookies call it in-process (`cmd/api/identity.go`, `cmd/api/auth-routes.go`), the user repository writes it in the
+transaction of PPE's row, and `internal/security` only reads it. `internal/platform/ppeidentity` builds it alike for the API
+and the Postgres tests (`New`, its `Access` over `access` and `role.Grants`, `NoLinks`, `Config`), and
+`internal/platform/identitykeys` is its key ring, whose `identity.email` index is PPE's email hash
+(`security.Service.EmailHash`), so the copied security log and the per-email failure counts carry over; it seals nothing
+before A12-5. Its `launcher` replaces `applauncher` only after A12
 (decided 2026-12-06): it serves published apps from an origin of its own, signed in by `identity`, and has no Stable
 follows deploys or Trials yet; A11-4 moved only the tiles' audiences to the permission keys.
