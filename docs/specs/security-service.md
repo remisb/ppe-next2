@@ -20,7 +20,7 @@ Table `identity.auth_events` (identity's migrations 0001–0005, copied by 0079)
 
 | Column | Notes |
 | --- | --- |
-| `kind` | Those PPE writes: `sign_in`, `sign_in_failed`, `mfa_failed`, `recovery_code_used`, `reauth`, `reauth_failed`, `signed_out`, `sessions_ended`, `session_ended`, `password_set`, `password_failed`, `step_up`, `mfa_enrolled`, `mfa_reset` (A12-5b; 0081 adds `mfa_reset` to the check); `refresh_reused` in rows from before A12-4b. The list is `security.Kinds()`, mirrored by `@ppe/api-client`'s `SECURITY_KINDS` |
+| `kind` | Those PPE writes: `sign_in`, `sign_in_failed`, `mfa_failed`, `recovery_code_used`, `reauth`, `reauth_failed`, `signed_out`, `sessions_ended`, `session_ended`, `password_set`, `password_failed`, `step_up`, `mfa_enrolled`, `mfa_reset` (A12-5b; 0081 adds `mfa_reset` to the check), `app_signed_in`, `app_signed_out` (A15-2: a published app's token handed over and ended, the app as the reason); `refresh_reused` in rows from before A12-4b. The list is `security.Kinds()`, mirrored by `@ppe/api-client`'s `SECURITY_KINDS` |
 | `user_id` | The account. NULL for an attempt at an email nobody has. No FK: `TRUNCATE identity.users CASCADE` does not empty it, so test resets name it (with `identity.allow_truncate`) |
 | `actor_user_id` | Who acted when not the user: an administrator ending a session or setting a password |
 | `email_index` | The email typed (trimmed, lower-cased), as PPE's HMAC-SHA256 email hash under the email-hash key (`emailKey`: from `API_AUTH_KEY` when set, else from `API_JWT_SECRET`), which PPE gives identity as its `identity.email` index (`internal/platform/identitykeys`). Never the email itself. A new key forgets, once, the per-email failures of the last `API_LOGIN_EMAIL_INTERVAL` |

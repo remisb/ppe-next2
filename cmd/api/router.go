@@ -6,17 +6,20 @@ import (
 	"slices"
 
 	"github.com/remisb/foundation/kit"
+	"github.com/remisb/foundation/kit/apperr"
 	"github.com/remisb/ppe-next2/internal/domain/role"
 	"github.com/remisb/ppe-next2/internal/platform/errtext"
 )
 
 // access is a route's authorization rule. perm empty with public false means
 // any authenticated user, unless anyOf names the permissions one of which it
-// needs.
+// needs. An app token (A15-2) reaches a route with a permission its cap
+// allows, or one for apps: a route needing no permission refuses it.
 type access struct {
 	public bool
 	perm   role.Permission
 	anyOf  []role.Permission
+	apps   bool
 }
 
 type routeInfo struct {
@@ -35,12 +38,22 @@ func newRouter() *router {
 	return &router{mux: http.NewServeMux()}
 }
 
+// errAppRoute: an app token on a route that needs no permission and is not
+// one for apps (the session's own screens: Account, Sign out, …).
+var errAppRoute = apperr.New(apperr.Forbidden, "auth.app_not_allowed", "a published app may not use this")
+
 // authed admits a request signed in (requestContext resolved it by the
-// session cookie) holding one of perms, any when there are none: 401 without
-// a sign-in, 403 "forbidden: insufficient role" without the permission, as
-// muxstack's Authenticator and Authorizer answered. An unsafe method needs
-// the CSRF header.
+// session cookie or an app token) holding one of perms, any when there are
+// none: 401 without a sign-in, 403 "forbidden: insufficient role" without the
+// permission, as muxstack's Authenticator and Authorizer answered. An unsafe
+// method needs the CSRF header, unless an app token signed it in. An app
+// token needs a route with perms (its permissions are capped to its app's).
 func authed(h http.Handler, perms ...role.Permission) http.Handler {
+	return gate(h, false, perms...)
+}
+
+// gate is authed; apps admits app tokens to a route with no perms too.
+func gate(h http.Handler, apps bool, perms ...role.Permission) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		a, ok := authnFrom(r.Context())
 		if !ok {
@@ -54,8 +67,12 @@ func authed(h http.Handler, perms ...role.Permission) http.Handler {
 			}
 			return
 		}
-		if !safeMethod(r.Method) && r.Header.Get(csrfHeader) == "" {
+		if !safeMethod(r.Method) && !a.byApp() && r.Header.Get(csrfHeader) == "" {
 			writeError(w, r, errCSRF)
+			return
+		}
+		if a.byApp() && len(perms) == 0 && !apps {
+			writeError(w, r, errAppRoute)
 			return
 		}
 		if len(perms) > 0 && !slices.ContainsFunc(perms, func(p role.Permission) bool { return slices.Contains(a.Perms, p) }) {
@@ -87,6 +104,13 @@ func (rt *router) public(pattern string, h http.Handler) {
 func (rt *router) authenticated(pattern string, h http.HandlerFunc) {
 	rt.mux.Handle(pattern, named(pattern, authed(h)))
 	rt.routes = append(rt.routes, routeInfo{pattern, access{}})
+}
+
+// forApps registers a route for published apps' own sign-in (A15-2): any
+// signed-in request, app tokens included; its handler decides what it needs.
+func (rt *router) forApps(pattern string, h http.HandlerFunc) {
+	rt.mux.Handle(pattern, named(pattern, gate(h, true)))
+	rt.routes = append(rt.routes, routeInfo{pattern, access{apps: true}})
 }
 
 // restricted registers a route open to users whose token grants perm.

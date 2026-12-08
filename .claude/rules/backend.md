@@ -28,12 +28,15 @@ Loaded when Claude works on Go or SQL files. The binding rules for domain servic
   `register<Name>Routes(rt, svc)`; `run()` builds the `services` struct.
 - **Request pipeline** (`routes()`): `Recoverer`, `ClientIP`, `requestContext` (the request
   ID and `audit.Request`), `Logger`, `observe` (metrics, the 24-hour window, 5xx on the error
-  list), CORS, `Timeout`, then `capturePanics`, which must stay inside `Timeout`: muxstack
+  list), `appsCORS` (the published apps' origin alone, A15-2), CORS, `Timeout`, then `capturePanics`, which must stay inside `Timeout`: muxstack
   runs the handler on a goroutine of its own (with its own header map, so the handler never
   shares `w.Header()` with the 503); a panic re-raised to `Recoverer` has lost the handler's
   stack and the JSON 500 with its `reference`. `observe` counts a request whose client went
   away as 499, whatever Timeout wrote. `router` wraps
-  every handler in `named`, which tells `observe` the route pattern.
+  every handler in `named`, which tells `observe` the route pattern. An app token (from
+  `API_APPS_URL` alone) reaches only routes with a permission its cap allows and those
+  registered with `rt.forApps`; a new route a published app needs that has no permission must
+  opt in there (`TestAppTokensReachOnlyTheirRoutes`).
 - **Client address**: the global muxstack `ClientIP` middleware resolves the client,
   believing `X-Forwarded-For` only from `API_TRUSTED_PROXIES`; rate limits key on
   `middleware.ClientAddr`. Never key on `RemoteAddr` or the raw header directly.

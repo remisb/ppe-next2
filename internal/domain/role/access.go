@@ -206,9 +206,10 @@ var system = kit.Principal{Kind: kit.PrincipalSystem, Tenant: kit.DefaultTenant}
 
 // principalFor is actor as access sees it: the request's own principal
 // (kit.PrincipalFrom, set by the API's router since A12-2b) when it is the
-// actor's, with its real sign-in time; else actorPrincipal.
+// actor's, with its real sign-in time, or a published app's token acting for
+// them (A15-2), capped and never stepped up; else actorPrincipal.
 func principalFor(ctx context.Context, actor uuid.UUID, now time.Time) kit.Principal {
-	if p, ok := kit.PrincipalFrom(ctx); ok && p.Kind == kit.PrincipalUser && p.UserID == actor {
+	if p, ok := kit.PrincipalFrom(ctx); ok && (p.Kind == kit.PrincipalUser || p.Kind == kit.PrincipalAppToken) && p.UserID == actor {
 		return p
 	}
 	return actorPrincipal(actor, now)

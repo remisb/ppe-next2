@@ -594,7 +594,9 @@ func requireRecentSignIn(clock kit.Clock, maxAge time.Duration) func(http.Handle
 				writeError(w, r, errUnauthenticated)
 				return
 			}
-			if at := a.AuthTime; at.IsZero() || clock.Now().Sub(at) > maxAge {
+			// An app token never passes: its user confirms their password in
+			// the staff apps, never in a published app (A15-2).
+			if at := a.AuthTime; a.byApp() || at.IsZero() || clock.Now().Sub(at) > maxAge {
 				writeError(w, r, errRecentSignInRequired)
 				return
 			}

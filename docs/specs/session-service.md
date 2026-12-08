@@ -170,6 +170,47 @@ client recognises the message, asks for the password (Confirm your password), ca
 `POST /auth/reauth` and sends the request again; cancelling leaves the 403, which the screen
 reports as "nothing was changed". Changing one's own password needs the current one anyway.
 
+## App tokens for published apps (A15-2)
+
+A published app on its own origin (`API_APPS_URL`, such as `https://apps.gavort.nl`, written
+as a browser sends `Origin`: lower case, no default port; D-13)
+holds no session cookie. Its user's session hands it an **app token**, identity's, by a PKCE
+hand-over, and the app sends it as `Authorization: Bearer`. Empty `API_APPS_URL` hands none
+(`identity.apps_off`, 404). Until A15-3 serves the apps there, nothing asks for one.
+
+| Route | Access | Notes |
+| --- | --- | --- |
+| `GET /api/v1/apps/authorize` | public (the session cookie) | query `app`, `challenge` (S256), `state`, `return`; identity's `AuthorizeApp`: a 303 to `return` with `code` and `state` in its fragment (`no-store`, `Referrer-Policy: no-referrer`). `return` must be under `<API_APPS_URL>/<app>/` (else 400 `identity.app_return_invalid`); an app the user's tiles do not show, or no published app, is a 404 `apps.not_found`. Not signed in by the cookie: a 303 to App Launcher (`/apps/`), whose tile opens the app again |
+| `POST /api/v1/apps/token` | public, 20 a minute per address | body `{app, code, verifier}`; identity's `ExchangeAppCode`: `{token, expires_at, app}` (`no-store`). A code works once, a minute; a wrong verifier spends it (401) |
+| `GET /api/v1/apps/me` | an app token | `{user: {id, email, name, locale}, app, actions}`: the app's actions its user holds now |
+| `POST /api/v1/apps/token/refresh` | an app token | a new token in place of the old, while the session lives and its user may still open the app |
+| `DELETE /api/v1/apps/token` | an app token | ends the token (204); its session stays |
+
+The rules (`cmd/api/authn.go`, `router.go`, `apps-routes.go`):
+
+- **Where it signs in.** A request whose `Origin` is `API_APPS_URL` is signed in by its
+  Bearer app token alone, never by the session cookie. The apps origin is the same site, so
+  SameSite would not keep the cookie off it. A Bearer header from anywhere else is ignored,
+  as since A12-4c. The answers to that origin carry CORS headers, without credentials
+  (`appsCORS`); other origins are left as they were.
+- **What it may do.** The token's principal is identity's (`kit.PrincipalAppToken`): its
+  user's grants, capped to the app's declared permissions (`publishedAppActions` in
+  `launcher-tiles.go`). It lasts an hour at most and ends with its session. It reaches a
+  route whose permission the cap allows, and the three routes for apps above (`rt.forApps`).
+  A route any signed-in user may call is refused with 403 `auth.app_not_allowed`: these are
+  the session's own screens, such as Account, sessions and Confirm your password.
+- **No CSRF header.** An app token's request needs none, as no cookie signs it in.
+- **No step-up.** An app token never passes a recent sign-in (403). Show PIN and PUK is one
+  such step: A15-4 decides how Scan SIMs offers it from the apps origin.
+- **Audit and the log.** Its requests are audited under the token's app as the source,
+  whatever `X-PPE-App` says. The build's version (`X-PPE-App-Version`) counts only when that
+  header names no app or the token's own. A role change made with it is made as the token,
+  capped (`role.principalFor`). The security log records `app_signed_in` and
+  `app_signed_out`, with the app as the reason.
+- **The hand-over's code** is a one-time link in schema `links` (migration 0082, the
+  foundation's `linkspg`). `ppeidentity.AppCodeLinks` issues only that kind. The upkeep
+  purges used and expired codes after a day.
+
 ## Web app
 
 `@ppe/app-shell` (`web/packages/app-shell/src/api.tsx`, its rules in `session.ts`), which

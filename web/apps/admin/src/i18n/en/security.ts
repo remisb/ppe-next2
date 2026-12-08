@@ -45,6 +45,8 @@ export const security = {
     password_failed: 'Password change failed',
     mfa_enrolled: 'Authenticator app set up',
     mfa_reset: 'Authenticator app reset',
+    app_signed_in: 'Published app signed in',
+    app_signed_out: 'Published app signed out',
     refresh_reused: 'Copied sign-in stopped',
   } satisfies Record<SecurityKind, string>,
   reasons: {

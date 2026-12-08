@@ -165,6 +165,14 @@ func upkeepTasks(svc services, logger *slog.Logger, run *JobRun) []jobs.Task {
 		run.AuthEventsDeleted, err = svc.security.Purge(ctx)
 		return err
 	})
+	if svc.appCodes != nil {
+		// Published apps' one-time codes (A15-2) live a minute; a used or
+		// expired one is kept a day, then goes.
+		add("app codes purge", func(ctx context.Context) error {
+			_, err := svc.appCodes.Purge(ctx, 24*time.Hour)
+			return err
+		})
+	}
 	add("error list purge", func(ctx context.Context) (err error) {
 		run.ErrorEventsDeleted, err = svc.system.Purge(ctx)
 		return err

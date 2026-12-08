@@ -42,6 +42,8 @@ export const security: SecurityText = {
     password_failed: 'Slaptažodžio pakeisti nepavyko',
     mfa_enrolled: 'Autentifikavimo programėlė nustatyta',
     mfa_reset: 'Autentifikavimo programėlė išvalyta',
+    app_signed_in: 'Publikuota programėlė prisijungė',
+    app_signed_out: 'Publikuota programėlė atsijungė',
     refresh_reused: 'Nukopijuotas prisijungimas sustabdytas',
   },
   reasons: {

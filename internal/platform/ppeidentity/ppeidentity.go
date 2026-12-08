@@ -34,15 +34,17 @@ type Guard interface {
 // domain.
 type SecondFactor func(held []kit.Action) bool
 
-// New is identity over repo and ls (identitypg's and NoLinks in production,
-// identitytest's in the tests that run without a database), with acc, its
-// guard, the second factor's rule, ring's keys, at clock's time, tuned by
-// cfg.
-func New(repo identity.Repository, ls identity.Links, acc *access.Service, guard Guard, needs SecondFactor, ring identitykeys.Ring, clock kit.Clock, cfg identity.Config) (*identity.Service, error) {
+// New is identity over repo and ls (identitypg's and AppCodeLinks in
+// production, identitytest's in the tests that run without a database), with
+// acc, its guard, the second factor's rule, ring's keys, at clock's time,
+// tuned by cfg. apps are the published apps a session hands an app token to
+// (A15-2); nil hands none.
+func New(repo identity.Repository, ls identity.Links, apps identity.Apps, acc *access.Service, guard Guard, needs SecondFactor, ring identitykeys.Ring, clock kit.Clock, cfg identity.Config) (*identity.Service, error) {
 	return identity.NewService(identity.Deps{
 		Repository: repo,
 		Access:     Access{acc: acc, guard: guard, needs: needs},
 		Links:      ls,
+		Apps:       apps,
 		Keys:       ring,
 		Authorizer: acc,
 		Auditor:    audit.Auditor{Now: clock.Now},
@@ -110,6 +112,48 @@ func (NoLinks) Redeem(context.Context, pgx.Tx, string, string) (links.Link, erro
 
 // RevokeSubject revokes nothing.
 func (NoLinks) RevokeSubject(context.Context, pgx.Tx, string, string) (int64, error) { return 0, nil }
+
+// AppCodeLinks is identity's Links in PPE since A15-2: Links (the
+// foundation's links over schema links, migration 0082) keeps the one-time
+// codes a session hands a published app (identity.LinkAppCode); every other
+// kind is NoLinks', as PPE sends no invitation or reset link.
+type AppCodeLinks struct {
+	Links identity.Links
+}
+
+var _ identity.Links = AppCodeLinks{}
+
+// Issue issues an app code; any other kind is ErrNoLinks.
+func (l AppCodeLinks) Issue(ctx context.Context, tx pgx.Tx, in links.IssueParams) (string, links.Link, error) {
+	if in.Kind != identity.LinkAppCode {
+		return NoLinks{}.Issue(ctx, tx, in)
+	}
+	return l.Links.Issue(ctx, tx, in)
+}
+
+// Peek finds an app code; nothing of any other kind.
+func (l AppCodeLinks) Peek(ctx context.Context, kind, raw string) (links.Link, error) {
+	if kind != identity.LinkAppCode {
+		return NoLinks{}.Peek(ctx, kind, raw)
+	}
+	return l.Links.Peek(ctx, kind, raw)
+}
+
+// Redeem spends an app code; nothing of any other kind.
+func (l AppCodeLinks) Redeem(ctx context.Context, tx pgx.Tx, kind, raw string) (links.Link, error) {
+	if kind != identity.LinkAppCode {
+		return NoLinks{}.Redeem(ctx, tx, kind, raw)
+	}
+	return l.Links.Redeem(ctx, tx, kind, raw)
+}
+
+// RevokeSubject revokes app codes; nothing of any other kind.
+func (l AppCodeLinks) RevokeSubject(ctx context.Context, tx pgx.Tx, kind, subject string) (int64, error) {
+	if kind != identity.LinkAppCode {
+		return NoLinks{}.RevokeSubject(ctx, tx, kind, subject)
+	}
+	return l.Links.RevokeSubject(ctx, tx, kind, subject)
+}
 
 // Config is identity's policy for PPE, but for the limits the API's
 // configuration sets (sessions, the per-email limit, the timezone): its

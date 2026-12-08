@@ -1247,6 +1247,15 @@ The front door of the company's apps (ADR 0006; rules in
 - **Code:** `launcher.versions`, `api -publish-app`, `PUBLISHED_APPS`. **UI:** *Published*
   (a version's date).
 
+### App token
+- **Brief:** a published app's own sign-in on its own origin (A15-2, `API_APPS_URL`): its
+  user's session hands it over, it lasts an hour at most and ends with the session, and it
+  may do only what the app declares (`publishedAppActions`), as its user holds it.
+- **Detail:** not a "session" (the app never holds the session cookie) nor an API token. It
+  never confirms the password or the second factor: a step needing one is the staff apps'.
+- **Code:** identity's `app_tokens`, `/api/v1/apps/…`, `launcherApps`. **UI:** *Published
+  app signed in / signed out* on Security.
+
 ### Version, Channel; Audience
 - **Version:** one published build of an app, named by its commit's date and hash
   (`2026.11.04-1c7f2a1ee57c`), never changed. **UI:** **Version** (LT *Versija*, RU *Версия*).
@@ -1658,6 +1667,7 @@ confirmation page, hand-over mode and the Items Given Record stay English / Russ
 | Confirm it’s you (Confirm your password, with a second factor) | Patvirtinkite, kad tai jūs | Подтвердите, что это вы |
 | Wrong authenticator code / Recovery code used / Authenticator code confirmed | Neteisingas autentifikavimo programėlės kodas / Panaudotas atkūrimo kodas / Autentifikavimo kodas patvirtintas | Неверный код приложения-аутентификатора / Использован код восстановления / Код аутентификатора подтверждён |
 | Authenticator app set up / Authenticator app reset | Autentifikavimo programėlė nustatyta / Autentifikavimo programėlė išvalyta | Приложение-аутентификатор настроено / Приложение-аутентификатор сброшено |
+| Published app signed in / Published app signed out | Publikuota programėlė prisijungė / Publikuota programėlė atsijungė | Опубликованное приложение вошло / Опубликованное приложение вышло |
 | Security | Sauga | Безопасность |
 | Overview / Needs attention | Apžvalga / Reikia dėmesio | Обзор / Требует внимания |
 | Seals / Verify / Export | Antspaudai / Patikrinti / Eksportuoti | Печати / Проверить / Выгрузить |

@@ -90,6 +90,9 @@ x-api-environment: &api-environment
   API_PUBLIC_BASE_URL: https://${SITE_HOST}
   # Same origin behind Caddy: nothing is cross-origin.
   API_ALLOWED_ORIGINS: ""
+  # Published apps' own origin (A15-2), e.g. https://apps.gavort.nl; empty
+  # until they are served there (A15-3).
+  API_APPS_URL: ${API_APPS_URL:-}
   # The API publishes no port, so every peer is a container on this network
   # and the one forwarding requests is Caddy. Publish the port and this must
   # narrow to Caddy's address.

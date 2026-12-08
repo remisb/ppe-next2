@@ -21,6 +21,14 @@ func TestConfigValidate(t *testing.T) {
 	if err := ok.validate(); err != nil {
 		t.Fatalf("valid config: %v", err)
 	}
+	// The published apps' origin (A15-2), another port included.
+	for _, apps := range []string{"https://apps.example.com", "http://localhost:5192", "https://apps.example.com:8443/"} {
+		withApps := ok
+		withApps.AppsURL = strings.TrimRight(apps, "/")
+		if err := withApps.validate(); err != nil {
+			t.Errorf("API_APPS_URL %s: %v", apps, err)
+		}
+	}
 	// The server needs API_MFA_KEY (A12-5b); the reset command does not.
 	noMFA := ok
 	noMFA.MFAKey = ""
@@ -57,34 +65,42 @@ func TestConfigValidate(t *testing.T) {
 		t.Fatalf("with both: %v", err)
 	}
 	for name, mutate := range map[string]func(*config){
-		"no dsn":                        func(c *config) { c.DBDSN = "" },
-		"neither auth key nor secret":   func(c *config) { c.AuthKey = "" },
-		"short secret":                  func(c *config) { c.JWTSecret = "short" },
-		"no SIM codes key":              func(c *config) { c.SIMCodesKey = "" },
-		"SIM codes key not hex":         func(c *config) { c.SIMCodesKey = strings.Repeat("s", 64) },
-		"SIM codes key is the secret":   func(c *config) { c.SIMCodesKey, c.JWTSecret = strings.Repeat("ab", 32), strings.Repeat("ab", 32) },
-		"SIM codes key is the auth key": func(c *config) { c.AuthKey = c.SIMCodesKey },
-		"short auth key":                func(c *config) { c.AuthKey = "short" },
-		"auth key is the secret":        func(c *config) { c.JWTSecret = c.AuthKey },
-		"session under 15m":             func(c *config) { c.SessionMaxAge = 5 * time.Minute },
-		"session too long":              func(c *config) { c.SessionMaxAge = 31 * 24 * time.Hour },
-		"kept shorter than not":         func(c *config) { c.SessionKeepMaxAge = 6 * time.Hour },
-		"kept too long":                 func(c *config) { c.SessionKeepMaxAge = 91 * 24 * time.Hour },
-		"idle longer than kept":         func(c *config) { c.SessionKeepIdle = 31 * 24 * time.Hour },
-		"idle under 15m":                func(c *config) { c.SessionKeepIdle = time.Minute },
-		"recent sign-in too short":      func(c *config) { c.RecentSignIn = time.Minute },
-		"no rate":                       func(c *config) { c.LoginRateLimit = 0 },
-		"no email limit":                func(c *config) { c.LoginEmailFailures = 0 },
-		"email interval too long":       func(c *config) { c.LoginEmailInterval = 25 * time.Hour },
-		"auth events kept too short":    func(c *config) { c.AuthEventsRetention = 7 * 24 * time.Hour },
-		"auth events kept too long":     func(c *config) { c.AuthEventsRetention = 4 * 365 * 24 * time.Hour },
-		"metrics on the API's address":  func(c *config) { c.Addr, c.MetricsAddr = ":8090", ":8090" },
-		"audit kept under a year":       func(c *config) { c.AuditRetention = 300 * 24 * time.Hour },
-		"bad timezone":                  func(c *config) { c.OrgTimezone = "Mars/Olympus" },
-		"relative url":                  func(c *config) { c.PublicBaseURL = "/confirm" },
-		"tsa not a url":                 func(c *config) { c.AuditTSAURL = "timestamp.digicert.com" },
-		"zero ttl":                      func(c *config) { c.ConfirmTTL = 0 },
-		"worker without concurrency":    func(c *config) { c.Worker, c.WorkerJobTimeout, c.WorkerMaxPages = true, time.Minute, 50 },
+		"no dsn":                         func(c *config) { c.DBDSN = "" },
+		"neither auth key nor secret":    func(c *config) { c.AuthKey = "" },
+		"short secret":                   func(c *config) { c.JWTSecret = "short" },
+		"no SIM codes key":               func(c *config) { c.SIMCodesKey = "" },
+		"SIM codes key not hex":          func(c *config) { c.SIMCodesKey = strings.Repeat("s", 64) },
+		"SIM codes key is the secret":    func(c *config) { c.SIMCodesKey, c.JWTSecret = strings.Repeat("ab", 32), strings.Repeat("ab", 32) },
+		"SIM codes key is the auth key":  func(c *config) { c.AuthKey = c.SIMCodesKey },
+		"short auth key":                 func(c *config) { c.AuthKey = "short" },
+		"auth key is the secret":         func(c *config) { c.JWTSecret = c.AuthKey },
+		"session under 15m":              func(c *config) { c.SessionMaxAge = 5 * time.Minute },
+		"session too long":               func(c *config) { c.SessionMaxAge = 31 * 24 * time.Hour },
+		"kept shorter than not":          func(c *config) { c.SessionKeepMaxAge = 6 * time.Hour },
+		"kept too long":                  func(c *config) { c.SessionKeepMaxAge = 91 * 24 * time.Hour },
+		"idle longer than kept":          func(c *config) { c.SessionKeepIdle = 31 * 24 * time.Hour },
+		"idle under 15m":                 func(c *config) { c.SessionKeepIdle = time.Minute },
+		"recent sign-in too short":       func(c *config) { c.RecentSignIn = time.Minute },
+		"no rate":                        func(c *config) { c.LoginRateLimit = 0 },
+		"no email limit":                 func(c *config) { c.LoginEmailFailures = 0 },
+		"email interval too long":        func(c *config) { c.LoginEmailInterval = 25 * time.Hour },
+		"auth events kept too short":     func(c *config) { c.AuthEventsRetention = 7 * 24 * time.Hour },
+		"auth events kept too long":      func(c *config) { c.AuthEventsRetention = 4 * 365 * 24 * time.Hour },
+		"metrics on the API's address":   func(c *config) { c.Addr, c.MetricsAddr = ":8090", ":8090" },
+		"audit kept under a year":        func(c *config) { c.AuditRetention = 300 * 24 * time.Hour },
+		"bad timezone":                   func(c *config) { c.OrgTimezone = "Mars/Olympus" },
+		"relative url":                   func(c *config) { c.PublicBaseURL = "/confirm" },
+		"apps url with a path":           func(c *config) { c.AppsURL = "https://apps.example.com/apps" },
+		"apps url not a url":             func(c *config) { c.AppsURL = "apps.example.com" },
+		"apps url the web app's origin":  func(c *config) { c.AppsURL = "http://localhost:5180" },
+		"apps url with the default port": func(c *config) { c.AppsURL = "https://apps.example.com:443" },
+		"apps url in capitals":           func(c *config) { c.AppsURL = "https://Apps.Example.com" },
+		"apps url's scheme in capitals":  func(c *config) { c.AppsURL = "HTTPS://apps.example.com" },
+		"apps url with an empty port":    func(c *config) { c.AppsURL = "https://apps.example.com:" },
+		"apps url with a padded port":    func(c *config) { c.AppsURL = "https://apps.example.com:0443" },
+		"tsa not a url":                  func(c *config) { c.AuditTSAURL = "timestamp.digicert.com" },
+		"zero ttl":                       func(c *config) { c.ConfirmTTL = 0 },
+		"worker without concurrency":     func(c *config) { c.Worker, c.WorkerJobTimeout, c.WorkerMaxPages = true, time.Minute, 50 },
 		"job timeout too short": func(c *config) {
 			c.Worker, c.WorkerConcurrency, c.WorkerJobTimeout, c.WorkerMaxPages = true, 1, time.Second, 50
 		},

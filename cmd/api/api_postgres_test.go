@@ -25,6 +25,8 @@ import (
 	"github.com/remisb/applauncher/launcher"
 	"github.com/remisb/foundation/identity/identitypg"
 	"github.com/remisb/foundation/kit"
+	"github.com/remisb/foundation/links"
+	"github.com/remisb/foundation/links/linkspg"
 	"github.com/remisb/ppe-next2/internal/audit"
 	"github.com/remisb/ppe-next2/internal/db"
 	"github.com/remisb/ppe-next2/internal/db/dbtest"
@@ -81,7 +83,7 @@ func newPostgresAPI(t *testing.T) (*testAPI, *pgxpool.Pool) {
 	t.Cleanup(pool.Close)
 	// audit_seals, audit_purges, asset_number_counters, vault.document_number_counters and the outbox reference nothing, so
 	// the cascade misses them.
-	if _, err := pool.Exec(ctx, `SET LOCAL ppe.allow_truncate = on; SET LOCAL identity.allow_truncate = on; TRUNCATE identity.users, identity.auth_events, users, audit_seals, audit_purges, asset_number_counters, vault.document_number_counters, outbox.jobs, outbox.workers CASCADE`); err != nil {
+	if _, err := pool.Exec(ctx, `SET LOCAL ppe.allow_truncate = on; SET LOCAL identity.allow_truncate = on; TRUNCATE identity.users, identity.auth_events, links.tokens, users, audit_seals, audit_purges, asset_number_counters, vault.document_number_counters, outbox.jobs, outbox.workers CASCADE`); err != nil {
 		t.Fatal(err)
 	}
 	// The truncation reaches App Launcher's tiles through their actor keys;
@@ -94,14 +96,19 @@ func newPostgresAPI(t *testing.T) (*testAPI, *pgxpool.Pool) {
 	}
 	owner := pool
 	pool = dbtest.AppPool(t, owner, dsn)
-	acc, err := role.NewAccess(pool, testConfig().RecentSignIn, kit.SystemClock(), authorization())
+	// Published apps on their own origin (A15-2): app codes in schema links.
+	cfg := testConfig()
+	cfg.AppsURL = testAppsURL
+	acc, err := role.NewAccess(pool, cfg.RecentSignIn, kit.SystemClock(), authorization())
 	if err != nil {
 		t.Fatal(err)
 	}
 	roles := role.NewService(role.NewAccessRepository(acc, time.Now))
 	sec := security.NewService(security.NewPostgresStore(pool), securityConfig(testConfig()))
 	grants := role.NewGrants(acc, time.Now)
-	ids, err := newIdentity(identitypg.New(pool), ppeidentity.NoLinks{}, acc, grants, sec.EmailHash, testConfig(), time.UTC, kit.SystemClock())
+	appCodes := links.NewService(linkspg.New(pool), kit.SystemClock())
+	appsPort := &launcherApps{appsURL: cfg.AppsURL, access: acc}
+	ids, err := newIdentity(identitypg.New(pool), ppeidentity.AppCodeLinks{Links: appCodes}, appsPort, acc, grants, sec.EmailHash, cfg, time.UTC, kit.SystemClock())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +150,8 @@ func newPostgresAPI(t *testing.T) (*testAPI, *pgxpool.Pool) {
 		t.Fatal(err)
 	}
 	svc.ready = dbReadiness{pool: pool, want: db.Migrations()}
-	return &testAPI{handler: routes(testConfig(), svc, kit.SystemClock(), testLogger), svc: svc, admin: admin, files: vaultFiles, pool: owner}, owner
+	appsPort.tiles, svc.appCodes = svc.launcher, appCodes
+	return &testAPI{handler: routes(cfg, svc, kit.SystemClock(), testLogger), svc: svc, admin: admin, files: vaultFiles, pool: owner}, owner
 }
 
 func decode[T any](t *testing.T, body []byte) T {

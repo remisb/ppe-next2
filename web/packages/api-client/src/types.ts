@@ -2528,3 +2528,21 @@ export interface PdfAnswer {
   values_hash?: string
 }
 
+
+/**
+ * A published app's token (A15-2), as POST /apps/token and /apps/token/refresh
+ * answer it: for the app on its own origin (API_APPS_URL), sent as Bearer.
+ * Its client is the foundation's createAppClient (A15-3).
+ */
+export interface AppTokenResponse {
+  token: string
+  expires_at: string
+  app: string
+}
+
+/** GET /apps/me: who an app token acts for and what the app may offer them. */
+export interface AppMeResponse {
+  user: { id: string; email: string; name: string; locale: string }
+  app: string
+  actions: string[]
+}

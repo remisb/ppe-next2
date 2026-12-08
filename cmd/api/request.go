@@ -62,6 +62,19 @@ func requestContext(rs *resolver, isApp func(slug string) bool) middleware.Middl
 			if err == nil {
 				req.SessionID, req.UserID = a.SessionID, a.UserID
 			}
+			// An app token names its app itself (A15-2): the header it may also
+			// send is the client's word. Its build's version counts when the
+			// header names no app or the token's own.
+			if err == nil && a.byApp() {
+				req.Source, req.AppVersion = audit.Source(a.app.App), ""
+				if h, v := r.Header.Get(appHeader), r.Header.Get(appVersionHeader); (h == "" || h == a.app.App) && launcher.ValidVersion(v) {
+					req.AppVersion = v
+				}
+				if k, ok := kit.RequestFrom(r.Context()); ok {
+					k.App = a.app.App
+					r = r.WithContext(kit.WithRequest(r.Context(), k))
+				}
+			}
 			w.Header().Set("X-Request-ID", req.ID)
 			ctx := withAuthn(audit.WithRequest(r.Context(), req), authnResult{a: a, err: err})
 			if rs.access != nil {
