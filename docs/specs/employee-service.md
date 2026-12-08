@@ -251,5 +251,5 @@ kept in the files store (`API_FILES_TARGET`) under `employee-photos/<employee>/<
   are added as that employee's photos (several at once, one after another; a file that is not a
   photo refuses the whole drop before anything is sent). Add Photo also takes several files.
 - The web shows photos in an employee's Photos section and the default as the avatar in the
-  Employees list; the pictures are fetched with the bearer token and shown from object URLs, so
+  Employees list; the pictures are fetched in the session cookie's sign-in and shown from object URLs, so
   the production CSP allows `img-src blob:`.

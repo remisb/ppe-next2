@@ -163,14 +163,6 @@ export interface ClientOptions {
   /** A published app's version (X-PPE-App-Version), which System's error list records. */
   appVersion?: string
   /**
-   * A bearer token to send, or null: for clients that are not browsers (tests,
-   * a future mobile app), with the access token login or reauthenticate
-   * returned. The apps leave it out: since A11-3b a sign-in is the session
-   * cookie, which a same-origin fetch sends itself, and since A11-3c no cookie
-   * yields an access token.
-   */
-  getToken?: () => string | null
-  /**
    * Called when a request is refused with 401: recover the sign-in (the apps
    * read the session again, or trade the refresh cookie for a session cookie,
    * as another tab may have done) and resolve true to send the request once
@@ -235,14 +227,11 @@ export function createClient(options: ClientOptions) {
 
   /**
    * Every request says it comes from a script (CSRF_HEADER), which the API
-   * requires of an unsafe request signed in by the session cookie: another
-   * site's form or image cannot send it. A bearer token, when there is one,
-   * goes too.
+   * requires of an unsafe request signed in by the session cookie, the only
+   * sign-in since A12-4c: another site's form or image cannot send it.
    */
   function authorize(headers: Record<string, string>) {
     headers[CSRF_HEADER] = 'fetch'
-    const token = options.getToken?.()
-    if (token) headers['Authorization'] = `Bearer ${token}`
   }
 
   /**
@@ -321,7 +310,7 @@ export function createClient(options: ClientOptions) {
     session: () => request<SessionResponse>('GET', '/api/v1/auth/session', undefined, signInRoute),
     /** Sign out this browser: ends its sign-in and clears the cookie. */
     logout: () => request<void>('POST', '/api/v1/auth/logout', undefined, signInRoute),
-    /** Confirm the password for an action that needs a recent sign-in; a new access token. 400 when it is wrong. */
+    /** Confirm the password for an action that needs a recent sign-in; the server sets the cookie again. 400 when it is wrong. */
     reauthenticate: (password: string) => request<LoginResponse>('POST', '/api/v1/auth/reauth', { password }, { renew: false, signOut: true }),
     /** The signed-in user's devices (sign-ins), this one marked current. */
     sessions: {

@@ -124,28 +124,19 @@ who manages users cannot take over an administrator's account. The user service 
 role service through `user.Roles` (`WithRoles`) and is told the guard role by
 `WithGuardRole(role.AdminID)`.
 
-## Tokens
+## Signing requests in
 
-HS256 JWTs signed with `API_JWT_SECRET` (≥ 32 bytes), TTL `API_JWT_TTL` (default 15m,
-max 24h), issuer `API_JWT_ISSUER`. Claims: `sub` = user ID, `perms` = the permissions the
-user's roles allow (read from the database at sign-in and every refresh), `sid` = the
-sign-in (session) it was issued for, `auth_time` =
-when the password was last entered in it (a token without one counts from its `iat`). The
-algorithm is pinned; `exp` is required; a non-UUID subject is rejected. Permissions are read
-from the token without a DB lookup, except on the sensitive routes (a request signed in by the
-session cookie reads them from the user's roles, `docs/specs/session-service.md`); unknown keys are
-dropped, a key from before A11-1 among them since A11-5a (`docs/specs/role-service.md`), and a token issued before `perms` existed (it carried role names, `roles`) is
-granted those built-in roles' installed permissions until it expires.
+A request is signed in by its session cookie alone (`docs/specs/session-service.md`, "The
+session cookie"); its permissions are the user's grants now. The HS256 JWT access token that
+login and reauth returned (`API_JWT_SECRET`, `API_JWT_TTL`, `API_JWT_ISSUER`) went at A12-4c:
+an `Authorization` header signs nothing in, and `API_JWT_SECRET` is read only as the legacy
+source of the email-hash key while `API_AUTH_KEY` is unset. How long a sign-in lasts (12
+hours, or with Keep me signed in 30 days and 14 days idle) and what ends it is in
+`docs/specs/session-service.md`.
 
-The access token is for clients that are not browsers (the Go tests, a possible mobile app);
-the apps are signed in by the session cookie. Only login and reauth issue one: since A11-3c no
-cookie mints an access token (`POST /api/v1/auth/refresh` is gone), so a role change reaches a
-token with the next one, and the sensitive routes read the roles again. How long a sign-in lasts (12 hours, or with Keep me signed
-in 30 days and 14 days idle) and what ends it is in `docs/specs/session-service.md`.
-
-Authentication and permission checks use `muxstack/middleware.Authenticator` and
-`Authorizer` (which calls the token's permissions its roles);
-their 401/403 bodies are plain text, not the API's JSON error shape.
+The router's `authed` (`cmd/api/router.go`) checks the sign-in and the route's permission and
+answers 401 and 403 in plain text, as muxstack's `Authenticator` and `Authorizer` did, not in
+the API's JSON error shape.
 
 ## Login
 

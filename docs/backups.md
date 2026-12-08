@@ -107,7 +107,7 @@ their ciphertext. So the key must be kept **apart from the backups**, as the age
 in a password manager, off the server. A restore on a new server needs the same key in its
 `.env.prod`; with another key the API starts, but Show PIN and PUK fails for every card. Lost,
 the codes are gone (the cards' carriers still have them; Add PIN and PUK keeps them again).
-Generate it once with `openssl rand -hex 32` and never reuse `API_JWT_SECRET`.
+Generate it once with `openssl rand -hex 32` and never reuse `API_AUTH_KEY` (or `API_JWT_SECRET`).
 
 #### Changing a sealing key
 

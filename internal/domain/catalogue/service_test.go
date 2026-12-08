@@ -201,7 +201,7 @@ var testActor = uuid.New()
 // all may change prices, as a writer with catalogue.item_price.write.
 var all = writer(ActionPricesWrite)
 
-// writer is a user holding actions, as the access token carries them.
+// writer is a user holding actions, as a sign-in holds them.
 func writer(actions ...kit.Action) kit.Principal {
 	id := uuid.New()
 	return kit.Principal{Kind: kit.PrincipalUser, ID: id, UserID: id, Tenant: kit.DefaultTenant, Caps: kit.CapsFull, Actions: actions}

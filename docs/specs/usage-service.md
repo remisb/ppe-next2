@@ -23,8 +23,8 @@ script in any case.
 published app (the page's `X-PPE-App-Version`), written by the same call and purged with it;
 `usage.Service.VersionUse` counts people and days per version over `Days` for App Launcher's
 Trials view.
-- `observe` (`cmd/api/observe.go`) calls `usage.Service.Seen` for every request with a valid
-  access token from an app: `workwear`, `admin` or `api` (the `X-PPE-App` header,
+- `observe` (`cmd/api/observe.go`) calls `usage.Service.Seen` for every signed-in request
+  from an app: `workwear`, `admin` or `api` (the `X-PPE-App` header,
   `audit.Request.Source`).
 - The day is in `API_ORG_TIMEZONE`.
 - Each API process writes a user and app once a day; a repeat from another instance is

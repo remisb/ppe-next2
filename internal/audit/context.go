@@ -37,7 +37,7 @@ type Request struct {
 	// for an app published under /apps/; "" otherwise. Only System's error
 	// list records it.
 	AppVersion string
-	// UserID is the signed-in user (the access token's subject); uuid.Nil
+	// UserID is the signed-in user (the session's); uuid.Nil
 	// when the request has none. IP and UserAgent are the client's. Insert
 	// records none of the three: the security log does (internal/security).
 	UserID    uuid.UUID

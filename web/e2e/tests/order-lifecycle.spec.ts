@@ -4117,13 +4117,10 @@ test('a tab still open for someone else starts again as whoever signs in on this
 test('a browser that keeps no cookies is told so at Sign in, not that the password is wrong', async ({ browser }) => {
   const context = await browser.newContext({ baseURL: webURL })
   // The login's cookies are dropped on the way, as a browser blocking this site's cookies drops them:
-  // route.fetch stores them in the context, so they are cleared too. The sign-in it made is noted.
-  let signIn = ''
+  // route.fetch stores them in the context, so they are cleared too.
   await context.route('**/api/v1/auth/login', async (route) => {
     const res = await route.fetch()
     await context.clearCookies()
-    const { access_token } = (await res.json()) as { access_token: string }
-    signIn = (JSON.parse(Buffer.from(access_token.split('.')[1]!, 'base64url').toString()) as { sid: string }).sid
     const headers = Object.fromEntries(Object.entries(res.headers()).filter(([k]) => k.toLowerCase() !== 'set-cookie'))
     await route.fulfill({ response: res, headers })
   })
@@ -4134,14 +4131,7 @@ test('a browser that keeps no cookies is told so at Sign in, not that the passwo
   await tab.getByRole('button', { name: 'Sign in' }).click()
   await expect(tab.getByText('Your password is right, but this browser blocks cookies for this site')).toBeVisible()
   expect(await sessionCookie(context)).toBeUndefined()
-  // The sign-in the login made, which no cookie can carry, is ended: Mia's devices list none for it.
-  const mia = await signInElsewhere(browser, 'mia@example.com', 'mia-password-2')
-  // Signed in at the start, she goes on to App Launcher.
-  await expect(mia).toHaveURL(/\/apps\/$/)
-  expect(signIn).not.toBe('')
-  const devices = (await (await mia.request.get(webURL + '/api/v1/auth/sessions')).json()) as { id: string }[]
-  expect(devices.map((d) => d.id)).not.toContain(signIn)
-  await mia.context().close()
+  // The sign-in the login made, which no cookie can carry, is left to expire unused (A12-4c).
   await context.close()
 })
 

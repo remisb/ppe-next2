@@ -12,7 +12,7 @@ import (
 
 func TestConfigValidate(t *testing.T) {
 	ok := config{
-		DBDSN: "postgres://x", DBMaxConns: 1, JWTSecret: strings.Repeat("s", 32), SIMCodesKey: strings.Repeat("ab", 32), JWTTTL: 15 * time.Minute, SessionMaxAge: 12 * time.Hour,
+		DBDSN: "postgres://x", DBMaxConns: 1, AuthKey: strings.Repeat("s", 32), SIMCodesKey: strings.Repeat("ab", 32), SessionMaxAge: 12 * time.Hour,
 		SessionKeepMaxAge: 30 * 24 * time.Hour, SessionKeepIdle: 14 * 24 * time.Hour, RecentSignIn: 12 * time.Hour,
 		LoginRateLimit: 5, LoginRateInterval: time.Minute, LoginEmailFailures: 10, LoginEmailInterval: 15 * time.Minute,
 		AuthEventsRetention: 180 * 24 * time.Hour, AuditRetention: 3653 * 24 * time.Hour, RequestTimeout: time.Second, OrgTimezone: "Europe/Vilnius",
@@ -27,27 +27,34 @@ func TestConfigValidate(t *testing.T) {
 	if err := changing.validate(); err != nil {
 		t.Fatalf("a key change: %v", err)
 	}
-	withAuthKey := ok
-	withAuthKey.AuthKey = strings.Repeat("a", 64)
-	if err := withAuthKey.validate(); err != nil {
-		t.Fatalf("with API_AUTH_KEY: %v", err)
+	// A deployment from before API_AUTH_KEY keeps API_JWT_SECRET in its place
+	// (A12-4c), or both.
+	legacy := ok
+	legacy.AuthKey, legacy.JWTSecret = "", strings.Repeat("j", 32)
+	if err := legacy.validate(); err != nil {
+		t.Fatalf("with API_JWT_SECRET alone: %v", err)
+	}
+	both := legacy
+	both.AuthKey = strings.Repeat("a", 64)
+	if err := both.validate(); err != nil {
+		t.Fatalf("with both: %v", err)
 	}
 	for name, mutate := range map[string]func(*config){
 		"no dsn":                        func(c *config) { c.DBDSN = "" },
+		"neither auth key nor secret":   func(c *config) { c.AuthKey = "" },
 		"short secret":                  func(c *config) { c.JWTSecret = "short" },
 		"no SIM codes key":              func(c *config) { c.SIMCodesKey = "" },
 		"SIM codes key not hex":         func(c *config) { c.SIMCodesKey = strings.Repeat("s", 64) },
 		"SIM codes key is the secret":   func(c *config) { c.SIMCodesKey, c.JWTSecret = strings.Repeat("ab", 32), strings.Repeat("ab", 32) },
+		"SIM codes key is the auth key": func(c *config) { c.AuthKey = c.SIMCodesKey },
 		"short auth key":                func(c *config) { c.AuthKey = "short" },
-		"auth key is the secret":        func(c *config) { c.AuthKey = c.JWTSecret },
-		"auth key is the SIM codes key": func(c *config) { c.AuthKey = c.SIMCodesKey },
-		"ttl too long":                  func(c *config) { c.JWTTTL = 48 * time.Hour },
-		"session shorter than a token":  func(c *config) { c.SessionMaxAge = 5 * time.Minute },
+		"auth key is the secret":        func(c *config) { c.JWTSecret = c.AuthKey },
+		"session under 15m":             func(c *config) { c.SessionMaxAge = 5 * time.Minute },
 		"session too long":              func(c *config) { c.SessionMaxAge = 31 * 24 * time.Hour },
 		"kept shorter than not":         func(c *config) { c.SessionKeepMaxAge = 6 * time.Hour },
 		"kept too long":                 func(c *config) { c.SessionKeepMaxAge = 91 * 24 * time.Hour },
 		"idle longer than kept":         func(c *config) { c.SessionKeepIdle = 31 * 24 * time.Hour },
-		"idle shorter than a token":     func(c *config) { c.SessionKeepIdle = time.Minute },
+		"idle under 15m":                func(c *config) { c.SessionKeepIdle = time.Minute },
 		"recent sign-in too short":      func(c *config) { c.RecentSignIn = time.Minute },
 		"no rate":                       func(c *config) { c.LoginRateLimit = 0 },
 		"no email limit":                func(c *config) { c.LoginEmailFailures = 0 },
@@ -216,11 +223,12 @@ func TestConfigValidate(t *testing.T) {
 // TestLoadConfigDefaults loads the real defaults, so a setting added to the
 // struct but not read in loadConfig fails here rather than at startup.
 func TestLoadConfigDefaults(t *testing.T) {
-	for _, k := range []string{"API_PUBLIC_BASE_URL", "API_CONFIRM_TTL", "API_ORG_TIMEZONE", "API_JWT_TTL", "API_SESSION_MAX_AGE", "API_SESSION_KEEP_MAX_AGE", "API_SESSION_KEEP_IDLE", "API_RECENT_SIGN_IN", "API_TRUSTED_PROXIES", "API_LOGIN_EMAIL_FAILURES", "API_LOGIN_EMAIL_INTERVAL", "API_AUTH_EVENTS_RETENTION", "API_METRICS_ADDR", "API_AUDIT_RETENTION", "API_APPS_DIR", "API_WORKER_CONCURRENCY", "API_WORKER_JOB_TIMEOUT", "API_WORKER_MAX_PAGES", "API_UPKEEP"} {
+	for _, k := range []string{"API_PUBLIC_BASE_URL", "API_CONFIRM_TTL", "API_ORG_TIMEZONE", "API_SESSION_MAX_AGE", "API_SESSION_KEEP_MAX_AGE", "API_SESSION_KEEP_IDLE", "API_RECENT_SIGN_IN", "API_TRUSTED_PROXIES", "API_LOGIN_EMAIL_FAILURES", "API_LOGIN_EMAIL_INTERVAL", "API_AUTH_EVENTS_RETENTION", "API_METRICS_ADDR", "API_AUDIT_RETENTION", "API_APPS_DIR", "API_WORKER_CONCURRENCY", "API_WORKER_JOB_TIMEOUT", "API_WORKER_MAX_PAGES", "API_UPKEEP"} {
 		t.Setenv(k, "")
 	}
 	t.Setenv("API_DB_DSN", "postgres://x")
-	t.Setenv("API_JWT_SECRET", strings.Repeat("s", 32))
+	t.Setenv("API_AUTH_KEY", strings.Repeat("s", 32))
+	t.Setenv("API_JWT_SECRET", "")
 	t.Setenv("API_SIM_CODES_KEY", strings.Repeat("ab", 32))
 	c, err := loadConfig(nil)
 	if err != nil {
@@ -230,7 +238,7 @@ func TestLoadConfigDefaults(t *testing.T) {
 		t.Fatalf("defaults do not validate: %v", err)
 	}
 	if c.PublicBaseURL != "http://localhost:5180" || c.ConfirmTTL != 7*24*time.Hour || c.OrgTimezone != "Europe/Vilnius" ||
-		c.JWTTTL != 15*time.Minute || c.SessionMaxAge != 12*time.Hour || c.LoginEmailFailures != 10 || c.LoginEmailInterval != 15*time.Minute ||
+		c.SessionMaxAge != 12*time.Hour || c.LoginEmailFailures != 10 || c.LoginEmailInterval != 15*time.Minute ||
 		c.SessionKeepMaxAge != 30*24*time.Hour || c.SessionKeepIdle != 14*24*time.Hour || c.RecentSignIn != 12*time.Hour ||
 		c.AuthEventsRetention != 180*24*time.Hour || c.MetricsAddr != "" || c.AuditRetention != 3653*24*time.Hour || c.AuditTSAURL != "" || c.AppsDir != "" {
 		t.Errorf("defaults = %+v", c)
@@ -261,9 +269,9 @@ func TestLoadConfigDefaults(t *testing.T) {
 	}
 }
 
-// Without API_AUTH_KEY the email-hash key is exactly the one derived from the
-// JWT secret before it existed, so deploying it changes nothing; with it, it
-// is its own. Since A12-4b it is identity's email index too: a migrated log
+// Without API_AUTH_KEY the email-hash key is exactly the one derived from
+// API_JWT_SECRET before it existed, so a deployment from before it keeps its
+// key (its one use since A12-4c); with it, it is its own. Since A12-4b it is identity's email index too: a migrated log
 // keeps naming emails as before.
 func TestEmailKey(t *testing.T) {
 	cfg := config{JWTSecret: testSecret}

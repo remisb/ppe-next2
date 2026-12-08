@@ -29,7 +29,7 @@ const clientErrorsPerMinute = 20
 // (docs/specs/system-service.md): the API's status, request figures and
 // database (system.read), the error list, the apps' error reports, and the
 // Overview of what needs attention.
-func registerSystemRoutes(rt *router, svc services, cfg config, tok *tokens) {
+func registerSystemRoutes(rt *router, svc services, cfg config) {
 	rt.restricted("GET /api/v1/system/status", func(w http.ResponseWriter, r *http.Request) {
 		st, err := systemStatus(r, svc, cfg)
 		if err != nil {
@@ -102,7 +102,7 @@ func registerSystemRoutes(rt *router, svc services, cfg config, tok *tokens) {
 	})).ServeHTTP)
 
 	rt.authenticated("GET /api/v1/overview", func(w http.ResponseWriter, r *http.Request) {
-		o, err := buildOverview(r, svc, tok)
+		o, err := buildOverview(r, svc)
 		if err != nil {
 			writeError(w, r, err)
 			return
@@ -257,7 +257,7 @@ type BackupFigures struct {
 	LastRunFailed bool       `json:"last_run_failed"`
 }
 
-func buildOverview(r *http.Request, svc services, tok *tokens) (Overview, error) {
+func buildOverview(r *http.Request, svc services) (Overview, error) {
 	a, ok := authnFrom(r.Context())
 	if !ok {
 		return Overview{}, errUnauthenticated

@@ -34,8 +34,8 @@ func (a *testAPI) cookieSession(t *testing.T, u user.User) string {
 	return raw
 }
 
-// call is one request: its session cookie, access token and CSRF header,
-// each optional.
+// call is one request: its session cookie, an Authorization: Bearer header
+// (which signs nothing in since A12-4c) and the CSRF header, each optional.
 type call struct {
 	cookie, bearer string
 	csrf           bool
@@ -78,7 +78,7 @@ func setCookie(rec *httptest.ResponseRecorder, name string) *http.Cookie {
 }
 
 // Every route, called by each built-in role's user signed in by the session
-// cookie: exactly the access TestRoutePolicy pins for their access token.
+// cookie: exactly the access TestRoutePolicy pins.
 func TestRoutePolicyWithSessions(t *testing.T) {
 	api := newTestAPI(t)
 	cookies := map[string]string{}
@@ -115,11 +115,10 @@ func TestRoutePolicyWithSessions(t *testing.T) {
 }
 
 // A request signed in by the session cookie needs the CSRF header for an
-// unsafe method; one carrying an access token never does (the apps before
-// A11-3b send both); a public route never asks.
+// unsafe method, an Authorization header or not; a public route never asks.
 func TestSessionCookieCSRF(t *testing.T) {
 	api := newTestAPI(t)
-	u, bearer := api.userWith(t, role.KeyEmployee)
+	u, _ := api.userWith(t, role.KeyEmployee)
 	cookie := api.cookieSession(t, u)
 	lang := map[string]string{"language": "lt"}
 
@@ -130,14 +129,31 @@ func TestSessionCookieCSRF(t *testing.T) {
 	if rec := api.sendAs(t, "PUT", "/api/v1/users/me/language", call{cookie: cookie, csrf: true}, lang); rec.Code >= 400 {
 		t.Errorf("cookie with the header = %d %s", rec.Code, rec.Body)
 	}
-	if rec := api.sendAs(t, "PUT", "/api/v1/users/me/language", call{cookie: cookie, bearer: bearer}, lang); rec.Code >= 400 {
-		t.Errorf("cookie and access token, no header = %d %s", rec.Code, rec.Body)
+	if rec := api.sendAs(t, "PUT", "/api/v1/users/me/language", call{cookie: cookie, bearer: cookie}, lang); rec.Code != http.StatusForbidden {
+		t.Errorf("cookie and a Bearer header, no CSRF header = %d %s, want 403", rec.Code, rec.Body)
 	}
 	if rec := api.sendAs(t, "GET", "/api/v1/auth/session", call{cookie: cookie}, nil); rec.Code != http.StatusOK {
 		t.Errorf("a read needs no header = %d %s", rec.Code, rec.Body)
 	}
 	if rec := api.sendAs(t, "POST", "/api/v1/auth/logout", call{cookie: api.cookieSession(t, u)}, nil); rec.Code != http.StatusNoContent {
 		t.Errorf("a public route with a cookie = %d %s", rec.Code, rec.Body)
+	}
+}
+
+// An Authorization header signs nothing in since the JWT went (A12-4c), not
+// even one carrying a live session's token: alone it is 401, and beside a
+// session cookie the cookie alone decides.
+func TestAuthorizationHeaderIsNoSignIn(t *testing.T) {
+	api := newTestAPI(t)
+	u, live := api.userWith(t, role.KeyEmployee)
+	for _, path := range []string{"/api/v1/auth/session", "/api/v1/users/me"} {
+		if rec := api.sendAs(t, "GET", path, call{bearer: live}, nil); rec.Code != http.StatusUnauthorized {
+			t.Errorf("%s with a Bearer header alone = %d, want 401", path, rec.Code)
+		}
+	}
+	rec := api.sendAs(t, "GET", "/api/v1/auth/session", call{cookie: live, bearer: "not-a-token"}, nil)
+	if got := decode[sessionResponse](t, rec.Body.Bytes()); rec.Code != http.StatusOK || got.User.ID != u.ID {
+		t.Errorf("a cookie beside a Bearer header = %d %s", rec.Code, rec.Body)
 	}
 }
 
@@ -158,7 +174,7 @@ func TestSessionLivePermissions(t *testing.T) {
 	}
 	perms := append(role.Strings(employee.Permissions), string(role.UsersRead))
 	body := map[string]any{"name": employee.Name, "description": employee.Description, "permissions": perms}
-	if rec := api.sendAs(t, "PUT", "/api/v1/roles/"+role.EmployeeID.String(), call{bearer: admin}, body); rec.Code != http.StatusOK {
+	if rec := api.sendAs(t, "PUT", "/api/v1/roles/"+role.EmployeeID.String(), call{cookie: admin, csrf: true}, body); rec.Code != http.StatusOK {
 		t.Fatalf("role change = %d %s", rec.Code, rec.Body)
 	}
 	if rec := api.sendAs(t, "GET", "/api/v1/users", call{cookie: cookie}, nil); rec.Code != http.StatusOK {
@@ -188,8 +204,8 @@ func TestSessionRoutes(t *testing.T) {
 	if ck == nil || ck.Value == "" || ck.Path != "/" || !ck.HttpOnly || !ck.Secure || ck.SameSite != http.SameSiteStrictMode || ck.MaxAge <= 0 || ck.Domain != "" {
 		t.Fatalf("session cookie = %+v", ck)
 	}
-	if c := setCookie(login, refreshCookie); c == nil || c.MaxAge >= 0 || !strings.Contains(login.Body.String(), "access_token") {
-		t.Errorf("login leaves the refresh cookie (%+v) or gives no access token", c)
+	if c := setCookie(login, refreshCookie); c == nil || c.MaxAge >= 0 || strings.Contains(login.Body.String(), "access_token") {
+		t.Errorf("login leaves the refresh cookie (%+v) or gives an access token: %s", c, login.Body)
 	}
 
 	rec := api.sendAs(t, "GET", "/api/v1/auth/session", call{cookie: ck.Value}, nil)
@@ -271,12 +287,12 @@ func TestSessionCookieNames(t *testing.T) {
 }
 
 // A request signed in by the session cookie names its sign-in for the audit
-// trail and the security log, as one with an access token does.
+// trail and the security log.
 func TestSessionCookieNamesTheSignIn(t *testing.T) {
 	api := newTestAPI(t)
 	u, _ := api.userWith(t, role.KeyEmployee)
 	s, cookie := api.startSession(t, u.ID)
-	rs := &resolver{live: newLiveTokens(api.tokens, api.svc.identity), sessions: api.svc.identity, access: api.svc.access, cookies: testSessionCookie}
+	rs := &resolver{sessions: api.svc.identity, access: api.svc.access, cookies: testSessionCookie}
 	var got audit.Request
 	var req kit.Request
 	h := requestContext(rs, func(string) bool { return false })(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {

@@ -20,7 +20,7 @@ Loaded when Claude works on Go or SQL files. The binding rules for domain servic
   A route requires one **permission** from the catalogue in `internal/domain/role`
   (`permission.go`); roles are bundles of permissions (built-ins in `builtin.go`). A request's
   permissions are its user's grants in the foundation's `access` now (A12-2b, `cmd/api/authn.go`),
-  by cookie or token alike: the token's `perms` claim is information only. `access` is the API's
+  by the session cookie, the only sign-in since A12-4c (no JWT). `access` is the API's
   `kit.Authorizer` (`authorizerFrom(ctx)` in handlers); `internal/platform/authz` is only the
   domains' default and their unit tests'.
   Handlers get the actor with `actorID(r)` (`cmd/api/auth.go`).
@@ -66,7 +66,7 @@ Loaded when Claude works on Go or SQL files. The binding rules for domain servic
   request's `reference`, and put on System's error list. JSON errors are `{"error": "...", "code":
   "supplier.code_taken"}` (no code on a 401, which reads "unauthenticated", or a 500); the text
   is the detail, never kit/apperr's `code: detail` (`internal/platform/errtext`, also for a job's last error and a command's output; `testdata/error-bodies.txt`).
-- **Actor attribution**: user ID comes from the JWT `sub`, passed explicitly
+- **Actor attribution**: user ID comes from the request's sign-in (`actorID`), passed explicitly
   (`Create(ctx, params, actorID)`); `uuid.Nil` is `ErrInvalid`. Request structs use
   `decodeJSON` (`DisallowUnknownFields`), so `id`, timestamps and actor fields are rejected.
 - **Soft delete everywhere**; reads filter `deleted_at IS NULL`; writes return `ErrNotFound`

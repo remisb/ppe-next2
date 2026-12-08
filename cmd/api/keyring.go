@@ -118,7 +118,7 @@ func (a secretValue) same(b secretValue) bool {
 	return a.raw != "" && a.raw == b.raw || a.key != nil && b.key != nil && bytes.Equal(a.key, b.key)
 }
 
-// keyReuseErrors refuses one secret used for two purposes: the JWT secret,
+// keyReuseErrors refuses one secret used for two purposes: API_JWT_SECRET,
 // API_AUTH_KEY, every sealing key and its previous keys, and the personnel
 // index key. Hex keys are compared by their bytes, so the same key in
 // capitals is the same key. A key against its own previous keys is

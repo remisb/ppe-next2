@@ -13,6 +13,7 @@ import (
 	"github.com/remisb/muxstack/middleware"
 
 	"github.com/remisb/foundation/identity"
+	"github.com/remisb/foundation/kit"
 	"github.com/remisb/foundation/kit/apperr"
 	"github.com/remisb/ppe-next2/internal/domain/role"
 	"github.com/remisb/ppe-next2/internal/domain/user"
@@ -33,17 +34,11 @@ var errTooManyAttempts = apperr.New(apperr.TooMany, "auth.too_many_attempts", "t
 // a 401, which would sign the app out.
 var errWrongPassword = fmt.Errorf("%w: password is incorrect", user.ErrInvalid)
 
-// errReauthNeedsCookie refuses a reauth without the session cookie (400): a
-// client with an access token alone has no sign-in token for identity to
-// confirm (A12-4b). Not a 401, which would tell it it is signed out.
-var errReauthNeedsCookie = apperr.New(apperr.Invalid, "auth.session_cookie_required", "confirming the password needs the session cookie")
-
 type authHandler struct {
 	users    *user.Service
-	roles    *role.Service
 	identity *identity.Service
 	metrics  *monitor.Metrics
-	tokens   *tokens
+	clock    kit.Clock
 	cookies  cookiePolicy
 	// session is the session token's cookie (authn.go, A11-3).
 	session sessionCookie
@@ -54,11 +49,9 @@ type authHandler struct {
 // A sign-in is a session of the foundation's identity module (A12-4b),
 // which checks the password, keeps the session, limits failed attempts per
 // email and writes the security log. The apps carry it in the HttpOnly
-// session cookie (authn.go, A11-3). The short access token that login and
-// reauth also return is for clients that are not browsers (tests, a future
-// mobile app), sent as a Bearer header; a browser's cookie never mints one.
-// login and logout are public because the password or the cookie, not a
-// token, says who is asking. The refresh exchange (POST /auth/session) of
+// session cookie (authn.go, A11-3), the only way a request signs in since
+// the access token went (A12-4c). login and logout are public because the
+// password or the cookie says who is asking. The refresh exchange (POST /auth/session) of
 // browsers signed in before A11-3a went with A12-4b: it answers 401 and
 // clears the refresh cookie, and such a browser signs in again.
 //
@@ -69,10 +62,10 @@ type authHandler struct {
 // also count against the email, in identity's security log, which stops
 // many addresses guessing at one account, across restarts and instances
 // (docs/specs/security-service.md).
-func registerAuthRoutes(rt *router, svc services, tokens *tokens, cfg config) {
+func registerAuthRoutes(rt *router, svc services, clock kit.Clock, cfg config) {
 	h := &authHandler{
-		users: svc.users, roles: svc.roles, identity: svc.identity, metrics: svc.metrics,
-		tokens: tokens, cookies: newCookiePolicy(cfg), session: sessionCookie{secure: strings.HasPrefix(cfg.PublicBaseURL, "https://")},
+		users: svc.users, identity: svc.identity, metrics: svc.metrics,
+		clock: clock, cookies: newCookiePolicy(cfg), session: sessionCookie{secure: strings.HasPrefix(cfg.PublicBaseURL, "https://")},
 	}
 	limiter := middleware.RateLimiter(middleware.RateLimitConfig{
 		RequestsPerInterval: cfg.LoginRateLimit,
@@ -97,15 +90,10 @@ type loginRequest struct {
 	KeepSignedIn bool `json:"keep_signed_in"`
 }
 
-// loginResponse is login's and reauth's answer. The access token in it is for
-// clients that are not browsers (tests, a future mobile app); the apps ignore it
-// and use the session cookie set alongside.
+// loginResponse is login's and reauth's answer: the user, beside the session
+// cookie set alongside.
 type loginResponse struct {
-	AccessToken string    `json:"access_token"`
-	TokenType   string    `json:"token_type"`
-	ExpiresIn   int64     `json:"expires_in"`
-	ExpiresAt   time.Time `json:"expires_at"`
-	User        user.User `json:"user"`
+	User user.User `json:"user"`
 }
 
 func (h *authHandler) login(w http.ResponseWriter, r *http.Request) {
@@ -143,8 +131,8 @@ func (h *authHandler) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.cookies.clear(w) // a refresh cookie from before A11-3a counts for nothing now
-	h.session.set(w, in.Token, in.Session, h.tokens.now())
-	h.writeToken(w, r, u, in.Session)
+	h.session.set(w, in.Token, in.Session, h.clock.Now())
+	writeSignedIn(w, u)
 }
 
 // refused writes a refused sign-in or reauth, counting it by reason in the
@@ -179,8 +167,7 @@ func tooManyAttempts(w http.ResponseWriter, err error) error {
 }
 
 // sessionResponse is the request's sign-in as GET /auth/session answers it:
-// the user, what their roles allow now and the sign-in itself, all an app
-// needs without an access token.
+// the user, what their roles allow now and the sign-in itself.
 type sessionResponse struct {
 	User        user.User `json:"user"`
 	Permissions []string  `json:"permissions"`
@@ -189,7 +176,7 @@ type sessionResponse struct {
 	AuthTime time.Time `json:"auth_time"`
 }
 
-// currentSession is the request's sign-in, by session cookie or access token.
+// currentSession is the request's sign-in, by its session cookie.
 func (h *authHandler) currentSession(w http.ResponseWriter, r *http.Request) {
 	a, ok := authnFrom(r.Context())
 	if !ok {
@@ -243,11 +230,10 @@ type reauthRequest struct {
 }
 
 // reauth confirms the signed-in user's password in the session cookie's
-// sign-in (identity's Reconfirm, which rotates its token) and returns a new
-// access token whose auth_time is now, for actions that need a recent
-// sign-in (requireRecentSignIn). It needs the session cookie: a client with
-// an access token alone has no sign-in token to confirm (errReauthNeedsCookie). A wrong
-// password is a 400 naming the field, not a 401, which would sign the app out.
+// sign-in (identity's Reconfirm, which rotates its token and sets the cookie
+// again): its password was entered now, for actions that need a recent
+// sign-in (requireRecentSignIn). A wrong password is a 400 naming the field,
+// not a 401, which would sign the app out.
 func (h *authHandler) reauth(w http.ResponseWriter, r *http.Request) {
 	a, ok := authnFrom(r.Context())
 	if !ok {
@@ -255,10 +241,6 @@ func (h *authHandler) reauth(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	raw := h.session.value(r)
-	if raw == "" {
-		writeError(w, r, errReauthNeedsCookie)
-		return
-	}
 	var req reauthRequest
 	if err := decodeJSON(w, r, &req); err != nil {
 		writeError(w, r, err)
@@ -286,31 +268,15 @@ func (h *authHandler) reauth(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	h.session.set(w, in.Token, in.Session, h.tokens.now())
-	h.writeToken(w, r, u, in.Session)
+	h.session.set(w, in.Token, in.Session, h.clock.Now())
+	writeSignedIn(w, u)
 }
 
-// writeToken issues u an access token for session s, its claim what u's
-// grants allow now (information only since A12-2b), and writes it.
-func (h *authHandler) writeToken(w http.ResponseWriter, r *http.Request, u user.User, s identity.Session) {
-	perms, err := h.roles.PermissionsOf(r.Context(), u.ID)
-	if err != nil {
-		writeError(w, r, err)
-		return
-	}
-	token, exp, err := h.tokens.issue(u, perms, s.ID, s.AuthenticatedAt)
-	if err != nil {
-		writeError(w, r, err)
-		return
-	}
+// writeSignedIn answers login and reauth: the user, the session cookie
+// already set. No token is answered since A12-4c.
+func writeSignedIn(w http.ResponseWriter, u user.User) {
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, loginResponse{
-		AccessToken: token,
-		TokenType:   "Bearer",
-		ExpiresIn:   int64(exp.Sub(h.tokens.now()).Seconds()),
-		ExpiresAt:   exp.UTC(),
-		User:        u,
-	})
+	writeJSON(w, http.StatusOK, loginResponse{User: u})
 }
 
 // signedInDevice is one of the user's sessions as Account lists it.
@@ -399,8 +365,8 @@ func (h *authHandler) signedIn(w http.ResponseWriter, r *http.Request) (authn, b
 // the password must have been entered recently (requireRecentSignIn). The
 // permission is the user's grants now (A12-2b: access, every request, a
 // token's too), so a demoted administrator is refused at the route at once.
-func requireSensitive(tok *tokens, maxAge time.Duration) func(role.Permission, http.HandlerFunc) http.HandlerFunc {
-	recent := requireRecentSignIn(tok, maxAge)
+func requireSensitive(clock kit.Clock, maxAge time.Duration) func(role.Permission, http.HandlerFunc) http.HandlerFunc {
+	recent := requireRecentSignIn(clock, maxAge)
 	return func(_ role.Permission, next http.HandlerFunc) http.HandlerFunc {
 		return recent(next)
 	}
@@ -409,7 +375,7 @@ func requireSensitive(tok *tokens, maxAge time.Duration) func(role.Permission, h
 // requireRecentSignIn wraps a handler that needs the password to have been
 // entered within maxAge: at sign-in or confirmed since (reauth). Older, it is
 // a 403 errRecentSignInRequired.
-func requireRecentSignIn(tok *tokens, maxAge time.Duration) func(http.HandlerFunc) http.HandlerFunc {
+func requireRecentSignIn(clock kit.Clock, maxAge time.Duration) func(http.HandlerFunc) http.HandlerFunc {
 	return func(next http.HandlerFunc) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			a, ok := authnFrom(r.Context())
@@ -417,7 +383,7 @@ func requireRecentSignIn(tok *tokens, maxAge time.Duration) func(http.HandlerFun
 				writeError(w, r, errUnauthenticated)
 				return
 			}
-			if at := a.AuthTime; at.IsZero() || tok.now().Sub(at) > maxAge {
+			if at := a.AuthTime; at.IsZero() || clock.Now().Sub(at) > maxAge {
 				writeError(w, r, errRecentSignInRequired)
 				return
 			}

@@ -25,9 +25,9 @@ func TestSignInsAreRecorded(t *testing.T) {
 
 	api.send(t, "POST", "/api/v1/auth/login", browserRequest{origin: appOrigin, body: map[string]any{"email": u.Email, "password": "wrong-password"}})
 	api.send(t, "POST", "/api/v1/auth/login", browserRequest{origin: appOrigin, body: map[string]any{"email": "ghost@example.com", "password": "password123"}})
-	_, tok, c := api.login(t, u.Email, "password123", true)
-	api.send(t, "POST", "/api/v1/auth/reauth", browserRequest{token: tok, cookie: c.Value, body: map[string]string{"password": "wrong-password"}})
-	re := api.send(t, "POST", "/api/v1/auth/reauth", browserRequest{token: tok, cookie: c.Value, body: map[string]string{"password": "password123"}})
+	_, _, c := api.login(t, u.Email, "password123", true)
+	api.send(t, "POST", "/api/v1/auth/reauth", browserRequest{cookie: c.Value, body: map[string]string{"password": "wrong-password"}})
+	re := api.send(t, "POST", "/api/v1/auth/reauth", browserRequest{cookie: c.Value, body: map[string]string{"password": "password123"}})
 	if rec := api.send(t, "POST", "/api/v1/auth/logout", browserRequest{origin: appOrigin, cookie: sessionCookieOf(re).Value}); rec.Code != http.StatusNoContent {
 		t.Fatalf("logout = %d", rec.Code)
 	}

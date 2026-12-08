@@ -735,14 +735,13 @@ var testLogger = slog.New(slog.NewTextHandler(io.Discard, nil))
 func testConfig() config {
 	return config{
 		LoginRateLimit: 100, LoginRateInterval: time.Minute, RequestTimeout: 5 * time.Second, OrgTimezone: "Europe/Vilnius", PublicBaseURL: "https://work.example.com",
-		JWTSecret: testSecret, SIMCodesKey: testCodesKey, SessionMaxAge: 12 * time.Hour, SessionKeepMaxAge: 30 * 24 * time.Hour, SessionKeepIdle: 14 * 24 * time.Hour, RecentSignIn: 12 * time.Hour,
+		AuthKey: testSecret, SIMCodesKey: testCodesKey, SessionMaxAge: 12 * time.Hour, SessionKeepMaxAge: 30 * 24 * time.Hour, SessionKeepIdle: 14 * 24 * time.Hour, RecentSignIn: 12 * time.Hour,
 	}
 }
 
 type testAPI struct {
 	handler http.Handler
 	svc     services
-	tokens  *tokens
 	admin   user.User
 	// ids is identity's store in memory (newTestAPI); newPostgresAPI's is the
 	// database's identity schema.
@@ -787,8 +786,7 @@ func newTestAPI(t *testing.T) *testAPI {
 	svc.vault = vaultdoc.NewService(stubVault{}, vaultSubjects{})
 	svc.shares = share.NewService(nil)
 	svc.ai = newTestAI()
-	tok := testTokens(time.Now())
-	return &testAPI{handler: routes(testConfig(), svc, tok, testLogger), svc: svc, tokens: tok, admin: admin, ids: idRepo, errors: errs, mem: mem, users: userRepo}
+	return &testAPI{handler: routes(testConfig(), svc, kit.SystemClock(), testLogger), svc: svc, admin: admin, ids: idRepo, errors: errs, mem: mem, users: userRepo}
 }
 
 // userWith adds a user holding the built-in roles named by keys and signs them in.
@@ -807,22 +805,14 @@ func (a *testAPI) userWith(t *testing.T, keys ...string) (user.User, string) {
 	return u, a.signIn(t, u)
 }
 
-// signIn starts a session for u, as login would, and returns its access
-// token. The session is written straight into identity's store, without
-// the password (bcrypt would slow hundreds of tests); login itself is tested
-// in auth-routes_test.go.
+// signIn starts a session for u, as login would, and returns its session
+// token, which do sends as the session cookie. The session is written
+// straight into identity's store, without the password (bcrypt would slow
+// hundreds of tests); login itself is tested in auth-routes_test.go.
 func (a *testAPI) signIn(t *testing.T, u user.User) string {
 	t.Helper()
-	s, _ := a.startSession(t, u.ID)
-	perms, err := a.svc.roles.Permissions(context.Background(), u.RoleIDs)
-	if err != nil {
-		t.Fatal(err)
-	}
-	tok, _, err := a.tokens.issue(u, perms, s.ID, s.AuthenticatedAt)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return tok
+	_, raw := a.startSession(t, u.ID)
+	return raw
 }
 
 // startSession is a sign-in of user's kept signed in, live from now, in
@@ -831,11 +821,18 @@ func (a *testAPI) signIn(t *testing.T, u user.User) string {
 // them).
 func (a *testAPI) startSession(t *testing.T, userID uuid.UUID) (identity.Session, string) {
 	t.Helper()
+	return a.startSessionAt(t, userID, time.Now())
+}
+
+// startSessionAt is startSession whose password was entered at authAt.
+func (a *testAPI) startSessionAt(t *testing.T, userID uuid.UUID, authAt time.Time) (identity.Session, string) {
+	t.Helper()
 	raw := uuid.NewString() + uuid.NewString()
 	hash := sha256.Sum256([]byte(raw))
 	now := time.Now().UTC().Truncate(time.Microsecond)
+	authAt = authAt.UTC().Truncate(time.Microsecond)
 	s := identity.Session{
-		ID: uuid.New(), UserID: userID, KeepSignedIn: true, CreatedAt: now, AuthenticatedAt: now,
+		ID: uuid.New(), UserID: userID, KeepSignedIn: true, CreatedAt: now, AuthenticatedAt: authAt,
 		AAL: kit.AAL1, AMR: []string{"pwd"}, LastUsedAt: now,
 		IdleExpiresAt: now.Add(14 * 24 * time.Hour), ExpiresAt: now.Add(30 * 24 * time.Hour),
 	}
@@ -847,8 +844,8 @@ func (a *testAPI) startSession(t *testing.T, userID uuid.UUID) (identity.Session
 		if _, err := a.pool.Exec(context.Background(), `
 			INSERT INTO identity.sessions (id, token_hash, user_id, keep_signed_in, created_at, authenticated_at, aal, amr,
 				last_used_at, idle_expires_at, expires_at)
-			VALUES ($1, $2, $3, true, $4, $4, 1, '{pwd}', $4, $5, $6)`,
-			s.ID, hash[:], userID, now, s.IdleExpiresAt, s.ExpiresAt); err != nil {
+			VALUES ($1, $2, $3, true, $4, $7, 1, '{pwd}', $4, $5, $6)`,
+			s.ID, hash[:], userID, now, s.IdleExpiresAt, s.ExpiresAt, authAt); err != nil {
 			t.Fatal(err)
 		}
 	default:
@@ -945,12 +942,22 @@ func (a *testAPI) do(t *testing.T, method, path, token string, body any) *httpte
 		r = bytes.NewReader(b)
 	}
 	req := httptest.NewRequest(method, path, r)
-	if token != "" {
-		req.Header.Set("Authorization", "Bearer "+token)
-	}
+	withSession(req, token)
 	rec := httptest.NewRecorder()
 	a.handler.ServeHTTP(rec, req)
 	return rec
+}
+
+// withSession signs req in with session token, as an app does: the session
+// cookie (testSessionCookie: testConfig's, over https) and the CSRF header.
+// An empty token leaves req signed out. A test whose handler serves plain
+// http sends ppe_session itself.
+func withSession(req *http.Request, token string) {
+	if token == "" {
+		return
+	}
+	req.AddCookie(&http.Cookie{Name: testSessionCookie.name(), Value: token})
+	req.Header.Set(csrfHeader, "test")
 }
 
 // rule is a route's access: the permission it requires ("" for any signed-in
@@ -1403,7 +1410,7 @@ func TestRoutePolicy(t *testing.T) {
 		all = append(all, p.Key)
 	}
 
-	rt := buildRouter(testConfig(), api.svc, api.tokens)
+	rt := buildRouter(testConfig(), api.svc, kit.SystemClock())
 	registered := map[string]bool{}
 	for _, r := range rt.routes {
 		registered[r.pattern] = true
@@ -1497,22 +1504,21 @@ func TestLoginFlow(t *testing.T) {
 		t.Error("login response must not be cached")
 	}
 	var resp struct {
-		AccessToken string          `json:"access_token"`
-		TokenType   string          `json:"token_type"`
-		User        json.RawMessage `json:"user"`
+		User json.RawMessage `json:"user"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 		t.Fatal(err)
 	}
-	if resp.TokenType != "Bearer" || resp.AccessToken == "" {
-		t.Fatalf("login response = %s", rec.Body)
+	c := sessionCookieOf(rec)
+	if c == nil || len(resp.User) == 0 {
+		t.Fatalf("login response = %s, cookie %v", rec.Body, c)
 	}
 	if strings.Contains(string(resp.User), "password") || strings.Contains(string(resp.User), "h:") {
 		t.Errorf("user JSON leaks the password hash: %s", resp.User)
 	}
 
-	if rec := api.do(t, "GET", "/api/v1/users/me", resp.AccessToken, nil); rec.Code != http.StatusOK {
-		t.Errorf("me with issued token = %d", rec.Code)
+	if rec := api.do(t, "GET", "/api/v1/users/me", c.Value, nil); rec.Code != http.StatusOK {
+		t.Errorf("me with the session cookie = %d", rec.Code)
 	}
 	if rec := api.do(t, "POST", "/api/v1/auth/login", "", map[string]string{"email": "admin@example.com", "password": "wrong-pass"}); rec.Code != http.StatusUnauthorized {
 		t.Errorf("wrong password = %d, want 401", rec.Code)
@@ -1525,7 +1531,7 @@ func TestLoginFlow(t *testing.T) {
 func TestLoginRateLimited(t *testing.T) {
 	api := newTestAPI(t)
 	cfg := config{LoginRateLimit: 2, LoginRateInterval: time.Minute, RequestTimeout: 5 * time.Second}
-	api.handler = routes(cfg, api.svc, api.tokens, testLogger)
+	api.handler = routes(cfg, api.svc, kit.SystemClock(), testLogger)
 	var last int
 	for range 3 {
 		last = api.do(t, "POST", "/api/v1/auth/login", "", map[string]string{"email": "x@example.com", "password": "password123"}).Code
@@ -1549,7 +1555,7 @@ func TestLoginLimitedPerEmail(t *testing.T) {
 		t.Fatal(err)
 	}
 	api.svc.identity = ids
-	api.handler = routes(cfg, api.svc, api.tokens, testLogger)
+	api.handler = routes(cfg, api.svc, kit.SystemClock(), testLogger)
 	login := func(client, email, password string) *httptest.ResponseRecorder {
 		body, _ := json.Marshal(map[string]string{"email": email, "password": password})
 		req := httptest.NewRequest("POST", "/api/v1/auth/login", bytes.NewReader(body))
@@ -1589,7 +1595,7 @@ func TestLoginRateLimitPerClientBehindProxy(t *testing.T) {
 	api := newTestAPI(t)
 	trusted, _ := middleware.ParseTrustedProxies([]string{"127.0.0.1"})
 	cfg := config{LoginRateLimit: 2, LoginRateInterval: time.Minute, RequestTimeout: 5 * time.Second, TrustedProxies: trusted}
-	api.handler = routes(cfg, api.svc, api.tokens, testLogger)
+	api.handler = routes(cfg, api.svc, kit.SystemClock(), testLogger)
 	login := func(remote, xff string) int {
 		body := strings.NewReader(`{"email":"x@example.com","password":"password123"}`)
 		req := httptest.NewRequest("POST", "/api/v1/auth/login", body)

@@ -48,7 +48,7 @@ func (a *testAPI) uploadDocument(t *testing.T, path, token, name string, data []
 	mw.Close()
 	req := httptest.NewRequest("POST", path, &body)
 	req.Header.Set("Content-Type", mw.FormDataContentType())
-	req.Header.Set("Authorization", "Bearer "+token)
+	withSession(req, token)
 	rec := httptest.NewRecorder()
 	a.handler.ServeHTTP(rec, req)
 	return rec
@@ -757,7 +757,7 @@ func (a *testAPI) uploadDocx(t *testing.T, id, token string, data []byte, asked 
 	mw.Close()
 	req := httptest.NewRequest("POST", "/api/v1/document-templates/"+id+"/draft/docx", &body)
 	req.Header.Set("Content-Type", mw.FormDataContentType())
-	req.Header.Set("Authorization", "Bearer "+token)
+	withSession(req, token)
 	rec := httptest.NewRecorder()
 	a.handler.ServeHTTP(rec, req)
 	return rec

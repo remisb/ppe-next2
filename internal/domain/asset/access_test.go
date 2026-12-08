@@ -11,7 +11,7 @@ import (
 	"github.com/remisb/foundation/kit"
 )
 
-// reader is a user holding actions, as the access token carries them.
+// reader is a user holding actions, as a sign-in holds them.
 func reader(actions ...kit.Action) kit.Principal {
 	id := uuid.New()
 	return kit.Principal{Kind: kit.PrincipalUser, ID: id, UserID: id, Tenant: kit.DefaultTenant, Caps: kit.CapsFull, Actions: actions}

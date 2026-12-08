@@ -74,22 +74,14 @@ export interface PermissionInfo {
   requires: Permission[]
 }
 
-/**
- * Login's and reauthenticate's answer. The access token is for clients that
- * are not browsers (getToken); the apps use the session cookie set alongside.
- */
+/** Login's and reauthenticate's answer: the user, beside the session cookie set alongside. */
 export interface LoginResponse {
-  access_token: string
-  token_type: 'Bearer'
-  expires_in: number
-  expires_at: string
   user: User
 }
 
 /**
  * The request's sign-in (GET /api/v1/auth/session, A11-3): the user, what
- * their roles allow now and the sign-in itself, all an app signed in by the
- * session cookie needs without an access token. Permission keys the client
+ * their roles allow now and the sign-in itself. Permission keys the client
  * does not know are left out by the caller (isPermission).
  */
 export interface SessionResponse {

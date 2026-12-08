@@ -116,8 +116,8 @@ Routes and the built-in roles' permissions: `docs/specs/user-service.md#permissi
   (`role.MayGrant`, 403). No one takes `identity.user.write` or `access.role.write` from themselves,
   through a role they hold (400) or their own roles (user service).
 - Changes reach users at once, at their next request (A12-2b): a request's permissions are its
-  user's grants in `access` now, by session cookie or access token alike (the token's `perms`
-  claim is information only). `access` caches each user's by a version every change bumps.
+  user's grants in `access` now, read for every request signed in by the session cookie.
+  `access` caches each user's by a version every change bumps.
 - Audit, in the same transaction, recorded by `access` since A12-2a: `access.role_created`,
   `access.role_updated` (when something changed), `access.role_deleted` (entity `access.role`, with
   `{name, description, actions}`), `access.builtin_synced`, and a user's roles as

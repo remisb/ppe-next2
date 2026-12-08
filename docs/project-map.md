@@ -7,7 +7,7 @@ Update a paragraph when its area changes shape (a new package, route family, app
 others must know about), not for every feature: the history is in git and the issues.
 
 Early build-out, following the slice plan derived from the Developer Logic Manual.
-Implemented: the Go API skeleton, the **user service** (JWT login, roles
+Implemented: the Go API skeleton, the **user service** (login, roles
 `admin`/`manager`/`employee`), and Slice 1 — migrations 0002–0007 (audit, employees,
 catalogue, item sets, orders + snapshot lines, confirmations), `internal/audit`,
 `internal/domain/size` (vocabulary + resolution rules), entity types for all domains, and
@@ -122,9 +122,9 @@ Sign-ins are sessions, since A12-4b the foundation's `identity` module's (schema
 copied PPE's users, cookie sign-ins and security log into it; spec `docs/specs/session-service.md`): the HttpOnly session
 cookie, "Keep me signed in" (30 days, 14 idle; else 12h and the browser's life),
 signed-in devices on Account, sessions ended on password change or reset, deactivation and
-deletion, and a recent sign-in (password within `API_RECENT_SIGN_IN`) for managing users. An access token works only
-while its session is live (`liveTokens`, identity's `LiveSession`, checked at most every 5 s). There are no refresh tokens
-(`internal/domain/session` is gone; `POST /auth/session` always answers 401); `API_AUTH_KEY` (else `API_JWT_SECRET`) keys
+deletion, and a recent sign-in (password within `API_RECENT_SIGN_IN`) for managing users. The session cookie is the only
+sign-in: the JWT access token went at A12-4c, and there are no refresh tokens (`internal/domain/session` is gone;
+`POST /auth/session` always answers 401); `API_AUTH_KEY` (else, for a deployment from before it, `API_JWT_SECRET`) keys
 only the email hash (`emailKey`). PPE's `users` keeps the name, language and actor keys, its email, password, active and
 last sign-in columns no longer written; they, `user_sessions` and `auth_events` stay one release, frozen, until A12-4d.
 Access is by **permission** (ADR 0002): a fixed catalogue in `internal/domain/role`
@@ -351,11 +351,10 @@ sealed values keyed by a UUID as `api -rewrap` (`sealbox.Rewrap`) reads and writ
 (A11-2) was PPE's `kit.Authorizer` until A12-2b; it stays as the domains' default and their unit tests' authorizer,
 answering from a principal's actions (`TestCheckDeniesAsAccessDoes` keeps it alike to `access`); `cmd/api/authz.go`
 builds each request's `kit.Principal` (`principalOf`: the user, no action ceiling). **Sign-in** (A11-3a): a request is
-signed in by its access token or, without an `Authorization` header, by the session cookie, its permissions either
-way the user's grants now (A12-2b; `cmd/api/authn.go`,
+signed in by the session cookie, its permissions the user's grants now (A12-2b; `cmd/api/authn.go`,
 `docs/specs/session-service.md`, "The session cookie"); the apps use the cookie since A11-3b (`@ppe/app-shell`'s
-`readSession`, "Web app" there), and since A11-3c no cookie mints an access token (`/auth/refresh` is gone): the
-access token, from login and reauth only, is for clients that are not browsers (the Go tests, a possible mobile app). Since
+`readSession`, "Web app" there), and since A12-4c it is the only way: the JWT access token is gone and an
+`Authorization` header signs nothing in. Since
 A12-4b the foundation's `identity` holds the users' sign-in details, the sessions and the security log in schema `identity`
 (migration 0079, the module's tables; `remisb/foundation` `docs/review/decisions/D-15-ppe-identity.md`): PPE's routes and
 cookies call it in-process (`cmd/api/identity.go`, `cmd/api/auth-routes.go`), the user repository writes it in the

@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/remisb/foundation/kit"
+
 	"github.com/remisb/ppe-next2/internal/domain/backup"
 	"github.com/remisb/ppe-next2/internal/domain/role"
 	"github.com/remisb/ppe-next2/internal/overview"
@@ -32,7 +34,7 @@ func (f failingBackups) Read(context.Context, int) (backup.Status, error) {
 // withBackups serves the API with backups read from repo.
 func (a *testAPI) withBackups(repo backup.Repository) {
 	a.svc.backups = backup.NewService(repo)
-	a.handler = routes(testConfig(), a.svc, a.tokens, testLogger)
+	a.handler = routes(testConfig(), a.svc, kit.SystemClock(), testLogger)
 }
 
 // A 500 answers with the request's reference, and the error goes on the list
@@ -43,7 +45,7 @@ func TestServerErrorsAreRecorded(t *testing.T) {
 	api.withBackups(failingBackups{})
 
 	req := httptest.NewRequest("GET", "/api/v1/backups", nil)
-	req.Header.Set("Authorization", "Bearer "+tok)
+	withSession(req, tok)
 	req.Header.Set(appHeader, "admin")
 	rec := httptest.NewRecorder()
 	api.handler.ServeHTTP(rec, req)
@@ -100,7 +102,7 @@ func TestClientErrors(t *testing.T) {
 		"path": "/orders/6f1c0e4a-91d2-4b3e-8c55-0a3b2c1d4e5f?tab=record",
 	})
 	req := httptest.NewRequest("POST", "/api/v1/client-errors", bytes.NewReader(b))
-	req.Header.Set("Authorization", "Bearer "+tok)
+	withSession(req, tok)
 	req.Header.Set(appHeader, "workwear")
 	rec := httptest.NewRecorder()
 	api.handler.ServeHTTP(rec, req)
@@ -114,7 +116,7 @@ func TestClientErrors(t *testing.T) {
 	// A published app's build names itself; anything not a version is dropped.
 	for version, want := range map[string]string{"2026.11.04-abc1234": "2026.11.04-abc1234", "<script>": ""} {
 		req = httptest.NewRequest("POST", "/api/v1/client-errors", bytes.NewReader(b))
-		req.Header.Set("Authorization", "Bearer "+tok)
+		withSession(req, tok)
 		req.Header.Set(appHeader, "workwear")
 		req.Header.Set(appVersionHeader, version)
 		api.handler.ServeHTTP(httptest.NewRecorder(), req)
@@ -185,7 +187,7 @@ func TestLogLinesNameTheRequest(t *testing.T) {
 	api := newTestAPI(t)
 	var buf bytes.Buffer
 	logger := slog.New(requestIDHandler{slog.NewJSONHandler(&buf, nil)})
-	api.handler = routes(testConfig(), api.svc, api.tokens, logger)
+	api.handler = routes(testConfig(), api.svc, kit.SystemClock(), logger)
 	rec := api.do(t, "GET", "/health", "", nil)
 	id := rec.Header().Get("X-Request-ID")
 	if id == "" || !strings.Contains(buf.String(), `"request_id":"`+id+`"`) {
@@ -209,7 +211,7 @@ func TestAbandonedRequestsAreNotErrors(t *testing.T) {
 	api.withBackups(blockingBackups{})
 	ctx, cancel := context.WithCancel(context.Background())
 	req := httptest.NewRequest("GET", "/api/v1/backups", nil).WithContext(ctx)
-	req.Header.Set("Authorization", "Bearer "+tok)
+	withSession(req, tok)
 	go func() {
 		time.Sleep(20 * time.Millisecond)
 		cancel()

@@ -109,16 +109,15 @@ only when a test needs fixed IDs (none does today).
 Entities that record **who** changed them carry `CreatedByUserID`, `UpdatedByUserID`, and
 `DeletedByUserID` (see [PPE preset type](specs/ppe-preset-type-service.md)).
 
-The user ID is extracted from the JWT **in the transport layer** and passed into the domain
-as an explicit argument — `Create(ctx, params, userID)`. The domain never reads a token,
-never inspects claims, and never pulls an actor out of the context: it receives an
+The user ID is taken from the request's sign-in (its session cookie) **in the transport
+layer** and passed into the domain as an explicit argument — `Create(ctx, params, userID)`.
+The domain never reads a cookie or a session, and never pulls an actor out of the context: it receives an
 already-authenticated identity as data. This is the same boundary that keeps `net/http` out
 of the domain, applied to auth.
 
-`userID` is a `uuid.UUID`, required on every mutation — `uuid.Nil` is `ErrInvalid`. The
-transport layer parses the JWT subject claim into a UUID and rejects a token whose subject
-is not one; that is a 401, not a domain validation error. Verification lives in
-`cmd/api/auth.go` — see [app scaffold](app-scaffold.md#auth).
+`userID` is a `uuid.UUID`, required on every mutation — `uuid.Nil` is `ErrInvalid`. A
+request without a live sign-in is a 401 before any handler runs, not a domain validation
+error. Resolving it lives in `cmd/api/authn.go`, `actorID` in `cmd/api/auth.go`.
 
 **Access beyond the route's permission** (which rows of a kind, which fields, which change)
 is asked of a `kit.Authorizer` (`github.com/remisb/foundation/kit`), given to the service
