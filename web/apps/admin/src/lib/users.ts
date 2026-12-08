@@ -59,6 +59,17 @@ export function rolesOf(ids: readonly string[], all: readonly Role[]): Role[] {
   return all.filter((r) => ids.includes(r.id))
 }
 
+/**
+ * The user's second factor as Users shows it (A12-5c): on (an authenticator
+ * app), missing (an active user whose roles need one, who has not set it up
+ * yet: at their next sign-in), or nothing to say.
+ */
+export function secondFactorOf(u: User, all: readonly Role[]): 'on' | 'missing' | undefined {
+  if (u.second_factor) return 'on'
+  if (u.is_active && rolesOf(u.role_ids, all).some((r) => r.second_factor)) return 'missing'
+  return undefined
+}
+
 /** For sorting users by their most powerful role: the place of their first role in the list. */
 export function roleRank(u: User, all: readonly Role[]): number {
   const i = all.findIndex((r) => u.role_ids.includes(r.id))

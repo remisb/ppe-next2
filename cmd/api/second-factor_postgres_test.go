@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/remisb/ppe-next2/internal/domain/role"
 	"github.com/remisb/ppe-next2/internal/domain/user"
 	"github.com/remisb/ppe-next2/internal/platform/identitykeys"
 )
@@ -116,5 +117,41 @@ func TestPostgresSecondFactor(t *testing.T) {
 	delete(api.mfa, "admin@example.com")
 	if next, _ := api.loginWaiting(t, "admin@example.com", "password123", false); next != "enroll_totp" {
 		t.Errorf("next = %q", next)
+	}
+}
+
+// Against the database, an Administrator's reset on the Users screen
+// (A12-5c): the user JSON's second_factor goes from true to false, the rows
+// go, and the audit event and the security log name the administrator.
+func TestPostgresResetSecondFactorByAdministrator(t *testing.T) {
+	api, owner := newPostgresAPI(t)
+	ctx := context.Background()
+	admin := api.admin.ID
+	api.login(t, "admin@example.com", "password123", false)
+	ada, session := api.userWith(t, role.KeyAdmin)
+	get := func() bool {
+		t.Helper()
+		rec := api.do(t, "GET", "/api/v1/users/"+admin.String(), session, nil)
+		return decode[user.User](t, rec.Body.Bytes()).SecondFactor
+	}
+	if !get() {
+		t.Fatal("before: second_factor false")
+	}
+	if rec := api.do(t, "DELETE", "/api/v1/users/"+admin.String()+"/second-factor", session, nil); rec.Code != http.StatusNoContent {
+		t.Fatalf("reset = %d %s", rec.Code, rec.Body)
+	}
+	if get() {
+		t.Error("after: second_factor true")
+	}
+	var left int
+	if err := owner.QueryRow(ctx, `SELECT (SELECT count(*) FROM identity.totp WHERE user_id = $1) + (SELECT count(*) FROM identity.recovery_codes WHERE user_id = $1)`, admin).Scan(&left); err != nil || left != 0 {
+		t.Errorf("left: %d, %v", left, err)
+	}
+	var actor, logActor *uuid.UUID
+	if err := owner.QueryRow(ctx, `SELECT actor_user_id FROM audit_events WHERE event = $1 AND entity_id = $2`, user.EventSecondFactorReset, admin).Scan(&actor); err != nil || actor == nil || *actor != ada.ID {
+		t.Errorf("audit actor %v, %v", actor, err)
+	}
+	if err := owner.QueryRow(ctx, `SELECT actor_user_id FROM identity.auth_events WHERE kind = 'mfa_reset' AND user_id = $1`, admin).Scan(&logActor); err != nil || logActor == nil || *logActor != ada.ID {
+		t.Errorf("security log actor %v, %v", logActor, err)
 	}
 }

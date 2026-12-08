@@ -73,6 +73,7 @@ Routes and the built-in roles' permissions: `docs/specs/user-service.md#permissi
 | `permissions` | Known keys, in catalogue order |
 | `locked` | Derived: true on Administrator |
 | `user_count` | Derived: live users holding the role |
+| `second_factor` | Derived (A12-5c): its holders sign in with an authenticator app's code, access's `requires_mfa` or a permission of `SecondFactorPermissions` (as sign-in asks it, `ppeidentity.Access.RequiresMFA`); Roles shows a badge |
 | `created_at`, `updated_at` | Timestamps; who changed a role is on its audit events (access keeps no actor columns) |
 
 ## Rules
@@ -141,7 +142,7 @@ Routes and the built-in roles' permissions: `docs/specs/user-service.md#permissi
 | `PUT /api/v1/roles/{id}` | `access.role.write`, sensitive | full replace; Administrator 409, a built-in's new name or description 400 |
 | `DELETE /api/v1/roles/{id}` | `access.role.write`, sensitive | 204; Administrator or a held role 409, another built-in 400 |
 
-`id`, `key`, `locked`, `user_count`, timestamps and actors are refused in request bodies.
+`id`, `key`, `locked`, `user_count`, `second_factor`, timestamps and actors are refused in request bodies.
 **Sensitive** (`requireSensitive` in `cmd/api/auth-routes.go`, also on every user change and
 the other routes the session spec lists under "Recent sign-in"):
 the password entered within `API_RECENT_SIGN_IN` (403 `recent sign-in required`), and the

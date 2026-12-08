@@ -24,6 +24,7 @@ export const users = {
   you: 'You',
   editUserLabel: (name: string) => `Edit ${name}`,
   resetPassword: 'Reset password…',
+  resetAuthenticator: 'Reset authenticator…',
   changes: 'Changes',
 
   // The built-in roles, highest first, with what each grants: their names and descriptions never
@@ -55,6 +56,13 @@ export const users = {
   inactiveExplained: 'An inactive user cannot sign in, and is signed out on every device within minutes.',
   // An inactive account's badge: what it means, then how to undo it.
   inactiveIssue: { title: 'Cannot sign in.', detail: 'To let them sign in again, open Edit and tick Active.' },
+  // The second factor (A12-5c): on, or needed by their roles but not set up yet.
+  secondFactor: 'Second factor',
+  notSetUp: 'Not set up yet',
+  secondFactorOnIssue: { title: 'Signs in with an authenticator app.', detail: 'If they lose their phone and their recovery codes, choose Reset authenticator… under ⋯.' },
+  notSetUpIssue: { title: 'Needs a second factor.', detail: 'Their roles need one: they set up an authenticator app at their next sign-in.' },
+  confirmResetAuthenticator: (name: string) => `Reset ${name}’s authenticator? They are signed out on every device and set up a new authenticator app at their next sign-in. Their recovery codes stop working.`,
+  authenticatorResetFor: (name: string) => `${name}’s authenticator was reset. They set up a new one at their next sign-in.`,
   // Asked first: an account that stops signing in, or loses Administrator.
   confirmDeactivate: (name: string) => `Deactivate ${name}? They will no longer be able to sign in, and are signed out on every device. Their past changes stay.`,
   confirmRemoveAdmin: (name: string) => `Take Administrator away from ${name}? They lose everything it allows, unless another of their roles allows it.`,

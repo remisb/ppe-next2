@@ -368,7 +368,9 @@ seals the authenticator app's secret under `API_MFA_KEY` (its key id in the firs
 whoever holds a permission of `role.SecondFactorPermissions` signs in with an authenticator app's code
 (`ppeidentity.Access.RequiresMFA`; the routes `POST /api/v1/auth/totp`, `/totp/enroll`, `/totp/confirm`; the steps in
 `@ppe/app-shell`'s `sign-in.tsx`; migration 0081 adds `mfa_reset` to the security log); `api -reset-second-factor <email>`
-(`make prod-reset-second-factor`) clears one (`cmd/api/reset-second-factor.go`). Spec:
+(`make prod-reset-second-factor`) clears one (`cmd/api/reset-second-factor.go`), and since A12-5c an Administrator does on
+Administration's Users (`DELETE /api/v1/users/{id}/second-factor`; Users shows "Second factor" or "Not set up yet", Roles which
+roles ask for one, workwear's Account the recovery codes left). Spec:
 `docs/specs/session-service.md` "Second factor". Its `launcher` replaces `applauncher` only after A12
 (decided 2026-12-06): it serves published apps from an origin of its own, signed in by `identity`, and has no Stable
 follows deploys or Trials yet; A11-4 moved only the tiles' audiences to the permission keys.

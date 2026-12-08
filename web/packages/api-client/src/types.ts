@@ -22,6 +22,8 @@ export interface User {
   /** The roles the user holds (GET /api/v1/roles names them), in id order. */
   role_ids: string[]
   is_active: boolean
+  /** The user has an authenticator app (a second factor, A12-5b). */
+  second_factor: boolean
   language: Language
   created_at: string
   updated_at: string
@@ -56,6 +58,8 @@ export interface Role {
   locked: boolean
   /** Live users holding the role. */
   user_count: number
+  /** Its holders sign in with an authenticator app's code (a second factor). */
+  second_factor: boolean
   created_at: string
   updated_at: string
 }
@@ -116,6 +120,8 @@ export interface SessionResponse {
   auth_time: string
   /** The user has an authenticator app (A12-5b): Confirm your password asks for its code. */
   second_factor: boolean
+  /** The user's unused recovery codes; only with a second factor. */
+  recovery_codes_left?: number
 }
 
 /** One of the signed-in user's sign-ins, as Account lists it (GET /api/v1/auth/sessions). */

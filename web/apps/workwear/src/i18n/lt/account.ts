@@ -1,3 +1,5 @@
+import { plural } from '@ppe/i18n'
+
 import type { AccountText } from '../en/account'
 
 export const account: AccountText = {
@@ -27,6 +29,10 @@ export const account: AccountText = {
   system: 'Kaip įrenginyje',
   themeHint: 'Išsaugoma šiame įrenginyje, galioja ir prisijungiant. „Kaip įrenginyje“ – pagal įrenginio šviesų ar tamsų režimą.',
   signOut: 'Atsijungti',
+  secondFactor: 'Antrasis veiksnys',
+  secondFactorOn: 'Įjungtas: po slaptažodžio prisijungiate su autentifikavimo programėlės kodu.',
+  recoveryCodesLeft: (n: number) => (n === 0 ? 'Atkūrimo kodų neliko.' : plural(n, { one: 'Liko # atkūrimo kodas.', few: 'Liko # atkūrimo kodai.', other: 'Liko # atkūrimo kodų.' })),
+  fewRecoveryCodes: 'Paprašykite administratoriaus išvalyti autentifikavimo programėlę: kito prisijungimo metu ją nustatysite iš naujo ir gausite naujus atkūrimo kodus.',
   devices: 'Prisijungę įrenginiai',
   devicesHint: 'Kur esate prisijungę dabar. Atjunkite įrenginį, kurio nebenaudojate ar neatpažįstate.',
   thisDevice: 'Šis įrenginys',

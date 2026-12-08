@@ -1,3 +1,5 @@
+import { plural } from '@ppe/i18n'
+
 /** The Account page, and the password rules it shares with Users. */
 export const account = {
   title: 'Account',
@@ -26,6 +28,10 @@ export const account = {
   system: 'System',
   themeHint: "Kept on this device, before sign-in too. System follows the device's own light or dark setting.",
   signOut: 'Sign out',
+  secondFactor: 'Second factor',
+  secondFactorOn: 'On: you sign in with your authenticator app’s code after the password.',
+  recoveryCodesLeft: (n: number) => (n === 0 ? 'No recovery codes left.' : plural(n, { one: '# recovery code left.', other: '# recovery codes left.' })),
+  fewRecoveryCodes: 'Ask an administrator to reset your authenticator: at your next sign-in you set it up again and get new recovery codes.',
   devices: 'Signed-in devices',
   devicesHint: 'Where you are signed in now. Sign out a device you no longer use or do not recognise.',
   thisDevice: 'This device',

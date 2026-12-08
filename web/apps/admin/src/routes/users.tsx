@@ -24,7 +24,7 @@ import { type FormEvent, useEffect, useMemo, useState } from 'react'
 import { t } from '@/i18n'
 import { userExportColumns } from '@/lib/list-export'
 import type { Route, UserStatus } from '@/lib/router'
-import { type UserDraft, type UserErrors, draftOf, ownAccountLocks, roleGrants, roleName, roleRank, rolesOf, validateNewPassword, validateUser } from '@/lib/users'
+import { type UserDraft, type UserErrors, draftOf, ownAccountLocks, roleGrants, roleName, roleRank, rolesOf, secondFactorOf, validateNewPassword, validateUser } from '@/lib/users'
 
 /** A row's key in the selection; a module constant, so the hook's memos hold. */
 const userId = (u: User) => u.id
@@ -62,6 +62,22 @@ export function UsersPage({
   // What the last save did, as a status line (a screen reader hears it too).
   const [saved, setSaved] = useState('')
   const [resetting, setResetting] = useState<User | null>(null)
+  // A refused Reset authenticator, said as an error (its success goes on the status line).
+  const [failed, setFailed] = useState('')
+
+  // Reset authenticator (A12-5c): asked first, then said on the status line.
+  const resetAuthenticator = async (u: User) => {
+    if (!window.confirm(t.users.confirmResetAuthenticator(u.name))) return
+    setFailed('')
+    try {
+      await client.users.resetSecondFactor(u.id)
+      setSaved(t.users.authenticatorResetFor(u.name))
+      users.reload()
+    } catch (err) {
+      setSaved('')
+      setFailed(errorText(err))
+    }
+  }
 
   // Newest first until a column is sorted (WARE-55); a third click on it returns there.
   const [sort, setSort] = useState<SortState<UserSort> | null>(null)
@@ -151,6 +167,11 @@ export function UsersPage({
       <p role="status" className="mb-3 text-sm text-muted-foreground empty:hidden">
         {saved}
       </p>
+      {failed ? (
+        <p role="alert" className="mb-3 text-sm text-destructive">
+          {failed}
+        </p>
+      ) : null}
       {/* Export starts select mode (WARE-45): its bar, the checkboxes, then the sheet. */}
       {canExport ? <ExportMode selection={selection} list={t.users.title} columns={userExportColumns(allRoles, timeZone)} shown={shown} /> : null}
       <Loaded load={combineLoads(users, roleList)} empty={shown.length === 0} emptyState={status || role ? t.users.noneFiltered : filter ? t.users.noMatch(filter.trim()) : t.users.noUsers}>
@@ -202,10 +223,14 @@ export function UsersPage({
                       {u.is_active ? null : (
                         <IssueBadge label={t.common.inactive} variant="outline" issues={[t.users.inactiveIssue]} className="hidden stacked:inline-flex" />
                       )}
+                      <SecondFactorBadge state={secondFactorOf(u, allRoles)} className="hidden stacked:inline-flex" />
                     </span>
                   </TableCell>
                   <TableCell className="stacked:hidden">
-                    {u.is_active ? <Badge variant="secondary">{t.common.active}</Badge> : <IssueBadge label={t.common.inactive} variant="outline" issues={[t.users.inactiveIssue]} />}
+                    <span className="flex flex-wrap gap-1">
+                      {u.is_active ? <Badge variant="secondary">{t.common.active}</Badge> : <IssueBadge label={t.common.inactive} variant="outline" issues={[t.users.inactiveIssue]} />}
+                      <SecondFactorBadge state={secondFactorOf(u, allRoles)} />
+                    </span>
                   </TableCell>
                   <TableCell className="text-right whitespace-nowrap stacked:col-start-2 stacked:flex stacked:[grid-row:1/span_3] stacked:items-center stacked:gap-1">
                     {/* In select mode the row's own actions step aside: a click ticks the row. */}
@@ -216,6 +241,10 @@ export function UsersPage({
                         </Button>{' '}
                         <MoreActions label={t.common.moreActions(u.name)}>
                           <DropdownMenuItem onClick={() => setResetting(u)}>{t.users.resetPassword}</DropdownMenuItem>
+                          {/* Never one's own: the API refuses it, as it would end the sign-in asking. */}
+                          {u.second_factor && u.id !== session.userId ? (
+                            <DropdownMenuItem onClick={() => void resetAuthenticator(u)}>{t.users.resetAuthenticator}</DropdownMenuItem>
+                          ) : null}
                           {session.can('audit.event.read') ? (
                             <DropdownMenuItem onClick={() => navigate({ name: 'audit', filter: { entity_type: 'user', entity_id: u.id } })}>
                               {t.users.changes}
@@ -239,12 +268,20 @@ export function UsersPage({
         onSaved={(message) => {
           setEditing(null)
           setSaved(message)
+          setFailed('')
           users.reload()
         }}
       />
       <ResetPassword user={resetting} onClose={() => setResetting(null)} />
     </>
   )
+}
+
+/** The second factor's badge (A12-5c): on, or needed and not set up yet; nothing otherwise. */
+function SecondFactorBadge({ state, className }: { state: 'on' | 'missing' | undefined; className?: string }) {
+  if (state === 'on') return <IssueBadge label={t.users.secondFactor} variant="secondary" issues={[t.users.secondFactorOnIssue]} className={className} />
+  if (state === 'missing') return <IssueBadge label={t.users.notSetUp} variant="warning" issues={[t.users.notSetUpIssue]} className={className} />
+  return null
 }
 
 /** Add User (with a first password) or Edit User (profile, roles, active). */

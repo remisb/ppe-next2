@@ -463,6 +463,8 @@ export function createClient(options: ClientOptions) {
       update: (id: string, input: UserUpdateInput) => request<User>('PUT', `/api/v1/users/${seg(id)}`, input),
       /** Admin reset: replaces the password without the old one. */
       setPassword: (id: string, password: string) => request<void>('PUT', `/api/v1/users/${seg(id)}/password`, { password }),
+      /** Clear the user's authenticator app (a lost phone): their sign-ins end and they set up a new one at the next. */
+      resetSecondFactor: (id: string) => request<void>('DELETE', `/api/v1/users/${seg(id)}/second-factor`),
     },
 
     /** The permission catalogue, in display order (users.read). */

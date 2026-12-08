@@ -24,6 +24,7 @@ export const users: UsersText = {
   you: 'Jūs',
   editUserLabel: (name: string) => `Redaguoti: ${name}`,
   resetPassword: 'Nustatyti naują slaptažodį…',
+  resetAuthenticator: 'Išvalyti autentifikavimo programėlę…',
   changes: 'Pakeitimai',
 
   admin: 'Administratorius',
@@ -50,6 +51,13 @@ export const users: UsersText = {
   cannotDeactivateOwn: 'Savo paskyros deaktyvuoti negalite.',
   inactiveExplained: 'Neaktyvus naudotojas prisijungti negali ir per kelias minutes atjungiamas visuose įrenginiuose.',
   inactiveIssue: { title: 'Negali prisijungti.', detail: 'Kad vėl galėtų prisijungti, atidarykite Redaguoti ir pažymėkite Aktyvus.' },
+  // The second factor (A12-5c): on, or needed by their roles but not set up yet.
+  secondFactor: 'Antrasis veiksnys',
+  notSetUp: 'Dar nenustatytas',
+  secondFactorOnIssue: { title: 'Prisijungia su autentifikavimo programėle.', detail: 'Jei pames telefoną ir atkūrimo kodus, ⋯ meniu pasirinkite Išvalyti autentifikavimo programėlę….' },
+  notSetUpIssue: { title: 'Reikia antrojo veiksnio.', detail: 'Jo reikia dėl vaidmenų: autentifikavimo programėlę nustatys kito prisijungimo metu.' },
+  confirmResetAuthenticator: (name: string) => `Išvalyti ${name} autentifikavimo programėlę? Šis naudotojas bus atjungtas visuose įrenginiuose ir kito prisijungimo metu nustatys naują programėlę. Atkūrimo kodai nebetiks.`,
+  authenticatorResetFor: (name: string) => `${name} autentifikavimo programėlė išvalyta. Naują nustatys kito prisijungimo metu.`,
   confirmDeactivate: (name: string) => `Deaktyvuoti ${name}? Šis naudotojas nebegalės prisijungti ir bus atjungtas visuose įrenginiuose. Ankstesni pakeitimai lieka.`,
   confirmRemoveAdmin: (name: string) => `Atimti administratoriaus rolę iš ${name}? Bus prarasta viskas, ką ji leidžia, nebent tai leidžia kita šio naudotojo rolė.`,
   savedUser: (name: string) => `${name}: išsaugota.`,

@@ -26,6 +26,7 @@ a role's user count on Roles & permissions opens its users; the search stays on 
 | password | identity's (`identity.users.password_hash`, bcrypt); never in the user's JSON, never in PPE's row since A12-4b |
 | `role_ids` | Non-empty set of live roles (the user's tenant-wide grants in `access`); de-duplicated, in id order. A user may do what any of them allows (see Permissions) |
 | `is_active` | identity's `active`. Inactive users cannot log in |
+| `second_factor` | Derived (A12-5c): the user has an authenticator app (identity's confirmed `identity.totp`). Users shows it, and "Not set up yet" for an active user whose roles have `second_factor` and who has none |
 | `language` | PPE's, copied to identity's `locale`. Interface language: `en` (default for every new account), `lt` or `ru` (migration 0016). Each user sets their own; the staff app follows it on every device |
 | last sign-in | identity's `last_sign_in_at`, set with the session; not in the user's JSON. Read by the access review |
 | actor + timestamp columns | PPE's, per the domain contract; FK to `users` |
@@ -102,6 +103,7 @@ Everything else a signed-in user does needs no permission.
 | `POST /api/v1/users` | `identity.user.write`, sensitive | body `{email, name, password, role_ids}`; an unknown role 400 |
 | `PUT /api/v1/users/{id}` | `identity.user.write`, sensitive | body `{email, name, role_ids, is_active}`, all required (full replace); deactivating signs the user out everywhere; audited as `user.updated` (changed name/email), `user.roles_changed` (`{role_ids}` before and after) and `user.activated`/`user.deactivated` |
 | `PUT /api/v1/users/{id}/password` | `identity.user.write`, sensitive | body `{password}`, admin reset; signs the user out everywhere |
+| `DELETE /api/v1/users/{id}/second-factor` | `identity.user.write`, sensitive | Reset authenticator (A12-5c): clears the user's authenticator app and recovery codes (identity's `ResetTOTPIn` in PPE's transaction), signs them out everywhere and revokes their API tokens; they set one up at their next sign-in. `MayManage` as for a password reset; one's own is a 400 `id`; none to reset a 409 `identity.mfa_none_to_reset`; records `user.second_factor_reset` naming the actor and the security log's `mfa_reset` |
 | `DELETE /api/v1/users/{id}` | `identity.user.write`, sensitive | soft delete; signs the user out everywhere |
 
 "Sensitive" (`requireSensitive`): the password was entered within `API_RECENT_SIGN_IN`
@@ -195,7 +197,7 @@ Every change to an account is recorded ([audit-service.md](audit-service.md)): `
 (name, email, role ids, active; never the password), `user.updated` (the changed name or email
 from an edit, or the language its user set), `user.roles_changed`, `user.activated`,
 `user.deactivated`, `user.password_changed` (by its user) and `user.password_reset` (by an
-administrator), both with no values, `user.second_factor_reset` (the authenticator app cleared:
+administrator), both with no values, `user.second_factor_reset` (the authenticator app cleared, with no values:
 by the reset command, with no actor and no values, A12-5b; by an administrator at
 A12-5c) and `user.deleted`. Each is written in the transaction
 of its change.

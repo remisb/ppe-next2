@@ -5055,6 +5055,71 @@ test('Scan SIMs, published: a new version on Beta, chosen in App Launcher by a t
   await expect(pane.getByText('Channel moved').first()).toBeVisible()
 })
 
+test('Second factor on the screens: Users says who has one or still needs one, an administrator resets one, Roles and Account say so', async ({ browser }) => {
+  // Two sign-ins elsewhere, each setting up an authenticator app, and three screens.
+  test.setTimeout(120_000)
+  const pia = { name: 'Pia Personnel', email: 'pia@example.com', password: 'pia-password-1' }
+  // The step before leaves the page in a published app, which has no Main navigation.
+  await page.goto(webURL + '/admin/')
+  await openTab('Users')
+  // A new holder of Personnel Documents: their roles need a second factor, not set up yet.
+  await page.getByRole('button', { name: 'Add User' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Name').fill(pia.name)
+  await dialog.getByLabel('Email').fill(pia.email)
+  await dialog.getByRole('checkbox', { name: /^Personnel Documents/ }).check()
+  await dialog.getByRole('textbox', { name: /^Password/ }).fill(pia.password)
+  await dialog.getByLabel('Confirm password').fill(pia.password)
+  await dialog.getByRole('button', { name: 'Add User' }).click()
+  const row = page.getByRole('row', { name: new RegExp(pia.name) })
+  await expect(row).toContainText('Not set up yet')
+  await expect(page.getByRole('row', { name: new RegExp(admin.name) })).toContainText('Second factor')
+
+  // Pia signs in elsewhere, setting up her authenticator app; the list says so.
+  let other = await signInElsewhere(browser, pia.email, pia.password)
+  await expect(other.getByRole('heading', { name: 'Sign in' })).toBeHidden()
+  await page.reload()
+  await expect(row).toContainText('Second factor')
+  await expect(row).not.toContainText('Not set up yet')
+
+  // Her phone is lost: Reset authenticator… under ⋯, asked first, signs her out everywhere.
+  let asked = ''
+  page.once('dialog', (d) => {
+    asked = d.message()
+    void d.accept()
+  })
+  await row.getByRole('button', { name: `More actions for ${pia.name}` }).click()
+  await page.getByRole('menuitem', { name: 'Reset authenticator…' }).click()
+  await expect(page.getByText(`${pia.name}’s authenticator was reset. They set up a new one at their next sign-in.`)).toBeVisible()
+  expect(asked).toContain(`Reset ${pia.name}’s authenticator?`)
+  await expect(row).toContainText('Not set up yet')
+  await other.reload()
+  await expect(other.getByRole('heading', { name: 'Sign in' })).toBeVisible()
+  await other.context().close()
+  // Her next sign-in sets up a new one (signInWith meets the setup step again).
+  other = await signInElsewhere(browser, pia.email, pia.password)
+  await expect(other.getByRole('heading', { name: 'Sign in' })).toBeHidden()
+  await other.context().close()
+  // One's own is never offered.
+  await page.getByRole('row', { name: new RegExp(admin.name) }).getByRole('button', { name: `More actions for ${admin.name}` }).click()
+  await expect(page.getByRole('menuitem', { name: 'Reset password…' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Reset authenticator…' })).toHaveCount(0)
+  await page.getByRole('menu').press('Escape')
+  await expect(page.getByRole('menu')).toBeHidden()
+
+  // Roles says whose holders are asked for a code.
+  await openTab('Roles & permissions')
+  await expect(page.getByRole('row', { name: /^Administrator/ })).toContainText('Second factor')
+  await expect(page.getByRole('row', { name: /^Personnel Documents/ })).toContainText('Second factor')
+  await expect(page.getByRole('row', { name: /^Manager/ })).not.toContainText('Second factor')
+
+  // The Administrator's Account says it is on, and how many recovery codes are left.
+  await page.goto(webURL + '/account')
+  const card = page.getByText('On: you sign in with your authenticator app’s code after the password.')
+  await expect(card).toBeVisible()
+  await expect(page.getByText(/^\d+ recovery codes? left\.$/)).toBeVisible()
+})
+
 test('offline: a page that cannot be loaded shows the offline screen, which opens it again once back online', async ({ browser }) => {
   test.skip(!caddyMode, "the offline screen's service worker is a production build's (E2E_WEB_SERVER=caddy)")
   const context = await browser.newContext({ baseURL: webURL, serviceWorkers: 'allow' })
