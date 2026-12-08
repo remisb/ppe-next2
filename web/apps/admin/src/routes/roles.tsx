@@ -111,6 +111,12 @@ export function RolesPage({ navigate }: { navigate: (to: Route) => void }) {
                         {t.roles.builtIn}
                       </Badge>
                     ) : null}
+                    {/* Its holders sign in with an authenticator app's code (A12-5b): said as the API derives it. */}
+                    {r.second_factor ? (
+                      <Badge variant="secondary" className="ml-2 align-middle" title={t.roles.secondFactorHint}>
+                        {t.roles.secondFactor}
+                      </Badge>
+                    ) : null}
                     {roleGrants(r) ? <span className="block text-xs text-muted-foreground">{roleGrants(r)}</span> : null}
                   </TableCell>
                   <TableCell className="whitespace-normal stacked:col-start-1 stacked:row-start-2 stacked:text-xs stacked:text-muted-foreground">

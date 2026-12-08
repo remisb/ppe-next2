@@ -475,6 +475,9 @@ func TestNoEscalation(t *testing.T) {
 	if err := svc.Delete(ctx, admin.ID, hr.ID); !errors.Is(err, ErrNotPermitted) {
 		t.Errorf("delete an administrator: %v, want ErrNotPermitted", err)
 	}
+	if err := svc.ResetSecondFactor(ctx, admin.ID, hr.ID); !errors.Is(err, ErrNotPermitted) {
+		t.Errorf("reset an administrator's authenticator: %v, want ErrNotPermitted", err)
+	}
 	if _, err := svc.Update(ctx, admin.ID, UpdateParams{Email: admin.Email, Name: admin.Name, RoleIDs: employeeRoles, IsActive: true}, hr.ID); !errors.Is(err, ErrNotPermitted) {
 		t.Errorf("demote an administrator: %v, want ErrNotPermitted", err)
 	}
@@ -596,5 +599,30 @@ func TestAccountChangesAudited(t *testing.T) {
 	}
 	if last().Event != EventDeleted {
 		t.Errorf("delete recorded %s", last().Event)
+	}
+}
+
+// Resetting someone's authenticator (A12-5c) needs an actor who may manage
+// them, never one's own, and records user.second_factor_reset naming the
+// actor, with no values.
+func TestResetSecondFactor(t *testing.T) {
+	svc, repo, admin := newTestService(t)
+	ctx := context.Background()
+	other, _ := svc.Create(ctx, CreateParams{Email: "o@example.com", Name: "O", Password: "password123", RoleIDs: employeeRoles}, admin.ID)
+	if err := svc.ResetSecondFactor(ctx, other.ID, uuid.Nil); !errors.Is(err, ErrInvalid) {
+		t.Errorf("by no one: %v", err)
+	}
+	if err := svc.ResetSecondFactor(ctx, admin.ID, admin.ID); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "own account") {
+		t.Errorf("one's own: %v", err)
+	}
+	if err := svc.ResetSecondFactor(ctx, uuid.New(), admin.ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("no such user: %v", err)
+	}
+	if err := svc.ResetSecondFactor(ctx, other.ID, admin.ID); err != nil {
+		t.Fatal(err)
+	}
+	ev := repo.events[len(repo.events)-1]
+	if ev.Event != EventSecondFactorReset || ev.EntityID != other.ID || ev.ActorUserID == nil || *ev.ActorUserID != admin.ID || ev.Before != nil || ev.After != nil {
+		t.Errorf("event = %+v", ev)
 	}
 }

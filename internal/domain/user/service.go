@@ -360,6 +360,30 @@ func (s *Service) SetPassword(ctx context.Context, id uuid.UUID, password string
 	return s.repo.SetPassword(ctx, id, password, now, actor, ev)
 }
 
+// ResetSecondFactor clears another user's authenticator app and recovery
+// codes and ends their sign-ins (a lost phone), by someone who manages users
+// and may manage them (A12-5c); they set up a new one at their next
+// sign-in. One's own is refused: identity would end the sign-in asking. It
+// records user.second_factor_reset naming the actor, with no values; none to
+// reset is identity's ErrNoTOTPToReset (409).
+func (s *Service) ResetSecondFactor(ctx context.Context, id uuid.UUID, actor uuid.UUID) error {
+	if actor == uuid.Nil {
+		return fieldError("actor", "is required")
+	}
+	if id == actor {
+		return fieldError("id", "cannot be your own account")
+	}
+	if err := s.mayManage(ctx, id, actor); err != nil {
+		return err
+	}
+	now := s.now()
+	ev, err := s.event(actor, EventSecondFactorReset, id, now, nil, nil)
+	if err != nil {
+		return err
+	}
+	return s.repo.ResetSecondFactor(ctx, id, now, actor, ev)
+}
+
 // ResetSecondFactorByCommand clears live user id's authenticator app and
 // recovery codes and ends their sign-ins, as the reset command on the server
 // does (api -reset-second-factor): an Administrator who lost theirs gets

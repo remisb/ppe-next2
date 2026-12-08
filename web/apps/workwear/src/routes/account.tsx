@@ -150,6 +150,21 @@ export function Account({ onSignOut }: { onSignOut: () => void }) {
           </form>
         </CardContent>
       </Card>
+      {/* With a second factor (A12-5b): that it is on, and how many recovery codes are left. */}
+      {session.secondFactor ? (
+        <Card className="mt-6 md:max-w-md">
+          <CardHeader>
+            <CardTitle>{t.account.secondFactor}</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-2 text-sm">
+            <p>{t.account.secondFactorOn}</p>
+            {session.recoveryCodesLeft !== undefined ? <p>{t.account.recoveryCodesLeft(session.recoveryCodesLeft)}</p> : null}
+            {session.recoveryCodesLeft !== undefined && session.recoveryCodesLeft <= 3 ? (
+              <p className="text-muted-foreground">{t.account.fewRecoveryCodes}</p>
+            ) : null}
+          </CardContent>
+        </Card>
+      ) : null}
       <Devices />
       {/* Compact rows need a mouse or trackpad: a touch screen keeps its 44px rows, so it has nothing to choose. */}
       <Card className="mt-6 md:max-w-md pointer-coarse:hidden">

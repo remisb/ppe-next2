@@ -94,8 +94,8 @@ sign-in. Someone who lost their phone and their recovery codes is let back in wi
 `make prod-reset-second-factor EMAIL=<their email>`: it clears their authenticator app and
 recovery codes and ends their sign-ins (recorded as `user.second_factor_reset` with no actor, and
 `mfa_reset` in the security log), and their next sign-in sets up a new one. It is the way back for
-the last Administrator; anyone else can also be reset by an Administrator on the Users screen
-(A12-5c). Sign-ins made before A12-5b are left to end on their own. A rollback past migration
+the last Administrator; anyone else is reset by an Administrator on the Users screen (⋯, Reset
+authenticator…, A12-5c), recorded with that administrator as the actor. Sign-ins made before A12-5b are left to end on their own. A rollback past migration
 0081 deletes every authenticator (`docs/backups.md`). The apps from A12-5b send `second_factor`
 with every sign-in, which the API before it refuses (400, an unknown field): after a rollback to
 A12-4d, a page loaded before it cannot sign in until it is reloaded, and in the seconds of the

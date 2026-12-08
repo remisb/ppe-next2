@@ -26,9 +26,13 @@ type Role struct {
 	// Locked is derived: Administrator cannot be changed or deleted.
 	Locked bool `json:"locked"`
 	// UserCount is derived: the live users who hold the role.
-	UserCount int       `json:"user_count"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	UserCount int `json:"user_count"`
+	// SecondFactor is derived: its holders sign in with an authenticator
+	// app's code (access's flag, or a permission of SecondFactorPermissions,
+	// as ppeidentity asks at sign-in).
+	SecondFactor bool      `json:"second_factor"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
 	// The change being written: who makes it, and a deletion. access keeps
 	// neither on the role (it records them as events), so they are not
 	// answered.

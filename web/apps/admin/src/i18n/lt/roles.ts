@@ -13,6 +13,8 @@ export const roles: RolesText = {
   users: 'Naudotojai',
   actions: 'Veiksmai',
   builtIn: 'Įtaisyta',
+  secondFactor: 'Antrasis veiksnys',
+  secondFactorHint: 'Jį turintys prisijungia su autentifikavimo programėlės kodu po slaptažodžio.',
   usersCount: (n: number) => plural(n, { one: '# naudotojas', few: '# naudotojai', other: '# naudotojų' }),
   permissionsCount: (n: number) => plural(n, { one: '# teisė', few: '# teisės', other: '# teisių' }),
   editRoleLabel: (name: string) => `Redaguoti: ${name}`,

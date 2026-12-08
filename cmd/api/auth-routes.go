@@ -352,6 +352,9 @@ type sessionResponse struct {
 	// SecondFactor: the user has an authenticator app (A12-5b), so Confirm
 	// your password asks for its code.
 	SecondFactor bool `json:"second_factor"`
+	// RecoveryCodesLeft are their unused recovery codes, for Account
+	// (A12-5c); left out without a second factor.
+	RecoveryCodesLeft *int `json:"recovery_codes_left,omitempty"`
 }
 
 // currentSession is the request's sign-in, by its session cookie.
@@ -372,13 +375,23 @@ func (h *authHandler) currentSession(w http.ResponseWriter, r *http.Request) {
 			err = errUnauthenticated
 		}
 	}
+	var left *int
+	if err == nil && who.MFA {
+		// Only Account shows it: a failed count leaves it out, never the sign-in.
+		if n, cerr := h.identity.RecoveryCodesLeft(r.Context(), a.principal()); cerr != nil {
+			slog.WarnContext(r.Context(), "recovery codes left could not be counted", slog.Any("error", cerr))
+		} else {
+			left = &n
+		}
+	}
 	if err != nil {
 		writeError(w, r, err)
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, sessionResponse{
-		User: u, Permissions: role.Strings(a.Perms), SessionID: a.SessionID.String(), AuthTime: a.AuthTime.UTC(), SecondFactor: who.MFA,
+		User: u, Permissions: role.Strings(a.Perms), SessionID: a.SessionID.String(), AuthTime: a.AuthTime.UTC(),
+		SecondFactor: who.MFA, RecoveryCodesLeft: left,
 	})
 }
 

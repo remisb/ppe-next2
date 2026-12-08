@@ -29,6 +29,9 @@ type User struct {
 	// RoleIDs are the roles the user holds (tenant-wide grants in access), in id order.
 	RoleIDs  []uuid.UUID `json:"role_ids"`
 	IsActive bool        `json:"is_active"`
+	// SecondFactor is derived: the user has an authenticator app (identity's
+	// confirmed TOTP, A12-5b).
+	SecondFactor bool `json:"second_factor"`
 	// Language is the user's interface language (LangEnglish, LangLithuanian or
 	// LangRussian); each user sets their own.
 	Language        string     `json:"language"`

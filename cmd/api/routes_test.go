@@ -145,7 +145,16 @@ func (m *memRepo) Get(_ context.Context, id uuid.UUID) (user.User, error) {
 	if !ok || u.DeletedAt != nil {
 		return user.User{}, user.ErrNotFound
 	}
-	return u, nil
+	return m.withSecondFactor(u), nil
+}
+
+// withSecondFactor is u with identity's word on their authenticator, as the
+// Postgres repository reads it (identity.totp, confirmed).
+func (m *memRepo) withSecondFactor(u user.User) user.User {
+	if iu, err := m.store.User(context.Background(), u.ID); err == nil {
+		u.SecondFactor = iu.MFA
+	}
+	return u
 }
 
 func (m *memRepo) ByEmail(_ context.Context, email string) (user.User, error) {
@@ -153,7 +162,7 @@ func (m *memRepo) ByEmail(_ context.Context, email string) (user.User, error) {
 	defer m.mu.Unlock()
 	for _, u := range m.users {
 		if u.DeletedAt == nil && strings.EqualFold(u.Email, email) {
-			return u, nil
+			return m.withSecondFactor(u), nil
 		}
 	}
 	return user.User{}, user.ErrNotFound
@@ -165,7 +174,7 @@ func (m *memRepo) List(_ context.Context) ([]user.User, error) {
 	out := make([]user.User, 0)
 	for _, u := range m.users {
 		if u.DeletedAt == nil {
-			out = append(out, u)
+			out = append(out, m.withSecondFactor(u))
 		}
 	}
 	return out, nil
@@ -992,16 +1001,17 @@ var policy = map[string]rule{
 	"DELETE /api/v1/auth/sessions":      {"", "any"},
 	"DELETE /api/v1/auth/sessions/{id}": {"", "any"},
 
-	"GET /api/v1/users/me":               {"", "any"},
-	"PUT /api/v1/users/me/password":      {"", "any"},
-	"GET /api/v1/users":                  {role.UsersRead, "managers"},
-	"GET /api/v1/users/{id}":             {role.UsersRead, "managers"},
-	"GET /api/v1/users/by-email/{email}": {role.UsersRead, "managers"},
-	"POST /api/v1/users":                 {role.UsersManage, "admins"},
-	"PUT /api/v1/users/{id}":             {role.UsersManage, "admins"},
-	"PUT /api/v1/users/{id}/password":    {role.UsersManage, "admins"},
-	"PUT /api/v1/users/me/language":      {"", "any"},
-	"DELETE /api/v1/users/{id}":          {role.UsersManage, "admins"},
+	"GET /api/v1/users/me":                    {"", "any"},
+	"PUT /api/v1/users/me/password":           {"", "any"},
+	"GET /api/v1/users":                       {role.UsersRead, "managers"},
+	"GET /api/v1/users/{id}":                  {role.UsersRead, "managers"},
+	"GET /api/v1/users/by-email/{email}":      {role.UsersRead, "managers"},
+	"POST /api/v1/users":                      {role.UsersManage, "admins"},
+	"PUT /api/v1/users/{id}":                  {role.UsersManage, "admins"},
+	"PUT /api/v1/users/{id}/password":         {role.UsersManage, "admins"},
+	"PUT /api/v1/users/me/language":           {"", "any"},
+	"DELETE /api/v1/users/{id}/second-factor": {role.UsersManage, "admins"},
+	"DELETE /api/v1/users/{id}":               {role.UsersManage, "admins"},
 
 	"GET /api/v1/permissions":   {role.UsersRead, "managers"},
 	"GET /api/v1/roles":         {role.UsersRead, "managers"},

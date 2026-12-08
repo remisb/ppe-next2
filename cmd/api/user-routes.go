@@ -19,7 +19,8 @@ type userHandler struct {
 //
 //	any authenticated user   GET /me, PUT /me/password
 //	users.read               GET list, by id, by email
-//	users.manage             create, update, reset password, delete
+//	users.manage             create, update, reset password, reset the
+//	                         authenticator (second-factor), delete
 //
 // Managing users is sensitive (requireSensitive): it needs a recent sign-in,
 // so a phone left signed in for weeks cannot be used to add an administrator
@@ -41,6 +42,7 @@ func registerUserRoutes(rt *router, users *user.Service, sensitive func(role.Per
 	rt.restricted("PUT /api/v1/users/{id}", sensitive(role.UsersManage, h.update), role.UsersManage)
 	rt.restricted("PUT /api/v1/users/{id}/password", sensitive(role.UsersManage, h.setPassword), role.UsersManage)
 	rt.restricted("DELETE /api/v1/users/{id}", sensitive(role.UsersManage, h.delete), role.UsersManage)
+	rt.restricted("DELETE /api/v1/users/{id}/second-factor", sensitive(role.UsersManage, h.resetSecondFactor), role.UsersManage)
 }
 
 type createUserRequest struct {
@@ -228,6 +230,20 @@ func (h *userHandler) setPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.users.SetPassword(r.Context(), id, req.Password, actor); err != nil {
+		writeError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// resetSecondFactor clears the user's authenticator app (a lost phone): their
+// sign-ins end and they set up a new one at the next (A12-5c).
+func (h *userHandler) resetSecondFactor(w http.ResponseWriter, r *http.Request) {
+	id, actor, ok := idAndActor(w, r)
+	if !ok {
+		return
+	}
+	if err := h.users.ResetSecondFactor(r.Context(), id, actor); err != nil {
 		writeError(w, r, err)
 		return
 	}

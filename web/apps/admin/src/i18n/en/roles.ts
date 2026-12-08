@@ -13,6 +13,8 @@ export const roles = {
   users: 'Users',
   actions: 'Actions',
   builtIn: 'Built-in',
+  secondFactor: 'Second factor',
+  secondFactorHint: 'Its holders sign in with an authenticator app’s code after the password.',
   usersCount: (n: number) => plural(n, { one: '# user', other: '# users' }),
   permissionsCount: (n: number) => plural(n, { one: '# permission', other: '# permissions' }),
   editRoleLabel: (name: string) => `Edit ${name}`,

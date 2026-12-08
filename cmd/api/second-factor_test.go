@@ -382,3 +382,115 @@ func TestSecondFactorForAnEditedBuiltin(t *testing.T) {
 		t.Errorf("a Manager after Manage users was added: next = %q", next)
 	}
 }
+
+// An Administrator resets another's authenticator on the Users screen
+// (A12-5c): their sign-ins end, the user JSON says they have none, and their
+// next sign-in sets one up. One's own is refused, as is one with none, a
+// sign-in whose password is old, and someone who manages users but not
+// roles resetting an Administrator.
+func TestResetSecondFactorByAdministrator(t *testing.T) {
+	api := newTestAPI(t)
+	_, _, target := api.login(t, "admin@example.com", "password123", true)
+	ada, adaSession := api.userWith(t, role.KeyAdmin)
+	path := "/api/v1/users/" + api.admin.ID.String() + "/second-factor"
+
+	if rec := api.do(t, "GET", "/api/v1/users/"+api.admin.ID.String(), adaSession, nil); !decode[user.User](t, rec.Body.Bytes()).SecondFactor {
+		t.Fatalf("before: second_factor false: %s", rec.Body)
+	}
+	_, old := api.startSessionAt(t, ada.ID, time.Now().Add(-13*time.Hour))
+	if rec := api.do(t, "DELETE", path, old, nil); rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "recent sign-in required") {
+		t.Errorf("an old sign-in = %d %s, want 403", rec.Code, rec.Body)
+	}
+	clerk, clerkSession := api.userWith(t, role.KeyEmployee)
+	// Permissions are read live, so the sign-in holds exactly these now.
+	api.grantExactly(t, clerk, string(role.UsersRead), string(role.UsersManage))
+	if rec := api.do(t, "DELETE", path, clerkSession, nil); rec.Code != http.StatusForbidden {
+		t.Errorf("Manage users without Manage roles, an Administrator = %d %s, want 403", rec.Code, rec.Body)
+	}
+	if rec := api.do(t, "DELETE", "/api/v1/users/"+ada.ID.String()+"/second-factor", adaSession, nil); rec.Code != http.StatusBadRequest {
+		t.Errorf("one's own = %d %s, want 400", rec.Code, rec.Body)
+	}
+
+	if rec := api.do(t, "DELETE", path, adaSession, nil); rec.Code != http.StatusNoContent {
+		t.Fatalf("reset = %d %s", rec.Code, rec.Body)
+	}
+	if api.signedIn(t, target) {
+		t.Error("the reset left the person signed in")
+	}
+	if rec := api.do(t, "GET", "/api/v1/users/"+api.admin.ID.String(), adaSession, nil); decode[user.User](t, rec.Body.Bytes()).SecondFactor {
+		t.Errorf("after: second_factor true: %s", rec.Body)
+	}
+	if rec := api.do(t, "DELETE", path, adaSession, nil); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "identity.mfa_none_to_reset") {
+		t.Errorf("none to reset = %d %s, want 409", rec.Code, rec.Body)
+	}
+	delete(api.mfa, "admin@example.com")
+	if next, _ := api.loginWaiting(t, "admin@example.com", "password123", false); next != identity.NextEnrollTOTP {
+		t.Errorf("next = %q", next)
+	}
+	var reset *identity.AuthEvent
+	for _, e := range api.ids.Events() {
+		if e.Kind == identity.EventMFAReset {
+			reset = &e
+		}
+	}
+	if reset == nil || reset.ActorUserID != ada.ID || reset.UserID != api.admin.ID {
+		t.Errorf("mfa_reset = %+v, want by Ada", reset)
+	}
+}
+
+// Roles say whose holders are asked for a code: Administrator and the
+// document roles, not Manager, until Manager is given Manage users.
+func TestRolesSaySecondFactor(t *testing.T) {
+	api := newTestAPI(t)
+	ctx := context.Background()
+	need := func() map[string]bool {
+		t.Helper()
+		out := map[string]bool{}
+		for _, r := range decode[[]role.Role](t, api.do(t, "GET", "/api/v1/roles", api.signIn(t, api.admin), nil).Body.Bytes()) {
+			out[r.Name] = r.SecondFactor
+		}
+		return out
+	}
+	got := need()
+	if !got["Administrator"] || !got["Personnel Documents"] || !got["Employment Documents"] || got["Manager"] || got["Employee"] {
+		t.Errorf("second_factor = %v", got)
+	}
+	manager, err := api.svc.roles.Get(ctx, role.ManagerID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	perms := append(role.Strings(manager.Permissions), string(role.UsersManage))
+	if _, err := api.svc.roles.Update(ctx, role.ManagerID, role.Params{Name: manager.Name, Description: manager.Description, Permissions: perms}, api.admin.ID); err != nil {
+		t.Fatal(err)
+	}
+	if !need()["Manager"] {
+		t.Error("an edited Manager holding Manage users: second_factor false")
+	}
+}
+
+// Account reads how many recovery codes are left (GET /auth/session): ten
+// after setting up, one fewer for each used; none said without a second
+// factor.
+func TestSessionSaysRecoveryCodesLeft(t *testing.T) {
+	api := newTestAPI(t)
+	left := func(raw string) *int {
+		t.Helper()
+		rec := api.send(t, "GET", "/api/v1/auth/session", browserRequest{cookie: raw})
+		return decode[sessionResponse](t, rec.Body.Bytes()).RecoveryCodesLeft
+	}
+	_, raw, _ := api.login(t, "admin@example.com", "password123", false)
+	if n := left(raw); n == nil || *n != 10 {
+		t.Fatalf("after setting up: %v, want 10", n)
+	}
+	_, c := api.loginWaiting(t, "admin@example.com", "password123", false)
+	rec := api.send(t, "POST", "/api/v1/auth/totp", browserRequest{cookie: c.Value, origin: appOrigin, body: map[string]string{"recovery_code": api.mfa["admin@example.com"].recovery[0]}})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("a recovery code = %d %s", rec.Code, rec.Body)
+	}
+	if n := left(sessionCookieOf(rec).Value); n == nil || *n != 9 {
+		t.Errorf("after one used: %v, want 9", n)
+	}
+	if n := left(api.signIn(t, api.employee(t, "emma@example.com"))); n != nil {
+		t.Errorf("an Employee: %v, want none", *n)
+	}
+}

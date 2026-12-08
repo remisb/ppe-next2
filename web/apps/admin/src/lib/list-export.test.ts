@@ -17,6 +17,7 @@ const role = (id: string, key: Role['key'], name: string, permissions: Role['per
   permissions,
   locked: key === 'admin',
   user_count: users,
+  second_factor: false,
   created_at: '',
   updated_at: '',
 })
@@ -30,6 +31,7 @@ describe('userExportColumns', () => {
     name: 'Ona',
     role_ids: ['r-manager', 'r-people'],
     is_active: false,
+    second_factor: false,
     language: 'lt',
     created_at: '2026-03-01T22:30:00Z',
     updated_at: '2026-03-01T22:30:00Z',

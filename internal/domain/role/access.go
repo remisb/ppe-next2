@@ -242,13 +242,15 @@ func NewAccessRepository(acc *access.Service, now func() time.Time) *AccessRepos
 }
 
 // fromAccess is r as this package answers it: its key, its catalogue
-// permissions, locked unless editable, and the live users holding it.
+// permissions, locked unless editable, the live users holding it, and
+// whether its holders need a second factor.
 func fromAccess(r access.Role, counts map[uuid.UUID]int) Role {
 	out := Role{
 		ID: r.ID, Name: r.Name, Description: r.Description, Permissions: permissionsOf(r.Actions),
 		Locked: r.Builtin && !r.Editable, UserCount: counts[r.ID],
 		CreatedAt: r.CreatedAt.UTC(), UpdatedAt: r.UpdatedAt.UTC(),
 	}
+	out.SecondFactor = r.RequiresMFA || NeedsSecondFactor(out.Permissions)
 	if r.Key != "" {
 		k := r.Key
 		out.Key = &k

@@ -1650,6 +1650,8 @@ confirmation page, hand-over mode and the Items Given Record stay English / Russ
 | Authenticator code / Use a recovery code | Autentifikavimo kodas / Naudoti atkūrimo kodą | Код аутентификатора / Использовать код восстановления |
 | Recovery codes / I have saved them | Atkūrimo kodai / Išsisaugojau | Коды восстановления / Я их сохранил(а) |
 | Reset authenticator | Išvalyti autentifikavimo programėlę | Сбросить аутентификатор |
+| Second factor (a badge) / Not set up yet | Antrasis veiksnys / Dar nenustatytas | Второй фактор / Ещё не настроен |
+| N recovery codes left | Liko N atkūrimo kodų | Осталось N кодов восстановления |
 | Enter your authenticator code / Use the authenticator code | Įveskite autentifikavimo kodą / Naudoti autentifikavimo kodą | Введите код аутентификатора / Использовать код аутентификатора |
 | Save your recovery codes / Copy codes | Išsisaugokite atkūrimo kodus / Kopijuoti kodus | Сохраните коды восстановления / Скопировать коды |
 | Back to sign in | Grįžti į prisijungimą | Вернуться ко входу |

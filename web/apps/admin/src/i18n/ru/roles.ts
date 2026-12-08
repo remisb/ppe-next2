@@ -13,6 +13,8 @@ export const roles: RolesText = {
   users: 'Пользователи',
   actions: 'Действия',
   builtIn: 'Встроенная',
+  secondFactor: 'Второй фактор',
+  secondFactorHint: 'Её обладатели входят с кодом приложения-аутентификатора после пароля.',
   usersCount: (n: number) => plural(n, { one: '# пользователь', few: '# пользователя', many: '# пользователей', other: '# пользователя' }),
   permissionsCount: (n: number) => plural(n, { one: '# право', few: '# права', many: '# прав', other: '# права' }),
   editRoleLabel: (name: string) => `Изменить: ${name}`,

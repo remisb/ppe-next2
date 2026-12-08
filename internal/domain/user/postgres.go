@@ -54,14 +54,15 @@ func NewPostgresRepository(pool *pgxpool.Pool, grants Grants, identity Identity)
 	return &PostgresRepository{pool: pool, grants: grants, identity: identity}
 }
 
-// userColumns reads a user, with identity's email and activity, and the roles
-// they hold by a live tenant-wide grant, in id order; userFrom is its FROM.
+// userColumns reads a user, with identity's email and activity, the roles
+// they hold by a live tenant-wide grant, in id order, and whether they have an
+// authenticator app (identity's own User.MFA query); userFrom is its FROM.
 const (
 	userColumns = `users.id, i.email, users.name,
 	coalesce((SELECT array_agg(g.role_id ORDER BY g.role_id::text) FROM access.grants g
 		WHERE g.principal_kind = 'user' AND g.principal_id = users.id AND g.scope_type = 'tenant'
 			AND (g.expires_at IS NULL OR g.expires_at > now())), '{}'),
-	i.active, users.language,
+	i.active, EXISTS (SELECT 1 FROM identity.totp t WHERE t.user_id = users.id AND t.confirmed_at IS NOT NULL), users.language,
 	users.created_at, users.updated_at, users.deleted_at, users.created_by_user_id, users.updated_by_user_id, users.deleted_by_user_id`
 	userFrom = ` FROM users JOIN identity.users i ON i.id = users.id`
 )
@@ -69,7 +70,7 @@ const (
 // scanUser reads a row of userColumns, times in UTC; no row is ErrNotFound.
 func scanUser(row pgx.Row) (User, error) {
 	var u User
-	err := row.Scan(&u.ID, &u.Email, &u.Name, &u.RoleIDs, &u.IsActive, &u.Language,
+	err := row.Scan(&u.ID, &u.Email, &u.Name, &u.RoleIDs, &u.IsActive, &u.SecondFactor, &u.Language,
 		&u.CreatedAt, &u.UpdatedAt, &u.DeletedAt, &u.CreatedByUserID, &u.UpdatedByUserID, &u.DeletedByUserID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return User{}, ErrNotFound

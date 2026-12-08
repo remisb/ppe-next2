@@ -20,6 +20,8 @@ export interface Session {
   authTime: string
   /** The user has an authenticator app: confirming it is them takes its code, not the password. */
   secondFactor: boolean
+  /** Their unused recovery codes, with a second factor; undefined without one. */
+  recoveryCodesLeft: number | undefined
   /** What the user's roles allow, as the server read them. The server checks every request; this only picks the controls shown. */
   permissions: ReadonlySet<Permission>
   /** Whether the user's roles allow p. */
@@ -39,6 +41,7 @@ export function sessionFrom(res: SessionResponse, language: Lang = 'en'): Sessio
     sessionId: res.session_id,
     authTime: res.auth_time,
     secondFactor: res.second_factor === true,
+    recoveryCodesLeft: res.recovery_codes_left,
     permissions,
     can: (p) => permissions.has(p),
   }
@@ -53,6 +56,7 @@ export function sameSession(a: Session, b: Session): boolean {
     a.sessionId === b.sessionId &&
     a.authTime === b.authTime &&
     a.secondFactor === b.secondFactor &&
+    a.recoveryCodesLeft === b.recoveryCodesLeft &&
     a.permissions.size === b.permissions.size &&
     [...a.permissions].every((p) => b.permissions.has(p))
   )

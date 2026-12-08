@@ -1,7 +1,7 @@
 import type { Role, User } from '@ppe/api-client'
 import { describe, expect, it } from 'vitest'
 
-import { draftOf, ownAccountLocks, roleName, roleRank, rolesOf, validateNewPassword, validateUser } from './users'
+import { draftOf, ownAccountLocks, roleName, roleRank, rolesOf, secondFactorOf, validateNewPassword, validateUser } from './users'
 
 const role = (id: string, key: Role['key'], name: string, permissions: Role['permissions']): Role => ({
   id,
@@ -11,6 +11,8 @@ const role = (id: string, key: Role['key'], name: string, permissions: Role['per
   permissions,
   locked: key === 'admin',
   user_count: 0,
+  // As the API derives it: holders of Manage users (and the like) sign in with a code.
+  second_factor: permissions.includes('identity.user.write'),
   created_at: '',
   updated_at: '',
 })
@@ -28,12 +30,19 @@ const user: User = {
   name: 'Ona',
   role_ids: ['r-employee', 'r-admin'],
   is_active: true,
+  second_factor: false,
   language: 'en',
   created_at: '',
   updated_at: '',
 }
 
 describe('users', () => {
+  it('says a user’s second factor: on, missing where their roles need one, else nothing', () => {
+    expect(secondFactorOf({ ...user, second_factor: true }, all)).toBe('on')
+    expect(secondFactorOf(user, all)).toBe('missing')
+    expect(secondFactorOf({ ...user, is_active: false }, all)).toBeUndefined()
+    expect(secondFactorOf({ ...user, role_ids: ['r-employee'] }, all)).toBeUndefined()
+  })
   it('starts a new user as an active employee', () => {
     expect(draftOf(undefined, all)).toMatchObject({ roleIds: ['r-employee'], isActive: true, password: '' })
   })
