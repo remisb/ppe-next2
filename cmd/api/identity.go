@@ -13,6 +13,7 @@ import (
 	"github.com/remisb/foundation/kit/apperr"
 
 	"github.com/remisb/ppe-next2/internal/domain/role"
+	"github.com/remisb/ppe-next2/internal/platform/identitykeys"
 	"github.com/remisb/ppe-next2/internal/platform/ppeidentity"
 )
 
@@ -27,9 +28,38 @@ import (
 // newIdentity is identity over repo and links (identitypg and
 // ppeidentity.NoLinks in production, identitytest's in the tests), with
 // access as its Access and Authorizer, emails indexed by emailHash
-// (security.Service.EmailHash) and cfg's limits.
+// (security.Service.EmailHash), cfg's keys (identityKeys) and cfg's limits.
 func newIdentity(repo identity.Repository, ls identity.Links, acc *accessmod.Service, grants *role.Grants, emailHash func(string) []byte, cfg config, loc *time.Location, clock kit.Clock) (*identity.Service, error) {
-	return ppeidentity.New(repo, ls, acc, grants, emailHash, clock, identityConfig(cfg, loc))
+	ring, err := identityKeys(cfg, emailHash)
+	if err != nil {
+		return nil, err
+	}
+	return ppeidentity.New(repo, ls, acc, grants, ring, clock, identityConfig(cfg, loc))
+}
+
+// identityKeys are identity's keys (A12-5b): emails indexed by emailHash,
+// recovery codes by recoveryKey, and the authenticator's secret sealed under
+// API_MFA_KEY. A command run without API_MFA_KEY (-seed-admin, the reset)
+// seals nothing; the server always has it (validate).
+func identityKeys(cfg config, emailHash func(string) []byte) (identitykeys.Ring, error) {
+	ring := identitykeys.Ring{EmailHash: emailHash, RecoveryKey: recoveryKey(cfg)}
+	if cfg.MFAKey == "" {
+		return ring, nil
+	}
+	k, err := cfg.mfaKey().keyring()
+	ring.TOTP = k
+	return ring, err
+}
+
+// recoveryKey keys the recovery codes' index: derived from API_AUTH_KEY, or
+// from API_JWT_SECRET without it, as emailKey is, so the codes outlive a
+// change of API_MFA_KEY. A new API_AUTH_KEY voids every recovery code (the
+// authenticators still work).
+func recoveryKey(cfg config) []byte {
+	if cfg.AuthKey == "" {
+		return derive(cfg.JWTSecret, "ppe-next2 recovery codes v1")
+	}
+	return derive(cfg.AuthKey, "ppe-next2 recovery codes v1")
 }
 
 // identityConfig is identity's policy from the API's: PPE's session limits

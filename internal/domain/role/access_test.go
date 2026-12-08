@@ -71,9 +71,10 @@ func TestGrantError(t *testing.T) {
 }
 
 // identity registers the user actions PPE's catalogue holds (A12-4b), and
-// no built-in asks a second factor: PPE has no authenticator screens before
-// A12-5, so a role that did would keep its holders out.
-func TestRegistryHasIdentitysActionsAndNoBuiltinNeedsMFA(t *testing.T) {
+// the built-ins holding a permission of SecondFactorPermissions ask a
+// second factor (A12-5b): Administrator, Personnel Documents and
+// Employment Documents.
+func TestRegistryHasIdentitysActionsAndBuiltinsNeedMFAByPermission(t *testing.T) {
 	reg, err := Registry()
 	if err != nil {
 		t.Fatal(err)
@@ -87,8 +88,9 @@ func TestRegistryHasIdentitysActionsAndNoBuiltinNeedsMFA(t *testing.T) {
 		t.Errorf("%s is identity's: %+v", UsersManage, w)
 	}
 	for _, b := range accessBuiltins() {
-		if b.RequiresMFA {
-			t.Errorf("%s requires a second factor", b.Key)
+		want := b.Key == KeyAdmin || b.Key == KeyPersonnel || b.Key == KeyEmployment
+		if b.RequiresMFA != want {
+			t.Errorf("%s requires a second factor: %v, want %v", b.Key, b.RequiresMFA, want)
 		}
 	}
 }

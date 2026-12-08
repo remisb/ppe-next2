@@ -200,7 +200,42 @@ describe('sign-in', () => {
     const f = sequence([401, '{"error":"unauthenticated"}'])
     const client = createClient({ renew, onUnauthenticated: onUnauth, fetch: f as unknown as typeof fetch })
     await expect(client.login('a@b.c', 'pw', true)).rejects.toBeInstanceOf(ApiError)
-    expect(f.mock.calls[0]![1]?.body).toBe('{"email":"a@b.c","password":"pw","keep_signed_in":true}')
+    expect(f.mock.calls[0]![1]?.body).toBe('{"email":"a@b.c","password":"pw","keep_signed_in":true,"second_factor":true}')
+    expect(renew).not.toHaveBeenCalled()
+    expect(onUnauth).not.toHaveBeenCalled()
+  })
+
+  it('takes the second factor: login answers what comes next, and a wrong code neither renews nor signs out', async () => {
+    const renew = vi.fn(async () => true)
+    const onUnauth = vi.fn()
+    const f = sequence(
+      [200, '{"next":"enroll_totp"}'],
+      [200, '{"uri":"otpauth://totp/x","qr_svg":"<svg/>","secret":"ABCD"}'],
+      [400, '{"error":"the code is wrong or was used already","code":"identity.wrong_code"}'],
+      [200, '{"user":{"id":"u"},"recovery_codes":["a","b"]}'],
+      [401, '{"error":"unauthenticated"}'],
+    )
+    const client = createClient({ renew, onUnauthenticated: onUnauth, fetch: f as unknown as typeof fetch })
+    expect(await client.login('a@b.c', 'pw', false)).toEqual({ next: 'enroll_totp' })
+    expect((await client.totp.enroll()).secret).toBe('ABCD')
+    await expect(client.totp.confirm('000000')).rejects.toMatchObject({ status: 400 })
+    expect((await client.totp.confirm('123456')).recovery_codes).toEqual(['a', 'b'])
+    await expect(client.totp.verify({ recovery_code: 'abcd-efgh' })).rejects.toMatchObject({ status: 401 })
+    expect(f.mock.calls.map((c) => c[0])).toEqual([
+      '/api/v1/auth/login',
+      '/api/v1/auth/totp/enroll',
+      '/api/v1/auth/totp/confirm',
+      '/api/v1/auth/totp/confirm',
+      '/api/v1/auth/totp',
+    ])
+    expect(f.mock.calls[3]![1]?.body).toBe('{"code":"123456"}')
+    expect(f.mock.calls[4]![1]?.body).toBe('{"recovery_code":"abcd-efgh"}')
+    // Confirm your password with the code, for someone with a second factor.
+    const g = sequence([200, '{"user":{"id":"u"}}'])
+    const again = createClient({ renew, onUnauthenticated: onUnauth, fetch: g as unknown as typeof fetch })
+    await again.reauthenticateWithCode({ code: '123456' })
+    expect(g.mock.calls[0]![0]).toBe('/api/v1/auth/reauth')
+    expect(g.mock.calls[0]![1]?.body).toBe('{"code":"123456"}')
     expect(renew).not.toHaveBeenCalled()
     expect(onUnauth).not.toHaveBeenCalled()
   })

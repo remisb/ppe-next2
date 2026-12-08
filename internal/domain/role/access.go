@@ -114,15 +114,18 @@ func NewAccessOver(repo access.Repository, principals access.Principals, auditor
 	return access.NewService(repo, auditor, clock, cfg)
 }
 
-// accessBuiltins are the built-in roles as access declares them.
+// accessBuiltins are the built-in roles as access declares them: those
+// holding a permission of SecondFactorPermissions require a second factor
+// (A12-5b), which access keeps at this flag for an edited one.
 func accessBuiltins() []access.BuiltinRole {
 	out := make([]access.BuiltinRole, 0, len(builtinRoles))
 	for _, b := range builtinRoles {
 		out = append(out, access.BuiltinRole{
 			ID: b.id, Key: b.key, Name: b.name, Description: b.description,
-			Actions:  actionsOf(builtins[b.key]),
-			Guarded:  b.key == KeyAdmin,
-			Editable: b.key != KeyAdmin,
+			Actions:     actionsOf(builtins[b.key]),
+			RequiresMFA: NeedsSecondFactor(builtins[b.key]),
+			Guarded:     b.key == KeyAdmin,
+			Editable:    b.key != KeyAdmin,
 		})
 	}
 	return out

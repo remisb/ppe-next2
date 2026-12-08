@@ -168,3 +168,14 @@ func TestOnlyEmploymentDocumentsSeesEmploymentDocuments(t *testing.T) {
 		}
 	}
 }
+
+func TestNeedsSecondFactor(t *testing.T) {
+	for _, p := range SecondFactorPermissions {
+		if !IsKnown(string(p)) || !NeedsSecondFactor([]Permission{CatalogueManage, p}) {
+			t.Errorf("%s", p)
+		}
+	}
+	if NeedsSecondFactor(BuiltinPermissions([]string{KeyManager, KeyEmployee, KeyEquipment, KeyTesters})) || NeedsSecondFactor(nil) {
+		t.Error("Manager, Employee, Equipment Assignments and Testers need none")
+	}
+}

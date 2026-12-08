@@ -208,6 +208,16 @@ func (f *fakeRepo) SetLanguage(_ context.Context, id uuid.UUID, lang string, at 
 	return nil
 }
 
+func (f *fakeRepo) ResetSecondFactor(_ context.Context, id uuid.UUID, _ time.Time, _ uuid.UUID, ev audit.Event) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if u, ok := f.users[id]; !ok || u.Deleted() {
+		return ErrNotFound
+	}
+	f.events = append(f.events, ev)
+	return nil
+}
+
 func (f *fakeRepo) Delete(_ context.Context, id uuid.UUID, at time.Time, by uuid.UUID, guard uuid.UUID, ev audit.Event) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()

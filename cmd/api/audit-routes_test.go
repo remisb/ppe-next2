@@ -33,7 +33,7 @@ import (
 func TestEveryDomainEventIsKnown(t *testing.T) {
 	written := []string{
 		user.EventCreated, user.EventUpdated, user.EventRolesChanged, user.EventActivated, user.EventDeactivated,
-		user.EventPasswordChanged, user.EventPasswordReset, user.EventDeleted,
+		user.EventPasswordChanged, user.EventPasswordReset, user.EventSecondFactorReset, user.EventDeleted,
 		role.EventCreated, role.EventUpdated, role.EventDeleted, // history: access records them since A12-2a
 		role.EventAccessRoleCreated, role.EventAccessRoleUpdated, role.EventAccessRoleDeleted, role.EventAccessBuiltinSynced,
 		role.EventAccessGrantAdded, role.EventAccessGrantRemoved,

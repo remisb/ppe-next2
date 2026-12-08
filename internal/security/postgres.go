@@ -214,18 +214,20 @@ func (s *PostgresStore) Review(ctx context.Context, now time.Time) (ReviewData, 
 	return out, nil
 }
 
-// Summary counts the Overview's figures in one query.
+// Summary counts the Overview's figures in one query. A sign-in with a second
+// factor writes two sign_in events, the password's (mfa_pending) and the
+// code's: the second alone counts, and a wrong code is a failure (A12-5b).
 func (s *PostgresStore) Summary(ctx context.Context, now, dayStart time.Time) (Summary, error) {
 	var out Summary
 	err := s.pool.QueryRow(ctx, `
 		SELECT
 			(SELECT count(*) FROM identity.auth_events WHERE kind = 'refresh_reused' AND at > $2),
-			(SELECT count(*) FROM identity.auth_events WHERE kind IN ('sign_in_failed', 'reauth_failed', 'password_failed') AND at > $3),
+			(SELECT count(*) FROM identity.auth_events WHERE kind IN ('sign_in_failed', 'mfa_failed', 'reauth_failed', 'password_failed') AND at > $3),
 			coalesce((SELECT max(n) FROM (SELECT count(*) AS n FROM identity.auth_events
 				WHERE kind IN ('sign_in_failed', 'reauth_failed', 'password_failed') AND at > $3 AND email_index IS NOT NULL
 				GROUP BY email_index) per), 0),
-			(SELECT count(*) FROM identity.auth_events WHERE kind = 'sign_in' AND at >= $4),
-			(SELECT count(*) FROM identity.auth_events WHERE kind = 'sign_in_failed' AND at >= $4),
+			(SELECT count(*) FROM identity.auth_events WHERE kind = 'sign_in' AND reason <> 'mfa_pending' AND at >= $4),
+			(SELECT count(*) FROM identity.auth_events WHERE kind IN ('sign_in_failed', 'mfa_failed') AND at >= $4),
 			(SELECT count(DISTINCT s.user_id) FROM identity.sessions s JOIN users u ON u.id = s.user_id AND u.deleted_at IS NULL
 				WHERE `+liveSession+`),
 			(SELECT count(*) FROM identity.sessions s JOIN users u ON u.id = s.user_id AND u.deleted_at IS NULL

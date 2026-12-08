@@ -16,10 +16,27 @@ func TestConfigValidate(t *testing.T) {
 		SessionKeepMaxAge: 30 * 24 * time.Hour, SessionKeepIdle: 14 * 24 * time.Hour, RecentSignIn: 12 * time.Hour,
 		LoginRateLimit: 5, LoginRateInterval: time.Minute, LoginEmailFailures: 10, LoginEmailInterval: 15 * time.Minute,
 		AuthEventsRetention: 180 * 24 * time.Hour, AuditRetention: 3653 * 24 * time.Hour, RequestTimeout: time.Second, OrgTimezone: "Europe/Vilnius",
-		PublicBaseURL: "http://localhost:5180", ConfirmTTL: time.Hour, SIMCodesKeyID: 1,
+		PublicBaseURL: "http://localhost:5180", ConfirmTTL: time.Hour, SIMCodesKeyID: 1, MFAKey: strings.Repeat("ef", 32), MFAKeyID: 1,
 	}
 	if err := ok.validate(); err != nil {
 		t.Fatalf("valid config: %v", err)
+	}
+	// The server needs API_MFA_KEY (A12-5b); the reset command does not.
+	noMFA := ok
+	noMFA.MFAKey = ""
+	if err := noMFA.validate(); err == nil || !strings.Contains(err.Error(), "API_MFA_KEY") {
+		t.Errorf("without API_MFA_KEY: %v", err)
+	}
+	if err := (config{DBDSN: "postgres://x", DBMaxConns: 1, ResetSecondFactor: "ann@example.com"}).validate(); err != nil {
+		t.Errorf("-reset-second-factor: %v", err)
+	}
+	if _, err := loadConfig([]string{"-rewrap", "mfa", "-reset-second-factor", "ann@example.com"}); err == nil {
+		t.Error("-rewrap with -reset-second-factor should fail")
+	}
+	for _, other := range []string{"-seed-admin", "-upkeep", "-worker", "-prune-apps", "-commit", "-failed"} {
+		if _, err := loadConfig([]string{"-reset-second-factor", "ann@example.com", other}); err == nil || !strings.Contains(err.Error(), "runs alone") {
+			t.Errorf("-reset-second-factor with %s: %v", other, err)
+		}
 	}
 	// A key change: the new key current as key 2, the old one only opening as key 1.
 	changing := ok
@@ -123,6 +140,7 @@ func TestConfigValidate(t *testing.T) {
 		"personnel": {PersonnelKey: strings.Repeat("01", 32), PersonnelKeyID: 2, PersonnelPreviousKeys: "1:" + strings.Repeat("02", 32), PersonnelIndexKey: strings.Repeat("03", 32), PersonnelRetentionMonths: 36, PersonnelScanDays: 3},
 		"vault":     {VaultKey: strings.Repeat("04", 32), VaultKeyID: 2},
 		"secrets":   {SecretsKey: strings.Repeat("05", 32), SecretsKeyID: 2},
+		"mfa":       {MFAKey: strings.Repeat("06", 32), MFAKeyID: 2, MFAPreviousKeys: "1:" + strings.Repeat("07", 32)},
 	} {
 		c.DBDSN, c.DBMaxConns, c.Rewrap = "postgres://x", 1, purpose
 		if err := c.validate(); err != nil {
@@ -230,6 +248,7 @@ func TestLoadConfigDefaults(t *testing.T) {
 	t.Setenv("API_AUTH_KEY", strings.Repeat("s", 32))
 	t.Setenv("API_JWT_SECRET", "")
 	t.Setenv("API_SIM_CODES_KEY", strings.Repeat("ab", 32))
+	t.Setenv("API_MFA_KEY", strings.Repeat("cd", 32))
 	c, err := loadConfig(nil)
 	if err != nil {
 		t.Fatal(err)

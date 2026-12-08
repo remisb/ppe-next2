@@ -10,7 +10,11 @@ permissions and each user's roles live in schema `access` (`access.roles`, `role
 keeping the copy the module's). A user's role is a tenant-wide grant. `role.NewAccess` builds the
 `access.Service` (`access.go`):
 - the seven built-ins (`accessBuiltins`): Administrator locked and guarded, the others `Editable`
-  (their permissions seeded once, then an administrator's);
+  (their permissions seeded once, then an administrator's); those holding a permission of
+  `SecondFactorPermissions` (Administrator, Personnel Documents, Employment Documents) flagged
+  `RequiresMFA` (A12-5b, kept at the code's by `EnsureBuiltins`, which synced the three once);
+  who needs a second factor is decided by permission, a custom role's too
+  (`NeedsSecondFactor`, `docs/specs/session-service.md` "Second factor");
 - PPE's granting rule (`GrantPolicy`: `identity.user.read` reads roles, `identity.user.write` gives
   them, `access.role.write` grants any);
 - a recent sign-in within `API_RECENT_SIGN_IN` for step-up (`Recent`);

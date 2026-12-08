@@ -8,12 +8,14 @@ const answer = (permissions: string[] = []): SessionResponse => ({
   permissions,
   session_id: 's1',
   auth_time: '2026-12-02T09:00:00Z',
+  second_factor: false,
 })
 
 describe('sessionFrom', () => {
   it('reads the user, the sign-in and its permissions, leaving out a key it does not know', () => {
     const s = sessionFrom(answer(['catalogue.item.write', 'identity.user.write', 'users.manage', 'no.such.key']), 'lt')
-    expect(s).toMatchObject({ userId: 'u1', name: 'Ona', language: 'lt', sessionId: 's1', authTime: '2026-12-02T09:00:00Z' })
+    expect(s).toMatchObject({ userId: 'u1', name: 'Ona', language: 'lt', sessionId: 's1', authTime: '2026-12-02T09:00:00Z', secondFactor: false })
+    expect(sessionFrom({ ...answer(), second_factor: true }).secondFactor).toBe(true)
     expect(s.can('catalogue.item.write')).toBe(true)
     expect(s.can('identity.user.write')).toBe(true)
     expect(s.can('order.order.delete')).toBe(false)
@@ -26,6 +28,7 @@ describe('sessionFrom', () => {
     expect(sameSession(s, sessionFrom(answer(['catalogue.item.write', 'order.order.delete']), 'lt'))).toBe(false)
     expect(sameSession(s, sessionFrom(answer(['order.order.delete']), 'lt'))).toBe(false)
     expect(sameSession(s, sessionFrom({ ...answer(['catalogue.item.write']), auth_time: '2026-12-02T10:00:00Z' }, 'lt'))).toBe(false)
+    expect(sameSession(s, sessionFrom({ ...answer(['catalogue.item.write']), second_factor: true }, 'lt'))).toBe(false)
   })
 })
 

@@ -70,7 +70,7 @@ constants. `TestWebClientListsTheEvents` keeps it equal to `AUDIT_EVENTS` in
 
 | Area | Entity type | Events | Payload |
 | --- | --- | --- | --- |
-| `users` | `user` | `user.created`, `user.updated`, `user.roles_changed`, `user.activated`, `user.deactivated`, `user.password_changed` (by its user), `user.password_reset` (by an administrator), `user.deleted` | created: name, email, role_ids, is_active; updated: the changed name, email or language; passwords: none |
+| `users` | `user` | `user.created`, `user.updated`, `user.roles_changed`, `user.activated`, `user.deactivated`, `user.password_changed` (by its user), `user.password_reset` (by an administrator), `user.second_factor_reset` (the authenticator app cleared: by the reset command, no actor, A12-5b; by an administrator, A12-5c), `user.deleted` | created: name, email, role_ids, is_active; updated: the changed name, email or language; passwords and the second-factor reset: none |
 | `users` | `role` | `role.created`, `role.updated`, `role.deleted` (until A12-2a) | name, description, permissions |
 | `users` | `access.role` | `access.role_created`, `access.role_updated`, `access.role_deleted`, `access.builtin_synced` (the foundation's `access`, since A12-2a, through `audit.Auditor`) | key, name, description, actions |
 | `users` | `access.grant` | `access.grant_added`, `access.grant_removed` (a user given or taken a role; `user.roles_changed` beside them) | principal, role_id, scope; named "role → user" |

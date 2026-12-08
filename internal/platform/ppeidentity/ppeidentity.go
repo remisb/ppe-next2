@@ -1,9 +1,10 @@
 // Package ppeidentity builds the foundation's identity module as PPE runs
 // it (A12-4b): over identity's store and links, with the foundation's
 // access as its Access and Authorizer (the guard on Administrator through
-// a Guard, role.Grants, so its refusal is the role package's), emails
-// indexed by PPE's email hash (identitykeys), and PPE's audit trail. The API
-// and the Postgres tests that change users build it here alike.
+// a Guard, role.Grants, so its refusal is the role package's), PPE's keys
+// (identitykeys: emails indexed by PPE's email hash, the authenticator's
+// secret sealed under API_MFA_KEY), and PPE's audit trail. The API and the
+// Postgres tests that change users build it here alike.
 package ppeidentity
 
 import (
@@ -19,6 +20,7 @@ import (
 	"github.com/remisb/foundation/links"
 
 	"github.com/remisb/ppe-next2/internal/audit"
+	"github.com/remisb/ppe-next2/internal/domain/role"
 	"github.com/remisb/ppe-next2/internal/platform/identitykeys"
 )
 
@@ -30,13 +32,13 @@ type Guard interface {
 
 // New is identity over repo and ls (identitypg's and NoLinks in production,
 // identitytest's in the tests that run without a database), with acc, its
-// guard, emails indexed by emailHash, at clock's time, tuned by cfg.
-func New(repo identity.Repository, ls identity.Links, acc *access.Service, guard Guard, emailHash func(string) []byte, clock kit.Clock, cfg identity.Config) (*identity.Service, error) {
+// guard, ring's keys, at clock's time, tuned by cfg.
+func New(repo identity.Repository, ls identity.Links, acc *access.Service, guard Guard, ring identitykeys.Ring, clock kit.Clock, cfg identity.Config) (*identity.Service, error) {
 	return identity.NewService(identity.Deps{
 		Repository: repo,
 		Access:     Access{acc: acc, guard: guard},
 		Links:      ls,
-		Keys:       identitykeys.Ring{EmailHash: emailHash},
+		Keys:       ring,
 		Authorizer: acc,
 		Auditor:    audit.Auditor{Now: clock.Now},
 		Clock:      clock,
@@ -44,7 +46,7 @@ func New(repo identity.Repository, ls identity.Links, acc *access.Service, guard
 }
 
 // Access is identity's Access: whether a user's roles need a second factor
-// (none of PPE's do before A12-5), and the guard on Administrator.
+// (A12-5b), and the guard on Administrator.
 type Access struct {
 	acc   *access.Service
 	guard Guard
@@ -52,9 +54,25 @@ type Access struct {
 
 var _ identity.Access = Access{}
 
-// RequiresMFA is access's.
+// RequiresMFA is whether a role user holds is flagged in access (the
+// built-ins holding a permission of role.SecondFactorPermissions), or
+// whether the permissions they hold now include one of those: a custom role,
+// or a built-in edited since, which access keeps at the code's flag.
 func (a Access) RequiresMFA(ctx context.Context, user uuid.UUID) (bool, error) {
-	return a.acc.RequiresMFA(ctx, user)
+	if need, err := a.acc.RequiresMFA(ctx, user); err != nil || need {
+		return need, err
+	}
+	held, err := a.acc.Held(ctx, kit.Principal{
+		Kind: kit.PrincipalUser, ID: user, UserID: user, Tenant: kit.DefaultTenant, Caps: kit.CapsFull,
+	})
+	if err != nil {
+		return false, err
+	}
+	keys := make([]string, len(held))
+	for i, h := range held {
+		keys[i] = string(h)
+	}
+	return role.NeedsSecondFactor(role.Known(keys)), nil
 }
 
 // KeepsGuardians is the Guard's KeepsGuard: role.ErrLastGuardian when user

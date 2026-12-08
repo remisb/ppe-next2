@@ -41,6 +41,23 @@ const (
 	// KindPasswordFailed: a wrong current password, or the per-email limit,
 	// at a password change (A12-4b, identity's); it counts towards the limit.
 	KindPasswordFailed Kind = "password_failed"
+	// KindMFAFailed: a wrong authenticator or recovery code at sign-in, or
+	// when setting one up (A12-5b, identity's); five end the sign-in, and
+	// they count towards the per-user limit on codes.
+	KindMFAFailed Kind = "mfa_failed"
+	// KindStepUp: a signed-in person with a second factor confirmed it with
+	// a code (Confirm your password, which takes the code from them;
+	// reason otp or recovery).
+	KindStepUp Kind = "step_up"
+	// KindMFAEnrolled: an authenticator app set up, and new recovery codes.
+	KindMFAEnrolled Kind = "mfa_enrolled"
+	// KindRecoveryCodeUsed: a recovery code finished a sign-in in place of
+	// the authenticator's code.
+	KindRecoveryCodeUsed Kind = "recovery_code_used"
+	// KindMFAReset: the user's authenticator app cleared, by someone who
+	// manages users (with the actor) or by the reset command (no actor); their
+	// sign-ins end with it.
+	KindMFAReset Kind = "mfa_reset"
 )
 
 // kinds is every Kind, in the Security screen filter's order: those
@@ -48,8 +65,9 @@ const (
 // never writes), and @ppe/api-client's SECURITY_KINDS mirrors them
 // (TestWebClientListsTheKinds).
 var kinds = []Kind{
-	KindSignIn, KindSignInFailed, KindReauth, KindReauthFailed,
-	KindSignedOut, KindSessionsEnded, KindSessionEnded, KindPasswordSet, KindPasswordFailed, KindRefreshReused,
+	KindSignIn, KindSignInFailed, KindMFAFailed, KindRecoveryCodeUsed, KindReauth, KindReauthFailed, KindStepUp,
+	KindSignedOut, KindSessionsEnded, KindSessionEnded, KindPasswordSet, KindPasswordFailed,
+	KindMFAEnrolled, KindMFAReset, KindRefreshReused,
 }
 
 // Kinds returns every Kind in filter order.
@@ -59,9 +77,11 @@ func Kinds() []Kind { return slices.Clone(kinds) }
 func IsKind(k Kind) bool { return slices.Contains(kinds, k) }
 
 // Why a sign-in, reauth or password change failed: identity's reasons
-// (identity.Refused*), which the sign-in metric counts. A session_ended
-// event's reason is why the session ended; sessions_ended's is one or
-// all_but_this; password_set's changed or set_by_administrator.
+// (identity.Refused*), which the sign-in metric counts, with a wrong code
+// (ReasonWrongCode, the metric's alone). A session_ended event's reason is
+// why the session ended; sessions_ended's is one or all_but_this;
+// password_set's changed or set_by_administrator; a sign_in's mfa_pending
+// (ReasonMFAPending) when it waits for the second factor.
 const (
 	// ReasonUnknownEmail: no live user has the email.
 	ReasonUnknownEmail = "unknown_email"
@@ -74,4 +94,10 @@ const (
 	// ReasonTooManyAttempts: refused by the per-email limit before the
 	// password was checked. Such attempts do not count towards the limit.
 	ReasonTooManyAttempts = "too_many_attempts"
+	// ReasonWrongCode: a wrong authenticator or recovery code (A12-5b); the
+	// log writes it as mfa_failed.
+	ReasonWrongCode = "wrong_code"
+	// ReasonMFAPending: a sign_in whose password was right, waiting for the
+	// second factor; a second sign_in follows when it is given.
+	ReasonMFAPending = "mfa_pending"
 )

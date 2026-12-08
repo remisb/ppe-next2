@@ -111,11 +111,12 @@ Generate it once with `openssl rand -hex 32` and never reuse `API_AUTH_KEY` (or 
 
 #### Changing a sealing key
 
-The same steps change any of the four sealing keys: SIM codes (`API_SIM_CODES_KEY`, purpose
+The same steps change any of the five sealing keys: SIM codes (`API_SIM_CODES_KEY`, purpose
 `sim_codes`), Personnel files (`API_PERSONNEL_KEY`, `personnel`), the Document Vault
-(`API_VAULT_KEY`, `vault`) and Settings secrets (`API_SECRETS_KEY`, `secrets`). Below they read
-for the SIM codes key; for another, use its variables and purpose. Each sealed row names its key
-(`key_id`), so the key can be changed without losing a value: by policy, or when it may have been seen
+(`API_VAULT_KEY`, `vault`), Settings secrets (`API_SECRETS_KEY`, `secrets`) and authenticator
+apps (`API_MFA_KEY`, `mfa`). Below they read for the SIM codes key; for another, use its
+variables and purpose. Each sealed row names its key (`key_id`; an authenticator's secret has
+it in its first two bytes, `identitykeys`), so the key can be changed without losing a value: by policy, or when it may have been seen
 by someone who should not have it. A rewrap seals the wrapped values (data keys, codes, the
 OpenAI key) again; it does not re-encrypt what data keys seal. If the old key leaked together
 with a database dump or backup, the data keys in that copy are as exposed as before: treat it as
@@ -155,6 +156,22 @@ documents then answer 503. Changing it (`API_VAULT_KEY_ID`, `API_VAULT_PREVIOUS_
 A shredded document's key is deleted at once; the backups still hold its sealed rows and key for
 as long as they are kept (`DBBACKUP_KEEP_DAYS`, 14 days), and a versioned bucket keeps the sealed
 objects, which no key opens once the last such backup has expired.
+
+### The authenticator apps' key (`API_MFA_KEY`)
+
+The secret of each authenticator app set up for a second factor (A12-5b, `identity.totp`, its
+confirmed and its pending column) is sealed under `API_MFA_KEY`, bound to its user. **A restore
+needs the same key.** Losing it locks out everyone whose roles need a second factor: their codes
+no longer check, and the only way back in is `make prod-reset-second-factor EMAIL=…` for each,
+after which they set up a new authenticator at their next sign-in (`docs/deployment.md`). Keep a
+copy offline beside the other keys; the API refuses to start without it. Changing it
+(`API_MFA_KEY_ID`, `API_MFA_PREVIOUS_KEYS`) follows "Changing a sealing key" above, with
+`make prod-rewrap PURPOSE=mfa`. The recovery codes are kept as keyed hashes under a key derived
+from `API_AUTH_KEY`, not `API_MFA_KEY`: changing the MFA key keeps them, and a new
+`API_AUTH_KEY` voids them all (the authenticators still work; a reset gives new ones).
+
+Rolling back past migration 0081 (`make migrate-down` to 0080) deletes every authenticator and
+recovery code: after rolling forward again, everyone with a second factor sets one up again.
 
 ### Published apps' builds
 

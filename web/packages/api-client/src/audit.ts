@@ -15,6 +15,7 @@ export const AUDIT_EVENTS = [
   'user.deactivated',
   'user.password_changed',
   'user.password_reset',
+  'user.second_factor_reset',
   'user.deleted',
   'role.created',
   'role.updated',

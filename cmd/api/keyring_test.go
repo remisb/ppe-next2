@@ -18,6 +18,7 @@ func TestKeyReuse(t *testing.T) {
 		JWTSecret: strings.Repeat("s", 32), SIMCodesKey: strings.Repeat("ab", 32), SIMCodesKeyID: 1,
 		PersonnelKey: strings.Repeat("01", 32), PersonnelIndexKey: strings.Repeat("02", 32), PersonnelKeyID: 1,
 		VaultKey: strings.Repeat("03", 32), VaultKeyID: 1, SecretsKey: strings.Repeat("04", 32), SecretsKeyID: 1,
+		MFAKey: strings.Repeat("05", 32), MFAKeyID: 1,
 		AuthKey: strings.Repeat("z", 40),
 	}
 	if errs := base.keyReuseErrors(); len(errs) != 0 {
@@ -30,6 +31,7 @@ func TestKeyReuse(t *testing.T) {
 		"vault key is the SIM key in capitals":    func(c *config) { c.VaultKey = strings.ToUpper(c.SIMCodesKey) },
 		"index key is the personnel key":          func(c *config) { c.PersonnelIndexKey = c.PersonnelKey },
 		"a vault previous key is the secrets key": func(c *config) { c.VaultPreviousKeys = "2:" + c.SecretsKey },
+		"MFA key is the vault key":                func(c *config) { c.MFAKey = c.VaultKey },
 	} {
 		c := base
 		change(&c)
@@ -59,6 +61,7 @@ func TestSealingKeyNames(t *testing.T) {
 			"API_PERSONNEL_KEY": {"API_PERSONNEL_KEY_ID", "API_PERSONNEL_PREVIOUS_KEYS"},
 			"API_VAULT_KEY":     {"API_VAULT_KEY_ID", "API_VAULT_PREVIOUS_KEYS"},
 			"API_SECRETS_KEY":   {"API_SECRETS_KEY_ID", "API_SECRETS_PREVIOUS_KEYS"},
+			"API_MFA_KEY":       {"API_MFA_KEY_ID", "API_MFA_PREVIOUS_KEYS"},
 		}[k.name]
 		if k.idName() != want[0] || k.previousName() != want[1] {
 			t.Errorf("%s: %s, %s", k.name, k.idName(), k.previousName())

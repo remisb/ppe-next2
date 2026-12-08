@@ -26,3 +26,12 @@ pnpm 12 detaches the child, so Playwright could not stop it and the run hung aft
 With Vite, Administration runs on 5183 and the staff app's server proxies `/admin` to it, so
 tests open it at `webURL/admin/` on one origin, as behind Caddy.
 
+**Signing in with a second factor** (A12-5b). Whoever's roles need one (the Administrator, a
+Personnel or Employment Documents holder) gets a code step after the password, so e2e and guide
+steps sign in through `web/e2e/second-factor.ts`'s `signInWith(page, email)` after filling the
+email and password, never a bare click on Sign in. It reads login's answer: the first time it
+sets up the authenticator app (and keeps it for the run, which starts on an empty database), later
+it types the app's code, or with `recoveryCode` one of the recovery codes; the guide passes
+`text` (its language's `@ppe/app-shell` words). Each 30-second code is taken once, so several
+sign-ins of one person within half a minute wait for the next step (the test's time limit is
+raised by as much).

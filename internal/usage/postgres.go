@@ -183,9 +183,13 @@ func (s *PostgresStore) Read(ctx context.Context, w Window) (Report, error) {
 			return err
 		}
 
-		// Sign-ins and failures per day, in the organisation's calendar.
-		if err := eachRow(ctx, tx, `SELECT (at AT TIME ZONE $2)::date, kind, count(*) FROM identity.auth_events
-			WHERE kind IN ('sign_in', 'sign_in_failed') AND (at AT TIME ZONE $2)::date >= $1::date GROUP BY 1, 2`,
+		// Sign-ins and failures per day, in the organisation's calendar: a
+		// sign-in waiting for its second factor (mfa_pending) is counted once
+		// the code finishes it, and a wrong code is a failure (A12-5b).
+		if err := eachRow(ctx, tx, `SELECT (at AT TIME ZONE $2)::date, CASE kind WHEN 'mfa_failed' THEN 'sign_in_failed' ELSE kind END, count(*)
+			FROM identity.auth_events
+			WHERE (kind = 'sign_in' AND reason <> 'mfa_pending' OR kind IN ('sign_in_failed', 'mfa_failed')) AND (at AT TIME ZONE $2)::date >= $1::date
+			GROUP BY 1, 2`,
 			[]any{first, tz}, func(row pgx.Rows) error {
 				var day time.Time
 				var kind string

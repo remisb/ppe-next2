@@ -20,12 +20,12 @@ Table `identity.auth_events` (identity's migrations 0001–0005, copied by 0079)
 
 | Column | Notes |
 | --- | --- |
-| `kind` | Those PPE writes: `sign_in`, `sign_in_failed`, `reauth`, `reauth_failed`, `signed_out`, `sessions_ended`, `session_ended`, `password_set`, `password_failed`; `refresh_reused` in rows from before A12-4b. The list is `security.Kinds()`, mirrored by `@ppe/api-client`'s `SECURITY_KINDS` |
+| `kind` | Those PPE writes: `sign_in`, `sign_in_failed`, `mfa_failed`, `recovery_code_used`, `reauth`, `reauth_failed`, `signed_out`, `sessions_ended`, `session_ended`, `password_set`, `password_failed`, `step_up`, `mfa_enrolled`, `mfa_reset` (A12-5b; 0081 adds `mfa_reset` to the check); `refresh_reused` in rows from before A12-4b. The list is `security.Kinds()`, mirrored by `@ppe/api-client`'s `SECURITY_KINDS` |
 | `user_id` | The account. NULL for an attempt at an email nobody has. No FK: `TRUNCATE identity.users CASCADE` does not empty it, so test resets name it (with `identity.allow_truncate`) |
 | `actor_user_id` | Who acted when not the user: an administrator ending a session or setting a password |
 | `email_index` | The email typed (trimmed, lower-cased), as PPE's HMAC-SHA256 email hash under the email-hash key (`emailKey`: from `API_AUTH_KEY` when set, else from `API_JWT_SECRET`), which PPE gives identity as its `identity.email` index (`internal/platform/identitykeys`). Never the email itself. A new key forgets, once, the per-email failures of the last `API_LOGIN_EMAIL_INTERVAL` |
 | `session_id` | The session concerned. No FK |
-| `reason` | `''` for none. Failures: `unknown_email`, `no_password`, `bad_password`, `inactive`, `too_many_attempts`. `session_ended`: the session's end reason (`ended_by_administrator`, and in rows from before `ended_elsewhere`, `password_changed`, `password_reset`, `deactivated`, `deleted`, `reused`). `sessions_ended`: `one` or `all_but_this`. `password_set`: `changed` or `set_by_administrator` |
+| `reason` | `''` for none. Failures: `unknown_email`, `no_password`, `bad_password`, `inactive`, `too_many_attempts`. `session_ended`: the session's end reason (`ended_by_administrator`, and in rows from before `ended_elsewhere`, `password_changed`, `password_reset`, `deactivated`, `deleted`, `reused`). `sessions_ended`: `one` or `all_but_this`. `password_set`: `changed` or `set_by_administrator`. `sign_in`: `mfa_pending` when the password was right and the sign-in waits for its second factor, `otp` or `recovery` when the second factor finished it |
 | `ip`, `user_agent`, `request_id`, `source` | The request's; `''` for work without a request |
 
 Each case records the following:
@@ -42,6 +42,12 @@ Each case records the following:
 | An administrator signs a device, or every device, out (Security) | `session_ended`, `ended_by_administrator`, one per session, naming them |
 | The user changes their password, or an administrator sets one | `password_set`, `changed` or `set_by_administrator` (naming them); the other sign-ins end with it |
 | Wrong current password at a password change | `password_failed`, `bad_password` |
+| The password right, a second factor needed (A12-5b) | `sign_in`, `mfa_pending`; then `sign_in`, `otp` or `recovery` once it is given |
+| A wrong authenticator or recovery code | `mfa_failed`; five end the waiting sign-in, and they count against the user's codes |
+| A recovery code used | `recovery_code_used` |
+| Confirm your password with the authenticator code or a recovery code | `step_up`, `otp` or `recovery` |
+| An authenticator app set up | `mfa_enrolled` |
+| An authenticator cleared (the reset command; A12-5c: an administrator) | `mfa_reset`, naming the administrator, none for the command; the user's sign-ins end with it |
 
 A deactivation or deletion ends the user's sign-ins without an event per session: the audit
 trail records `user.deactivated` and `user.deleted`.
@@ -140,9 +146,10 @@ On a phone, Security is in the bar, and Roles & permissions and Settings move un
 ## Administration's Overview
 
 `Service.Summary` gives the Overview (`GET /api/v1/overview`, for `workwear.security_log.read`) the log's
-recent figures: copied sign-ins (`refresh_reused`) in the last 7 days, failed sign-ins and
-password confirmations in the last hour and the most at one email among them, sign-ins and
-failed sign-ins since midnight (`API_ORG_TIMEZONE`), the people signed in and their devices,
+recent figures: copied sign-ins (`refresh_reused`) in the last 7 days, failed sign-ins, wrong
+authenticator or recovery codes (`mfa_failed`) and failed password confirmations in the last
+hour and the most at one email among them, sign-ins and failed sign-ins (wrong codes
+included) since midnight (`API_ORG_TIMEZONE`), the people signed in and their devices,
 and the last review. From them `internal/overview` raises `copied_sign_in` (critical, any in
 the week), `failed_sign_ins` (more than 20 in the hour, or more than 5 at one email) and
 `review_overdue` (never reviewed, or over 90 days ago).

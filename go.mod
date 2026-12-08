@@ -12,7 +12,7 @@ require (
 	github.com/remisb/applauncher v0.1.0
 	github.com/remisb/dbbackup v0.1.0
 	github.com/remisb/dbbackup/postgres v0.1.0
-	github.com/remisb/foundation v0.17.1
+	github.com/remisb/foundation v0.18.0
 	github.com/remisb/muxstack v0.1.1
 	github.com/remisb/pdf-mini v0.7.0
 	golang.org/x/crypto v0.59.0

@@ -141,7 +141,8 @@ func TestPostgresIdentityMigrate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer pool.Close()
+	// Closed after the cleanup below, which puts the migrations back.
+	t.Cleanup(pool.Close)
 	file := func(name string) string {
 		t.Helper()
 		b, err := os.ReadFile("../../internal/db/migrations/" + name)
@@ -157,8 +158,8 @@ func TestPostgresIdentityMigrate(t *testing.T) {
 		}
 	}
 	up, down := file("0079_identity.up.sql"), file("0079_identity.down.sql")
-	// Whatever happens, the package's other tests find 0079, 0080 and the
-	// grants.
+	// Whatever happens, the package's other tests find 0079, 0080, 0081 and
+	// the grants.
 	t.Cleanup(func() {
 		ctx := context.Background()
 		var has bool
@@ -169,10 +170,12 @@ func TestPostgresIdentityMigrate(t *testing.T) {
 		if err := pool.QueryRow(ctx, `SELECT to_regclass('public.user_sessions') IS NOT NULL`).Scan(&has); err == nil && has {
 			_, _ = pool.Exec(ctx, file("0080_frozen_sign_in_gone.up.sql"))
 		}
+		_, _ = pool.Exec(ctx, file("0081_mfa_reset.up.sql"))
 		_, _ = pool.Exec(ctx, db.Grants())
 	})
 
 	exec(`SET LOCAL ppe.allow_truncate = on; SET LOCAL identity.allow_truncate = on; TRUNCATE identity.users, identity.auth_events, users CASCADE`)
+	exec(file("0081_mfa_reset.down.sql"))
 	exec(file("0080_frozen_sign_in_gone.down.sql"))
 	exec(down)
 

@@ -211,6 +211,10 @@ func (m *memRepo) SetPassword(ctx context.Context, id uuid.UUID, password string
 	return identityErr(m.ids.SetPasswordIn(ctx, nil, actingAs(by), id, password))
 }
 
+func (m *memRepo) ResetSecondFactor(ctx context.Context, id uuid.UUID, _ time.Time, by uuid.UUID, _ audit.Event) error {
+	return identityErr(m.ids.ResetTOTPIn(ctx, nil, actingAs(by), id))
+}
+
 func (m *memRepo) ChangePassword(ctx context.Context, self, keep uuid.UUID, current, next string, _ time.Time, _ audit.Event) error {
 	p := kit.Principal{Kind: kit.PrincipalUser, ID: self, UserID: self, Tenant: kit.DefaultTenant, SessionID: keep}
 	return identityErr(m.ids.ChangePasswordIn(ctx, nil, p, current, next))
@@ -735,7 +739,7 @@ var testLogger = slog.New(slog.NewTextHandler(io.Discard, nil))
 func testConfig() config {
 	return config{
 		LoginRateLimit: 100, LoginRateInterval: time.Minute, RequestTimeout: 5 * time.Second, OrgTimezone: "Europe/Vilnius", PublicBaseURL: "https://work.example.com",
-		AuthKey: testSecret, SIMCodesKey: testCodesKey, SessionMaxAge: 12 * time.Hour, SessionKeepMaxAge: 30 * 24 * time.Hour, SessionKeepIdle: 14 * 24 * time.Hour, RecentSignIn: 12 * time.Hour,
+		AuthKey: testSecret, SIMCodesKey: testCodesKey, MFAKey: testMFAKey, MFAKeyID: 1, SessionMaxAge: 12 * time.Hour, SessionKeepMaxAge: 30 * 24 * time.Hour, SessionKeepIdle: 14 * 24 * time.Hour, RecentSignIn: 12 * time.Hour,
 	}
 }
 
@@ -754,6 +758,9 @@ type testAPI struct {
 	mem   *roletest.MemAccess
 	pool  *pgxpool.Pool
 	users *memRepo // newTestAPI's users, whose RoleIDs follow their grants
+	// mfa are the authenticators login's helper set up, by email
+	// (secondFactor).
+	mfa map[string]*testAuthenticator
 }
 
 func newTestAPI(t *testing.T) *testAPI {
@@ -974,6 +981,9 @@ var policy = map[string]rule{
 	"GET /health":                       {"", "public"},
 	"GET /ready":                        {"", "public"},
 	"POST /api/v1/auth/login":           {"", "public"},
+	"POST /api/v1/auth/totp":            {"", "public"},
+	"POST /api/v1/auth/totp/enroll":     {"", "public"},
+	"POST /api/v1/auth/totp/confirm":    {"", "public"},
 	"POST /api/v1/auth/logout":          {"", "public"},
 	"POST /api/v1/auth/reauth":          {"", "any"},
 	"GET /api/v1/auth/sessions":         {"", "any"},
@@ -1496,7 +1506,11 @@ func TestRoutePolicy(t *testing.T) {
 func TestLoginFlow(t *testing.T) {
 	api := newTestAPI(t)
 
-	rec := api.do(t, "POST", "/api/v1/auth/login", "", map[string]string{"email": "ADMIN@example.com", "password": "password123"})
+	// An Employee, whom no second factor is asked of (second-factor_test.go).
+	if _, err := api.svc.users.Create(context.Background(), user.CreateParams{Email: "emma@example.com", Name: "Emma", Password: "password123", RoleIDs: []uuid.UUID{role.EmployeeID}}, api.admin.ID); err != nil {
+		t.Fatal(err)
+	}
+	rec := api.do(t, "POST", "/api/v1/auth/login", "", map[string]string{"email": "EMMA@example.com", "password": "password123"})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("login status = %d: %s", rec.Code, rec.Body)
 	}
@@ -1520,10 +1534,10 @@ func TestLoginFlow(t *testing.T) {
 	if rec := api.do(t, "GET", "/api/v1/users/me", c.Value, nil); rec.Code != http.StatusOK {
 		t.Errorf("me with the session cookie = %d", rec.Code)
 	}
-	if rec := api.do(t, "POST", "/api/v1/auth/login", "", map[string]string{"email": "admin@example.com", "password": "wrong-pass"}); rec.Code != http.StatusUnauthorized {
+	if rec := api.do(t, "POST", "/api/v1/auth/login", "", map[string]string{"email": "emma@example.com", "password": "wrong-pass"}); rec.Code != http.StatusUnauthorized {
 		t.Errorf("wrong password = %d, want 401", rec.Code)
 	}
-	if rec := api.do(t, "POST", "/api/v1/auth/login", "", map[string]any{"email": "admin@example.com", "password": "password123", "role": "admin"}); rec.Code != http.StatusBadRequest {
+	if rec := api.do(t, "POST", "/api/v1/auth/login", "", map[string]any{"email": "emma@example.com", "password": "password123", "role": "admin"}); rec.Code != http.StatusBadRequest {
 		t.Errorf("unknown field = %d, want 400", rec.Code)
 	}
 }
@@ -1557,7 +1571,7 @@ func TestLoginLimitedPerEmail(t *testing.T) {
 	api.svc.identity = ids
 	api.handler = routes(cfg, api.svc, kit.SystemClock(), testLogger)
 	login := func(client, email, password string) *httptest.ResponseRecorder {
-		body, _ := json.Marshal(map[string]string{"email": email, "password": password})
+		body, _ := json.Marshal(map[string]any{"email": email, "password": password, "second_factor": true})
 		req := httptest.NewRequest("POST", "/api/v1/auth/login", bytes.NewReader(body))
 		req.RemoteAddr = "127.0.0.1:40000"
 		req.Header.Set("X-Forwarded-For", client)

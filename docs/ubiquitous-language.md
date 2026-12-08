@@ -149,7 +149,22 @@ Rules for using it:
   entered more than 12 hours ago (`API_RECENT_SIGN_IN`).
 - **Detail:** **Continue** confirms it and the change goes ahead; **Cancel** leaves it undone.
   A phone left signed in for weeks cannot add an administrator or reset a password without
-  it.
+  it. Someone with a **second factor** confirms with their **authenticator code** (or a
+  recovery code) instead: the same dialog, titled **Confirm it’s you**, asks for it.
+
+### Second factor (authenticator app)
+- **Brief:** the code from an **authenticator app** on the person's phone, asked at sign-in after
+  the password of everyone whose roles hold a sensitive permission: managing users or roles, or
+  seeing or keeping identity or employment documents (A12-5b).
+- **Detail:** at their first such sign-in they **set up the authenticator app**: scan the QR code
+  (or type the key), enter its six-digit code, and keep the ten **recovery codes** shown once,
+  each of which signs in once in place of a code. A lost phone with lost recovery codes is
+  **Reset authenticator** by whoever manages users (A12-5c), or by the reset command on the server
+  (`make prod-reset-second-factor`); the next sign-in sets one up again. "Two-factor", "2FA",
+  "MFA" and "OTP" are code words, never shown. EN Second factor · LT Antrasis veiksnys · RU
+  Второй фактор.
+- **Code:** `role.SecondFactorPermissions`, `ppeidentity.Access.RequiresMFA`;
+  `/api/v1/auth/totp*`; `@ppe/app-shell` `sign-in.tsx`.
 
 ### Overview
 - **Brief:** Administration's first screen: what needs attention, worst first, then figures.
@@ -1630,6 +1645,17 @@ confirmation page, hand-over mode and the Items Given Record stay English / Russ
 | Signed-in devices / This device | Prisijungę įrenginiai / Šis įrenginys | Устройства со входом / Это устройство |
 | Sign out all other devices | Atjungti visus kitus įrenginius | Выйти на всех других устройствах |
 | Confirm your password | Patvirtinkite slaptažodį | Подтвердите пароль |
+| Second factor | Antrasis veiksnys | Второй фактор |
+| Authenticator app / Set up your authenticator app | Autentifikavimo programėlė / Nustatykite autentifikavimo programėlę | Приложение-аутентификатор / Настройте приложение-аутентификатор |
+| Authenticator code / Use a recovery code | Autentifikavimo kodas / Naudoti atkūrimo kodą | Код аутентификатора / Использовать код восстановления |
+| Recovery codes / I have saved them | Atkūrimo kodai / Išsisaugojau | Коды восстановления / Я их сохранил(а) |
+| Reset authenticator | Išvalyti autentifikavimo programėlę | Сбросить аутентификатор |
+| Enter your authenticator code / Use the authenticator code | Įveskite autentifikavimo kodą / Naudoti autentifikavimo kodą | Введите код аутентификатора / Использовать код аутентификатора |
+| Save your recovery codes / Copy codes | Išsisaugokite atkūrimo kodus / Kopijuoti kodus | Сохраните коды восстановления / Скопировать коды |
+| Back to sign in | Grįžti į prisijungimą | Вернуться ко входу |
+| Confirm it’s you (Confirm your password, with a second factor) | Patvirtinkite, kad tai jūs | Подтвердите, что это вы |
+| Wrong authenticator code / Recovery code used / Authenticator code confirmed | Neteisingas autentifikavimo programėlės kodas / Panaudotas atkūrimo kodas / Autentifikavimo kodas patvirtintas | Неверный код приложения-аутентификатора / Использован код восстановления / Код аутентификатора подтверждён |
+| Authenticator app set up / Authenticator app reset | Autentifikavimo programėlė nustatyta / Autentifikavimo programėlė išvalyta | Приложение-аутентификатор настроено / Приложение-аутентификатор сброшено |
 | Security | Sauga | Безопасность |
 | Overview / Needs attention | Apžvalga / Reikia dėmesio | Обзор / Требует внимания |
 | Seals / Verify / Export | Antspaudai / Patikrinti / Eksportuoti | Печати / Проверить / Выгрузить |
@@ -1792,6 +1818,7 @@ Document Vault (decided, not built; ADR 0008):
 | Settings (for Account or Backups' panel) | **Account**; Backups **Settings** panel | Settings is the organisation's screen. |
 | remember me, stay logged in, session (in the UI) | **Keep me signed in**; **sign-in** | One phrase on every screen; "session" is the code name. |
 | log in, log out | **sign in**, **sign out** | |
+| 2FA, two-factor, MFA, OTP, TOTP, one-time password (in the UI) | **second factor**; **authenticator app**; **authenticator code**; **recovery code** | The code's names stay in code. |
 | login history, auth log, security log (in the UI) | **Sign-ins** on **Security** | "Security log" is the code's name for `identity.auth_events`. |
 | revoke, kill (a session) | **sign out** (a device) | The same words as Account. |
 | dashboard (in Administration) | **Overview** | The Dashboard is the staff app's screen of workwear figures. |

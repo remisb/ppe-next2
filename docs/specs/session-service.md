@@ -28,12 +28,12 @@ in the foundation, P7).
 | `user_id` | FK to `identity.users`, whose id is PPE's user's |
 | `keep_signed_in` | Keep me signed in |
 | `created_at` | Sign-in |
-| `authenticated_at` | When the password was last entered: sign-in, or `POST /auth/reauth`; `GET /auth/session`'s `auth_time` |
-| `aal`, `amr` | 1 and `{pwd}`: PPE has no second factor before A12-5 |
-| `mfa_pending` | Never set in PPE: no role asks a second factor (`TestRegistryHasIdentitysActionsAndNoBuiltinNeedsMFA`); a sign-in that waited for one would be ended at once |
+| `authenticated_at` | When the password (or, with a second factor, its code) was last given: sign-in, or `POST /auth/reauth`; `GET /auth/session`'s `auth_time` |
+| `aal`, `amr` | 1 and `{pwd}` with the password alone; 2 and `{pwd, otp}` or `{pwd, recovery}` once a second factor finished it (A12-5b) |
+| `mfa_pending` | A sign-in waiting for its second factor ("Second factor" below): it lasts 10 minutes, its cookie ends with the browser, and it signs in to nothing but the code steps (identity's `Resolve` answers `ErrMFAPending`, a 401) |
 | `last_used_at`, `user_agent`, `ip` | For the device list |
 | `idle_expires_at`, `expires_at` | The idle and absolute limits |
-| `ended_at`, `end_reason` | Set together: `signed_out`, `ended_elsewhere`, `ended_by_administrator`, `password_changed`, `password_reset`, `deactivated`, `deleted` (and `reused` in rows copied from before) |
+| `ended_at`, `end_reason` | Set together: `signed_out`, `ended_elsewhere`, `ended_by_administrator` (also an authenticator reset), `password_changed`, `password_reset`, `deactivated`, `deleted`, `mfa_failed` (five wrong codes in a waiting sign-in) (and `reused` in rows copied from before) |
 
 Sessions are not soft-deleted like the domain's records: they end. Migration 0079 copied
 every sign-in that held a session token (its hash is the same SHA-256), so nobody signed in
@@ -41,6 +41,22 @@ by the cookie was signed out; sign-ins held by a refresh token alone were not co
 such a browser signs in again. PPE's `user_sessions` stayed one release, frozen, for a
 rollback; 0080 (A12-4d) copied those sign-ins into identity, ended (a token hash no token has),
 so the Audit log and Usage keep their browser until identity's purge, and dropped it.
+
+## Second factor (A12-5b)
+
+A sign-in needs a second factor, the code of an authenticator app (TOTP, RFC 6238), when the
+user's roles hold any of `role.SecondFactorPermissions`: managing users or roles, or seeing or
+keeping identity or employment documents (`ppeidentity.Access.RequiresMFA`: access's flag on
+the built-ins Administrator, Personnel Documents and Employment Documents, or the permissions
+the user holds now, so a custom role or an edited built-in counts too). It is asked at sign-in
+(identity's `SignIn`); a sign-in made before A12-5b is left to end on its own. A user who has
+set up an authenticator is asked its code whatever their roles. The secret is sealed under
+`API_MFA_KEY` (`internal/platform/identitykeys`), the recovery codes kept as keyed hashes under a
+key derived from `API_AUTH_KEY`. An authenticator is cleared by the reset command
+(`api -reset-second-factor <email>`, `user.Service.ResetSecondFactorByCommand`), and at A12-5c by
+an Administrator on the Users screen. Confirm your password (`reauth`) takes the password, and
+from someone with an authenticator its code or a recovery code instead (identity's `StepUp`: a
+password never renews a sign-in with a second factor).
 
 ## Limits
 
@@ -60,16 +76,25 @@ limit.
 
 | Route | Access | Notes |
 | --- | --- | --- |
-| `POST /api/v1/auth/login` | public, rate-limited (see the user service) | body `{email, password, keep_signed_in}`; identity's `SignIn`; sets the session cookie, clears a refresh cookie from before A11-3a, returns `{user}` (`no-store`; no token since A12-4c). Every refusal is a 401 (`user.ErrInvalidCredentials`), counted by reason in `ppe_sign_in_failures_total` (identity's `Refusal`); the per-email limit is a 429 with `Retry-After` |
-| `GET /api/v1/auth/session` | any authenticated user | the request's sign-in, `{user, permissions, session_id, auth_time}`, permissions as the user's grants in `access` allow now; `no-store` |
+| `POST /api/v1/auth/login` | public, rate-limited (see the user service) | body `{email, password, keep_signed_in, second_factor}`; identity's `SignIn`; sets the session cookie, clears a refresh cookie from before A11-3a, returns `{user}` (`no-store`; no token since A12-4c), or `{next: "totp" \| "enroll_totp"}` with a waiting sign-in's cookie when a second factor is needed and `second_factor` is true; without it (an app built before A12-5b) that sign-in is ended and the answer is 403 `auth.second_factor_required`. Every refusal is a 401 (`user.ErrInvalidCredentials`), counted by reason in `ppe_sign_in_failures_total` (identity's `Refusal`); the per-email limit is a 429 with `Retry-After` |
+| `POST /api/v1/auth/totp` | public (the waiting sign-in's cookie), rate-limited per address at four times login's budget (shared by the three code routes) | body `{code}` or `{recovery_code}`; identity's `VerifyTOTP`: a new cookie (Keep me signed in as chosen with the password) and `{user}`. A wrong or used code is a 400 `identity.wrong_code` (metric reason `wrong_code`); no authenticator yet a 409 |
+| `POST /api/v1/auth/totp/enroll` | as above | identity's `EnrollTOTP`: `{uri, qr_svg, secret}` (`no-store`), for a sign-in waiting to set one up; one already confirmed is a 403 `auth.step_up_required` |
+| `POST /api/v1/auth/totp/confirm` | as above | body `{code}`; identity's `ConfirmTOTP`: the authenticator confirmed, a new cookie and `{user, recovery_codes}` (ten, shown once; `no-store`). Wrong codes as `/auth/totp`; setting up after 10 minutes is a 410 |
+| `GET /api/v1/auth/session` | any authenticated user | the request's sign-in, `{user, permissions, session_id, auth_time, second_factor}` (`second_factor`: the user has an authenticator app, so Confirm your password asks for its code), permissions as the user's grants in `access` allow now; `no-store` |
 | `POST /api/v1/auth/session` | public | the refresh exchange of browsers signed in before A11-3a went with A12-4b: always 401, clearing the refresh cookie (the session cookie is left: an app built before may call it while another tab's Confirm your password has just rotated it) |
 | `POST /api/v1/auth/logout` | public (the cookie) | ends the session cookie's sign-in (identity's `SignOut`); clears both cookies; always 204 |
-| `POST /api/v1/auth/reauth` | any authenticated user, rate-limited like login | body `{password}`; identity's `Reconfirm` of the session cookie's sign-in, which gives it a new token and sets the cookie again; a wrong password a 400 naming `password` (not a 401, which would sign the app out), counted against the email limit; returns `{user}`, the sign-in's `auth_time` now. 401 if the session has ended |
+| `POST /api/v1/auth/reauth` | any authenticated user, rate-limited like login | body `{password}`, or `{code}` / `{recovery_code}` from someone with a second factor (identity's `StepUp`, the security log's `step_up`; their password alone is a 403 `auth.step_up_required`, and Confirm your password then asks for the code); identity's `Reconfirm` of the session cookie's sign-in, which gives it a new token and sets the cookie again; a wrong password a 400 naming `password` (not a 401, which would sign the app out), counted against the email limit; returns `{user}`, the sign-in's `auth_time` now. 401 if the session has ended |
 | `GET /api/v1/auth/sessions` | any authenticated user | the user's live sessions (identity's `Sessions`), last used first, `current` marking the request's own |
 | `DELETE /api/v1/auth/sessions/{id}` | any authenticated user | ends one of the user's sessions (`ended_elsewhere`); another user's, or one no longer live, is a 404 `session.not_found` |
 | `DELETE /api/v1/auth/sessions` | any authenticated user | ends all the user's sessions but the request's own |
 
-Login, the exchange and logout refuse (403) a request whose `Origin` is neither the app's own
+The three code routes take only a sign-in waiting for its second factor: a finished one, an
+ended one or none is a 401, so a signed-in person cannot replace their authenticator there
+(nothing offers that yet). Five wrong codes end the waiting sign-in (401 after); wrong codes
+also count against the user across sign-ins (identity's per-user limit, a 429 with
+`Retry-After`).
+
+Login, the exchange, logout and the code routes refuse (403) a request whose `Origin` is neither the app's own
 (`API_PUBLIC_BASE_URL`, `API_ALLOWED_ORIGINS`) nor the host it was sent to; browsers send
 `Origin` with every POST. SameSite already keeps the cookie off other sites' requests; this
 also stops another site signing a browser in to an account of its choosing. The Vite dev

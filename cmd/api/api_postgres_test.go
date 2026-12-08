@@ -1744,8 +1744,10 @@ func TestPostgresOwnLanguageHTTP(t *testing.T) {
 			t.Errorf("%v = %d, want 400", body, rec.Code)
 		}
 	}
-	rec = api.do(t, "POST", "/api/v1/auth/login", "", map[string]any{"email": "admin@example.com", "password": "password123"})
-	if u := decode[map[string]any](t, rec.Body.Bytes())["user"].(map[string]any); u["language"] != "en" {
+	// An Employee, whom no second factor is asked of.
+	api.employee(t, "emma@example.com")
+	rec = api.do(t, "POST", "/api/v1/auth/login", "", map[string]any{"email": "emma@example.com", "password": "password123"})
+	if u, _ := decode[map[string]any](t, rec.Body.Bytes())["user"].(map[string]any); u["language"] != "en" {
 		t.Errorf("login user = %v", u)
 	}
 }

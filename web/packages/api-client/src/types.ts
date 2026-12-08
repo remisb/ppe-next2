@@ -80,6 +80,30 @@ export interface LoginResponse {
 }
 
 /**
+ * What a sign-in waits for when the user's roles need a second factor
+ * (A12-5b): the authenticator app's code, or setting one up first.
+ */
+export type SignInNext = 'totp' | 'enroll_totp'
+
+/** Login's answer when the sign-in waits for its second factor; its cookie reaches only the code steps. */
+export interface NextResponse {
+  next: SignInNext
+}
+
+/** An authenticator app to set up: the QR code (an SVG document), the otpauth address it holds, and the key to type in. */
+export interface Enrollment {
+  uri: string
+  qr_svg: string
+  secret: string
+}
+
+/** The authenticator confirmed and the sign-in finished: the user (left out when the server could not read it) and the recovery codes, shown once. */
+export interface ConfirmResponse {
+  user?: User
+  recovery_codes: string[]
+}
+
+/**
  * The request's sign-in (GET /api/v1/auth/session, A11-3): the user, what
  * their roles allow now and the sign-in itself. Permission keys the client
  * does not know are left out by the caller (isPermission).
@@ -90,6 +114,8 @@ export interface SessionResponse {
   session_id: string
   /** When the password was last entered in this sign-in. */
   auth_time: string
+  /** The user has an authenticator app (A12-5b): Confirm your password asks for its code. */
+  second_factor: boolean
 }
 
 /** One of the signed-in user's sign-ins, as Account lists it (GET /api/v1/auth/sessions). */

@@ -258,13 +258,27 @@ func TestPostgresSummary(t *testing.T) {
 	at(-2*time.Hour, KindSignInFailed, ReasonUnknownEmail, "x@example.com")
 	// A failed password change counts as a failure too (identity's, A12-4b).
 	at(-5*time.Minute, KindPasswordFailed, ReasonBadPassword, "ona@example.com")
+	// A sign-in with a second factor (A12-5b): the password's sign_in waits
+	// (not counted), a wrong code fails, the code's sign_in counts; another
+	// left waiting counts for nothing.
+	at(-4*time.Minute, KindSignIn, ReasonMFAPending, "ona@example.com")
+	at(-3*time.Minute, KindMFAFailed, "", "")
+	at(-2*time.Minute, KindSignIn, "otp", "")
+	at(-time.Minute, KindSignIn, ReasonMFAPending, "ona@example.com")
 	insertSession(t, pool, ona, now, now.Add(time.Hour), now.Add(time.Hour), "A")
 	insertSession(t, pool, ona, now, now.Add(time.Hour), now.Add(time.Hour), "B")
+	// The sign-in left waiting for its code is no device.
+	if _, err := pool.Exec(ctx, `INSERT INTO identity.sessions (id, token_hash, user_id, keep_signed_in, created_at, authenticated_at, aal,
+			mfa_pending, last_used_at, idle_expires_at, expires_at, user_agent, ip)
+		VALUES (gen_random_uuid(), sha256(gen_random_uuid()::text::bytea), $1, false, $2, $2, 1, true, $2, $3, $3, 'C', '203.0.113.1')`,
+		ona, now, now.Add(10*time.Minute)); err != nil {
+		t.Fatal(err)
+	}
 	got, err := svc.Summary(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := Summary{CopiedSignIns: 1, FailedLastHour: 4, MostAtOneAccount: 3, SignInsToday: 1, FailedToday: 3, SignedIn: 1, Devices: 2}
+	want := Summary{CopiedSignIns: 1, FailedLastHour: 5, MostAtOneAccount: 3, SignInsToday: 2, FailedToday: 4, SignedIn: 1, Devices: 2}
 	if got != want {
 		t.Errorf("summary = %+v\nwant      %+v", got, want)
 	}

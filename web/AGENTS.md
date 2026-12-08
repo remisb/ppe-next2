@@ -423,11 +423,17 @@ able to fill and save every credential form:
   listens for. Empty fields get a message instead.
 - `/.well-known/change-password` redirects to `/account` (`deploy/Caddyfile`), where
   password managers send people to change a saved password.
+- A second factor (A12-5b) follows the password in the same Sign in (`sign-in.tsx`): login answers
+  `next` (`totp` or `enroll_totp`) and the screen asks for the authenticator code, or sets the app up
+  (the QR code, the key, a code, then the recovery codes shown once). The code field is
+  `autocomplete="one-time-code"`, numeric; the QR code is the server's SVG shown as an
+  `<img src="data:image/svg+xml,…">`, never as markup.
 
 ## Sign-in state
 
-The sign-in is two HttpOnly cookies the server sets, the session cookie and the refresh
-cookie (`docs/specs/session-service.md`); the apps hold no token (`@ppe/app-shell`:
+The sign-in is one HttpOnly cookie the server sets, the session cookie
+(`docs/specs/session-service.md`; a refresh cookie from before A11-3a is only cleared); the
+apps hold no token (`@ppe/app-shell`:
 `api.tsx`, `session.ts`), and all of them share the sign-in (Layout above):
 
 - Never store a token in localStorage, sessionStorage, IndexedDB or a readable cookie: an
@@ -438,7 +444,9 @@ cookie (`docs/specs/session-service.md`); the apps hold no token (`@ppe/app-shel
   writes (`X-Requested-With`): never call the API with a bare `fetch`. A 401 reads the
   sign-in again once and repeats the call, and a 403
   `recent sign-in required` opens Confirm your password (`@ppe/app-shell`'s `ConfirmPassword`)
-  and repeats it. Screens need no handling of their own; `errorText` words the cancelled case.
+  and repeats it. For someone with a second factor (the session's `secondFactor`, or a password
+  refused with `auth.step_up_required`) it is **Confirm it’s you** and asks for the authenticator
+  code or a recovery code (`client.reauthenticateWithCode`). Screens need no handling of their own; `errorText` words the cancelled case.
 - Charts are `@ppe/ui/components/charts` (`BarChart`, `Sparkline`, `HeatStrip`, `BarList`): plain
   elements and SVG, drawn `aria-hidden`, with the figures in a visually hidden table or an
   `aria-label`. No chart library.

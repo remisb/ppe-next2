@@ -55,7 +55,7 @@ var areas = []struct {
 // event registry (@ppe/audit) describes the same list.
 var events = []string{
 	"user.created", "user.updated", "user.roles_changed", "user.activated", "user.deactivated",
-	"user.password_changed", "user.password_reset", "user.deleted",
+	"user.password_changed", "user.password_reset", "user.second_factor_reset", "user.deleted",
 	"role.created", "role.updated", "role.deleted",
 	"access.role_created", "access.role_updated", "access.role_deleted", "access.builtin_synced",
 	"access.grant_added", "access.grant_removed",

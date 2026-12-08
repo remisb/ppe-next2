@@ -114,8 +114,9 @@ type Backups struct {
 // Security is the security log's recent figures.
 type Security struct {
 	CopiedSignIns int // refresh_reused in the last CopiedSignInWithin
-	// FailedLastHour counts failed sign-ins and confirmations in the last
-	// hour; MostAtOneAccount is the most at one email.
+	// FailedLastHour counts failed sign-ins, wrong authenticator or recovery
+	// codes and failed confirmations in the last hour; MostAtOneAccount is
+	// the most at one email.
 	FailedLastHour   int
 	MostAtOneAccount int
 	// LastReview is the latest access_review.completed; nil for never.

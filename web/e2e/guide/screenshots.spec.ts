@@ -5,6 +5,7 @@ import { type Browser, type Page, expect, test } from '@playwright/test'
 
 import { type ShotName, shotPath } from '../../apps/workwear/src/help/index.ts'
 import { admin, repoRoot } from '../env.ts'
+import { signInWith } from '../second-factor.ts'
 import { writeDocs } from './docs.ts'
 import { A, S, T, U, agents, device, deviceWindow, lang, locale } from './lang.ts'
 
@@ -72,7 +73,8 @@ test('sign in and the dashboard', async () => {
     await shot('sign-in-dark', { phone: true })
     await page.emulateMedia({ colorScheme: 'light' })
   }
-  await page.getByRole('button', { name: S.signIn }).click()
+  // The Administrator sets up an authenticator app at the first sign-in (A12-5b).
+  await signInWith(page, admin.email, { text: S })
   // An administrator lands on App Launcher (ADR 0006); the guide goes on in Workwear.
   await page.waitForURL(/\/apps\/$/)
   await expect(page.getByRole('searchbox')).toBeVisible()
@@ -354,7 +356,7 @@ test('account and the search', async ({ browser }) => {
   await other.goto('/')
   await other.getByLabel(S.email).fill(admin.email)
   await other.getByLabel(new RegExp(`^${S.password}`)).fill(admin.password)
-  await other.getByRole('button', { name: S.signIn }).click()
+  await signInWith(other, admin.email, { text: S })
   await other.waitForURL(/\/apps\/$/)
   await other.close()
 

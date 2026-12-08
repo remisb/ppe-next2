@@ -100,9 +100,14 @@ func (c config) secretsKey() sealingKey {
 	return sealingKey{name: "API_SECRETS_KEY", value: c.SecretsKey, id: c.SecretsKeyID, previous: c.SecretsPreviousKeys}
 }
 
+// mfaKey seals the authenticator's secret (identity.totp, A12-5b): required.
+func (c config) mfaKey() sealingKey {
+	return sealingKey{name: "API_MFA_KEY", value: c.MFAKey, id: c.MFAKeyID, previous: c.MFAPreviousKeys, required: true}
+}
+
 // sealingKeys are every sealing keyring the API configures.
 func (c config) sealingKeys() []sealingKey {
-	return []sealingKey{c.simCodesKey(), c.personnelKey(), c.vaultKey(), c.secretsKey()}
+	return []sealingKey{c.simCodesKey(), c.personnelKey(), c.vaultKey(), c.secretsKey(), c.mfaKey()}
 }
 
 // secretValue is one configured secret for keyReuseErrors: its name, its
@@ -158,7 +163,7 @@ func (c config) keyReuseErrors() []error {
 }
 
 // rewrapPurposes are what -rewrap takes, one per sealing key.
-var rewrapPurposes = []string{"sim_codes", "personnel", "vault", "secrets"}
+var rewrapPurposes = []string{"sim_codes", "personnel", "vault", "secrets", "mfa"}
 
 // rewrapKey is the sealing key -rewrap names; false for another word.
 func (c config) rewrapKey() (sealingKey, bool) {
@@ -177,6 +182,8 @@ func (c config) rewrapKey() (sealingKey, bool) {
 		k := c.secretsKey()
 		k.required = true
 		return k, true
+	case "mfa":
+		return c.mfaKey(), true
 	}
 	return sealingKey{}, false
 }
