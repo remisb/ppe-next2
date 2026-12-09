@@ -588,8 +588,6 @@ Arba rašykite jį Word: **⋯ → Įkelti DOCX šabloną…** padaro Word dokum
 
 **Versijos ir kanalai** programai, skelbiamai versijomis, pvz., „Skenuoti SIM“, rodo jos versijas, naujausias pirmas, ir kurią atidaro kiekvienas kanalas: **Stabili** – visiems, kurie mato programą, **Beta** ir **Peržiūra** – bandytojams. Kiekvienas diegimas paskelbia naują versiją kanale **Peržiūra**. Kad ją gautų visi, pasirinkite **⋯** šalia jos, tada **Padaryti: Stabili**; norėdami grąžinti ankstesnę, pasirinkite **Padaryti: Stabili** ant senesnės. **Padaryti: Beta** pasiūlo versiją bandytojams, kol ji netapo stabili. Kai peržiūroje yra naujesnė versija nei stabili, tai parašoma.
 
-Programai, kurios niekas nebando pirma, įjunkite **Stabili seka diegimus**: tada kiekvieno diegimo versija visiems tampa ir stabilia. **Bandymai** pateikia versijas greta: kiekvienos – kas ja naudojosi per paskutines 30 dienų, paskutinį kartą joje matytas klaidas ir iš jos atsiųstus atsiliepimus, kad matytumėte, ar Beta ar Peržiūros versija jau tinka visiems.
-
 ![Programų tvarkymas: „Skenuoti SIM“ šalia sąrašo, su versijomis ir kanalais](../../web/apps/workwear/public/help-img/lt/desktop/manage-apps.png)
 
 ## 29. Jūsų paskyra

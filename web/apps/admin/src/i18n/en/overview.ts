@@ -104,8 +104,8 @@ export const overview = {
       title: 'Stable is behind Preview',
       detail: ({ count, days }) =>
         plural(count, {
-          one: `An app's Preview has had a newer version than its Stable for ${days} days. Make it Stable when it is ready, or turn on Stable follows deploys.`,
-          other: `# apps' Previews have had newer versions than their Stable, the oldest for ${days} days. Make them Stable when they are ready, or turn on Stable follows deploys.`,
+          one: `An app's Preview has had a newer version than its Stable for ${days} days. Make it Stable when it is ready.`,
+          other: `# apps' Previews have had newer versions than their Stable, the oldest for ${days} days. Make them Stable when they are ready.`,
         }),
       action: 'Open Manage apps',
     },
