@@ -1,9 +1,10 @@
 # The staff app, Administration and App Launcher, built and baked into the Caddy image that
 # serves them, so a deploy replaces the files in one step. The proxy config (deploy/Caddyfile)
 # is mounted from the checkout instead: make prod-up recreates Caddy when it changed.
-# Every published app (ADR 0006: an apps/<slug> with public/ppe-app.json, such
+# Every published app (ADR 0006: an apps/<slug> with public/app.json, such
 # as Scan SIMs) rides along at /srv/build/<slug> for `make prod-up` to
-# publish, and is served from the published volume; none is named here.
+# publish to the files store, from which the API serves it on the apps
+# origin (API_APPS_URL); none is named here.
 # `make prod-publish` builds one app at another commit with the app-dist
 # stage. Build context: the web/ directory.
 #
@@ -17,11 +18,11 @@ RUN npm install -g pnpm@12.6.0 && apk add --no-cache git
 WORKDIR /web
 # The packages first, from the lockfile alone, so this layer is reused until a
 # dependency changes. pnpm-workspace.yaml holds settings the install obeys.
-# @remisb/launcher-core and -react come from the private repository
-# remisb/applauncher at a tag (ADR 0009), and @remisb/foundation-core from
+# @remisb/foundation-core and -react come from the private repository
 # remisb/foundation at a tag, read with the github_token build secret
 # (.github-token, as the API image's Go modules): it exists only during this
-# RUN, in no layer and no image.
+# RUN, in no layer and no image. The applauncher line is no longer needed
+# (A15-3c) and goes with A15-5.
 COPY pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN --mount=type=secret,id=github_token \
     TOKEN="$(cat /run/secrets/github_token 2>/dev/null)" && \
@@ -40,8 +41,8 @@ COPY . .
 RUN pnpm install --offline --frozen-lockfile --filter "{./apps/*}..." \
  && pnpm --filter "{./apps/*}" exec vite build \
  && mkdir -p /out/build \
- && for m in apps/*/public/ppe-app.json; do \
-      [ -e "$m" ] || continue; app="${m%/public/ppe-app.json}"; cp -R "$app/dist" "/out/build/${app#apps/}"; \
+ && for m in apps/*/public/app.json; do \
+      [ -e "$m" ] || continue; app="${m%/public/app.json}"; cp -R "$app/dist" "/out/build/${app#apps/}"; \
     done
 
 # One app's dist/ alone: docker build --target app-dist --build-arg APP=<dir> --output …

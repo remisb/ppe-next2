@@ -15,7 +15,7 @@ import { serveReaderFiles } from '../../packages/sim-scan/src/reader-files.ts'
 // Scan SIMs, the trial, is a published app (ADR 0006, phase 3): its build is
 // relative (base './'), and the API's page names where it is mounted (a
 // channel or version under /apps/sim-scan/) and where its files are
-// (@ppe/routing's basePath and filesBase); public/ppe-app.json declares what
+// (@ppe/routing's basePath and filesBase); public/app.json declares what
 // it needs (the device profile). In development it is mounted at
 // /apps/sim-scan/: open it through the staff app's dev server,
 // http://localhost:5180/apps/sim-scan/, which proxies it here: one origin, so
@@ -24,7 +24,7 @@ import { serveReaderFiles } from '../../packages/sim-scan/src/reader-files.ts'
 // a secure address: VITE_HTTPS=1 serves this port over https with a throwaway
 // certificate, on the LAN, to try it on a phone (https://<this machine>:5184/apps/sim-scan/).
 // Its slug and dev port are its manifest's, as the staff app's proxy and the e2e servers read them.
-const manifest = JSON.parse(readFileSync(new URL('./public/ppe-app.json', import.meta.url), 'utf8')) as { slug: string; devPort: number }
+const manifest = JSON.parse(readFileSync(new URL('./public/app.json', import.meta.url), 'utf8')) as { slug: string; devPort: number }
 
 export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, fileURLToPath(new URL('.', import.meta.url)), 'VITE_')

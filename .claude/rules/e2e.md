@@ -17,8 +17,12 @@ another database (else `API_TEST_DB_DSN`'s); `prepare-db.ts` refuses one whose n
 The web server is Vite by default. With `E2E_WEB_SERVER=caddy` (which CI uses), it serves
 the `pnpm build` output through `deploy/Caddyfile`, the production proxy config. That mode
 needs `caddy` on your `PATH`, or `make e2e-caddy`, which runs it from Docker (`E2E_CADDY=docker`).
-In it, global setup publishes each published app's fresh build as `2027.01.01-e2e` (dated after A11-3b: the channel route refuses older builds) into a temp folder
-(`ppe-next2-e2e-published`), which `prepare-db.ts` empties first, as it empties the database. CI pins the Caddy version and its SHA-512 checksum in
+In both modes global setup publishes each published app's `pnpm build` as `2027.01.01-e2e` to the run's files
+store (`ppe-next2-e2e-files`, whose `launcher/` `prepare-db.ts` empties first, as it empties the database), and the
+steps open the apps on the apps origin, `http://localhost:18096`: with Vite `web/e2e/apps-proxy.ts` forwards it to
+the API, behind Caddy it is Caddy's second site. Not `apps.localhost`: the session cookie is SameSite=Strict, and
+`apps.localhost` is another site than `localhost`, so the hand-over would never see it (production's two origins
+share `gavort.nl`). `make e2e` builds the published apps first. CI pins the Caddy version and its SHA-512 checksum in
 `ci.yml`, so a Caddy upgrade must update both, and `web/Dockerfile`'s `CADDY_VERSION`, the
 production image's (`TestWebImageRunsCIsCaddy` keeps them equal).
 The Vite web servers are started from `apps/<app>/node_modules/.bin/vite`, not `pnpm exec`:

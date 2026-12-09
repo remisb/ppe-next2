@@ -144,7 +144,9 @@ func lastVerification(ctx context.Context, svc services) *audit.Verification {
 // counts into run. A task's name is what the log says failed ("audit
 // timestamping failed"); a task that logged its own failures returns
 // jobs.ErrPartly.
-//   - deletes security events older than API_AUTH_EVENTS_RETENTION;
+//   - deletes security events older than API_AUTH_EVENTS_RETENTION, used
+//     app codes, and published apps' versions no channel opens beyond each
+//     app's newest five (with their files);
 //   - deletes error list rows not seen for 30 days;
 //   - records today's database size, for its growth, and today's setup
 //     figures and deletes old activity, for the Usage screen;
@@ -173,6 +175,12 @@ func upkeepTasks(svc services, logger *slog.Logger, run *JobRun) []jobs.Task {
 			return err
 		})
 	}
+	// Published apps' versions no channel opens, beyond each app's newest
+	// five, and their files.
+	add("published apps prune", func(ctx context.Context) error {
+		_, err := svc.launcher.Prune(ctx)
+		return err
+	})
 	add("error list purge", func(ctx context.Context) (err error) {
 		run.ErrorEventsDeleted, err = svc.system.Purge(ctx)
 		return err

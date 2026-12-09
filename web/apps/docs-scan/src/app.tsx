@@ -42,7 +42,6 @@ function Screens({ session }: { session: UserSession }) {
   return (
     <SessionsProvider>
       <AppFrame
-        slug="docs-scan"
         name={t.shell.appName}
         back={{ href: staffHref('/employees'), label: t.shell.employees }}
         navLabel={t.shell.mainNav}

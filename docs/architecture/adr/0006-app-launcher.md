@@ -3,7 +3,9 @@
 - **Status:** accepted (2026-11-04, with every decision the guide recommends, D1 to D12);
   phases 1 and 2 built 2026-11-04 (`docs/specs/app-launcher.md`; phase 2 with audiences by
   permission, channels moved to phase 3, and shortcuts kept in the registry too); phase 3
-  built 2026-11-04, with decisions 4 and 5 changed as "As built, phase 3" below says
+  built 2026-11-04, with decisions 4 and 5 changed as "As built, phase 3" below says; the
+  published apps moved to an origin of their own on the foundation's launcher in A15-3c
+  (2026-12-09, "As built, A15-3c" below)
 - **Date:** 2026-10-30
 - **Scope:** frontend (`web/apps`, `@ppe/app-shell`, `@ppe/routing`), backend (Go API,
   Postgres, files store), deployment (Caddy, CI, DNS)
@@ -120,6 +122,32 @@ app, without DNS or address work for each.
   removed** (migration 0047), never used in production; with them went channels' own
   audiences and the screens rule (0046). Per-user choices, Stable follows deploys and Trials
   are reviewed by 2027-02-05.
+
+### As built, A15-3c (2026-12-09)
+
+ADR 0009's module was replaced by the foundation's `launcher` (`launcher`, `launcherpg`,
+`launcherhttp`), which carries D-13 (the published apps' own origin) and ends the tradeoff
+"Caddy serves the files, the API the page" above:
+
+- **The apps origin.** Published apps run at `API_APPS_URL` (`https://apps.gavort.nl`), where
+  the staff origin's session cookie never comes; they sign in by an app token their user's
+  session hands over (A15-2), capped to the actions their tile's spec declares. The API serves
+  their pages and files there (`launcherhttp.AppsOrigin`), from the files store (the Spaces
+  bucket), files without the request timeout; Caddy proxies the site whole and sets no policy.
+  The `published` volume and `API_APPS_DIR` are gone. Addresses are `/<slug>/`,
+  `/<slug>/~beta/`, `/<slug>/~stable/` and `/<slug>/@<version>/`; the old `/apps/<slug>/…`
+  answer a 302 there.
+- **Profiles** stay `standard` and `device`, their policies the foundation's defaults (no
+  framing, the API's origin to call) with the theme script's hash; a build's `app.json`
+  names its profile and its actions, which must be among its spec's.
+- **The tiles are code** (`kit.AppSpec` in `cmd/api/launcher.go`), owned by the code until an
+  administrator changes one, as before; a published app needs its spec (an administrator may
+  not add one).
+- **Dropped** (decided 2026-12-08): Stable follows deploys and Trials. Published versions
+  started fresh: the deploy published each app again.
+- **Known after:** an app opened from the installed home-screen app leaves standalone mode
+  (another origin); Show PIN and PUK needs a recent sign-in, which an app token never has
+  (A15-4).
 
 ## Consequences
 

@@ -176,11 +176,12 @@ A published app on its own origin (`API_APPS_URL`, such as `https://apps.gavort.
 as a browser sends `Origin`: lower case, no default port; D-13)
 holds no session cookie. Its user's session hands it an **app token**, identity's, by a PKCE
 hand-over, and the app sends it as `Authorization: Bearer`. Empty `API_APPS_URL` hands none
-(`identity.apps_off`, 404). Until A15-3 serves the apps there, nothing asks for one.
+(`identity.apps_off`, 404). Since A15-3c the apps are served there (`docs/specs/app-launcher.md`), and each signs
+in so.
 
 | Route | Access | Notes |
 | --- | --- | --- |
-| `GET /api/v1/apps/authorize` | public (the session cookie) | query `app`, `challenge` (S256), `state`, `return`; identity's `AuthorizeApp`: a 303 to `return` with `code` and `state` in its fragment (`no-store`, `Referrer-Policy: no-referrer`). `return` must be under `<API_APPS_URL>/<app>/` (else 400 `identity.app_return_invalid`); an app the user's tiles do not show, or no published app, is a 404 `apps.not_found`. Not signed in by the cookie: a 303 to App Launcher (`/apps/`), whose tile opens the app again |
+| `GET /api/v1/apps/authorize` | public (the session cookie) | query `app`, `challenge` (S256), `state`, `return`; identity's `AuthorizeApp`: a 303 to `return` with `code` and `state` in its fragment (`no-store`, `Referrer-Policy: no-referrer`). `return` must be under `<API_APPS_URL>/<app>/` (else 400 `identity.app_return_invalid`); an app the user's tiles do not show (its audience, or a POC for a non-tester), or no published app the code declares, is a 303 to App Launcher (`/apps/`), which shows the apps they have (A15-3c; a 404 `apps.not_found` before). Not signed in by the cookie: the same, App Launcher asking them to sign in, whose tile opens the app again |
 | `POST /api/v1/apps/token` | public, 20 a minute per address | body `{app, code, verifier}`; identity's `ExchangeAppCode`: `{token, expires_at, app}` (`no-store`). A code works once, a minute; a wrong verifier spends it (401) |
 | `GET /api/v1/apps/me` | an app token | `{user: {id, email, name, locale}, app, actions}`: the app's actions its user holds now |
 | `POST /api/v1/apps/token/refresh` | an app token | a new token in place of the old, while the session lives and its user may still open the app |
@@ -190,16 +191,19 @@ The rules (`cmd/api/authn.go`, `router.go`, `apps-routes.go`):
 
 - **Where it signs in.** A request whose `Origin` is `API_APPS_URL` is signed in by its
   Bearer app token alone, never by the session cookie. The apps origin is the same site, so
-  SameSite would not keep the cookie off it. A Bearer header from anywhere else is ignored,
-  as since A12-4c. The answers to that origin carry CORS headers, without credentials
+  SameSite would not keep the cookie off it (and the hand-over needs it to be: the cookie is
+  SameSite=Strict, sent to `/apps/authorize` only from a page of the same site). A Bearer
+  header from anywhere else is ignored, as since A12-4c. The answers to that origin carry
+  CORS headers, without credentials, exposing `Content-Disposition` and `X-Request-ID`
   (`appsCORS`); other origins are left as they were.
 - **What it may do.** The token's principal is identity's (`kit.PrincipalAppToken`): its
-  user's grants, capped to the app's declared permissions (`publishedAppActions` in
-  `launcher-tiles.go`). It lasts an hour at most and ends with its session. It reaches a
+  user's grants, capped to the actions the app's tile declares (`launcherSpecs`' `Actions`
+  in `cmd/api/launcher.go`, the launcher's `AppFor`; its build's `app.json` names the same). It lasts an hour at most and ends with its session. It reaches a
   route whose permission the cap allows, the three routes for apps above, and the reads the
   apps need with no permission of their own (A15-3b): `GET /api/v1/settings`, `GET
   /api/v1/assets/by-number/{q}`, `GET /api/v1/employees/by-name/{q}`, `GET
-  /api/v1/employees/{id}` and `POST /api/v1/client-errors` (all `rt.forApps`; each handler
+  /api/v1/employees/{id}`, `POST /api/v1/client-errors` and `GET /api/v1/launcher/app` (its
+  frame's view of the launcher, A15-3c) (all `rt.forApps`; each handler
   checks the request's principal, whose cap hides what the app may not see, such as an
   employee's profile and sizes). Any other route any signed-in user may call is refused
   with 403 `auth.app_not_allowed`: these are the session's own screens, such as Account,

@@ -21,12 +21,12 @@ the **Backups** screen. What the screen shows: [specs/backup-service.md](specs/b
 
 After a change: `make prod-build && make prod-up`.
 
-### The GitHub token (dbbackup, pdf-mini, applauncher and foundation are private repositories)
+### The GitHub token (dbbackup, pdf-mini and foundation are private repositories; applauncher until A15-5)
 
 The `api` image (Go module download) fetches `github.com/remisb/dbbackup`,
-`github.com/remisb/pdf-mini` (the assignment form's PDF), `github.com/remisb/applauncher`
-(App Launcher, ADR 0009) and `github.com/remisb/foundation` (the platform packages,
-`docs/project-map.md`) from GitHub, and the `backup`
+`github.com/remisb/pdf-mini` (the assignment form's PDF) and `github.com/remisb/foundation`
+(the platform packages and App Launcher, `docs/project-map.md`) from GitHub, the `caddy` web
+image the foundation's npm packages, and the `backup`
 image (`go install`) fetches dbbackup. They read a token from the file `.github-token`
 next to `.env.prod`, passed to the build as a BuildKit secret, so it never ends up in an
 image or a layer:
@@ -175,16 +175,14 @@ recovery code: after rolling forward again, everyone with a second factor sets o
 
 ### Published apps' builds
 
-The `published` volume (App Launcher's published apps, such as Scan SIMs; `API_APPS_DIR`) is
-not backed up: every version is a build of a commit, named by it (`YYYY.MM.DD-<commit>`).
-After losing the server, `make prod-up` publishes the deployed commit again, and
-`make prod-publish APP=<slug> REF=<commit>` any older version a channel pointed at; the
-registry rows (versions, channels) are in the database backups. Publishing a version the
-restored database already records writes its files again ("published again: its files were
-missing"), so do that for every version a channel points at (Manage apps lists them) before
-opening the app: until then its page answers 500. `make prod-up` checks this: its prune step
-names each channel whose version's files are missing, with the `make prod-publish` command
-that puts them back, and fails.
+Published apps' builds (App Launcher's, such as Scan SIMs; A15-3c) are in the files store, the
+Spaces bucket, under `launcher/<slug>/<version id>/`, which is not in the database backups (as
+uploaded files are not, above): every version is a build of a commit, named by it
+(`YYYY.MM.DD-<commit>`), and the database records each version's files with their SHA-256. After
+losing the bucket, `make prod-up` publishes the deployed commit again, and `make prod-publish
+APP=<slug> REF=<commit>` any older version a channel points at (Manage apps lists them):
+publishing a version the database already records puts back the files the store lost. Until then
+that channel's page answers 404.
 
 ### Encryption (optional)
 

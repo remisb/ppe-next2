@@ -1,0 +1,12 @@
+{
+  "slug": "docs-import",
+  "profile": "device",
+  "actions": [
+    "personnel.document.read",
+    "personnel.document.write",
+    "personnel.portrait.colorize",
+    "employee.profile.read",
+    "employee.size.read"
+  ],
+  "devPort": 5188
+}

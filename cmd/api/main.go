@@ -22,12 +22,14 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/remisb/muxstack/middleware"
 
-	"github.com/remisb/applauncher/launcher"
 	accessmod "github.com/remisb/foundation/access"
+	foundationfiles "github.com/remisb/foundation/files"
 	"github.com/remisb/foundation/identity"
 	"github.com/remisb/foundation/identity/identitypg"
 	"github.com/remisb/foundation/jobs"
 	"github.com/remisb/foundation/kit"
+	"github.com/remisb/foundation/launcher"
+	"github.com/remisb/foundation/launcher/launcherpg"
 	"github.com/remisb/foundation/links"
 	"github.com/remisb/foundation/links/linkspg"
 	"github.com/remisb/ppe-next2/internal/aiusage"
@@ -116,12 +118,12 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 	sec := security.NewService(security.NewPostgresStore(pool), securityConfig(cfg), security.WithLocation(loc))
 	grants := role.NewGrants(acc, time.Now)
 	// Published apps on their own origin get app tokens (A15-2): their
-	// one-time codes kept in schema links, the apps App Launcher's tiles
-	// (launcherApps, whose tiles are set below).
+	// one-time codes kept in schema links, the apps App Launcher's
+	// (launcherApps, whose launcher is set below).
 	var (
 		idLinks  identity.Links = ppeidentity.NoLinks{}
 		idApps   identity.Apps
-		appsPort = &launcherApps{appsURL: cfg.AppsURL, access: acc}
+		appsPort = &launcherApps{}
 		appCodes *links.Service
 	)
 	if cfg.AppsURL != "" {
@@ -151,7 +153,12 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 		}
 		codes = keys
 	}
-	apps := launcher.NewPostgresRepository(pool, launcherConfig, launcherAudit{})
+	// Published apps' builds go to the same files store, under launcher/,
+	// through the foundation's files (its "not stored" is the launcher's).
+	appFiles, err := foundationfiles.Open(cfg.FilesTarget, cfg.FilesAccessKey, cfg.FilesSecretKey)
+	if err != nil {
+		return err
+	}
 	svc := newServices(
 		loc, cfg.ConfirmTTL, cfg.AuditRetention,
 		ids, sec, roles, acc,
@@ -168,7 +175,6 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 		dashboard.NewPostgresRepository(pool),
 		settings.NewPostgresRepository(pool),
 		mailtemplate.NewPostgresRepository(pool),
-		apps,
 		backup.NewPostgresRepository(pool),
 		audit.NewPostgresStore(pool),
 		system.NewPostgresStore(pool),
@@ -176,7 +182,10 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 		pool,
 	)
 	svc.ready = dbReadiness{pool: pool, want: db.Migrations()}
-	appsPort.tiles = svc.launcher
+	if svc.launcher, err = newLauncher(launcherpg.New(pool), acc, audit.Auditor{}, svc.users, appFiles, launcherAppsURL(cfg), kit.SystemClock()); err != nil {
+		return fmt.Errorf("app launcher: %w", err)
+	}
+	appsPort.svc = svc.launcher
 	svc.appCodes = appCodes
 	personnel, err := personnelKeys(cfg)
 	if err != nil {
@@ -220,13 +229,10 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 	if err := role.EnsureBuiltins(ctx, acc); err != nil {
 		return fmt.Errorf("built-in roles: %w", err)
 	}
-	// App Launcher's default tiles, put back should the registry have been
-	// emptied, and its apps' slugs, which tell requests' apps apart.
-	if err := apps.EnsureDefaults(ctx, launcherTiles); err != nil {
+	// App Launcher's tiles as the code declares them, put back should the
+	// launcher have been emptied (an administrator's edits are kept).
+	if err := svc.launcher.EnsureDefaults(ctx); err != nil {
 		return fmt.Errorf("app launcher defaults: %w", err)
-	}
-	if err := svc.launcher.Refresh(ctx); err != nil {
-		return fmt.Errorf("app launcher: %w", err)
 	}
 	if cfg.AuditTSAURL != "" {
 		// Anchor the seals outside the database (ADR 0003): an option applied
@@ -238,7 +244,7 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 		return publishApp(ctx, svc, cfg, os.Stdin, os.Stdout)
 	}
 	if cfg.PruneApps {
-		return pruneApps(ctx, svc, cfg, os.Stdout)
+		return pruneApps(ctx, svc, os.Stdout)
 	}
 	if cfg.Rewrap != "" {
 		return rewrapKeys(ctx, cfg, pool, svc.assets, os.Stdout)
@@ -291,11 +297,6 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 			slog.Int64("error_events_deleted", run.ErrorEventsDeleted), slog.Int64("audit_events_deleted", run.AuditEventsDeleted))
 		return nil
 	}
-
-	// Only when serving: a one-shot command (publish-app moving that very
-	// channel among them) would print a stale error beside its report.
-	reportOldChannels(ctx, svc.launcher, logger)
-	reportEmptiedAudiences(ctx, storedAudiences(pool), logger)
 
 	srv := &http.Server{
 		Addr:              cfg.Addr,
@@ -383,7 +384,8 @@ type services struct {
 	dashboard *dashboard.Service
 	settings  *settings.Service
 	templates *mailtemplate.Service
-	launcher  *launcher.Service
+	// launcher is App Launcher (the foundation's, A15-3c); run sets it.
+	launcher *launcher.Service
 	// appCodes are published apps' one-time codes (A15-2), purged by the
 	// upkeep; nil without API_APPS_URL.
 	appCodes *links.Service
@@ -404,7 +406,7 @@ type services struct {
 
 // newServices builds every service from its repository and wires the
 // cross-domain adapters in checkers.go.
-func newServices(loc *time.Location, confirmTTL, auditRetention time.Duration, ids *identity.Service, sec *security.Service, roles *role.Service, acc *accessmod.Service, users *user.Service, employees employee.Repository, photos employeephoto.Repository, items catalogue.Repository, suppliers supplier.Repository, companies company.Repository, sets itemset.Repository, orders order.Repository, assets asset.Repository, store files.Store, codes asset.Sealer, board dashboard.Repository, prefs settings.Repository, templates mailtemplate.Repository, apps launcher.Repository, backups backup.Repository, trail audit.Store, sys system.Store, use usage.Store, pool *pgxpool.Pool) services {
+func newServices(loc *time.Location, confirmTTL, auditRetention time.Duration, ids *identity.Service, sec *security.Service, roles *role.Service, acc *accessmod.Service, users *user.Service, employees employee.Repository, photos employeephoto.Repository, items catalogue.Repository, suppliers supplier.Repository, companies company.Repository, sets itemset.Repository, orders order.Repository, assets asset.Repository, store files.Store, codes asset.Sealer, board dashboard.Repository, prefs settings.Repository, templates mailtemplate.Repository, backups backup.Repository, trail audit.Store, sys system.Store, use usage.Store, pool *pgxpool.Pool) services {
 	metrics := monitor.NewMetrics(pool)
 	s := services{
 		identity:  ids,
@@ -418,7 +420,6 @@ func newServices(loc *time.Location, confirmTTL, auditRetention time.Duration, i
 		dashboard: dashboard.NewService(board, dashboard.WithLocation(loc)),
 		settings:  settings.NewService(prefs),
 		templates: mailtemplate.NewService(templates),
-		launcher:  launcher.NewService(apps, launcherConfig, launcher.WithUserNames(launcherUserNames(users))),
 		backups:   backup.NewService(backups, backup.WithLocation(loc)),
 		audit:     audit.NewService(trail, audit.WithLocation(loc), audit.WithRetention(auditRetention)),
 		system:    system.NewService(sys, system.WithRecorded(func(k system.Kind) { metrics.ErrorRecorded(string(k)) })),
@@ -452,7 +453,9 @@ func buildRouter(cfg config, svc services, clock kit.Clock) *router {
 	registerAppsRoutes(rt, svc.identity, cfg)
 	sensitive := requireSensitive(clock, cfg.RecentSignIn)
 	registerSecurityRoutes(rt, svc, sensitive)
-	registerUserRoutes(rt, svc.users, sensitive)
+	registerUserRoutes(rt, svc.users, func(ctx context.Context, id uuid.UUID) error {
+		return svc.launcher.ForgetUser(ctx, kit.Principal{Kind: kit.PrincipalSystem}, id)
+	}, sensitive)
 	registerRoleRoutes(rt, svc.roles, sensitive)
 	registerEmployeeRoutes(rt, svc.employees)
 	registerEmployeePhotoRoutes(rt, svc.photos)
@@ -476,8 +479,8 @@ func buildRouter(cfg config, svc services, clock kit.Clock) *router {
 	registerDashboardRoutes(rt, svc.dashboard)
 	registerSettingsRoutes(rt, svc.settings, cfg.OrgTimezone)
 	registerMailTemplateRoutes(rt, svc.templates)
-	registerLauncherRoutes(rt, svc.launcher, svc.usage, svc.system)
-	registerPublishedAppRoutes(rt, svc.launcher, cfg)
+	registerLauncherRoutes(rt, svc.launcher, svc.access)
+	registerPublishedAppRedirect(rt, cfg.AppsURL)
 	registerBackupRoutes(rt, svc.backups)
 	registerAuditRoutes(rt, svc)
 	registerSystemRoutes(rt, svc, cfg)
@@ -504,9 +507,12 @@ func routes(cfg config, svc services, clock kit.Clock, logger *slog.Logger) http
 			sessions: svc.identity, access: svc.access,
 			cookies: sessionCookie{secure: strings.HasPrefix(cfg.PublicBaseURL, "https://")}, timeout: cfg.RequestTimeout,
 			apps: svc.identity, appsOrigin: cfg.AppsURL,
-		}, svc.launcher.IsApp),
+		}, isLauncherApp),
 		middleware.Logger(logger),
 		observe(svc, logger),
+		// The apps origin's pages and files (A15-3c), before CORS and the
+		// staff origin's timeout.
+		appsOrigin(cfg.AppsURL, newAppsOrigin(cfg, svc.launcher), cfg.RequestTimeout),
 		appsCORS(cfg.AppsURL),
 	}
 	if len(cfg.AllowedOrigins) > 0 {

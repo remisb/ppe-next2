@@ -2,18 +2,16 @@ package main
 
 import (
 	"context"
+	"errors"
 	"net/http"
-	"slices"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/remisb/applauncher/launcher"
 	"github.com/remisb/muxstack/middleware"
 
 	"github.com/remisb/foundation/identity"
 	"github.com/remisb/foundation/kit"
-	"github.com/remisb/foundation/kit/apperr"
 )
 
 // Published apps on their own origin (D-13, A15-2): API_APPS_URL. An app
@@ -21,58 +19,11 @@ import (
 // /api/v1/apps/authorize, where their session (this origin's cookie) hands
 // it a one-time code in the address's fragment, which it exchanges, with
 // its PKCE verifier, for an app token (/api/v1/apps/token): identity's,
-// an hour at most, ending with the session, capped to the app's
-// publishedAppActions. It sends the token as Authorization: Bearer from the
-// apps origin alone (authn.go), and refreshes or revokes it here. Until
-// A15-3 serves the apps there, nothing sends one.
-
-// errNoApp: no published app the user may open by that slug.
-var errNoApp = apperr.New(apperr.NotFound, "apps.not_found", "no such app")
-
-// appTiles is what launcherApps reads of App Launcher: every tile.
-type appTiles interface {
-	List(ctx context.Context) ([]launcher.App, error)
-}
-
-// launcherApps is identity's Apps until the foundation's launcher replaces
-// applauncher (A15-3): a published app (publishedAppActions) whose tile
-// its user sees in App Launcher (applauncher's Visible: audience, stage,
-// not retired), at <API_APPS_URL>/<slug>/, with its declared actions.
-// tiles is set once App Launcher is built, before the server starts.
-type launcherApps struct {
-	appsURL string
-	access  requestAccess
-	tiles   appTiles
-}
-
-var _ identity.Apps = (*launcherApps)(nil)
-
-// AppFor is slug's address and actions for p, errNoApp when p may not open it.
-func (a *launcherApps) AppFor(ctx context.Context, p kit.Principal, slug string) (string, []kit.Action, error) {
-	perms, ok := publishedAppActions[slug]
-	if !ok || a.appsURL == "" || a.tiles == nil {
-		return "", nil, errNoApp
-	}
-	held, err := a.access.Held(ctx, p)
-	if err != nil {
-		return "", nil, err
-	}
-	all, err := a.tiles.List(ctx)
-	if err != nil {
-		return "", nil, err
-	}
-	can := func(key string) bool { return slices.Contains(held, kit.Action(key)) }
-	if !slices.ContainsFunc(launcher.Visible(all, can, launcherConfig.Preview), func(t launcher.App) bool {
-		return t.Slug == slug && t.Kind == launcher.KindApp
-	}) {
-		return "", nil, errNoApp
-	}
-	actions := make([]kit.Action, len(perms))
-	for i, perm := range perms {
-		actions[i] = kit.Action(perm)
-	}
-	return a.appsURL + "/" + slug + "/", actions, nil
-}
+// an hour at most, ending with the session, capped to the actions its
+// tile's spec declares (launcherSpecs). It sends the token as
+// Authorization: Bearer from the apps origin alone (authn.go), and
+// refreshes or revokes it here. The apps origin serves the apps' builds
+// (appsOrigin, A15-3c).
 
 // appsCORS lets the apps origin call the API: its requests carry an app
 // token, never a cookie (no credentials allowed), so CORS answers only that
@@ -92,6 +43,9 @@ func appsCORS(origin string) middleware.Middleware {
 			h := w.Header()
 			h.Set("Access-Control-Allow-Origin", origin)
 			h.Add("Vary", "Origin")
+			// What a script there may read beyond the plain headers: a file's
+			// name (a download), and the request's reference (an error's).
+			h.Set("Access-Control-Expose-Headers", "Content-Disposition, X-Request-ID")
 			if r.Method == http.MethodOptions && r.Header.Get("Access-Control-Request-Method") != "" {
 				h.Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE")
 				h.Set("Access-Control-Allow-Headers", strings.Join([]string{"Authorization", "Content-Type", appHeader, appVersionHeader}, ", "))
@@ -135,8 +89,9 @@ type appHandoff interface {
 
 type appsHandler struct {
 	ids appHandoff
-	// signIn is where authorize sends someone not signed in: App Launcher,
-	// which asks them to, and whose tile opens the app again.
+	// signIn is where authorize sends someone not signed in, or whose app
+	// it is not: App Launcher, which asks them to sign in, shows the apps
+	// they have, and whose tile opens the app again.
 	signIn string
 }
 
@@ -167,6 +122,12 @@ func (h *appsHandler) authorize(w http.ResponseWriter, r *http.Request) {
 	}
 	q := r.URL.Query()
 	to, err := h.ids.AuthorizeApp(r.Context(), a.principal(), q.Get("app"), q.Get("challenge"), q.Get("state"), q.Get("return"))
+	// An app its user may not open (its tile not theirs): they go to App
+	// Launcher, which shows the apps they have, rather than an error page.
+	if errors.Is(err, errNoApp) {
+		http.Redirect(w, r, h.signIn, http.StatusSeeOther)
+		return
+	}
 	if err != nil {
 		writeError(w, r, err)
 		return

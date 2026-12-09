@@ -118,10 +118,6 @@ type config struct {
 	FilesTarget    string
 	FilesAccessKey string
 	FilesSecretKey string
-	// AppsDir holds the builds of apps published under /apps/<slug>/ (ADR 0006,
-	// phase 3): <profile>/<slug>/<version>/, which Caddy serves; empty
-	// publishes and serves none.
-	AppsDir        string
 	AllowedOrigins []string
 	// TrustedProxies are the reverse proxies (e.g. Caddy) whose
 	// X-Forwarded-For is believed when finding the client for rate limits.
@@ -137,7 +133,9 @@ type config struct {
 	// AppsURL is the published apps' own origin (D-13, A15-2), such as
 	// https://apps.gavort.nl: an app there signs in by an app token its user's
 	// session hands over (/api/v1/apps/…), never by the session cookie, and
-	// CORS lets it call the API. Empty: published apps get no app token.
+	// CORS lets it call the API; the API serves the apps' pages and files on
+	// its host (A15-3c). Empty: published apps get no app token and are
+	// served nowhere.
 	AppsURL    string
 	ConfirmTTL time.Duration
 
@@ -197,7 +195,8 @@ type config struct {
 	ImportCommit bool
 
 	// PublishApp is the slug of the app whose build (a tar of its dist/ on
-	// standard input) is published as PublishVersion into AppsDir, pointing
+	// standard input) is published as PublishVersion to the files store
+	// (API_FILES_TARGET, under launcher/), pointing
 	// PublishChannel at it; PublishCommit is the commit it was built from.
 	PublishApp     string
 	PublishVersion string
@@ -240,7 +239,6 @@ func loadConfig(args []string) (config, error) {
 		FilesTarget:      env("API_FILES_TARGET", ""),
 		FilesAccessKey:   env("API_FILES_S3_ACCESS_KEY", ""),
 		FilesSecretKey:   env("API_FILES_S3_SECRET_KEY", ""),
-		AppsDir:          env("API_APPS_DIR", ""),
 	}
 	var err error
 	if c.TrustedProxies, err = middleware.ParseTrustedProxies(splitList(env("API_TRUSTED_PROXIES", ""))); err != nil {
@@ -333,7 +331,7 @@ func loadConfig(args []string) (config, error) {
 	fs.BoolVar(&c.Upkeep, "upkeep", false, "run the hourly upkeep once (purges, samples, audit seals) and exit")
 	fs.StringVar(&c.ImportSIMs, "import-sims", "", "check the SIM card list at this CSV path (- for standard input), print what it would import and exit")
 	fs.BoolVar(&c.ImportCommit, "commit", false, "with -import-sims: import the SIM cards; with -vault-backfill: move the signed copies not in the vault yet and queue the archiving of forms and records")
-	fs.StringVar(&c.PublishApp, "publish-app", "", "publish this app's build (a tar of its dist/ on standard input) into API_APPS_DIR and exit")
+	fs.StringVar(&c.PublishApp, "publish-app", "", "publish this app's build (a tar of its dist/ with its app.json, on standard input) to API_FILES_TARGET and exit")
 	fs.StringVar(&c.PublishVersion, "version", "", "with -publish-app: the version, YYYY.MM.DD-<commit>")
 	fs.StringVar(&c.PublishChannel, "channel", "", "with -publish-app: the channel to point at it (stable, beta or preview)")
 	fs.StringVar(&c.PublishCommit, "from-commit", "", "with -publish-app: the commit it was built from")
@@ -410,14 +408,13 @@ func (c config) validate() error {
 		return errors.Join(errs...)
 	}
 	if c.PruneApps {
-		if c.AppsDir == "" {
-			errs = append(errs, errors.New("-prune-apps needs API_APPS_DIR"))
-		}
 		return errors.Join(errs...)
 	}
 	if c.PublishApp != "" {
-		if c.AppsDir == "" {
-			errs = append(errs, errors.New("-publish-app needs API_APPS_DIR"))
+		if c.FilesTarget == "" {
+			errs = append(errs, errors.New("-publish-app needs API_FILES_TARGET"))
+		} else if err := files.Check(c.FilesTarget, c.FilesAccessKey, c.FilesSecretKey); err != nil {
+			errs = append(errs, fmt.Errorf("API_FILES_TARGET: %w", err))
 		}
 		if c.PublishVersion == "" {
 			errs = append(errs, errors.New("-publish-app needs -version"))
@@ -521,11 +518,6 @@ func (c config) validate() error {
 	}
 	if err := files.Check(c.FilesTarget, c.FilesAccessKey, c.FilesSecretKey); err != nil {
 		errs = append(errs, fmt.Errorf("API_FILES_TARGET: %w", err))
-	}
-	if c.AppsDir != "" {
-		if fi, err := os.Stat(c.AppsDir); err != nil || !fi.IsDir() {
-			errs = append(errs, errors.New("API_APPS_DIR must be empty or an existing folder"))
-		}
 	}
 	if c.ConfirmTTL < time.Minute || c.ConfirmTTL > 90*24*time.Hour {
 		errs = append(errs, errors.New("API_CONFIRM_TTL must be between 1m and 2160h"))

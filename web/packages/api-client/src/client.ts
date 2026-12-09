@@ -102,10 +102,10 @@ import type {
   MailMessage,
   MailTemplate,
   LauncherApp,
-  LauncherList,
+  LauncherAppView,
+  LauncherMine,
   AppChannel,
   AppReleases,
-  AppTrials,
   ChannelInput,
   AppFeedback,
   AppFeedbackInput,
@@ -375,33 +375,37 @@ export function createClient(options: ClientOptions) {
       /** Renders unsaved text with the fields' samples; 400 names what cannot be saved. */
       preview: (key: MailTemplateKey, input: MailText) => request<MailMessage>('POST', `/api/v1/mail-templates/${seg(key)}/preview`, input),
     },
-    /** App Launcher, for the signed-in user (ADR 0006). */
+    /**
+     * App Launcher, for the signed-in user (ADR 0006): the foundation's
+     * launcher since A15-3c (launcherhttp), whose errors are problem+json. The
+     * first four are @remisb/foundation-core's LauncherApi, which
+     * LauncherScreen calls.
+     */
     launcher: {
-      /** The tiles the user sees, their pins, whether they may see apps in testing, and the channels they see. */
-      get: () => request<LauncherList>('GET', '/api/v1/launcher'),
-      /** Keeps the channel the user opens an app on; 'stable' (or '') is the default. */
-      chooseChannel: (slug: string, channel: string) => request<void>('PUT', `/api/v1/launcher/choices/${seg(slug)}`, { channel }),
+      /** The tiles the user sees (a published app's on the apps origin), their pins, and whether apps in testing are shown. */
+      mine: () => request<LauncherMine>('GET', '/api/v1/launcher'),
       /** Replaces the user's pins, in order; each must be a tile they see. */
-      setPins: (slugs: string[]) => request<{ slugs: string[] }>('PUT', '/api/v1/launcher/pins', { slugs }),
-      sendFeedback: (input: AppFeedbackInput) => request<AppFeedback>('POST', '/api/v1/launcher/feedback', input),
+      pin: (slugs: string[]) => request<{ slugs: string[] }>('PUT', '/api/v1/launcher/pins', { slugs }),
+      feedback: (input: AppFeedbackInput) => request<AppFeedback>('POST', '/api/v1/launcher/feedback', input),
+      /** Keeps the channel a tester opens a published app on; 'stable' is the default. */
+      chooseChannel: (slug: string, channel: string) => request<void>('PUT', `/api/v1/launcher/channels/${seg(slug)}`, { channel }),
+      /** A published app's view of the launcher, by its app token (the frame's). */
+      forApp: () => request<LauncherAppView>('GET', '/api/v1/launcher/app'),
     },
-    /** Manage apps: App Launcher's registry; apps.manage. */
+    /** Manage apps: App Launcher's tiles and published apps' releases; launcher.app.admin. */
     apps: {
-      list: () => request<LauncherApp[]>('GET', '/api/v1/apps'),
-      create: (input: NewAppInput) => request<LauncherApp>('POST', '/api/v1/apps', input),
-      update: (slug: string, input: AppInput) => request<LauncherApp>('PUT', `/api/v1/apps/${seg(slug)}`, input),
+      list: async () => (await request<{ apps: LauncherApp[] }>('GET', '/api/v1/launcher/apps')).apps,
+      get: (slug: string) => request<LauncherApp>('GET', `/api/v1/launcher/apps/${seg(slug)}`),
+      create: (input: NewAppInput) => request<LauncherApp>('POST', '/api/v1/launcher/apps', input),
+      update: (slug: string, input: AppInput) => request<LauncherApp>('PUT', `/api/v1/launcher/apps/${seg(slug)}`, input),
       /** Puts a tile in front of another, or last; answers every tile in the new order. */
-      move: (slug: string, before: string) => request<LauncherApp[]>('POST', `/api/v1/apps/${seg(slug)}/move`, { before }),
-      feedback: (slug: string) => request<AppFeedback[]>('GET', `/api/v1/apps/${seg(slug)}/feedback`),
+      move: async (slug: string, before: string) => (await request<{ apps: LauncherApp[] }>('POST', `/api/v1/launcher/apps/${seg(slug)}/move`, { before })).apps,
+      feedback: async (slug: string) => (await request<{ feedback: AppFeedback[] }>('GET', `/api/v1/launcher/apps/${seg(slug)}/feedback`)).feedback,
       /** A published app's versions, newest first, and its channels. */
-      releases: (slug: string) => request<AppReleases>('GET', `/api/v1/apps/${seg(slug)}/releases`),
+      releases: (slug: string) => request<AppReleases>('GET', `/api/v1/launcher/apps/${seg(slug)}/releases`),
       /** Points a channel at a version: promote or roll back. */
       pointChannel: (slug: string, name: string, input: ChannelInput) =>
-        request<AppChannel>('PUT', `/api/v1/apps/${seg(slug)}/channels/${seg(name)}`, input),
-      /** Each version's use, errors and feedback, newest first. */
-      trials: (slug: string) => request<AppTrials>('GET', `/api/v1/apps/${seg(slug)}/trials`),
-      /** Whether a deploy's publish to Preview moves Stable too; answers the tile. */
-      setStableFollowsDeploys: (slug: string, on: boolean) => request<LauncherApp>('PUT', `/api/v1/apps/${seg(slug)}/stable-follows-deploys`, { on }),
+        request<AppChannel>('PUT', `/api/v1/launcher/apps/${seg(slug)}/channels/${seg(name)}`, input),
     },
     /** The administrator's dashboard; admins only. */
     dashboard: () => request<Dashboard>('GET', '/api/v1/dashboard'),
@@ -942,11 +946,19 @@ function errorIndex(text: string): number | undefined {
   }
 }
 
+/**
+ * An error answer's text: PPE's {"error": …}, or a problem's (RFC 9457,
+ * application/problem+json: the foundation's modules, App Launcher's routes
+ * since A15-3c) detail, else its title.
+ */
 function errorMessage(text: string, status: number): string {
   try {
     const parsed: unknown = JSON.parse(text)
-    if (typeof parsed === 'object' && parsed !== null && typeof (parsed as { error?: unknown }).error === 'string') {
-      return (parsed as { error: string }).error
+    if (typeof parsed === 'object' && parsed !== null) {
+      const body = parsed as { error?: unknown; detail?: unknown; title?: unknown }
+      if (typeof body.error === 'string') return body.error
+      if (typeof body.detail === 'string' && body.detail !== '') return body.detail
+      if (typeof body.title === 'string' && body.title !== '') return body.title
     }
   } catch {
     // muxstack's auth middleware answers 401/403 in plain text.

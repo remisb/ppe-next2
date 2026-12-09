@@ -8,9 +8,10 @@ the Dockerfiles, `docker-compose.prod.yml` or the `prod-*` Make targets.
 → api (scratch image, `Dockerfile`, tzdata embedded, and a writable `/tmp`: uploads over 1 MiB are parsed through temp files, `TestAPIImageHasTmp`) → caddy (`web/Dockerfile` bakes the
 built apps into the Caddy image, the staff app at `WEB_ROOT` served at `/`,
 Administration at `ADMIN_ROOT` served at `/admin/`,
-App Launcher at `LAUNCHER_ROOT` served at `/apps/`, and Scan SIMs' build at `/srv/build/sim-scan`
-for `prod-up` to publish into the `published` volume, which Caddy serves read-only at
-`/apps/files/…`; `deploy/Caddyfile`). Only Caddy publishes ports.
+App Launcher at `LAUNCHER_ROOT` served at `/apps/`, and each published app's build at
+`/srv/build/<slug>` for `prod-up` to publish to the files store; `deploy/Caddyfile`, whose
+second site, `APPS_ADDRESS` (`API_APPS_URL`), proxies the published apps' origin whole to the
+API). Only Caddy publishes ports.
 Both builds keep their cache between deploys: the API's Go build cache is a BuildKit cache
 mount (the modules stay in a layer, so an emptied cache never needs the token), and the web
 image runs `pnpm fetch` from the lockfile alone before copying the sources (`web/.dockerignore`
@@ -32,10 +33,33 @@ needs the same key; `docs/backups.md`), or the API does not start. Changing it: 
 It needs `API_MFA_KEY` too (A12-5b: it seals the authenticator apps' secrets; another
 `openssl rand -hex 32`, kept offline the same way), or neither the API nor any `prod-*` target
 that reads the compose file starts: add it to `.env.prod` before deploying A12-5b.
-`API_APPS_URL` (A15-2, empty by default) is the published apps' own origin, such as `https://apps.gavort.nl`. With it
-set, the API hands those apps app tokens (`docs/specs/session-service.md` "App tokens for published apps"). It stays empty
-until A15-3 serves the apps there, with a DNS record and a Caddy site of their own. Migration 0082 adds schema `links`,
-whose rows (one-time codes) the upkeep purges.
+`API_APPS_URL` is the published apps' own origin, `https://apps.gavort.nl`, and **required** since A15-3c (compose
+refuses to start without it): the API serves the apps' pages and files there from the files store (`API_FILES_TARGET`,
+the Spaces bucket, under `launcher/`), hands them app tokens (`docs/specs/session-service.md` "App tokens for published
+apps"), and Caddy's second site (`APPS_ADDRESS`) gets its certificate. It needs a DNS A record, `apps.gavort.nl` →
+the droplet, before the deploy. Migration 0082 adds schema `links`, whose rows (one-time codes) the upkeep purges;
+0083 moves App Launcher onto the foundation's launcher (`docs/specs/app-launcher.md`).
+
+**Deploying A15-3c** (the launcher swap): first the DNS record and the `.env.prod` line
+`API_APPS_URL=https://apps.gavort.nl`; check both, and the files store the builds go to
+(`grep -c '^API_APPS_URL=https://apps.gavort.nl$' .env.prod` is 1, `grep -c '^API_FILES_TARGET=s3://' .env.prod` is 1,
+`dig +short apps.gavort.nl` answers the droplet), then the usual backup, `git pull && make prod-build && make prod-up`
+(which applies 0083 and publishes each app to Stable and Preview), `curl -sI https://apps.gavort.nl/sim-scan/` (200,
+its Content-Security-Policy; Caddy gets the certificate at the first request) and `curl -sI
+https://workwear.gavort.nl/apps/sim-scan/` (302 there), and open each app from App Launcher. The old `published`
+volume is no longer mounted; remove it (`docker volume rm ppe-next2-prod_published`) once the apps are checked.
+
+**Rolling A15-3c back**, in this order (the previous commit has no 0083 down file):
+
+1. From the A15-3c checkout, undo 0083 and its record in one transaction:
+   `{ echo 'BEGIN;'; cat internal/db/migrations/0083_launcher_module.down.sql; echo "DELETE FROM schema_migrations WHERE filename = '0083_launcher_module.up.sql';"; echo 'COMMIT;'; } | docker compose -f docker-compose.prod.yml --env-file .env.prod exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'`
+   (back to 0068's shape with no versions: a published tile opens `/apps/<slug>/` again; feedback whose sender was
+   forgotten is not carried back).
+2. `git checkout <the previous commit>`, `make prod-build && make prod-up`: the old API republishes each app into the
+   `published` volume, mounted again.
+3. Empty `API_APPS_URL` (the old API hands no app tokens without it) and `make prod-up` again. Bookmarks of
+   `/apps/<slug>/` work again: the redirect to the apps origin was a 302, which browsers do not keep.
+
 `make prod-build`, `prod-up`, `prod-down`, `prod-ps`, `prod-logs`, `prod-seed-admin`, `prod-reset-second-factor`,
 `prod-seed-demo`, `prod-import-sims` (the list on standard input), `prod-backup`, `prod-backups`, `prod-restore`, `prod-drill` (the monthly restore drill into a throwaway database, `deploy/restore-drill.sh`); they run compose under `env -i` so `.env` values cannot leak in.
 The `backup` service (dbbackup agent) is built by `deploy/backup.Dockerfile`
@@ -44,11 +68,12 @@ The `backup` service (dbbackup agent) is built by `deploy/backup.Dockerfile`
 volume, on the droplet only; `docs/backups.md` sets up a Spaces bucket, encryption,
 restore and the major-upgrade steps). The db volume is named by `POSTGRES_VOLUME`
 (default `ppe-next2-prod_db-data`, the name compose gave it).
-dbbackup, pdf-mini (the assignment form's PDF, `internal/formpdf`), applauncher (App Launcher,
-ADR 0009) and foundation (the platform packages, `docs/project-map.md`) are **private** repositories: the `api` and `backup` image builds read them with the
-`github_token` build secret (and the `caddy` web image too, for App Launcher's npm packages, git
-dependencies of remisb/applauncher at a tag, and `@remisb/foundation-core` from remisb/foundation since A15-3b), the gitignored file `.github-token` (a fine-grained token, read-only on
-remisb/dbbackup, remisb/pdf-mini, remisb/applauncher and remisb/foundation) beside `.env.prod`; CI uses the
+dbbackup, pdf-mini (the assignment form's PDF, `internal/formpdf`) and foundation (the platform packages and App
+Launcher since A15-3c, `docs/project-map.md`) are **private** repositories: the `api` and `backup` image builds read them with the
+`github_token` build secret (and the `caddy` web image too, for `@remisb/foundation-core` and `-react` from
+remisb/foundation at a tag), the gitignored file `.github-token` (a fine-grained token, read-only on
+remisb/dbbackup, remisb/pdf-mini, remisb/applauncher and remisb/foundation; applauncher is no longer read, and
+leaves the token with A15-5) beside `.env.prod`; CI uses the
 `DBBACKUP_READ_TOKEN` secret.
 Locally, Go fetches it over your own git credentials with `GOPRIVATE=github.com/remisb/*`.
 The DigitalOcean droplet serves it at `https://workwear.gavort.nl` (an A record in
@@ -68,8 +93,8 @@ serving and holds requests through the API's restart, recreates `api` or `backup
 the previous image, waits until the API's `GET /ready` answers (database reachable, every migration the
 build embeds applied; `internal/db.Migrations`), else fails with the API's log, and only then replaces
 `caddy` on its own (about 2 s without connections; certificates live in the `caddy-data` volume), again
-when the Caddyfile or a snippet it imports (`deploy/caddy/*.caddy`; both mounted from the checkout, so a
-change to them alone changes no image) differs from the checkout's. Recreated with the API, Caddy refused connections from its stop until the
+when the Caddyfile (mounted from the checkout, so a change to it alone changes no image) differs from the
+checkout's. Recreated with the API, Caddy refused connections from its stop until the
 API had started (about 9 s). `db` is recreated only when its config changes. `GET /health` is liveness only. The image's `HEALTHCHECK` runs `/api -healthcheck` (the
 binary probes its own `/ready`, as scratch has no curl); Docker shows but never acts on it.
 After a deploy, the API's log should hold no `"level":"ERROR"` line since it started

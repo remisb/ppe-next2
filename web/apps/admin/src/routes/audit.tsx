@@ -394,7 +394,9 @@ function recordHref(e: AuditEntry, navigate: (to: Route) => void): { href: strin
       return e.entity_label ? linkTo({ name: 'mailTemplates', key: e.entity_label as MailTemplateKey }, navigate) : null
     case 'document_template':
       return linkTo({ name: 'documentTemplates', id: e.entity_id }, navigate)
+    // An App Launcher tile: applauncher's events, and the foundation's since A15-3c.
     case 'app':
+    case 'launcher.app':
       return linkTo({ name: 'apps' }, navigate)
     default:
       return null

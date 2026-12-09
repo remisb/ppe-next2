@@ -135,8 +135,8 @@ export function TokenApiProvider({ children, app, setLanguage, onSignOut, api, c
   setLanguage(lang)
 
   const value = useMemo<ApiContext>(
-    () => ({ client, session, status, retry: start, signIn: byHandOver, finishSignIn: byHandOver, signOut, setUserLanguage, passwordPrompt: null }),
-    [client, session, status, start, signOut, setUserLanguage],
+    () => ({ client, session, status, retry: start, signIn: byHandOver, finishSignIn: byHandOver, signOut, setUserLanguage, passwordPrompt: null, appClient }),
+    [client, session, status, start, signOut, setUserLanguage, appClient],
   )
   return (
     <Ctx.Provider value={value}>

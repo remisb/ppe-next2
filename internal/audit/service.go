@@ -106,10 +106,19 @@ func (s *Service) Get(ctx context.Context, id uuid.UUID) (Entry, error) {
 // History is one record's events, newest first, at most HistoryLimit, with
 // those of the records merged into it. The caller checks that the record exists and that the user may read it.
 func (s *Service) History(ctx context.Context, entityType string, id uuid.UUID, merged ...uuid.UUID) ([]Entry, error) {
-	if AreaOf(entityType) == "" {
-		return nil, fieldError("entity_type", "is not known")
+	return s.HistoryOf(ctx, []string{entityType}, id, merged...)
+}
+
+// HistoryOf is History over several entity types of one record: an App
+// Launcher tile's events are "app"'s before A15-3c and "launcher.app"'s
+// since (the foundation's launcher), under the same id.
+func (s *Service) HistoryOf(ctx context.Context, entityTypes []string, id uuid.UUID, merged ...uuid.UUID) ([]Entry, error) {
+	for _, t := range entityTypes {
+		if AreaOf(t) == "" {
+			return nil, fieldError("entity_type", "is not known")
+		}
 	}
-	rows, err := s.store.List(ctx, Query{EntityTypes: []string{entityType}, EntityID: &id, MergedIDs: merged, Limit: HistoryLimit})
+	rows, err := s.store.List(ctx, Query{EntityTypes: entityTypes, EntityID: &id, MergedIDs: merged, Limit: HistoryLimit})
 	if err != nil {
 		return nil, err
 	}

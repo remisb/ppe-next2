@@ -1,7 +1,9 @@
 package main
 
 import (
+	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 
 	"github.com/google/uuid"
@@ -13,6 +15,9 @@ import (
 
 type userHandler struct {
 	users *user.Service
+	// forget erases what App Launcher keeps of a deleted user (their pins,
+	// and their name, text, device and language on their feedback).
+	forget func(ctx context.Context, id uuid.UUID) error
 }
 
 // registerUserRoutes mounts /api/v1/users.
@@ -27,8 +32,8 @@ type userHandler struct {
 // or reset someone's password without the password, and the user's roles
 // must still allow it. Changing one's own password asks for the current one
 // anyway.
-func registerUserRoutes(rt *router, users *user.Service, sensitive func(role.Permission, http.HandlerFunc) http.HandlerFunc) {
-	h := &userHandler{users: users}
+func registerUserRoutes(rt *router, users *user.Service, forget func(context.Context, uuid.UUID) error, sensitive func(role.Permission, http.HandlerFunc) http.HandlerFunc) {
+	h := &userHandler{users: users, forget: forget}
 
 	rt.authenticated("GET /api/v1/users/me", h.me)
 	rt.authenticated("PUT /api/v1/users/me/password", h.changeOwnPassword)
@@ -258,6 +263,12 @@ func (h *userHandler) delete(w http.ResponseWriter, r *http.Request) {
 	if err := h.users.Delete(r.Context(), id, actor); err != nil {
 		writeError(w, r, err)
 		return
+	}
+	// The account is deleted either way: a failure here is logged and put
+	// on the error list, and the launcher keeps what it had.
+	if err := h.forget(r.Context(), id); err != nil {
+		failed(r, err)
+		slog.ErrorContext(r.Context(), "App Launcher kept a deleted user's pins and feedback", slog.String("user", id.String()), slog.Any("error", err))
 	}
 	w.WriteHeader(http.StatusNoContent)
 }

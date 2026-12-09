@@ -44,7 +44,7 @@ var areas = []struct {
 	{AreaOrders, []string{"order"}},
 	{AreaAssets, []string{"asset"}},
 	{AreaVault, []string{"vault_document", "document_template"}},
-	{AreaSettings, []string{"settings", "company", "mail_template", "app"}},
+	{AreaSettings, []string{"settings", "company", "mail_template", "app", "launcher.app"}},
 	{AreaSecurity, []string{"access_review"}},
 	{AreaAudit, []string{EntityLog}},
 }
@@ -88,6 +88,8 @@ var events = []string{
 	"mail_template.changed",
 	"app.registered", "app.changed", "app.audience_changed", "app.moved",
 	"app.version_published", "app.channel_moved", "app.channel_changed", "app.versions_pruned",
+	"launcher.app_registered", "launcher.app_changed", "launcher.app_audience_changed", "launcher.app_moved",
+	"launcher.version_published", "launcher.channel_moved", "launcher.versions_pruned",
 	"access_review.completed",
 	EventExported, EventPurged,
 }

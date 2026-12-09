@@ -1,8 +1,7 @@
-import { ApiError } from '@ppe/api-client'
 import { tile } from '@ppe/launcher/testing'
 import { describe, expect, it } from 'vitest'
 
-import { SWATCHES, channelRefusal, draftOf, inputOf, moveTarget, newInputOf, readableOnWhite, slugFrom, validateApp } from './apps'
+import { SWATCHES, draftOf, inputOf, moveTarget, newInputOf, readableOnWhite, slugFrom, validateApp } from './apps'
 
 const filled = () => {
   const d = draftOf(undefined)
@@ -42,7 +41,15 @@ describe('inputOf', () => {
     const d = { ...filled(), kind: 'shortcut' as const, parent: 'workwear', tier: 'linked' as const, everyone: true, color: ' #1C2060 ' }
     expect(inputOf(d)).toMatchObject({ parent: 'workwear', tier: 'here', any_of: [], color: '#1c2060' })
     // Saved by the permission keys (A11-4), never the keys before A11-1.
-    expect(newInputOf(filled())).toMatchObject({ slug: 'size-helper', kind: 'app', parent: '', any_of: ['asset.equipment.write'] })
+    expect(newInputOf(filled())).toMatchObject({ slug: 'size-helper', kind: 'app', parent: '', any_of: ['asset.equipment.write'], all_of: [] })
+    // A shortcut into a published app is published too; it keeps its path.
+    expect(inputOf({ ...d, href: '/review' }, 'published')).toMatchObject({ tier: 'published', href: '/review' })
+  })
+
+  it('needs no address for a published app, and keeps every-one-of as it was', () => {
+    const d = draftOf(tile('sim-scan', { tier: 'published', href: '', all_of: ['asset.sim.read'] }))
+    expect(validateApp(d, false)).toEqual({})
+    expect(inputOf(d)).toMatchObject({ tier: 'published', href: '', all_of: ['asset.sim.read'] })
   })
 
   it('reads a tile back as a draft', () => {
@@ -79,16 +86,5 @@ describe('moveTarget', () => {
     expect(moveTarget(order, 'c', 1)).toBe('')
     expect(moveTarget(order, 'a', -1)).toBeNull()
     expect(moveTarget(order, 'd', 1)).toBeNull()
-  })
-})
-
-describe('channelRefusal', () => {
-  it('words the refusal of a build too old in the language in use, and leaves other failures as they are', () => {
-    const tooOld = new ApiError(400, 'this version was built before 2026-12-02 …', undefined, undefined, undefined, { code: 'launcher.version_too_old' })
-    expect((channelRefusal(tooOld, '2026.11.15-1c7b93137634') as Error).message).toBe(
-      '2026.11.15-1c7b93137634 is too old to keep people signed in. Choose a newer version.',
-    )
-    const other = new ApiError(400, 'version is not a published version', undefined, undefined, undefined, { code: 'launcher.invalid' })
-    expect(channelRefusal(other, '2026.12.05-x')).toBe(other)
   })
 })

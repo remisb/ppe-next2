@@ -182,17 +182,17 @@ func TestAppHandOverRefuses(t *testing.T) {
 		session, slug, returnTo string
 		want                    int
 	}{
-		"not signed in: App Launcher":    {"", "sim-scan", testAppsURL + "/sim-scan/", http.StatusSeeOther},
-		"a tile the user does not see":   {session, "docs-scan", testAppsURL + "/docs-scan/", http.StatusNotFound},
-		"an app here, not published":     {session, "workwear", testAppsURL + "/workwear/", http.StatusNotFound},
-		"a return outside the app":       {session, "sim-scan", testAppsURL + "/docs-scan/", http.StatusBadRequest},
-		"a return on the API's own site": {session, "sim-scan", "https://work.example.com/apps/sim-scan/", http.StatusBadRequest},
+		"not signed in: App Launcher":                {"", "sim-scan", testAppsURL + "/sim-scan/", http.StatusSeeOther},
+		"a tile the user does not see: App Launcher": {session, "docs-scan", testAppsURL + "/docs-scan/", http.StatusSeeOther},
+		"an app here, not published":                 {session, "workwear", testAppsURL + "/workwear/", http.StatusSeeOther},
+		"a return outside the app":                   {session, "sim-scan", testAppsURL + "/docs-scan/", http.StatusBadRequest},
+		"a return on the API's own site":             {session, "sim-scan", "https://work.example.com/apps/sim-scan/", http.StatusBadRequest},
 	} {
 		rec, code := authorizeApp(t, a, tc.session, tc.slug, tc.returnTo)
 		if rec.Code != tc.want || code != "" {
 			t.Errorf("%s: %d %s %s", name, rec.Code, rec.Header().Get("Location"), rec.Body)
 		}
-		if tc.session == "" && rec.Header().Get("Location") != "https://work.example.com/apps/" {
+		if tc.want == http.StatusSeeOther && rec.Header().Get("Location") != "https://work.example.com/apps/" {
 			t.Errorf("%s: to %s", name, rec.Header().Get("Location"))
 		}
 	}
@@ -329,7 +329,9 @@ func TestAppsOriginBesideAllowedOrigins(t *testing.T) {
 	cfg.AppsURL, cfg.AllowedOrigins = testAppsURL, []string{"https://other.example.com"}
 	a := newTestAPIWith(t, cfg)
 	token := appToken(t, a, a.tokenWith(t, role.SIMCardsManage), "sim-scan")
-	if rec := fromApps(t, a, http.MethodGet, "/api/v1/apps/me", token, nil); rec.Code != http.StatusOK || rec.Header().Get("Access-Control-Allow-Origin") != testAppsURL {
+	// A download's name and an error's reference are readable there (the browser hides other headers).
+	if rec := fromApps(t, a, http.MethodGet, "/api/v1/apps/me", token, nil); rec.Code != http.StatusOK || rec.Header().Get("Access-Control-Allow-Origin") != testAppsURL ||
+		rec.Header().Get("Access-Control-Expose-Headers") != "Content-Disposition, X-Request-ID" {
 		t.Errorf("the apps origin: %d %v %s", rec.Code, rec.Header(), rec.Body)
 	}
 	req := httptest.NewRequest(http.MethodGet, "/health", nil)

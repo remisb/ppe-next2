@@ -46,7 +46,6 @@ function Screens({ session }: { session: Session }) {
   ]
   return (
     <AppFrame
-      slug="docs-import"
       name={t.shell.appName}
       back={{ href: staffHref('/employees'), label: t.shell.employees }}
       navLabel={t.shell.mainNav}

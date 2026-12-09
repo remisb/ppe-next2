@@ -18,12 +18,12 @@ import { serveMrzReaderFiles } from '../../packages/mrz/src/reader/reader-files.
 // filesBase). In development it is mounted at /apps/<slug>/: open it through
 // the staff app's dev server (http://localhost:5180/apps/<slug>/), which
 // proxies it here, so the apps share the sign-in cookie, as behind Caddy.
-// Its slug and dev port are public/ppe-app.json's, which the staff app's
+// Its slug and dev port are public/app.json's, which the staff app's
 // proxy, the e2e servers, the web image and the deploy read too; it has the
 // device profile (WebAssembly and workers for the MRZ reader, the camera). A
 // phone's camera needs a secure address: VITE_HTTPS=1 serves this port over
 // https with a throwaway certificate, on the LAN.
-const manifest = JSON.parse(readFileSync(new URL('./public/ppe-app.json', import.meta.url), 'utf8')) as { slug: string; devPort: number }
+const manifest = JSON.parse(readFileSync(new URL('./public/app.json', import.meta.url), 'utf8')) as { slug: string; devPort: number }
 
 export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, fileURLToPath(new URL('.', import.meta.url)), 'VITE_')

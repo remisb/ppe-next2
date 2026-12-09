@@ -56,7 +56,10 @@ test-db: ## All tests including Postgres ones, each package in its own database 
 	@test "$(API_TEST_DB_DSN)" != "$(API_DB_DSN)" || { echo "API_TEST_DB_DSN must differ from API_DB_DSN (tests truncate)"; exit 1; }
 	go test -count=1 ./...
 
+# The published apps are their builds on the apps origin in both modes
+# (global setup publishes them), so they are built first.
 e2e: ## Playwright end-to-end tests (empties the _test database; needs db-test-create first)
+	cd web && $(foreach app,$(PUBLISHED_APPS),pnpm --filter ./apps/$(app) build &&) true
 	cd web/e2e && pnpm e2e
 
 # As CI runs it: the production build behind deploy/Caddyfile, published apps
@@ -131,26 +134,26 @@ import-sims: ## Import SIM cards from a CSV list as the seed admin: FILE=<csv> C
 # A published app's version (ADR 0006, phase 3): its commit's date and short
 # hash, YYYY.MM.DD-<hash>, for the ref $(1).
 app_version = $(shell git log -1 --format=%cd-%h --date=format:%Y.%m.%d --abbrev=12 $(1) 2>/dev/null)
-# The apps published under /apps/<slug>/ rather than baked into the web image:
-# every web/apps/<slug> with a public/ppe-app.json (@ppe/launcher's
+# The apps published to the apps origin (API_APPS_URL) rather than baked into the web image:
+# every web/apps/<slug> with a public/app.json (@ppe/launcher's
 # published-apps.ts finds the same ones for the dev proxy and e2e).
-PUBLISHED_APPS := $(patsubst web/apps/%/public/ppe-app.json,%,$(wildcard web/apps/*/public/ppe-app.json))
+PUBLISHED_APPS := $(patsubst web/apps/%/public/app.json,%,$(wildcard web/apps/*/public/app.json))
 
 # A build reaches -publish-app through a pipe; without pipefail a failed or
 # cut-off tar would look like success, and a version's files never change once
 # published. bash, as sh (dash on the droplet) may lack pipefail.
 publish-app prod-up prod-publish: SHELL := /bin/bash
 
-publish-app: ## Build an app and publish it to API_APPS_DIR (for Caddy locally): APP=<slug> [CHANNEL=<name>]
+publish-app: ## Build an app and publish it to the files store, for the apps origin (API_APPS_URL): APP=<slug> [CHANNEL=<name>]
 	@test -n "$(APP)" || { echo "APP=<slug> is required, one of: $(PUBLISHED_APPS)" >&2; exit 2; }
-	@test -n "$$API_APPS_DIR" || { echo "set API_APPS_DIR in .env (an existing folder) first" >&2; exit 2; }
+	@test -n "$$API_FILES_TARGET" || { echo "set API_FILES_TARGET in .env first" >&2; exit 2; }
 	cd web && pnpm --filter "./apps/$(APP)" build
 	set -o pipefail; tar -C "web/apps/$(APP)/dist" -cf - . | go run ./cmd/api -publish-app "$(APP)" -version "$(call app_version,HEAD)" \
 		-channel "$(CHANNEL)" -from-commit "$$(git rev-parse --short=12 HEAD)"
 
 # A new published app from web/templates/published-app (@ppe/launcher's
 # new-app.ts): web/apps/<slug> with the next free dev port, and its tile in
-# cmd/api/launcher-tiles.go in POC, which lets a deploy publish it.
+# cmd/api/launcher.go in POC, which lets a deploy publish it.
 NEW_APP := node --experimental-strip-types --no-warnings=ExperimentalWarning packages/launcher/src/new-app.ts
 new-app: ## Start a published app, its tile in POC (Testers only): SLUG=<slug> NAME='<name in English>' [NAME_LT='…'] [NAME_RU='…']
 	@cd web && $(NEW_APP) --slug "$(SLUG)" --name "$(NAME)" $(if $(NAME_LT),--name-lt "$(NAME_LT)") $(if $(NAME_RU),--name-ru "$(NAME_RU)")
@@ -215,18 +218,17 @@ prod-up: ## Start or update the deployment stack; migrations run before the API 
 		echo "caddy still runs the previous image: recreating it"; \
 		$(PROD) up -d --force-recreate --no-deps caddy || exit 1; \
 	fi
-	@# The Caddyfile and its snippets (deploy/caddy) are mounted from the
-	@# checkout, so a change to them alone (a security policy, say) changes no
-	@# image: compare what Caddy runs with. Caddy reads its config at start, and a
+	@# The Caddyfile is mounted from the checkout, so a change to it alone (a
+	@# security policy, say) changes no image: compare what Caddy runs with. Caddy reads its config at start, and a
 	@# single-file mount keeps the file it started with, so recreate, not reload.
-	@want=$$(cd deploy && cat Caddyfile caddy/*.caddy | sha256sum | cut -d' ' -f1); \
-	have=$$($(PROD) exec -T caddy sh -c 'cd /etc/caddy && cat Caddyfile caddy/*.caddy' | sha256sum | cut -d' ' -f1); \
+	@want=$$(sha256sum < deploy/Caddyfile | cut -d' ' -f1); \
+	have=$$($(PROD) exec -T caddy cat /etc/caddy/Caddyfile | sha256sum | cut -d' ' -f1); \
 	if [ "$$want" != "$$have" ]; then \
 		echo "caddy runs an older Caddyfile: recreating it"; \
 		$(PROD) up -d --force-recreate --no-deps caddy || exit 1; \
 	fi
 	@# The deployed commit's published apps go to Preview (and Stable, for an
-	@# app with none yet or one whose Stable follows deploys); Stable and Beta
+	@# app with none yet), their files to the files store; Stable and Beta
 	@# otherwise move on Manage apps. A version is named by its commit, so a
 	@# checkout with local changes publishes nothing; then old versions no
 	@# channel opens are pruned.

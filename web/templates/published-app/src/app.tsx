@@ -25,7 +25,6 @@ function Screens() {
   const tabs: { route: Route; label: string }[] = [{ route: { name: 'home' }, label: t.shell.home }]
   return (
     <AppFrame
-      slug="__SLUG__"
       name={t.shell.appName}
       navLabel={t.shell.mainNav}
       tabs={tabs.map((x) => ({ key: x.route.name, label: x.label, current: route.name === x.route.name, ...linkTo(x.route, navigate) }))}

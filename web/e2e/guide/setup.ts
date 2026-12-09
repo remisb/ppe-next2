@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 
 import pg from 'pg'
 
-import { apiEnv, dbDSN, prepareDatabase, repoRoot } from '../env.ts'
+import { apiEnv, dbDSN, prepareDatabase, publishBuild, repoRoot } from '../env.ts'
 import { agents, lang, tsaURL } from './lang.ts'
 
 /**
@@ -39,6 +39,9 @@ export default async function guideSetup() {
     await again.query('UPDATE identity.users SET locale = $1', [lang])
     await again.query(demoBackups)
     await again.query(demoUse)
+    // Scan SIMs' build, Stable on the apps origin as a deploy publishes it (pnpm build first), then the demo's
+    // older version and a newer one on Preview, which Manage apps shows (their files are not in the store).
+    process.stdout.write(publishBuild('sim-scan', '2027.01.01-guide'))
     await again.query(demoReleases)
     execFileSync('go', ['run', './cmd/api', '-upkeep'], { cwd: repoRoot, env, stdio: 'inherit' })
     await again.query(demoQuality)
@@ -110,23 +113,23 @@ WHERE method = 'ELECTRONIC' AND (confirmed_at IS NOT NULL OR abs(hashtext(id::te
 `
 
 /**
- * Scan SIMs published twice, as deploys publish it (ADR 0006 phase 3): the
- * older version Stable, the newer on Preview for testers, so Manage apps shows
- * its versions and channels. The guide's web servers are Vite's, where no
- * published build is served, so only the registry's rows are made.
+ * Scan SIMs published twice more, as deploys publish it (ADR 0006 phase 3):
+ * an older version, and a newer one on Preview for testers, so Manage apps
+ * shows its versions and channels. Only the launcher's rows are made (their
+ * files are not in the store); Stable stays the build setup published.
  */
 const demoReleases = `
 WITH app AS (SELECT id FROM launcher.apps WHERE slug = 'sim-scan'),
 v AS (
-  INSERT INTO launcher.versions (id, app_id, version, profile, capabilities, commit, published_at)
+  INSERT INTO launcher.versions (id, app_id, version, profile, commit, files, bytes, published_at)
   SELECT gen_random_uuid(), app.id, to_char(now() - x.ago::interval, 'YYYY.MM.DD') || '-' || x.commit, 'device',
-         ARRAY['wasm', 'workers', 'camera'], x.commit, now() - x.ago::interval
+         x.commit, 21, 16252928, now() - x.ago::interval
   FROM app, (VALUES ('7d26056a1c3e', '6 days'), ('a5e143a0b2d1', '2 hours')) x(commit, ago)
   RETURNING id, app_id, commit, published_at
 )
-INSERT INTO launcher.channels (id, app_id, name, version_id, updated_at)
-SELECT gen_random_uuid(), v.app_id, c.name, v.id, v.published_at
-FROM v JOIN (VALUES ('stable', '7d26056a1c3e'), ('preview', 'a5e143a0b2d1')) c(name, commit) ON c.commit = v.commit;
+INSERT INTO launcher.channels (app_id, name, version_id, updated_at)
+SELECT v.app_id, 'preview', v.id, v.published_at FROM v WHERE v.commit = 'a5e143a0b2d1'
+ON CONFLICT (app_id, name) DO UPDATE SET version_id = excluded.version_id, updated_at = excluded.updated_at;
 `
 
 /** The data's quality before today, worse the further back, from the sample the upkeep took today. */

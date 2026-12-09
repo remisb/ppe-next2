@@ -5,24 +5,41 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/remisb/applauncher/releases"
+	"github.com/remisb/foundation/kit"
+	"github.com/remisb/foundation/launcher"
 )
 
-// publishApp is api -publish-app: the build, a tar of its dist/ on in,
-// published into API_APPS_DIR as -version, -channel pointed at it
-// (releases.Publish).
+// publishApp is api -publish-app: the build, a tar of its dist/ with its
+// app.json, read from in and published to the files store as -version, as
+// the system (launcher.Service.Publish): -channel is pointed at it, and
+// Stable too when the app has none yet. Publishing a version again only
+// points the channel (and puts back files the store lost).
 func publishApp(ctx context.Context, svc services, cfg config, in io.Reader, out io.Writer) error {
-	// A channel is never pointed at a build from before A11-3b, here as in
-	// Manage apps (refuseOldBuilds); publishing one without a channel is kept.
-	if cfg.PublishChannel != "" && buildTooOld(cfg.PublishVersion) {
-		return fmt.Errorf("-channel %s: %w", cfg.PublishChannel, errBuildTooOld)
+	v, err := svc.launcher.Publish(ctx, kit.Principal{Kind: kit.PrincipalSystem}, launcher.PublishParams{
+		Slug: cfg.PublishApp, Version: cfg.PublishVersion, Commit: cfg.PublishCommit, Channel: cfg.PublishChannel,
+	}, in)
+	if err != nil {
+		return fmt.Errorf("publish %s %s: %w", cfg.PublishApp, cfg.PublishVersion, err)
 	}
-	b := releases.Build{Slug: cfg.PublishApp, Version: cfg.PublishVersion, Commit: cfg.PublishCommit, Channel: cfg.PublishChannel}
-	return releases.Publish(ctx, svc.launcher, releasesConfig(cfg), b, in, out)
+	where := cfg.AppsURL + "/" + cfg.PublishApp + "/"
+	if cfg.PublishChannel != "" && cfg.PublishChannel != launcher.ChannelStable {
+		where = cfg.AppsURL + "/" + cfg.PublishApp + "/~" + cfg.PublishChannel + "/"
+	}
+	if cfg.AppsURL == "" {
+		where = "stored, served nowhere until API_APPS_URL is set"
+	}
+	_, err = fmt.Fprintf(out, "published %s %s (%s, %d files, %d bytes): %s\n", cfg.PublishApp, v.Version, v.Profile, v.Files, v.Bytes, where)
+	return err
 }
 
-// pruneApps is api -prune-apps: old versions no channel opens, and folders
-// no version names, removed (releases.Prune).
-func pruneApps(ctx context.Context, svc services, cfg config, out io.Writer) error {
-	return releases.Prune(ctx, svc.launcher, releasesConfig(cfg), out)
+// pruneApps is api -prune-apps: the versions no channel opens beyond each
+// app's newest five removed, with their files (launcher.Service.Prune, which
+// the upkeep also runs).
+func pruneApps(ctx context.Context, svc services, out io.Writer) error {
+	n, err := svc.launcher.Prune(ctx)
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintf(out, "%d versions pruned\n", n)
+	return err
 }

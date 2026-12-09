@@ -11,16 +11,16 @@ import { publishedApps } from './published-apps.ts'
 
 const web = fileURLToPath(new URL('../../..', import.meta.url))
 const templateDir = join(web, 'templates', 'published-app')
-const realDefaults = join(web, '..', 'cmd', 'api', 'launcher-tiles.go')
+const realDefaults = join(web, '..', 'cmd', 'api', 'launcher.go')
 
-/** A scratch workspace with Scan SIMs' manifest (and these others) and a copy of cmd/api/launcher-tiles.go. */
+/** A scratch workspace with Scan SIMs' manifest (and these others) and a copy of cmd/api/launcher.go. */
 function workspace(others: Record<string, number> = {}) {
   const webDir = mkdtempSync(join(tmpdir(), 'new-app-'))
   for (const [slug, devPort] of Object.entries({ 'sim-scan': 5184, ...others })) {
     mkdirSync(join(webDir, 'apps', slug, 'public'), { recursive: true })
-    writeFileSync(join(webDir, 'apps', slug, 'public', 'ppe-app.json'), JSON.stringify({ slug, profile: 'standard', devPort }))
+    writeFileSync(join(webDir, 'apps', slug, 'public', 'app.json'), JSON.stringify({ slug, profile: 'standard', devPort }))
   }
-  const defaultsFile = join(webDir, 'launcher-tiles.go')
+  const defaultsFile = join(webDir, 'launcher.go')
   copyFileSync(realDefaults, defaultsFile)
   const launchFile = join(webDir, 'launch.json')
   copyFileSync(join(web, '..', '.claude', 'launch.json'), launchFile)
@@ -49,8 +49,10 @@ describe('make new-app', () => {
     expect(launch).toContain('    {\n      "name": "size-helper",\n      "runtimeExecutable": "pnpm",\n      "runtimeArgs": ["--dir", "web/apps/size-helper", "dev"],\n      "port": 5188\n    }\n  ]\n}')
     const defaults = readFileSync(paths.defaultsFile, 'utf8')
     expect(defaults).toContain(
-      '\t{Slug: "size-helper", Kind: launcher.KindApp, Group: "workwear", Icon: "box", Color: "#3b4256", Href: "/apps/size-helper/", Tier: launcher.TierHere, Stage: launcher.StagePOC,\n' +
-        '\t\tNames: tileNames("Size Helper", "Dydžių pagalbininkas", "Помощник по размерам")},\n\t// make new-app adds',
+      '\t{Slug: "size-helper", Kind: launcher.KindApp, Group: "workwear", Icon: "box", Color: "#3b4256", Tier: launcher.TierPublished, Stage: launcher.StagePOC,\n' +
+        '\t\tNames: tileNames("Size Helper", "Dydžių pagalbininkas", "Помощник по размерам"),\n' +
+        "\t\t// What its screens call, as its app.json's actions: replace Item Sets' read.\n" +
+        '\t\tActions: actions(role.ItemSetsRead)},\n\t// make new-app adds',
     )
   })
 
@@ -73,7 +75,8 @@ describe('make new-app', () => {
     const paths = workspace()
     const before = readFileSync(paths.defaultsFile, 'utf8')
     expect(() => newApp({ slug: 'Size', name: 'Size' }, paths)).toThrow(/lower-case/)
-    expect(() => newApp({ slug: 'files', name: 'Files' }, paths)).toThrow(/App Launcher's own path/)
+    expect(() => newApp({ slug: 'files', name: 'Files' }, paths)).toThrow(/App Launcher's own paths/)
+    expect(() => newApp({ slug: 'api', name: 'API' }, paths)).toThrow(/App Launcher's own paths/)
     expect(() => newApp({ slug: 'sim-scan', name: 'Scan' }, paths)).toThrow(/exists already/)
     expect(() => newApp({ slug: 'crew', name: 'Crew' }, paths)).toThrow(/tile with slug crew/)
     expect(() => newApp({ slug: 'size-helper', name: ' ' }, paths)).toThrow(/name/)

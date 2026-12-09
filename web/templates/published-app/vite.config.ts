@@ -12,9 +12,9 @@ import { defineConfig } from 'vitest/config'
 // filesBase). In development it is mounted at /apps/<slug>/: open it through
 // the staff app's dev server (http://localhost:5180/apps/<slug>/), which
 // proxies it here, so the apps share the sign-in cookie, as behind Caddy.
-// Its slug and dev port are public/ppe-app.json's, which the staff app's
+// Its slug and dev port are public/app.json's, which the staff app's
 // proxy, the e2e servers, the web image and the deploy read too.
-const manifest = JSON.parse(readFileSync(new URL('./public/ppe-app.json', import.meta.url), 'utf8')) as { slug: string; devPort: number }
+const manifest = JSON.parse(readFileSync(new URL('./public/app.json', import.meta.url), 'utf8')) as { slug: string; devPort: number }
 
 export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, fileURLToPath(new URL('.', import.meta.url)), 'VITE_')

@@ -406,12 +406,12 @@ importers:
       '@ppe/ui':
         specifier: workspace:*
         version: link:../../packages/ui
-      '@remisb/launcher-core':
-        specifier: git+https://github.com/remisb/applauncher.git#v0.2.0&path:/web/packages/launcher-core
-        version: git+https://github.com/remisb/applauncher.git#305a52e484526d4e2255dc1f065bbbdc4efd7b8e&path:/web/packages/launcher-core
-      '@remisb/launcher-react':
-        specifier: git+https://github.com/remisb/applauncher.git#v0.2.0&path:/web/packages/launcher-react
-        version: git+https://github.com/remisb/applauncher.git#305a52e484526d4e2255dc1f065bbbdc4efd7b8e&path:/web/packages/launcher-react(@remisb/launcher-core@git+https://github.com/remisb/applauncher.git#305a52e484526d4e2255dc1f065bbbdc4efd7b8e&path:/web/packages/launcher-core)(lucide-react@1.48.0(react@19.3.0))(react@19.3.0)
+      '@remisb/foundation-core':
+        specifier: git+https://github.com/remisb/foundation.git#v0.20.0&path:/web/packages/foundation-core
+        version: git+https://github.com/remisb/foundation.git#53c4d2a7d911c81dde9eaea8b475c8e04d3f51b7&path:/web/packages/foundation-core
+      '@remisb/foundation-react':
+        specifier: git+https://github.com/remisb/foundation.git#v0.20.0&path:/web/packages/foundation-react
+        version: git+https://github.com/remisb/foundation.git#53c4d2a7d911c81dde9eaea8b475c8e04d3f51b7&path:/web/packages/foundation-react(@remisb/foundation-core@git+https://github.com/remisb/foundation.git#53c4d2a7d911c81dde9eaea8b475c8e04d3f51b7&path:/web/packages/foundation-core)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       lucide-react:
         specifier: ^1.48.0
         version: 1.48.0(react@19.3.0)
@@ -788,12 +788,12 @@ importers:
       '@ppe/ui':
         specifier: workspace:*
         version: link:../ui
-      '@remisb/launcher-core':
-        specifier: git+https://github.com/remisb/applauncher.git#v0.2.0&path:/web/packages/launcher-core
-        version: git+https://github.com/remisb/applauncher.git#305a52e484526d4e2255dc1f065bbbdc4efd7b8e&path:/web/packages/launcher-core
-      '@remisb/launcher-react':
-        specifier: git+https://github.com/remisb/applauncher.git#v0.2.0&path:/web/packages/launcher-react
-        version: git+https://github.com/remisb/applauncher.git#305a52e484526d4e2255dc1f065bbbdc4efd7b8e&path:/web/packages/launcher-react(@remisb/launcher-core@git+https://github.com/remisb/applauncher.git#305a52e484526d4e2255dc1f065bbbdc4efd7b8e&path:/web/packages/launcher-core)(lucide-react@1.48.0(react@19.3.0))(react@19.3.0)
+      '@remisb/foundation-core':
+        specifier: git+https://github.com/remisb/foundation.git#v0.20.0&path:/web/packages/foundation-core
+        version: git+https://github.com/remisb/foundation.git#53c4d2a7d911c81dde9eaea8b475c8e04d3f51b7&path:/web/packages/foundation-core
+      '@remisb/foundation-react':
+        specifier: git+https://github.com/remisb/foundation.git#v0.20.0&path:/web/packages/foundation-react
+        version: git+https://github.com/remisb/foundation.git#53c4d2a7d911c81dde9eaea8b475c8e04d3f51b7&path:/web/packages/foundation-react(@remisb/foundation-core@git+https://github.com/remisb/foundation.git#53c4d2a7d911c81dde9eaea8b475c8e04d3f51b7&path:/web/packages/foundation-core)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       lucide-react:
         specifier: ^1.48.0
         version: 1.48.0(react@19.3.0)
@@ -1441,17 +1441,13 @@ packages:
     resolution: {commit: 53c4d2a7d911c81dde9eaea8b475c8e04d3f51b7, path: /web/packages/foundation-core, repo: https://github.com/remisb/foundation.git, type: git}
     version: 0.12.0
 
-  '@remisb/launcher-core@git+https://github.com/remisb/applauncher.git#305a52e484526d4e2255dc1f065bbbdc4efd7b8e&path:/web/packages/launcher-core':
-    resolution: {commit: 305a52e484526d4e2255dc1f065bbbdc4efd7b8e, path: /web/packages/launcher-core, repo: https://github.com/remisb/applauncher.git, type: git}
-    version: 0.2.0
-
-  '@remisb/launcher-react@git+https://github.com/remisb/applauncher.git#305a52e484526d4e2255dc1f065bbbdc4efd7b8e&path:/web/packages/launcher-react':
-    resolution: {commit: 305a52e484526d4e2255dc1f065bbbdc4efd7b8e, path: /web/packages/launcher-react, repo: https://github.com/remisb/applauncher.git, type: git}
-    version: 0.2.0
+  '@remisb/foundation-react@git+https://github.com/remisb/foundation.git#53c4d2a7d911c81dde9eaea8b475c8e04d3f51b7&path:/web/packages/foundation-react':
+    resolution: {commit: 53c4d2a7d911c81dde9eaea8b475c8e04d3f51b7, path: /web/packages/foundation-react, repo: https://github.com/remisb/foundation.git, type: git}
+    version: 0.12.0
     peerDependencies:
-      '@remisb/launcher-core': '*'
-      lucide-react: '>=1.40.0'
+      '@remisb/foundation-core': '>=0.12.0'
       react: '>=19.0.0'
+      react-dom: '>=19.0.0'
 
   '@rolldown/binding-android-arm-eabi@1.2.10':
     resolution: {integrity: sha512-bp9svZb+QurZeh+8H4BhrZkifEB0YBNvTVzNSJnJQkj4NrRwmQoDUCGP0vSN7PbvLeM7l1tK6GXL8mrTiH2myg==}
@@ -3940,13 +3936,11 @@ snapshots:
 
   '@remisb/foundation-core@git+https://github.com/remisb/foundation.git#53c4d2a7d911c81dde9eaea8b475c8e04d3f51b7&path:/web/packages/foundation-core': {}
 
-  '@remisb/launcher-core@git+https://github.com/remisb/applauncher.git#305a52e484526d4e2255dc1f065bbbdc4efd7b8e&path:/web/packages/launcher-core': {}
-
-  '@remisb/launcher-react@git+https://github.com/remisb/applauncher.git#305a52e484526d4e2255dc1f065bbbdc4efd7b8e&path:/web/packages/launcher-react(@remisb/launcher-core@git+https://github.com/remisb/applauncher.git#305a52e484526d4e2255dc1f065bbbdc4efd7b8e&path:/web/packages/launcher-core)(lucide-react@1.48.0(react@19.3.0))(react@19.3.0)':
+  '@remisb/foundation-react@git+https://github.com/remisb/foundation.git#53c4d2a7d911c81dde9eaea8b475c8e04d3f51b7&path:/web/packages/foundation-react(@remisb/foundation-core@git+https://github.com/remisb/foundation.git#53c4d2a7d911c81dde9eaea8b475c8e04d3f51b7&path:/web/packages/foundation-core)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     dependencies:
-      '@remisb/launcher-core': git+https://github.com/remisb/applauncher.git#305a52e484526d4e2255dc1f065bbbdc4efd7b8e&path:/web/packages/launcher-core
-      lucide-react: 1.48.0(react@19.3.0)
+      '@remisb/foundation-core': git+https://github.com/remisb/foundation.git#53c4d2a7d911c81dde9eaea8b475c8e04d3f51b7&path:/web/packages/foundation-core
       react: 19.3.0
+      react-dom: 19.3.0(react@19.3.0)
 
   '@rolldown/binding-android-arm-eabi@1.2.10':
     optional: true

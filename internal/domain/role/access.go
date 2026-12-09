@@ -66,9 +66,10 @@ func (Actions) Register(r *kit.Registry) {
 }
 
 // Registry is the foundation's registry of PPE's actions with access's and
-// identity's (A12-4b: identity checks its own, which only the system passes).
-func Registry() (*kit.Registry, error) {
-	return kit.NewRegistry(access.Module{}, accesspg.Module{}, identity.Module{}, Actions{})
+// identity's (A12-4b: identity checks its own, which only the system passes),
+// and more's (App Launcher's schema and tiles, A15-3c).
+func Registry(more ...kit.Module) (*kit.Registry, error) {
+	return kit.NewRegistry(append([]kit.Module{access.Module{}, accesspg.Module{}, identity.Module{}, Actions{}}, more...)...)
 }
 
 // NewAccess is the access service PPE's roles live in, over pool: the seven

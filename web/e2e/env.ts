@@ -32,21 +32,30 @@ export const openAIPort = 18095
 export const caddyMode = process.env['E2E_WEB_SERVER'] === 'caddy'
 
 /**
- * Published apps' builds (API_APPS_DIR, Caddy's PUBLISHED_ROOT) in Caddy mode:
- * Scan SIMs is published there before the run, as a deploy publishes it. With
- * Vite it is its own dev server instead.
+ * The files store of the run (API_FILES_TARGET): signed copies, and the
+ * published apps' builds under launcher/, as a Spaces bucket keeps them.
  */
-export const appsDir = join(tmpdir(), 'ppe-next2-e2e-published')
+export const filesDir = join(tmpdir(), 'ppe-next2-e2e-files')
+
+/**
+ * The published apps' own origin (API_APPS_URL, A15-3c): localhost on a port
+ * of its own, the same site as the staff app's (the session cookie is
+ * SameSite=Strict; apps-proxy.ts says why not apps.localhost). With Vite,
+ * apps-proxy.ts forwards it to the API; behind Caddy, it is Caddy's second
+ * site, as deployed. Global setup publishes each app's build there in both
+ * modes, as a deploy does.
+ */
+export const appsPort = 18096
+export const appsURL = `http://localhost:${appsPort}`
 
 /**
  * The published apps a run uses (every web/apps/<slug> with a
- * public/ppe-app.json, such as Scan SIMs). With Vite each runs its own server
- * on its e2ePort, which the staff app's proxies /apps/<slug> to; behind Caddy
- * global setup publishes each one's pnpm build, as a deploy does.
+ * public/app.json, such as Scan SIMs): global setup publishes each one's
+ * pnpm build to the apps origin (appsURL), as a deploy does, in both modes.
  *
- * E2E_APPS=<slug>,… starts (or publishes) only those, and E2E_APPS= none, so a
- * run that needs no published app does not wait for their servers; the steps
- * that need one are skipped (needsApp). Unset: all of them.
+ * E2E_APPS=<slug>,… publishes only those, and E2E_APPS= none, so a run that
+ * needs no published app needs no build of one; the steps that need one are
+ * skipped (needsApp). Unset: all of them.
  */
 const allPublishedApps: PublishedApp[] = findPublishedApps(fileURLToPath(new URL('..', import.meta.url)))
 const asked = process.env['E2E_APPS']
@@ -56,7 +65,7 @@ for (const slug of asked?.split(',').map((s) => s.trim()).filter(Boolean) ?? [])
   if (!allPublishedApps.some((a) => a.slug === slug)) throw new Error(`E2E_APPS names ${slug}, which is no published app in web/apps`)
 }
 
-/** Whether this run starts (or publishes) the published app slug (E2E_APPS). */
+/** Whether this run publishes the published app slug (E2E_APPS). */
 export const runsApp = (slug: string) => publishedApps.some((a) => a.slug === slug)
 
 // A test-only account created by global setup; not a real credential.
@@ -147,6 +156,7 @@ export function apiEnv(): Record<string, string> {
     API_MFA_KEY: 'e2e5e2e5e2e5e2e5e2e5e2e5e2e5e2e5e2e5e2e5e2e5e2e5e2e5e2e5e2e5e2e5',
     API_OPENAI_BASE_URL: `http://127.0.0.1:${openAIPort}`,
     API_PUBLIC_BASE_URL: webURL,
+    API_APPS_URL: appsURL,
     API_ORG_TIMEZONE: 'Europe/Vilnius',
     API_LOGIN_RATE_LIMIT: '100',
     // As deployed behind Caddy; harmless with the Vite proxy.
@@ -154,13 +164,12 @@ export function apiEnv(): Record<string, string> {
     API_SEED_USER_EMAIL: admin.email,
     API_SEED_USER_PASSWORD: admin.password,
     API_SEED_USER_NAME: admin.name,
-    // Signed copies go to a folder of the run's own, as a Spaces bucket would keep them.
-    API_FILES_TARGET: `file://${join(tmpdir(), 'ppe-next2-e2e-files')}`,
-    ...(caddyMode ? { API_APPS_DIR: appsDir } : {}),
+    // Signed copies and published builds go to a folder of the run's own, as a Spaces bucket would keep them.
+    API_FILES_TARGET: `file://${filesDir}`,
   }
 }
 
-/** Publishes a published app's build (pnpm build) as version, pointing channel at it, as `make prod-up` does (Caddy mode). */
+/** Publishes a published app's build (pnpm build) as version, pointing channel at it, as `make prod-up` does. */
 export function publishBuild(slug: string, version: string, channel = ''): string {
   const build = execFileSync('tar', ['-C', join(repoRoot, 'web/apps', slug, 'dist'), '-cf', '-', '.'], { maxBuffer: 512 << 20 })
   return execFileSync('go', ['run', './cmd/api', '-publish-app', slug, '-version', version, '-channel', channel, '-from-commit', 'e2e'], {

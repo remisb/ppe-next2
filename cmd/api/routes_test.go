@@ -24,11 +24,13 @@ import (
 	"github.com/remisb/muxstack/middleware"
 	"golang.org/x/crypto/bcrypt"
 
-	"github.com/remisb/applauncher/launcher"
 	accessmod "github.com/remisb/foundation/access"
+	foundationfiles "github.com/remisb/foundation/files"
 	"github.com/remisb/foundation/identity"
 	"github.com/remisb/foundation/identity/identitytest"
 	"github.com/remisb/foundation/kit"
+	"github.com/remisb/foundation/launcher"
+	"github.com/remisb/foundation/launcher/launchertest"
 	"github.com/remisb/ppe-next2/internal/audit"
 	"github.com/remisb/ppe-next2/internal/domain/asset"
 	"github.com/remisb/ppe-next2/internal/domain/backup"
@@ -683,60 +685,38 @@ func (stubTemplates) Update(_ context.Context, key string, m mailtemplate.Mutati
 	return next, err
 }
 
-// stubLauncher has the default tiles and no pins or feedback.
-type stubLauncher struct{}
-
-func (stubLauncher) List(context.Context) ([]launcher.App, error) { return launcherTiles, nil }
-func (stubLauncher) Get(_ context.Context, slug string) (launcher.App, error) {
-	for _, a := range launcherTiles {
-		if a.Slug == slug {
-			return a, nil
-		}
-	}
-	return launcher.App{}, launcher.ErrNotFound
-}
-func (stubLauncher) Create(_ context.Context, a launcher.App, _ launcher.Event) (launcher.App, error) {
-	return a, nil
-}
-func (s stubLauncher) Update(ctx context.Context, slug string, m launcher.Mutation) (launcher.App, error) {
-	cur, err := s.Get(ctx, slug)
+// testLauncher is App Launcher over repo, publishing to a folder of the
+// test's own, its apps origin appsURL: the in-memory repository has no
+// transactions, so its events are kept by a memory auditor; the database's
+// go on the audit trail.
+func testLauncher(t *testing.T, repo launcher.Repository, authz kit.Authorizer, users *user.Service, appsURL string) *launcher.Service {
+	t.Helper()
+	store, err := foundationfiles.Open("file://"+t.TempDir(), "", "")
 	if err != nil {
-		return cur, err
+		t.Fatal(err)
 	}
-	next, _, err := m(cur)
-	return next, err
+	var auditor kit.Auditor = audit.Auditor{}
+	if _, ok := repo.(*launchertest.Repository); ok {
+		auditor = &memAuditor{}
+	}
+	svc, err := newLauncher(repo, authz, auditor, users, store, appsURL, kit.SystemClock())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return svc
 }
-func (stubLauncher) Reorder(_ context.Context, m launcher.OrderMutation) ([]launcher.App, error) {
-	_, _, err := m(launcherTiles)
-	return launcherTiles, err
+
+// memAuditor keeps the events recorded, transaction or not.
+type memAuditor struct {
+	mu     sync.Mutex
+	events []kit.Event
 }
-func (stubLauncher) Pins(context.Context, uuid.UUID) ([]string, error)     { return []string{}, nil }
-func (stubLauncher) SetPins(context.Context, uuid.UUID, []uuid.UUID) error { return nil }
-func (stubLauncher) AddFeedback(context.Context, launcher.Feedback) error  { return nil }
-func (stubLauncher) ForgetUser(context.Context, uuid.UUID) error           { return nil }
-func (stubLauncher) Versions(context.Context, uuid.UUID) ([]launcher.Version, error) {
-	return []launcher.Version{}, nil
-}
-func (stubLauncher) AddVersion(context.Context, launcher.Version, launcher.Event) error { return nil }
-func (stubLauncher) PruneVersions(context.Context, uuid.UUID, launcher.PruneMutation) ([]launcher.Version, error) {
-	return []launcher.Version{}, nil
-}
-func (stubLauncher) Channels(context.Context) ([]launcher.Channel, error) {
-	return []launcher.Channel{}, nil
-}
-func (stubLauncher) AppChannels(context.Context, uuid.UUID) ([]launcher.Channel, error) {
-	return []launcher.Channel{}, nil
-}
-func (stubLauncher) PutChannel(_ context.Context, _ uuid.UUID, _ string, m launcher.ChannelMutation) (launcher.Channel, error) {
-	c, _, err := m(nil)
-	return c, err
-}
-func (stubLauncher) Choices(context.Context, uuid.UUID) (map[uuid.UUID]string, error) {
-	return map[uuid.UUID]string{}, nil
-}
-func (stubLauncher) SetChoice(context.Context, uuid.UUID, uuid.UUID, string) error { return nil }
-func (stubLauncher) Feedback(context.Context, uuid.UUID) ([]launcher.Feedback, error) {
-	return []launcher.Feedback{}, nil
+
+func (m *memAuditor) Record(_ context.Context, _ pgx.Tx, evs ...kit.Event) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.events = append(m.events, evs...)
+	return nil
 }
 
 type stubBackups struct{}
@@ -790,7 +770,7 @@ func newTestAPIWith(t *testing.T, cfg config) *testAPI {
 		t.Fatal(err)
 	}
 	userRepo.grants = role.NewGrants(acc, time.Now)
-	appsPort := &launcherApps{appsURL: cfg.AppsURL, access: acc}
+	appsPort := &launcherApps{}
 	var apps identity.Apps
 	if cfg.AppsURL != "" {
 		apps = appsPort
@@ -806,7 +786,7 @@ func newTestAPIWith(t *testing.T, cfg config) *testAPI {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc := newServices(time.UTC, time.Hour, 0, ids, sec, roles, acc, users, stubEmployees{}, stubPhotos{}, stubCatalogue{}, stubSuppliers{}, stubCompanies{}, stubItemSets{}, stubOrders{}, stubAssets{}, nil, testCodes(t), stubDashboard{}, &stubSettings{}, stubTemplates{}, stubLauncher{}, stubBackups{}, stubAudit{}, errs, memUsage{}, nil)
+	svc := newServices(time.UTC, time.Hour, 0, ids, sec, roles, acc, users, stubEmployees{}, stubPhotos{}, stubCatalogue{}, stubSuppliers{}, stubCompanies{}, stubItemSets{}, stubOrders{}, stubAssets{}, nil, testCodes(t), stubDashboard{}, &stubSettings{}, stubTemplates{}, stubBackups{}, stubAudit{}, errs, memUsage{}, nil)
 	svc.ready = stubReady{}
 	svc.documents = document.NewService(stubDocuments{}, document.Keys{}, nil)
 	svc.scans = scan.NewService(nil, document.Keys{}, nil)
@@ -814,7 +794,11 @@ func newTestAPIWith(t *testing.T, cfg config) *testAPI {
 	svc.vault = vaultdoc.NewService(stubVault{}, vaultSubjects{})
 	svc.shares = share.NewService(nil)
 	svc.ai = newTestAI()
-	appsPort.tiles = svc.launcher
+	svc.launcher = testLauncher(t, launchertest.New(), acc, users, launcherAppsURL(cfg))
+	if err := svc.launcher.EnsureDefaults(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	appsPort.svc = svc.launcher
 	return &testAPI{handler: routes(cfg, svc, kit.SystemClock(), testLogger), svc: svc, admin: admin, ids: idRepo, errors: errs, mem: mem, users: userRepo}
 }
 
@@ -1197,19 +1181,19 @@ var policy = map[string]rule{
 	"PUT /api/v1/mail-templates/{key}":                                          {role.MailTemplatesManage, "admins"},
 	"POST /api/v1/mail-templates/{key}/preview":                                 {role.MailTemplatesManage, "admins"},
 	"GET /api/v1/launcher":                                                      {"", "any"},
+	"GET /api/v1/launcher/app":                                                  {"", "apps"},
 	"PUT /api/v1/launcher/pins":                                                 {"", "any"},
 	"POST /api/v1/launcher/feedback":                                            {"", "any"},
-	"PUT /api/v1/launcher/choices/{slug}":                                       {"", "any"},
-	"GET /api/v1/apps/{slug}/releases":                                          {role.AppsManage, "admins"},
-	"PUT /api/v1/apps/{slug}/channels/{name}":                                   {role.AppsManage, "admins"},
-	"PUT /api/v1/apps/{slug}/stable-follows-deploys":                            {role.AppsManage, "admins"},
-	"GET /api/v1/apps/{slug}/trials":                                            {role.AppsManage, "admins"},
+	"PUT /api/v1/launcher/channels/{slug}":                                      {"", "any"},
+	"GET /api/v1/launcher/apps":                                                 {role.AppsManage, "admins"},
+	"POST /api/v1/launcher/apps":                                                {role.AppsManage, "admins"},
+	"GET /api/v1/launcher/apps/{slug}":                                          {role.AppsManage, "admins"},
+	"PUT /api/v1/launcher/apps/{slug}":                                          {role.AppsManage, "admins"},
+	"POST /api/v1/launcher/apps/{slug}/move":                                    {role.AppsManage, "admins"},
+	"GET /api/v1/launcher/apps/{slug}/releases":                                 {role.AppsManage, "admins"},
+	"PUT /api/v1/launcher/apps/{slug}/channels/{name}":                          {role.AppsManage, "admins"},
+	"GET /api/v1/launcher/apps/{slug}/feedback":                                 {role.AppsManage, "admins"},
 	"GET /apps/{slug}/{rest...}":                                                {"", "public"},
-	"GET /api/v1/apps":                                                          {role.AppsManage, "admins"},
-	"POST /api/v1/apps":                                                         {role.AppsManage, "admins"},
-	"PUT /api/v1/apps/{slug}":                                                   {role.AppsManage, "admins"},
-	"POST /api/v1/apps/{slug}/move":                                             {role.AppsManage, "admins"},
-	"GET /api/v1/apps/{slug}/feedback":                                          {role.AppsManage, "admins"},
 	"GET /api/v1/audit-events/apps/{id}":                                        {role.AppsManage, "admins"},
 	"GET /api/v1/audit-events":                                                  {role.AuditRead, "admins"},
 	"GET /api/v1/audit-events/{id}":                                             {role.AuditRead, "admins"},

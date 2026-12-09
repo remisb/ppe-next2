@@ -47,6 +47,11 @@ Loaded when Claude works on Go or SQL files. The binding rules for domain servic
   (`TestRoutePolicy` fails for unlisted routes and checks 401/403 per permission and per
   built-in role; `TestSeededRolesKeepPolicy` keeps the built-ins' access), and any new
   domain sentinel errors, declared with `apperr.New`, in `cmd/api/http_errors_test.go`.
+- **A foundation module's routes** (App Launcher's launcherhttp, A15-3c) are mounted under
+  `/api/v1` by their `kit.Policy` on this API's router (`registerLauncherRoutes`: an action is
+  `rt.restricted`, Apps `rt.forApps`, none `rt.authenticated`), so the gate and the policy table
+  hold for them; their errors are problem+json (`@ppe/api-client` reads both shapes). The apps
+  origin (`API_APPS_URL`'s host) is answered before CORS and the sign-in (`appsOrigin`).
 - **Audited updates**: repositories take a `Mutation func(cur T) (T, []audit.Event, error)`;
   they lock the row `FOR UPDATE`, call it, then write the row and its events in one
   transaction. Services own the mutation and decide which events (one per kind of change,

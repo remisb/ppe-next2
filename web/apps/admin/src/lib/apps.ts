@@ -1,10 +1,10 @@
 import type { AppGroup, AppIcon, AppInput, AppKind, AppStage, AppTier, LauncherApp, NewAppInput, Permission } from '@ppe/api-client'
-import { APP_SLUG_PATTERN, ApiError, RESERVED_APP_SLUGS, isPermission } from '@ppe/api-client'
+import { APP_SLUG_PATTERN, RESERVED_APP_SLUGS, isPermission } from '@ppe/api-client'
 
 import { t } from '@/i18n'
 
 /**
- * Manage apps' form rules. The API enforces them (github.com/remisb/applauncher/launcher);
+ * Manage apps' form rules. The API enforces them (the foundation's launcher);
  * these say what is wrong before a round trip, in the language in use.
  */
 
@@ -22,6 +22,8 @@ export interface AppDraft {
   /** Seen by everyone signed in, or by holders of any of anyOf. */
   everyone: boolean
   anyOf: Permission[]
+  /** And every one of these: kept as it is (the code's tiles may set it; the form does not). */
+  allOf: string[]
 }
 
 export type AppErrors = Partial<Record<'slug' | 'parent' | 'names' | 'href' | 'color' | 'audience', string>>
@@ -33,33 +35,38 @@ export function draftOf(a: LauncherApp | undefined): AppDraft {
   if (!a) {
     return {
       kind: 'app', slug: '', parent: '', names: { en: '', lt: '', ru: '' }, group: 'workwear', stage: 'poc', tier: 'here', href: '',
-      icon: 'box', color: SWATCHES[1]!, everyone: false, anyOf: [],
+      icon: 'box', color: SWATCHES[1]!, everyone: false, anyOf: [], allOf: [],
     }
   }
   return {
-    kind: a.kind, slug: a.slug, parent: a.parent, names: { ...a.names }, group: a.group, stage: a.stage, tier: a.tier, href: a.href,
+    kind: a.kind, slug: a.slug, parent: a.parent ?? '', names: { ...a.names }, group: a.group, stage: a.stage, tier: a.tier, href: a.href,
     icon: a.icon, color: a.color, everyone: a.any_of.length === 0,
     anyOf: a.any_of.filter(isPermission),
+    allOf: [...a.all_of],
   }
 }
 
-/** What the API is sent: for a shortcut, the tier is always here. */
-export function inputOf(d: AppDraft): AppInput {
+/**
+ * What the API is sent: a shortcut's tier is its app's (here, or published
+ * for a shortcut into a published app), which parentTier gives.
+ */
+export function inputOf(d: AppDraft, parentTier: AppTier = 'here'): AppInput {
   return {
     parent: d.kind === 'shortcut' ? d.parent : '',
     group: d.group,
     icon: d.icon,
     color: d.color.trim().toLowerCase(),
     href: d.href.trim(),
-    tier: d.kind === 'shortcut' ? 'here' : d.tier,
+    tier: d.kind === 'shortcut' ? (parentTier === 'published' ? 'published' : 'here') : d.tier,
     stage: d.stage,
     names: { en: d.names.en.trim(), lt: d.names.lt.trim(), ru: d.names.ru.trim() },
     // By the permission keys (A11-4); draftOf read an old key as its permission.
     any_of: d.everyone ? [] : [...d.anyOf],
+    all_of: [...d.allOf],
   }
 }
 
-export const newInputOf = (d: AppDraft): NewAppInput => ({ ...inputOf(d), slug: d.slug.trim().toLowerCase(), kind: d.kind })
+export const newInputOf = (d: AppDraft, parentTier: AppTier = 'here'): NewAppInput => ({ ...inputOf(d, parentTier), slug: d.slug.trim().toLowerCase(), kind: d.kind })
 
 /** A slug from an English name: "Size Helper" → "size-helper". */
 export function slugFrom(name: string): string {
@@ -84,9 +91,9 @@ export function readableOnWhite(c: string): boolean {
   return 1.05 / (l + 0.05) >= 4.5
 }
 
-export function validateApp(d: AppDraft, isNew: boolean): AppErrors {
+export function validateApp(d: AppDraft, isNew: boolean, parentTier: AppTier = 'here'): AppErrors {
   const errors: AppErrors = {}
-  const input = inputOf(d)
+  const input = inputOf(d, parentTier)
   if (isNew) {
     const slug = d.slug.trim().toLowerCase()
     if (!slug) errors.slug = t.apps.enterSlug
@@ -96,9 +103,12 @@ export function validateApp(d: AppDraft, isNew: boolean): AppErrors {
   const names = Object.values(input.names)
   if (names.some((n) => !n)) errors.names = t.apps.enterName
   else if (names.some((n) => [...n].length > 60)) errors.names = t.apps.nameTooLong
-  if (!input.href) errors.href = t.apps.enterAddress
+  // A published app's address is its slug's on the apps origin: it has none here.
+  if (input.tier === 'published' && d.kind === 'app') {
+    // nothing to check
+  } else if (!input.href) errors.href = t.apps.enterAddress
   else if (/[\s\\]/.test(input.href) || input.href.length > 300) errors.href = input.tier === 'here' ? t.apps.badHereAddress : t.apps.badLinkedAddress
-  else if (input.tier === 'here' && (!input.href.startsWith('/') || input.href.startsWith('//'))) errors.href = t.apps.badHereAddress
+  else if (input.tier !== 'linked' && (!input.href.startsWith('/') || input.href.startsWith('//'))) errors.href = t.apps.badHereAddress
   else if (input.tier === 'linked' && !/^https:\/\/[^/\s@]+/.test(input.href)) errors.href = t.apps.badLinkedAddress
   if (!/^#[0-9a-f]{6}$/.test(input.color)) errors.color = t.apps.badColor
   else if (!readableOnWhite(input.color)) errors.color = t.apps.lightColor
@@ -116,13 +126,4 @@ export function moveTarget(order: readonly string[], slug: string, by: -1 | 1): 
   if (by === -1) return at === 0 ? null : order[at - 1]!
   if (at === order.length - 1) return null
   return order[at + 2] ?? ''
-}
-
-/**
- * Make Stable, Beta or Preview's failure as Manage apps shows it: the API's
- * refusal of a build too old to keep people signed in (cmd/api refuseOldBuilds,
- * `launcher.version_too_old`) in the language in use, anything else as it is.
- */
-export function channelRefusal(err: unknown, version: string): unknown {
-  return err instanceof ApiError && err.code === 'launcher.version_too_old' ? new Error(t.apps.versionTooOld(version)) : err
 }

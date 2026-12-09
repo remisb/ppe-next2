@@ -1,0 +1,1 @@
+{ "slug": "__SLUG__", "profile": "standard", "actions": ["catalogue.item_set.read"], "devPort": __DEV_PORT__ }

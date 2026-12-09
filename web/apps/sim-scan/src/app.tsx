@@ -37,7 +37,6 @@ function Screens({ session }: { session: Session }) {
 
   return (
     <AppFrame
-      slug="sim-scan"
       name={t.shell.appName}
       back={{ href: staffHref('/assets/sim-cards'), label: t.shell.simCards }}
       navLabel={t.shell.mainNav}
