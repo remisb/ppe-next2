@@ -32,6 +32,15 @@ describe('createClient', () => {
     }
   })
 
+  it('signed in by an app token (csrfHeader false): no CSRF header, which the apps origin\'s CORS does not allow', async () => {
+    const f = fakeFetch(200, '{"id":"u1"}')
+    const client = createClient({ fetch: f as unknown as typeof fetch, csrfHeader: false, app: 'sim-scan' })
+    await client.orders.resolve({ employee_id: 'e1', lines: [] })
+    const headers = f.mock.calls[0]![1]?.headers as Record<string, string>
+    expect(headers[CSRF_HEADER]).toBeUndefined()
+    expect(headers['X-PPE-App']).toBe('sim-scan')
+  })
+
   it('keeps a server error\'s reference', async () => {
     const f = fakeFetch(500, '{"error":"internal error","reference":"9f2c1a7e-0000-4000-8000-000000000000"}')
     const client = createClient({ fetch: f as unknown as typeof fetch })

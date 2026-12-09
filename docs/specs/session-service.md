@@ -196,10 +196,17 @@ The rules (`cmd/api/authn.go`, `router.go`, `apps-routes.go`):
 - **What it may do.** The token's principal is identity's (`kit.PrincipalAppToken`): its
   user's grants, capped to the app's declared permissions (`publishedAppActions` in
   `launcher-tiles.go`). It lasts an hour at most and ends with its session. It reaches a
-  route whose permission the cap allows, and the three routes for apps above (`rt.forApps`).
-  A route any signed-in user may call is refused with 403 `auth.app_not_allowed`: these are
-  the session's own screens, such as Account, sessions and Confirm your password.
-- **No CSRF header.** An app token's request needs none, as no cookie signs it in.
+  route whose permission the cap allows, the three routes for apps above, and the reads the
+  apps need with no permission of their own (A15-3b): `GET /api/v1/settings`, `GET
+  /api/v1/assets/by-number/{q}`, `GET /api/v1/employees/by-name/{q}`, `GET
+  /api/v1/employees/{id}` and `POST /api/v1/client-errors` (all `rt.forApps`; each handler
+  checks the request's principal, whose cap hides what the app may not see, such as an
+  employee's profile and sizes). Any other route any signed-in user may call is refused
+  with 403 `auth.app_not_allowed`: these are the session's own screens, such as Account,
+  sessions and Confirm your password.
+- **No CSRF header.** An app token's request needs none, as no cookie signs it in. The apps origin's CORS does
+  not allow it, so the app's client sends none (`csrfHeader: false`, `@ppe/app-shell`'s
+  `TokenApiProvider`).
 - **No step-up.** An app token never passes a recent sign-in (403). Show PIN and PUK is one
   such step: A15-4 decides how Scan SIMs offers it from the apps origin.
 - **Audit and the log.** Its requests are audited under the token's app as the source,

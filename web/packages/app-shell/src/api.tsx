@@ -1,51 +1,14 @@
-import { type AppName, type Client, NetworkError, type SessionResponse, type SignInNext, createClient } from '@ppe/api-client'
+import { type AppName, type Client, NetworkError, type SessionResponse, createClient } from '@ppe/api-client'
 import { type Lang, deviceLanguage, isLang, rememberDeviceLanguage } from '@ppe/i18n'
-import { appVersion } from '@ppe/routing'
-import { Fragment, type ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { appApi, appVersion } from '@ppe/routing'
+import { Fragment, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
+import { type ApiContext, Ctx, type PasswordPrompt } from './context.ts'
 import { reportErrors } from './error-reporter.ts'
 import { localizeManifest, registerOfflineScreen, watchInstallPrompt } from './home-screen.ts'
+import { TokenApiProvider } from './token-api.tsx'
 import { type Session, clearLegacyToken, readSession, rememberKeepSignedIn, sameSession, sessionFrom } from './session.ts'
 
-/** Asked of the user when an action needs their password again (a recent sign-in). */
-export interface PasswordPrompt {
-  /** Confirms the password; rejects (400) when it is wrong, for the dialog to say so. */
-  confirm: (password: string) => Promise<void>
-  /**
-   * Confirms with the authenticator app's code or a recovery code, for someone with a
-   * second factor (confirm rejects them with 403 auth.step_up_required); rejects (400) when wrong.
-   */
-  confirmCode: (code: { code: string } | { recovery_code: string }) => Promise<void>
-  cancel: () => void
-}
-
-interface ApiContext {
-  client: Client
-  session: Session | null
-  /**
-   * starting: asking the server whether this browser is signed in (its
-   * cookies); offline: the server could not be reached to ask; ready:
-   * the answer is session.
-   */
-  status: 'starting' | 'offline' | 'ready'
-  /** Asks again after offline. */
-  retry: () => void
-  /**
-   * Signs in with the password. When the user's roles need a second factor it
-   * resolves to what comes next (the code, or setting up the authenticator app),
-   * the sign-in waiting for it; finishSignIn ends it once given.
-   */
-  signIn: (email: string, password: string, keepSignedIn: boolean) => Promise<SignInNext | undefined>
-  /** Takes up the sign-in the second factor just finished, as signIn does after the password alone. */
-  finishSignIn: (keepSignedIn: boolean) => Promise<void>
-  signOut: () => Promise<void>
-  /** Saves the signed-in user's interface language on their account and switches to it. */
-  setUserLanguage: (lang: Lang) => Promise<void>
-  /** Set while an action waits for the password to be confirmed. */
-  passwordPrompt: PasswordPrompt | null
-}
-
-const Ctx = createContext<ApiContext | null>(null)
 
 type Refreshed = 'signedIn' | 'signedOut' | 'offline'
 
@@ -88,7 +51,16 @@ export interface ApiProviderProps {
   onSignedIn?: (session: Session, client: Client) => boolean | Promise<boolean>
 }
 
-export function ApiProvider({ children, app, setLanguage, onSignOut, onSignedIn }: ApiProviderProps) {
+/**
+ * The sign-in and session for an app: by the session cookie on this origin;
+ * on the apps origin (A15, the page's app-api meta tag) by the app token a
+ * hand-over gets (TokenApiProvider).
+ */
+export function ApiProvider(props: ApiProviderProps) {
+  return appApi ? <TokenApiProvider api={appApi} {...props} /> : <CookieApiProvider {...props} />
+}
+
+function CookieApiProvider({ children, app, setLanguage, onSignOut, onSignedIn }: ApiProviderProps) {
   const [session, setSession] = useState<Session | null>(null)
   const [status, setStatus] = useState<ApiContext['status']>('starting')
   // The current session at once, before React renders it.
@@ -338,15 +310,4 @@ export function ApiProvider({ children, app, setLanguage, onSignOut, onSignedIn 
   )
 }
 
-export function useApi(): ApiContext {
-  const ctx = useContext(Ctx)
-  if (!ctx) throw new Error('useApi outside ApiProvider')
-  return ctx
-}
-
-/** The signed-in session; only call below the sign-in gate. */
-export function useSession(): Session {
-  const { session } = useApi()
-  if (!session) throw new Error('useSession without a session')
-  return session
-}
+export { type PasswordPrompt, useApi, useSession } from './context.ts'

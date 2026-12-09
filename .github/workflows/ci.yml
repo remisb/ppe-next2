@@ -134,9 +134,11 @@ jobs:
           node-version: 22
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
-      # @remisb/launcher-core and -react are installed from the private remisb/applauncher.
-      - name: Read access to the private applauncher packages
-        run: git config --global url."https://x-access-token:${DBBACKUP_READ_TOKEN}@github.com/remisb/applauncher".insteadOf "https://github.com/remisb/applauncher"
+      # @remisb/launcher-core and -react are installed from the private remisb/applauncher, @remisb/foundation-core from remisb/foundation.
+      - name: Read access to the private applauncher and foundation packages
+        run: |
+          git config --global url."https://x-access-token:${DBBACKUP_READ_TOKEN}@github.com/remisb/applauncher".insteadOf "https://github.com/remisb/applauncher"
+          git config --global url."https://x-access-token:${DBBACKUP_READ_TOKEN}@github.com/remisb/foundation".insteadOf "https://github.com/remisb/foundation"
         env:
           DBBACKUP_READ_TOKEN: ${{ secrets.DBBACKUP_READ_TOKEN }}
       - run: pnpm install --frozen-lockfile

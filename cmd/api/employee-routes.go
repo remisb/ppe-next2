@@ -26,8 +26,8 @@ type employeeHandler struct {
 func registerEmployeeRoutes(rt *router, employees *employee.Service) {
 	h := &employeeHandler{employees: employees}
 	rt.authenticated("GET /api/v1/employees", h.list)
-	rt.authenticated("GET /api/v1/employees/{id}", h.get)
-	rt.authenticated("GET /api/v1/employees/by-name/{q}", h.search)
+	rt.forApps("GET /api/v1/employees/{id}", h.get)
+	rt.forApps("GET /api/v1/employees/by-name/{q}", h.search)
 	rt.restricted("POST /api/v1/employees", h.create, role.EmployeeProfilesManage)
 	rt.restricted("PUT /api/v1/employees/{id}", h.update, role.EmployeeProfilesManage)
 	rt.restricted("PUT /api/v1/employees/{id}/sizes", h.updateSizes, role.EmployeeSizesManage)

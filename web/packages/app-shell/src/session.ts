@@ -1,4 +1,4 @@
-import { ApiError, type Client, type Permission, type SessionResponse, isPermission } from '@ppe/api-client'
+import { type AppMeResponse, ApiError, type Client, type Permission, type SessionResponse, isPermission } from '@ppe/api-client'
 import type { Lang } from '@ppe/i18n'
 
 /*
@@ -42,6 +42,27 @@ export function sessionFrom(res: SessionResponse, language: Lang = 'en'): Sessio
     authTime: res.auth_time,
     secondFactor: res.second_factor === true,
     recoveryCodesLeft: res.recovery_codes_left,
+    permissions,
+    can: (p) => permissions.has(p),
+  }
+}
+
+/**
+ * The session of a published app on the apps origin, signed in by its app
+ * token (A15): who it acts for, and as permissions the app's actions they
+ * hold (GET /api/v1/apps/me), the token's cap. It is no sign-in of its own:
+ * no session id, and never a recent sign-in (a token passes no step-up).
+ */
+export function sessionFromApp(me: AppMeResponse, language: Lang): Session {
+  const permissions: ReadonlySet<Permission> = new Set(me.actions.filter(isPermission))
+  return {
+    userId: me.user.id,
+    name: me.user.name,
+    language,
+    sessionId: '',
+    authTime: '',
+    secondFactor: false,
+    recoveryCodesLeft: undefined,
     permissions,
     can: (p) => permissions.has(p),
   }

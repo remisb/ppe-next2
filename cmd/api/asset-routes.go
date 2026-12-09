@@ -40,7 +40,7 @@ func registerAssetRoutes(rt *router, assets *asset.Service, users *user.Service)
 	rt.authenticated("GET /api/v1/assets/summary/{kind}", h.summary)
 	// The SIM card register as a PDF list, with the register's filters and sort.
 	rt.restricted("GET /api/v1/assets/sim-cards.pdf", h.simCardsPDF, role.SIMCardsRead)
-	rt.authenticated("GET /api/v1/assets/by-number/{q}", h.byNumber)
+	rt.forApps("GET /api/v1/assets/by-number/{q}", h.byNumber)
 	rt.authenticated("GET /api/v1/assets/by-employee/{id}", h.byEmployee)
 	rt.restrictedAny("GET /api/v1/assets/next-number/{prefix}", h.nextNumber, managers...)
 	rt.authenticated("GET /api/v1/assets/{id}", h.seen(h.get))
