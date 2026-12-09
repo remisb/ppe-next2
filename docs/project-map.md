@@ -378,6 +378,14 @@ published app on that origin is handed an app token by its user's session (`GET 
 /api/v1/apps/token`, `/apps/me`, refresh and revoke; `cmd/api/apps-routes.go`), identity's, capped to the app's
 `publishedAppActions` (`launcher-tiles.go`) for a tile the user sees (`launcherApps`, identity's `Apps`). From that origin a
 request signs in by its Bearer token alone, never the cookie, needs no CSRF header, never passes a recent sign-in, and
-reaches no route any signed-in user may call but the three for apps (`rt.forApps`). The hand-over's one-time codes are in
+reaches no route any signed-in user may call but those for apps (`rt.forApps`: the three above, and since A15-3b the
+reads the apps need with no permission of their own: settings, an asset by number, employees by name and by id, and
+client errors). The hand-over's one-time codes are in
 schema `links` (migration 0082, the foundation's `linkspg`; `ppeidentity.AppCodeLinks`, purged by the upkeep). Spec:
-`docs/specs/session-service.md` "App tokens for published apps".
+`docs/specs/session-service.md` "App tokens for published apps". **The web side** (A15-3b, idle until a build is served
+on the apps origin in A15-3c): `@ppe/routing` reads the apps origin's `app-*` meta tags beside `ppe-*` (`appApi`; a version's
+`app-channel` "" reads `@<version>`), and from there links to the staff apps on the API's origin (`staffOrigin`);
+`@ppe/app-shell`'s `ApiProvider` then becomes `TokenApiProvider`: the foundation's `createAppClient`
+(`@remisb/foundation-core` from `github.com/remisb/foundation` at v0.20.0) hands over, and PPE's client runs on its
+`fetch` (`csrfHeader: false`); the session is `/apps/me` (`sessionFromApp`); no sign-in form, Confirm your password or
+other tabs; Sign out ends the token and goes to App Launcher.

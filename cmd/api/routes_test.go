@@ -997,6 +997,17 @@ type rule struct {
 	audience string
 }
 
+// appsToo are the routes any signed-in user may call that admit published
+// apps' tokens too (rt.forApps, A15-3b): reads the apps need with no
+// permission of their own, each handler checking the capped principal.
+var appsToo = map[string]bool{
+	"GET /api/v1/settings":              true,
+	"GET /api/v1/assets/by-number/{q}":  true,
+	"GET /api/v1/employees/{id}":        true,
+	"GET /api/v1/employees/by-name/{q}": true,
+	"POST /api/v1/client-errors":        true,
+}
+
 // policy pins who may call every route. Changing a route's access, or adding
 // a route, must change this table: TestRoutePolicy fails otherwise.
 var policy = map[string]rule{
@@ -1460,7 +1471,7 @@ func TestRoutePolicy(t *testing.T) {
 			t.Errorf("route %q has no entry in the policy table", r.pattern)
 			continue
 		}
-		if r.access.public != (want.audience == "public") || r.access.apps != (want.audience == "apps") || r.access.perm != want.perm || !slices.Equal(r.access.anyOf, anyOf[r.pattern]) {
+		if r.access.public != (want.audience == "public") || r.access.apps != (want.audience == "apps" || appsToo[r.pattern]) || r.access.perm != want.perm || !slices.Equal(r.access.anyOf, anyOf[r.pattern]) {
 			t.Errorf("%s: registered %+v, policy says %+v, any of %v", r.pattern, r.access, want, anyOf[r.pattern])
 		}
 	}

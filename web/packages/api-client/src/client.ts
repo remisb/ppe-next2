@@ -180,6 +180,12 @@ export interface ClientOptions {
    * resolve true to send the request once more.
    */
   confirmPassword?: () => Promise<boolean>
+  /**
+   * Sends the CSRF header (true by default). A published app on the apps
+   * origin (A15) signs in by its app token, which needs none, and the
+   * origin's CORS does not allow it: false there.
+   */
+  csrfHeader?: boolean
   fetch?: typeof fetch
 }
 
@@ -234,7 +240,7 @@ export function createClient(options: ClientOptions) {
    * sign-in since A12-4c: another site's form or image cannot send it.
    */
   function authorize(headers: Record<string, string>) {
-    headers[CSRF_HEADER] = 'fetch'
+    if (options.csrfHeader !== false) headers[CSRF_HEADER] = 'fetch'
   }
 
   /**

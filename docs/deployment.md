@@ -47,7 +47,7 @@ restore and the major-upgrade steps). The db volume is named by `POSTGRES_VOLUME
 dbbackup, pdf-mini (the assignment form's PDF, `internal/formpdf`), applauncher (App Launcher,
 ADR 0009) and foundation (the platform packages, `docs/project-map.md`) are **private** repositories: the `api` and `backup` image builds read them with the
 `github_token` build secret (and the `caddy` web image too, for App Launcher's npm packages, git
-dependencies of remisb/applauncher at a tag), the gitignored file `.github-token` (a fine-grained token, read-only on
+dependencies of remisb/applauncher at a tag, and `@remisb/foundation-core` from remisb/foundation since A15-3b), the gitignored file `.github-token` (a fine-grained token, read-only on
 remisb/dbbackup, remisb/pdf-mini, remisb/applauncher and remisb/foundation) beside `.env.prod`; CI uses the
 `DBBACKUP_READ_TOKEN` secret.
 Locally, Go fetches it over your own git credentials with `GOPRIVATE=github.com/remisb/*`.

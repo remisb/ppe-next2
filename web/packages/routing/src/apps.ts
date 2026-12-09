@@ -1,7 +1,11 @@
+import { staffOrigin } from './base-path.ts'
+
 /**
  * Where each staff app is mounted on the one origin, so a link from one app
  * to the other is a full page load to the right place. The web server
- * (deploy/Caddyfile), each app's Vite base and these must agree.
+ * (deploy/Caddyfile), each app's Vite base and these must agree. From a
+ * published app on the apps origin they are full addresses on the staff
+ * origin (staffOrigin).
  */
 export const staffBase = ''
 export const adminBase = '/admin'
@@ -11,13 +15,13 @@ export const simScanBase = '/apps/sim-scan'
 export const launcherBase = '/apps'
 
 /** An address in the staff app, from another app: '/orders' → '/orders'. */
-export const staffHref = (path: string) => staffBase + path
+export const staffHref = (path: string) => staffOrigin + staffBase + path
 
 /** An address in Administration, from another app: '/users' → '/admin/users'; '/' → '/admin/'. */
-export const adminHref = (path: string) => adminBase + path
+export const adminHref = (path: string) => staffOrigin + adminBase + path
 
 /** An address in Scan SIMs, from another app: '/' → '/apps/sim-scan/'; '/find' → '/apps/sim-scan/find'. */
-export const simScanHref = (path: string) => simScanBase + path
+export const simScanHref = (path: string) => staffOrigin + simScanBase + path
 
 /** An address in App Launcher, from another app: '/' → '/apps/'. */
-export const launcherHref = (path: string) => launcherBase + path
+export const launcherHref = (path: string) => staffOrigin + launcherBase + path

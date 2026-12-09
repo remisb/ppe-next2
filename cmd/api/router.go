@@ -106,8 +106,11 @@ func (rt *router) authenticated(pattern string, h http.HandlerFunc) {
 	rt.routes = append(rt.routes, routeInfo{pattern, access{}})
 }
 
-// forApps registers a route for published apps' own sign-in (A15-2): any
-// signed-in request, app tokens included; its handler decides what it needs.
+// forApps registers a route a published app on the apps origin calls: its
+// own sign-in (A15-2) and the reads the apps need with no permission of
+// their own (A15-3b). Any signed-in request, app tokens included; its
+// handler decides what it needs, checking the request's principal, which an
+// app token's is capped to the app's actions.
 func (rt *router) forApps(pattern string, h http.HandlerFunc) {
 	rt.mux.Handle(pattern, named(pattern, gate(h, true)))
 	rt.routes = append(rt.routes, routeInfo{pattern, access{apps: true}})

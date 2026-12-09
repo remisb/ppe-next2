@@ -36,7 +36,8 @@ Loaded when Claude works on Go or SQL files. The binding rules for domain servic
   every handler in `named`, which tells `observe` the route pattern. An app token (from
   `API_APPS_URL` alone) reaches only routes with a permission its cap allows and those
   registered with `rt.forApps`; a new route a published app needs that has no permission must
-  opt in there (`TestAppTokensReachOnlyTheirRoutes`).
+  opt in there (`TestAppTokensReachOnlyTheirRoutes`), and a route any user may call that admits
+  them goes in `routes_test.go`'s `appsToo`.
 - **Client address**: the global muxstack `ClientIP` middleware resolves the client,
   believing `X-Forwarded-For` only from `API_TRUSTED_PROXIES`; rate limits key on
   `middleware.ClientAddr`. Never key on `RemoteAddr` or the raw header directly.

@@ -19,7 +19,7 @@ type settingsHandler struct {
 // (of the built-in roles, Administrator's).
 func registerSettingsRoutes(rt *router, svc *settings.Service, timezone string) {
 	h := &settingsHandler{settings: svc, timezone: timezone}
-	rt.authenticated("GET /api/v1/settings", h.get)
+	rt.forApps("GET /api/v1/settings", h.get)
 	rt.restricted("PUT /api/v1/settings/supplier-chat", h.updateSupplierChat, role.SettingsManage)
 	rt.restricted("PUT /api/v1/settings/sim-providers", h.updateSIMProviders, role.SettingsManage)
 }

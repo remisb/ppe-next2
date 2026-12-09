@@ -235,6 +235,22 @@ func TestAppTokensReachOnlyTheirRoutes(t *testing.T) {
 	if rec := fromApps(t, a, http.MethodGet, "/api/v1/apps/me", token, nil); rec.Code != http.StatusOK {
 		t.Errorf("the token after: %d", rec.Code)
 	}
+	// The reads the apps need with no permission of their own admit it (A15-3b).
+	for pattern := range appsToo {
+		method, path, _ := strings.Cut(pattern, " ")
+		path = wildcard.ReplaceAllString(path, uuid.NewString())
+		var body any
+		if method == http.MethodPost {
+			body = map[string]any{"path": "/sim-scan/", "message": "x"}
+		}
+		rec := fromApps(t, a, method, path, token, body)
+		if rec.Code == http.StatusUnauthorized || rec.Code == http.StatusForbidden {
+			t.Errorf("%s by the token: %d %s", pattern, rec.Code, rec.Body)
+		}
+		if got := rec.Header().Get("Access-Control-Allow-Origin"); got != testAppsURL {
+			t.Errorf("%s: Access-Control-Allow-Origin %q", pattern, got)
+		}
+	}
 }
 
 // The hand-over against the database, as ppe_app: the code kept in schema

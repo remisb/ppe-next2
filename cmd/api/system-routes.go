@@ -85,7 +85,7 @@ func registerSystemRoutes(rt *router, svc services, cfg config) {
 	limiter := middleware.RateLimiter(middleware.RateLimitConfig{
 		RequestsPerInterval: clientErrorsPerMinute, Interval: time.Minute, KeyFunc: middleware.ClientAddr,
 	})
-	rt.authenticated("POST /api/v1/client-errors", limiter(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	rt.forApps("POST /api/v1/client-errors", limiter(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var req clientErrorRequest
 		if err := decodeJSON(w, r, &req); err != nil {
 			writeError(w, r, err)
