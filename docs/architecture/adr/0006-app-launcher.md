@@ -145,9 +145,11 @@ ADR 0009's module was replaced by the foundation's `launcher` (`launcher`, `laun
   not add one).
 - **Dropped** (decided 2026-12-08): Stable follows deploys and Trials. Published versions
   started fresh: the deploy published each app again.
-- **Known after:** an app opened from the installed home-screen app leaves standalone mode
-  (another origin); Show PIN and PUK needs a recent sign-in, which an app token never has
-  (A15-4).
+- **The first run (A15-4).** From the installed home-screen app, a published app opens in the
+  browser's sheet over it (another origin, outside the manifest's scope); the sheet keeps the
+  home-screen app's cookies, so the hand-over signs in without the password, and its Apps link
+  closes it again (tried on the iOS Simulator). Show PIN and PUK works by the app's
+  token: it has needed `asset.sim.read` alone, and no recent sign-in, since WARE-37.
 
 ## Consequences
 

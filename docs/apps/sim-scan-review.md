@@ -25,7 +25,7 @@ with docs-import.
 | Area | Grade | In one line |
 | --- | --- | --- |
 | Architecture and boundaries | **A** | Rules in a package, readers loaded only when needed, the API is final, and the app is built to merge into the staff app |
-| Security and privacy | **A** | Codes sealed with AES-GCM bound to the card's id, never in events or errors, a recent sign-in to show them, CSP pinned by tests |
+| Security and privacy | **A** | Codes sealed with AES-GCM bound to the card's id, never in events or errors, every showing recorded (a recent sign-in until WARE-37), CSP pinned by tests |
 | Domain correctness | **A−** | Luhn and the ICCID rules exist in TS and Go, the batch is all or none, the filler F is handled; inventory numbers are read outside the transaction |
 | Frontend code quality | **B** | Clean package; `routes/scan.tsx` is 719 lines with four components and a lot of loose state |
 | Robustness of reading | **B** | Good guards (two matching frames, check digit), but the barcode is read on the main thread and the PIN/PUK rule fits one carrier layout only |
@@ -103,7 +103,7 @@ flowchart LR
     Page["GET /apps/sim-scan/…<br/>index.html + meta + CSP"]
     Check["POST …/sim-cards/batch/check"]
     Add["POST …/sim-cards/batch"]
-    Show["POST …/{id}/sim-codes/show<br/>(sensitive: recent sign-in)"]
+    Show["POST …/{id}/sim-codes/show<br/>(asset.sim.read, recorded)"]
     Seal["sealbox AES-256-GCM<br/>API_SIM_CODES_KEY"]
   end
   DB[("Postgres<br/>assets · asset_sim_codes (sealed) · audit_events")]
@@ -229,7 +229,7 @@ plaintext is `"PIN PUK"`. That is safe because both have been checked to be digi
 4. **Check, then commit, all or none.** The review list never disagrees with the server, and a
    batch can never be half written.
 5. **Secrets handled properly.** Values are sealed with their context, the key is kept out of
-   the database and backups, reads are audited, a recent sign-in is required, and responses are
+   the database and backups, reads are audited (a recent sign-in was required until WARE-37), and responses are
    `no-store`.
 6. **Published-app platform.** The profile-based CSP, immutable versions, channels and the
    `make new-app` template mean docs-import starts from scaffolding that already works.

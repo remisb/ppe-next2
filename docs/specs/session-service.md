@@ -159,7 +159,6 @@ request's permissions are live):
   the password of and deleting users; adding, changing and deleting roles;
 - `DELETE /api/v1/security/sessions/{id}` and `DELETE /api/v1/security/users/{id}/sessions`:
   signing a user's devices out on Administration's Security;
-- `POST /api/v1/assets/{id}/sim-codes/show`: Show PIN and PUK;
 - Show Document and its copy (`cmd/api/personnel-routes.go`);
 - `PUT` and `DELETE /api/v1/settings/ai/key`: the company's OpenAI key.
 
@@ -211,8 +210,9 @@ The rules (`cmd/api/authn.go`, `router.go`, `apps-routes.go`):
 - **No CSRF header.** An app token's request needs none, as no cookie signs it in. The apps origin's CORS does
   not allow it, so the app's client sends none (`csrfHeader: false`, `@ppe/app-shell`'s
   `TokenApiProvider`).
-- **No step-up.** An app token never passes a recent sign-in (403). Show PIN and PUK is one
-  such step: A15-4 decides how Scan SIMs offers it from the apps origin.
+- **No step-up.** An app token never passes a recent sign-in (403). No route a published app
+  calls needs one: Show PIN and PUK needs `asset.sim.read` alone since WARE-37, so Scan SIMs
+  shows the codes by its token (A15-4, `TestPostgresScanSIMsHTTP`).
 - **Audit and the log.** Its requests are audited under the token's app as the source,
   whatever `X-PPE-App` says. The build's version (`X-PPE-App-Version`) counts only when that
   header names no app or the token's own. A role change made with it is made as the token,

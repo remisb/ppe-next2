@@ -19,8 +19,8 @@
     "@ppe/launcher": "workspace:*",
     "@ppe/routing": "workspace:*",
     "@ppe/ui": "workspace:*",
-    "@remisb/foundation-core": "git+https://github.com/remisb/foundation.git#v0.20.0&path:/web/packages/foundation-core",
-    "@remisb/foundation-react": "git+https://github.com/remisb/foundation.git#v0.20.0&path:/web/packages/foundation-react",
+    "@remisb/foundation-core": "git+https://github.com/remisb/foundation.git#v0.20.1&path:/web/packages/foundation-core",
+    "@remisb/foundation-react": "git+https://github.com/remisb/foundation.git#v0.20.1&path:/web/packages/foundation-react",
     "lucide-react": "^1.48.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"

@@ -87,10 +87,8 @@ func appsOrigin(appsURL string, apps http.Handler, timeout time.Duration) middle
 				return
 			}
 			stateFrom(r.Context()).set(func(st *requestState) { st.route = "APPS /{slug}/" })
-			// Only a published app's own address: launcherhttp redirects
-			// /{slug} to /{slug}/ from the decoded path, so /%2Fevil.com would
-			// answer Location //evil.com/ (an open redirect on the company's
-			// domain).
+			// Only a published app's own address (or its files) is served
+			// here: nothing else answers on the apps origin.
 			first, _, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/"), "/")
 			if !isPublishedApp(first) {
 				http.NotFound(w, r)

@@ -8897,9 +8897,9 @@
       "area": "Scan SIMs",
       "title": "Show PIN and PUK",
       "role": "Manager",
-      "preconditions": "cards added by SIM-022; a recent sign-in",
+      "preconditions": "cards added by SIM-022",
       "steps": "Show PIN and PUK; find a card by number",
-      "expected": "Asks for your password if the sign-in is not recent; shows the codes from scan_cards.csv; recorded as asset.sim_codes_shown",
+      "expected": "Shows the codes from scan_cards.csv with no password asked, however long ago you signed in; recorded as asset.sim_codes_shown",
       "data_file": "scan_cards.csv",
       "priority": "P0"
     },

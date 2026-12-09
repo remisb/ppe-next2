@@ -474,7 +474,7 @@ apps hold no token (`@ppe/app-shell`:
 
 Added to a phone's home screen, the apps open as one app of their own, without the browser's
 bars: the staff app's `public/manifest.json` (`display: standalone`, `id` and `scope` `/`, so
-Administration, App Launcher and the published apps open inside it too), linked from the
+Administration and App Launcher open inside it too), linked from the
 staff app's, Administration's and App Launcher's `index.html`, which also carry iOS's
 `apple-mobile-web-app-*` tags (title Workwear, the default status bar). `@ppe/app-shell`'s
 `home-screen.ts` holds the rest, started by `ApiProvider`:
@@ -511,6 +511,11 @@ staff app's, Administration's and App Launcher's `index.html`, which also carry 
 - The tab bars take no text selection or link preview on a long press
   (`select-none [-webkit-touch-callout:none]`, below md).
 - On iOS a home-screen app has its own cookies: it asks to sign in once, apart from Safari.
+- A published app is on another origin (`API_APPS_URL`), outside the manifest's scope, so from
+  the home-screen app its tile opens in the browser's sheet over it (iOS: Done and the
+  address on top). The sheet keeps the home-screen app's cookies, so the hand-over signs it in
+  without the password, and its Apps link closes the sheet and opens App Launcher in the
+  home-screen app again (tried on the iOS Simulator, A15-4). Nothing in the apps handles this.
 - No inline script or style on the offline screen either: the Content-Security-Policy allows neither.
 
 ## Content-Security-Policy

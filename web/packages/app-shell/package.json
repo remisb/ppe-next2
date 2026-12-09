@@ -17,7 +17,7 @@
     "@ppe/i18n": "workspace:*",
     "@ppe/routing": "workspace:*",
     "@ppe/ui": "workspace:*",
-    "@remisb/foundation-core": "git+https://github.com/remisb/foundation.git#v0.20.0&path:/web/packages/foundation-core",
+    "@remisb/foundation-core": "git+https://github.com/remisb/foundation.git#v0.20.1&path:/web/packages/foundation-core",
     "lucide-react": "^1.48.0"
   },
   "peerDependencies": {

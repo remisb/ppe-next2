@@ -2424,6 +2424,21 @@ func TestPostgresScanSIMsHTTP(t *testing.T) {
 		t.Errorf("Clear twice = %d %s", rec.Code, rec.Body)
 	}
 
+	// From Scan SIMs on the apps origin, by its app token (A15-4): Show
+	// needs sim_cards.read alone, within the app's cap, and no recent
+	// sign-in, which a token never has; it is recorded under the app.
+	tok := appToken(t, api, mgr, "sim-scan")
+	rec = fromApps(t, api, "POST", "/api/v1/assets/"+id+"/sim-codes/show", tok, nil)
+	if c := decode[map[string]string](t, rec.Body.Bytes()); rec.Code != http.StatusOK || c["pin"] != "0306" || c["puk"] != "93691381" ||
+		rec.Header().Get("Cache-Control") != "no-store" {
+		t.Errorf("Show from Scan SIMs = %d %s %v", rec.Code, rec.Body, rec.Header())
+	}
+	var source string
+	if err := pool.QueryRow(context.Background(), `SELECT source FROM audit_events WHERE event = 'asset.sim_codes_shown'
+		ORDER BY occurred_at DESC, id DESC LIMIT 1`).Scan(&source); err != nil || source != "sim-scan" {
+		t.Errorf("Show from Scan SIMs is recorded under %q, %v", source, err)
+	}
+
 	rec = api.do(t, "GET", "/api/v1/audit-events/assets/"+id, mgr, nil)
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "asset.sim_codes_shown") ||
 		strings.Contains(rec.Body.String(), "0306") || strings.Contains(rec.Body.String(), "93691381") {

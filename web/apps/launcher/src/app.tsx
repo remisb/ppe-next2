@@ -1,13 +1,13 @@
 import { type Session, useApi } from '@ppe/app-shell'
 import { currentLang } from '@ppe/i18n'
-import { APP_GROUPS, SignedIn, appIconNodes, forgetOthersRecent, launcherScreenWords, launcherText } from '@ppe/launcher'
+import { APP_GROUPS, SignedIn, appIconNodes, launcherText } from '@ppe/launcher'
 import { staffHref } from '@ppe/routing'
 import { GavortEmblem } from '@ppe/ui/components/gavort-logo'
 import { formatDate } from '@ppe/ui/lib/dates'
 import { errorText } from '@ppe/ui/lib/use-load'
 import type { LauncherApi } from '@remisb/foundation-core'
 import { LauncherScreen } from '@remisb/foundation-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo } from 'react'
 
 /**
  * App Launcher (ADR 0006): the apps and shortcuts the user's roles open, as
@@ -38,16 +38,24 @@ function Launcher({ session }: { session: Session }) {
     [client],
   )
   const icons = useMemo(() => appIconNodes(), [])
-  // Before the screen reads them: Recent is this user's alone on a shared device.
-  useState(() => forgetOthersRecent(session.userId))
+  // The marker PPE's own per-user Recent kept until A15-4 (the last user's id); the foundation keeps
+  // Recent by user now, so it goes. Storage may be off: nothing to do then.
+  useEffect(() => {
+    try {
+      localStorage.removeItem('launcher:recent:user')
+    } catch {
+      // Private window: nothing kept.
+    }
+  }, [])
   return (
     <LauncherScreen
       api={api}
       locale={currentLang()}
       groups={Object.fromEntries(APP_GROUPS.map((g) => [g, text.groups[g]]))}
       icons={icons}
-      words={launcherScreenWords()}
-      user={{ name: session.name }}
+      words={text}
+      // With the id, Recent is this user's alone on a shared device.
+      user={{ id: session.userId, name: session.name }}
       logo={<GavortEmblem className="size-8 shrink-0 text-brand-mark" />}
       accountHref={staffHref('/account')}
       onSignOut={() => void signOut()}
