@@ -2,6 +2,9 @@
 
 How the system is divided and why.
 
+- [C4 model](c4-model.md) (and [`.html`](c4-model.html)): the system context, the containers,
+  and the components of the API, the worker, the web apps, and App Launcher and the foundation
+  modules, with every package's edges in tables.
 - [Context map](context-map.md): the bounded contexts, what each owns, and how they depend
   on each other.
 - [Order ER diagram](order-er-diagram.md) (and [`.html`](order-er-diagram.html)): the Order

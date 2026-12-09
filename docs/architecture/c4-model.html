@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PPE C4 Model</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+/* The same diagrams and tables as c4-model.md, drawn by Mermaid; styled like order-state-machine.html. */
+:root{
+  --bg:#f6f6f9; --surface:#ffffff; --surface-2:#eff0f5; --fg:#15162a; --muted:#5b5e74; --line:#e1e2ea;
+  --brand:#1c2060; --accent:#3341a8; --accent-soft:#e8eafb; --edge:#73758c;
+  --font:'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono:'Geist Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  --r:10px;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#0e0f16; --surface:#161824; --surface-2:#1e2130; --fg:#eceef7; --muted:#9b9eb5; --line:#2a2d3f;
+  --brand:#c9cdf6; --accent:#909cff; --accent-soft:#252a52; --edge:#8f92aa; color-scheme:dark }}
+:root[data-theme="dark"]{
+  --bg:#0e0f16; --surface:#161824; --surface-2:#1e2130; --fg:#eceef7; --muted:#9b9eb5; --line:#2a2d3f;
+  --brand:#c9cdf6; --accent:#909cff; --accent-soft:#252a52; --edge:#8f92aa; color-scheme:dark }
+
+*{box-sizing:border-box}
+body{margin:0; background:var(--bg); color:var(--fg); font-family:var(--font); font-size:15px; line-height:1.55; padding:0 16px 48px}
+.wrap{max-width:1180px; margin:0 auto}
+header{padding:32px 0 8px}
+h1{font-size:26px; font-weight:600; margin:0 0 6px; color:var(--brand)}
+h2{font-size:18px; font-weight:600; margin:32px 0 12px}
+p{margin:0 0 12px; max-width:78ch}
+.lede{color:var(--muted)}
+code{font-family:var(--mono); font-size:.88em; background:var(--surface-2); padding:1px 5px; border-radius:5px}
+a{color:var(--accent)}
+.card{background:var(--surface); border:1px solid var(--line); border-radius:var(--r); padding:16px; margin-bottom:16px}
+.diagram{overflow-x:auto; text-align:center; min-height:160px}
+.diagram svg{max-width:100%; height:auto}
+.diagram .status{color:var(--muted); padding:48px 0}
+.table-wrap{overflow-x:auto; border:1px solid var(--line); border-radius:var(--r); background:var(--surface); margin-bottom:16px}
+table{border-collapse:collapse; width:100%; font-size:14px}
+th,td{text-align:left; vertical-align:top; padding:10px 12px; border-bottom:1px solid var(--line)}
+th{font-weight:500; color:var(--muted); background:var(--surface-2)}
+tr:last-child td{border-bottom:0}
+@media (max-width:640px){ th,td{padding:8px} }
+
+ul{margin:0 0 12px; padding-left:20px}
+h3{font-size:15px; font-weight:600; margin:24px 0 8px}
+.diagram{min-height:240px}
+.swatch{display:inline-block; width:14px; height:14px; border-radius:3px; vertical-align:-2px; margin-right:8px; border:1px solid var(--line)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>C4 model</h1>
+  <p class="lede">The whole of PPE-next2 in the <a href="https://c4model.com">C4 model</a>'s levels, from the system in its surroundings down to the Go packages, the web packages and the two remisb modules it is built on: App Launcher (<code>github.com/remisb/applauncher</code>) and the foundation (<code>github.com/remisb/foundation</code>). The same diagrams in Markdown are <a href="c4-model.md">c4-model.md</a>.</p>
+  <p class="">Drawn from the code on 2026-12-09: <code>docker-compose.prod.yml</code>, <code>deploy/Caddyfile</code>, the <code>package.json</code> of every web app and package, and <code>go list</code> of <code>./cmd/...</code> and <code>./internal/...</code> (the tables at the end). What each piece does is in <a href="../project-map.md">project-map.md</a>; why it is divided so is the <a href="context-map.md">context map</a> and the <a href="README.md">ADRs</a>. When a package, app, container or module is added or removed, update the diagram and its table here.</p>
+  <p class="">The diagrams are Mermaid flowcharts in C4's notation (C4 prescribes the levels, not a drawing tool; Mermaid's own <code>C4Context</code> blocks cannot lay out this many elements). Arrows point from the user of something to what it uses, and say how.</p>
+</header>
+<div class="table-wrap"><table>
+<thead><tr><th>Colour</th><th>C4 element</th></tr></thead><tbody>
+<tr><td><span class="swatch" style="background:#08427b"></span>Dark blue</td><td>Person</td></tr>
+<tr><td><span class="swatch" style="background:#438dd5"></span>Blue</td><td>The software system, or a container in it</td></tr>
+<tr><td><span class="swatch" style="background:#85bbf0"></span>Light blue</td><td>A component (a Go package, a web package or app)</td></tr>
+<tr><td><span class="swatch" style="background:#8b8b8b"></span>Grey</td><td>An external system, or a module or library from outside this repository</td></tr>
+<tr><td><span class="swatch" style="border:1.5px dashed #8b8b8b"></span>Dashed</td><td>Planned, not built</td></tr>
+</tbody></table></div>
+<ul><li><a href="#level-1-system-context">Level 1: System context</a></li><li><a href="#level-2-containers">Level 2: Containers</a></li><li><a href="#level-3-components-of-the-api">Level 3: Components of the API</a></li><li><a href="#level-3-components-of-the-worker-and-the-upkeep">Level 3: Components of the worker and the upkeep</a></li><li><a href="#level-3-components-of-the-web-apps">Level 3: Components of the web apps</a></li><li><a href="#level-3-app-launcher-and-the-foundation">Level 3: App Launcher and the foundation</a></li><li><a href="#tables-every-edge">Tables: every edge</a></li></ul>
+<h2 id="level-1-system-context">Level 1: System context</h2>
+<p>Who uses PPE-next2 and what it talks to. Mail and WhatsApp are opened by the user's browser (<code>mailto:</code> and a group link); nothing is ever sent from the app.</p>
+<div class="card"><div class="diagram" id="d1"><div class="status">Drawing the diagram…</div></div></div>
+<h2 id="level-2-containers">Level 2: Containers</h2>
+<p>What runs on the droplet (<code>docker-compose.prod.yml</code>) and in the browser. Every app is on one origin, so one sign-in (the session cookie) serves them all. The <code>api</code> image is also the command line: <code>-worker</code>, <code>-publish-app</code>, <code>-prune-apps</code>, <code>-import-sims</code>, <code>-vault-backfill</code>, <code>-vault-reindex</code>, <code>-rewrap</code>, <code>-reseal-sim-codes</code>, <code>-seed-admin</code>, <code>-seed-demo</code>, <code>-healthcheck</code>.</p>
+<div class="card"><div class="diagram" id="d2"><div class="status">Drawing the diagram…</div></div></div>
+<h2 id="level-3-components-of-the-api">Level 3: Components of the API</h2>
+<p>Every Go package of <code>cmd/api</code> and <code>internal/</code>, grouped by the bounded context it belongs to (<a href="context-map.md">context map</a>). An arrow between two groups means some package in one imports some package in the other; the exact imports are in the <a href="#go-packages">Go table</a>. <code>cmd/api</code> imports nearly every package, wires them through ports and adapters (<code>checkers.go</code>, <code>wire_vault.go</code>) and alone speaks HTTP; the domains know no HTTP and no other domain's tables.</p>
+<div class="card"><div class="diagram" id="d3"><div class="status">Drawing the diagram…</div></div></div>
+<h2 id="level-3-components-of-the-worker-and-the-upkeep">Level 3: Components of the worker and the upkeep</h2>
+<p>Two pieces of work run outside a request. A change writes an <strong>outbox</strong> job in its own transaction and the <code>docworker</code> runs it; the <strong>hourly upkeep</strong> runs in the API or the worker (<code>API_UPKEEP</code>), one process at a time.</p>
+<div class="card"><div class="diagram" id="d4"><div class="status">Drawing the diagram…</div></div></div>
+<h2 id="level-3-components-of-the-web-apps">Level 3: Components of the web apps</h2>
+<p>The pnpm workspace <code>web/</code>: six apps and twelve <code>@ppe/*</code> packages. Every app uses the six shared packages in the middle row; the arrows show what each app adds and what the packages use. All of it reaches the API through <code>@ppe/api-client</code>. A new published app starts from <code>web/templates/published-app</code> (<code>make new-app</code>).</p>
+<div class="card"><div class="diagram" id="d5"><div class="status">Drawing the diagram…</div></div></div>
+<h2 id="level-3-app-launcher-and-the-foundation">Level 3: App Launcher and the foundation</h2>
+<p>Where PPE-next2 ends and the two remisb modules begin. Both are private repositories required at a tag; App Launcher also ships two npm packages installed from it at a tag. The module never signs anyone in, decides access or reads the host's tables: PPE gives it what it needs through the ports in the middle (<a href="adr/0009-app-launcher-as-a-reusable-module.md">ADR 0009</a>). PPE uses five of the foundation's packages today; <code>identity</code>, <code>access</code>, the <code>Auditor</code> and its <code>launcher</code> come with A11 and P7 (<code>remisb/foundation</code> <code>docs/review/11-ppe-migration.md</code>). App Launcher does not depend on the foundation.</p>
+<div class="card"><div class="diagram" id="d6"><div class="status">Drawing the diagram…</div></div></div>
+<h2 id="tables-every-edge">Tables: every edge</h2>
+<p>The diagrams group the edges; these tables list them all, so a diagram can be checked against them. They are <code>go list</code> and the <code>package.json</code> files on 2026-12-09.</p>
+<h3 id="go-packages">Go packages</h3>
+<p>Each package's imports from this repository and from remisb modules (<code>internal/</code> and the module path <code>github.com/remisb/</code> left out). Tests, <code>internal/db/dbtest</code> and <code>internal/db/testlock</code> are left out.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Package</th><th>Imports</th></tr></thead><tbody>
+<tr><td><code>cmd/api</code></td><td>every package below but <code>email</code>, <code>placeholder</code>, <code>pdffonts</code>, <code>platform/sealedtable</code>; <code>applauncher/launcher</code>, <code>applauncher/launcherhttp</code>, <code>applauncher/releases</code>, <code>foundation/jobs</code>, <code>foundation/kit</code>, <code>muxstack/middleware</code></td></tr>
+<tr><td><code>aiusage</code></td><td><code>apperr</code>, <code>audit</code>, <code>sealbox</code></td></tr>
+<tr><td><code>audit</code></td><td><code>apperr</code></td></tr>
+<tr><td><code>docpdf</code></td><td><code>pdffonts</code>, <code>vault/template</code>, <code>pdf-mini</code>, <code>pdf-mini/layout</code></td></tr>
+<tr><td><code>domain/asset</code></td><td><code>apperr</code>, <code>audit</code>, <code>files</code>, <code>platform/authz</code>, <code>sealbox</code>, <code>foundation/kit</code></td></tr>
+<tr><td><code>domain/backup</code></td><td><code>dbbackup</code>, <code>dbbackup/postgres</code></td></tr>
+<tr><td><code>domain/catalogue</code></td><td><code>apperr</code>, <code>audit</code>, <code>domain/size</code>, <code>platform/authz</code>, <code>foundation/kit</code></td></tr>
+<tr><td><code>domain/company</code></td><td><code>apperr</code>, <code>audit</code></td></tr>
+<tr><td><code>domain/dashboard</code></td><td><code>apperr</code>, <code>domain/catalogue</code>, <code>domain/order</code>, <code>domain/size</code></td></tr>
+<tr><td><code>domain/employee</code></td><td><code>apperr</code>, <code>audit</code>, <code>domain/size</code>, <code>personnel/mrz</code>, <code>platform/authz</code>, <code>foundation/kit</code></td></tr>
+<tr><td><code>domain/employeephoto</code></td><td><code>apperr</code>, <code>audit</code>, <code>files</code></td></tr>
+<tr><td><code>domain/itemset</code></td><td><code>apperr</code>, <code>audit</code></td></tr>
+<tr><td><code>domain/mailtemplate</code></td><td><code>apperr</code>, <code>audit</code>, <code>placeholder</code></td></tr>
+<tr><td><code>domain/order</code></td><td><code>apperr</code>, <code>audit</code>, <code>domain/size</code>, <code>foundation/kit</code>, <code>foundation/links</code></td></tr>
+<tr><td><code>domain/role</code></td><td><code>apperr</code>, <code>audit</code></td></tr>
+<tr><td><code>domain/session</code></td><td><code>apperr</code>, <code>security</code></td></tr>
+<tr><td><code>domain/settings</code></td><td><code>apperr</code>, <code>audit</code>, <code>email</code></td></tr>
+<tr><td><code>domain/share</code></td><td><code>apperr</code>, <code>audit</code>, <code>foundation/links</code></td></tr>
+<tr><td><code>domain/supplier</code></td><td><code>apperr</code>, <code>audit</code>, <code>email</code></td></tr>
+<tr><td><code>domain/user</code></td><td><code>apperr</code>, <code>audit</code>, <code>domain/role</code>, <code>email</code></td></tr>
+<tr><td><code>formpdf</code></td><td><code>domain/asset</code>, <code>pdffonts</code>, <code>pdf-mini</code>, <code>pdf-mini/layout</code></td></tr>
+<tr><td><code>pdffonts</code></td><td><code>pdf-mini</code></td></tr>
+<tr><td><code>personnel/colour</code></td><td><code>aiusage</code>, <code>apperr</code></td></tr>
+<tr><td><code>personnel/document</code></td><td><code>apperr</code>, <code>audit</code>, <code>personnel/mrz</code>, <code>platform/sealedtable</code>, <code>sealbox</code>, <code>foundation/retention</code></td></tr>
+<tr><td><code>personnel/scan</code></td><td><code>apperr</code>, <code>audit</code>, <code>personnel/document</code>, <code>personnel/mrz</code>, <code>platform/sealedtable</code>, <code>sealbox</code></td></tr>
+<tr><td><code>platform/authz</code></td><td><code>foundation/kit</code>, <code>foundation/kit/apperr</code></td></tr>
+<tr><td><code>platform/sealedtable</code></td><td><code>sealbox</code></td></tr>
+<tr><td><code>recordpdf</code></td><td><code>domain/order</code>, <code>formpdf</code>, <code>pdf-mini</code>, <code>pdf-mini/layout</code></td></tr>
+<tr><td><code>registerpdf</code></td><td><code>domain/asset</code>, <code>formpdf</code>, <code>pdf-mini</code>, <code>pdf-mini/layout</code></td></tr>
+<tr><td><code>security</code></td><td><code>apperr</code>, <code>audit</code></td></tr>
+<tr><td><code>system</code></td><td><code>apperr</code>, <code>audit</code></td></tr>
+<tr><td><code>usage</code></td><td><code>audit</code></td></tr>
+<tr><td><code>vault</code></td><td><code>files</code></td></tr>
+<tr><td><code>vault/docx</code></td><td><code>placeholder</code></td></tr>
+<tr><td><code>vault/extract</code></td><td><code>files</code></td></tr>
+<tr><td><code>vault/template</code></td><td><code>apperr</code>, <code>audit</code>, <code>files</code>, <code>vault</code>, <code>vault/docx</code>, <code>foundation/kit</code></td></tr>
+<tr><td><code>vault/document</code></td><td><code>apperr</code>, <code>audit</code>, <code>docpdf</code>, <code>files</code>, <code>outbox</code>, <code>platform/authz</code>, <code>platform/sealedtable</code>, <code>sealbox</code>, <code>vault</code>, <code>vault/docx</code>, <code>vault/extract</code>, <code>vault/template</code>, <code>foundation/kit</code>, <code>foundation/retention</code></td></tr>
+<tr><td><code>apperr</code>, <code>db</code>, <code>domain/size</code>, <code>email</code>, <code>files</code>, <code>monitor</code>, <code>outbox</code>, <code>overview</code>, <code>personnel/mrz</code>, <code>placeholder</code>, <code>sealbox</code>, <code>tsa</code></td><td>none</td></tr>
+</tbody></table></div>
+<h3 id="web-packages">Web packages</h3>
+<p>Each app's and package's <code>@ppe/*</code> and <code>@remisb/*</code> dependencies, and its main outside ones.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>App or package</th><th>Uses</th></tr></thead><tbody>
+<tr><td><code>apps/workwear</code></td><td><code>api-client</code>, <code>app-shell</code>, <code>audit</code>, <code>backups</code>, <code>i18n</code>, <code>launcher</code>, <code>routing</code>, <code>ui</code>; <code>@base-ui/react</code></td></tr>
+<tr><td><code>apps/admin</code></td><td><code>api-client</code>, <code>app-shell</code>, <code>audit</code>, <code>backups</code>, <code>i18n</code>, <code>launcher</code>, <code>routing</code>, <code>ui</code></td></tr>
+<tr><td><code>apps/launcher</code></td><td><code>api-client</code>, <code>app-shell</code>, <code>i18n</code>, <code>launcher</code>, <code>routing</code>, <code>ui</code>, <code>@remisb/launcher-core</code>, <code>@remisb/launcher-react</code></td></tr>
+<tr><td><code>apps/sim-scan</code></td><td><code>api-client</code>, <code>app-shell</code>, <code>i18n</code>, <code>launcher</code>, <code>routing</code>, <code>scan-kit</code>, <code>sim-scan</code>, <code>ui</code></td></tr>
+<tr><td><code>apps/docs-import</code></td><td><code>api-client</code>, <code>app-shell</code>, <code>i18n</code>, <code>id-docs</code>, <code>launcher</code>, <code>mrz</code>, <code>routing</code>, <code>scan-kit</code>, <code>ui</code></td></tr>
+<tr><td><code>apps/docs-scan</code></td><td><code>api-client</code>, <code>app-shell</code>, <code>i18n</code>, <code>id-docs</code>, <code>launcher</code>, <code>mrz</code>, <code>routing</code>, <code>scan-kit</code>, <code>ui</code>; <code>@tesseract.js-data/lit</code></td></tr>
+<tr><td><code>packages/app-shell</code></td><td><code>api-client</code>, <code>i18n</code>, <code>routing</code>, <code>ui</code></td></tr>
+<tr><td><code>packages/launcher</code></td><td><code>api-client</code>, <code>app-shell</code>, <code>i18n</code>, <code>routing</code>, <code>ui</code>, <code>@remisb/launcher-core</code>, <code>@remisb/launcher-react</code></td></tr>
+<tr><td><code>packages/ui</code></td><td><code>api-client</code>, <code>i18n</code>; <code>@ui-sdk/core</code>, <code>@ui-sdk/react</code>, <code>@base-ui/react</code>, Tailwind, shadcn</td></tr>
+<tr><td><code>packages/audit</code></td><td><code>api-client</code>, <code>i18n</code>, <code>ui</code></td></tr>
+<tr><td><code>packages/backups</code></td><td><code>api-client</code>, <code>i18n</code>, <code>ui</code></td></tr>
+<tr><td><code>packages/id-docs</code></td><td><code>api-client</code>, <code>mrz</code>, <code>routing</code>, <code>scan-kit</code>, <code>ui</code></td></tr>
+<tr><td><code>packages/sim-scan</code></td><td><code>api-client</code>, <code>i18n</code>, <code>scan-kit</code>, <code>ui</code>; <code>@tesseract.js-data/eng</code></td></tr>
+<tr><td><code>packages/mrz</code></td><td><code>scan-kit</code></td></tr>
+<tr><td><code>packages/scan-kit</code></td><td><code>ui</code>; <code>tesseract.js</code>, <code>zxing-wasm</code></td></tr>
+<tr><td><code>packages/api-client</code>, <code>packages/i18n</code>, <code>packages/routing</code></td><td>none</td></tr>
+</tbody></table></div>
+<h3 id="containers">Containers</h3>
+<p>From <code>docker-compose.prod.yml</code>.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Service</th><th>Image</th><th>Does</th></tr></thead><tbody>
+<tr><td><code>caddy</code></td><td><code>ppe-next2-web</code> (Caddy with the built apps)</td><td>TLS, serves <code>/</code>, <code>/admin/</code>, <code>/apps/</code> and the <code>published</code> volume, proxies <code>/api/</code> and published apps' pages to <code>api</code>; imports <code>deploy/sites/*.caddy</code> (data-sync-ui on its own name)</td></tr>
+<tr><td><code>api</code></td><td><code>ppe-next2-api</code></td><td>The API and the hourly upkeep (by default); its subcommands are the command line</td></tr>
+<tr><td><code>docworker</code></td><td><code>ppe-next2-docworker</code> (root <code>Dockerfile</code>, target <code>docworker</code>)</td><td><code>api -worker</code>: the outbox's jobs, with Poppler, Tesseract and LibreOffice</td></tr>
+<tr><td><code>backup</code></td><td><code>ppe-next2-backup</code> (<code>deploy/backup.Dockerfile</code>)</td><td>dbbackup's agent on the Postgres image</td></tr>
+<tr><td><code>migrate</code></td><td>Postgres image</td><td>One-shot: <code>deploy/migrate.sh</code> applies <code>internal/db/migrations</code></td></tr>
+<tr><td><code>db</code></td><td><code>postgres:18-alpine</code></td><td>The one database</td></tr>
+<tr><td>volumes</td><td><code>db-data</code>, <code>backups</code>, <code>published</code>, <code>caddy-data</code>, <code>caddy-config</code></td><td></td></tr>
+</tbody></table></div>
+</div>
+
+<script type="module">
+import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.esm.min.mjs';
+
+const diagrams = {
+  "d1": "flowchart TB\n  admin[\"Administrator<br/>[Person]<br/>Users, roles, settings, apps, system\"]:::person\n  manager[\"Manager<br/>[Person]<br/>Orders workwear, gives assets,<br/>keeps employee records and documents\"]:::person\n  employee[\"Employee<br/>[Person]<br/>Sees own orders, confirms receipt\"]:::person\n  tester[\"Tester<br/>[Person]<br/>Tries apps in testing<br/>on Beta and Preview\"]:::person\n  visitor[\"Link holder<br/>[Person, signed out]<br/>Opens a confirmation link<br/>or a Share Link\"]:::person\n\n  ppe[\"PPE-next2<br/>[Software system]<br/>Workwear orders, Company Assets, Document Vault,<br/>Personnel files and App Launcher for one organisation\"]:::system\n\n  tsa[\"DigiCert TSA<br/>[External system]<br/>RFC 3161 timestamps\"]:::external\n  openai[\"OpenAI API<br/>[External system]<br/>Image edit for the AI colour photo\"]:::external\n  spaces[\"DigitalOcean Spaces<br/>[External system]<br/>Private bucket for files;<br/>optional backup target\"]:::external\n  insights[\"DigitalOcean Insights<br/>[External system]<br/>Uptime check, droplet alerts\"]:::external\n  mailapp[\"User's mail app<br/>[External system]<br/>Activation and blocking emails\"]:::external\n  whatsapp[\"WhatsApp<br/>[External system]<br/>The supplier's group\"]:::external\n  crew[\"PPE Crew<br/>[External system]<br/>Sibling site, a launcher tile\"]:::external\n  github[\"GitHub remisb<br/>[External system]<br/>Modules required at a tag\"]:::external\n\n  admin -->|\"Administration, staff app<br/>HTTPS\"| ppe\n  manager -->|\"Staff app, published apps<br/>HTTPS\"| ppe\n  employee -->|\"Employee Dashboard,<br/>confirmation link\"| ppe\n  tester -->|\"Show apps in testing\"| ppe\n  visitor -->|\"/confirm and /shared pages\"| ppe\n  ppe -->|\"seals the audit log daily\"| tsa\n  ppe -->|\"with the person's consent\"| openai\n  ppe -->|\"S3 API\"| spaces\n  insights -->|\"polls /ready\"| ppe\n  ppe -.->|\"mailto: link\"| mailapp\n  ppe -.->|\"group link, Copy for WhatsApp\"| whatsapp\n  ppe -.->|\"linked tile\"| crew\n  github -.->|\"applauncher, foundation, dbbackup,<br/>pdf-mini, muxstack at build\"| ppe\n\n  classDef person fill:#08427b,stroke:#052e56,color:#ffffff\n  classDef system fill:#1168bd,stroke:#0b4884,color:#ffffff\n  classDef external fill:#8b8b8b,stroke:#6b6b6b,color:#ffffff",
+  "d2": "flowchart TB\n  people[\"Staff, employees, testers,<br/>link holders<br/>[Person]\"]:::person\n\n  subgraph browser[\"The user's browser\"]\n    workwear[\"Staff app: workwear<br/>[React SPA, at /]<br/>Orders, Employees, Catalogue,<br/>Company Assets, Document Vault\"]:::container\n    adminapp[\"Administration: admin<br/>[React SPA, at /admin/]<br/>Users, roles, audit, security,<br/>system, settings, Manage apps\"]:::container\n    launcherapp[\"App Launcher: launcher<br/>[React SPA, at /apps/]<br/>Tiles, pins, versions\"]:::container\n    published[\"Published apps<br/>[React SPAs, versioned, at /apps/slug/]<br/>sim-scan, docs-import, docs-scan\"]:::container\n  end\n\n  subgraph droplet[\"DigitalOcean droplet: docker compose\"]\n    caddy[\"caddy<br/>[Container: Caddy, web image]<br/>TLS on one origin; serves the SPAs<br/>and published files; proxies the API\"]:::container\n    api[\"api<br/>[Container: Go, cmd/api]<br/>REST /api/v1, sign-in, permissions,<br/>domains, hourly upkeep; the CLI\"]:::container\n    worker[\"docworker<br/>[Container: Go, api -worker]<br/>Outbox jobs: text and OCR,<br/>archive PDFs, DOCX to PDF\"]:::container\n    backup[\"backup<br/>[Container: dbbackup agent]<br/>Scheduled pg_dump\"]:::container\n    migrate[\"migrate<br/>[Container: one-shot, psql]<br/>Applies internal/db/migrations\"]:::container\n    db[(\"db<br/>[Container: Postgres 18]<br/>Schemas public, vault, personnel,<br/>launcher, outbox\")]:::container\n    vpub[(\"published<br/>[Volume]<br/>profile/slug/version builds\")]:::store\n    vbak[(\"backups<br/>[Volume]<br/>Dumps\")]:::store\n  end\n\n  spaces[\"DigitalOcean Spaces<br/>[External system]\"]:::external\n  tsa[\"DigiCert TSA<br/>[External system]\"]:::external\n  openai[\"OpenAI API<br/>[External system]\"]:::external\n  insights[\"DigitalOcean Insights<br/>[External system]\"]:::external\n\n  people -->|\"HTTPS\"| caddy\n  caddy -->|\"serves the builds\"| browser\n  browser -->|\"JSON /api/v1, session cookie,<br/>X-PPE-App, via caddy\"| api\n  caddy -->|\"reverse proxy /api/,<br/>/apps/slug/ pages\"| api\n  caddy -->|\"reads files\"| vpub\n  api -->|\"publish-app\"| vpub\n  api -->|\"pgx, role ppe_app\"| db\n  worker -->|\"claims outbox.jobs, pgx\"| db\n  backup -->|\"pg_dump, dbbackup_runs\"| db\n  backup -->|\"writes\"| vbak\n  migrate -->|\"owner role\"| db\n  api -->|\"files, S3\"| spaces\n  worker -->|\"files, S3\"| spaces\n  backup -.->|\"optional target\"| spaces\n  api -->|\"RFC 3161\"| tsa\n  api -->|\"HTTPS\"| openai\n  insights -->|\"GET /ready\"| caddy\n\n  classDef person fill:#08427b,stroke:#052e56,color:#ffffff\n  classDef container fill:#438dd5,stroke:#2e6295,color:#ffffff\n  classDef store fill:#438dd5,stroke:#2e6295,color:#ffffff,stroke-dasharray:3 3\n  classDef external fill:#8b8b8b,stroke:#6b6b6b,color:#ffffff",
+  "d3": "flowchart TB\n  subgraph http[\"cmd/api: HTTP, wiring and the command line\"]\n    direction LR\n    router[\"Router and sign-in<br/>[Go: router.go, http.go, authn.go, auth-cookie.go, authz.go]<br/>Routes, each with its permission; session cookie or access token\"]:::component\n    routes[\"Route handlers<br/>[Go: *-routes.go]<br/>JSON per domain; the only code that speaks HTTP\"]:::component\n    adapters[\"Adapters<br/>[Go: checkers.go, wire_vault.go]<br/>Fill the domains' ports with other domains' services\"]:::component\n    launcherwire[\"App Launcher's host<br/>[Go: launcher-routes.go, launcher-tiles.go, published-app-routes.go]\"]:::component\n    jobsgo[\"Background<br/>[Go: jobs.go, worker.go]<br/>Upkeep tasks, outbox handlers\"]:::component\n    cli[\"Server and subcommands<br/>[Go: main.go, config.go, import-sims.go,<br/>publish-app.go, vault-backfill.go, seed-demo.go]\"]:::component\n  end\n\n  iam[\"Users and sign-in<br/>[Go packages]<br/>domain/user · domain/session · domain/role<br/>security · platform/authz\"]:::component\n  ww[\"Workwear and people<br/>[Go packages]<br/>domain/employee · employeephoto · company<br/>catalogue · supplier · itemset · size · order<br/>dashboard · share · settings · mailtemplate\"]:::component\n  assets[\"Company Assets<br/>[Go package]<br/>domain/asset: SIM cards, equipment\"]:::component\n  vault[\"Document Vault<br/>[Go packages]<br/>vault · vault/document · vault/template<br/>vault/docx · vault/extract\"]:::component\n  personnel[\"Personnel files, sensitive<br/>[Go packages]<br/>personnel/document · personnel/scan<br/>personnel/mrz · personnel/colour · aiusage\"]:::component\n  print[\"Printed documents<br/>[Go packages]<br/>docpdf · formpdf · recordpdf<br/>registerpdf · pdffonts\"]:::component\n  ops[\"Administration and operations<br/>[Go packages]<br/>audit · tsa · system · monitor<br/>overview · usage · domain/backup\"]:::component\n  platform[\"Platform, knows no domain<br/>[Go packages]<br/>outbox · files · sealbox · platform/sealedtable<br/>placeholder · email · apperr · db\"]:::component\n\n  applauncher[\"applauncher<br/>[remisb module]<br/>launcher · launcherhttp · releases\"]:::external\n  foundation[\"foundation<br/>[remisb module]<br/>kit · kit/apperr · links · retention · jobs\"]:::external\n  libs[\"Libraries<br/>[remisb modules]<br/>muxstack/middleware · pdf-mini · dbbackup\"]:::external\n  pg[(\"Postgres<br/>[Container]\")]:::container\n\n  http -->|\"calls services\"| iam\n  http -->|\"calls services\"| ww\n  http -->|\"calls services\"| assets\n  http -->|\"calls services\"| vault\n  http -->|\"calls services\"| personnel\n  http -->|\"calls services\"| ops\n  http -->|\"draws PDFs\"| print\n  http -->|\"mounts registry and pages\"| applauncher\n  http -->|\"upkeep runner, kit\"| foundation\n  http -->|\"middleware\"| libs\n  ww -->|\"field masks, prices\"| iam\n  ww -->|\"employee reads MRZ names\"| personnel\n  assets -->|\"kinds' access\"| iam\n  vault -->|\"labels' access\"| iam\n  vault -->|\"docpdf draws templates\"| print\n  print -->|\"form, register\"| assets\n  print -->|\"Items Given Record\"| ww\n  iam -->|\"records changes\"| ops\n  ww -->|\"records changes\"| ops\n  assets -->|\"records changes\"| ops\n  vault -->|\"records changes\"| ops\n  personnel -->|\"records changes\"| ops\n  vault -->|\"outbox, files, sealing\"| platform\n  personnel -->|\"sealing\"| platform\n  assets -->|\"files, sealing\"| platform\n  ww -->|\"files, placeholders, errors\"| platform\n  ops -->|\"errors\"| platform\n  iam -->|\"kit.Authorizer\"| foundation\n  ww -->|\"links, kit.Hash\"| foundation\n  vault -->|\"retention, kit.Hash\"| foundation\n  personnel -->|\"retention\"| foundation\n  print -->|\"pdf-mini\"| libs\n  ops -->|\"dbbackup's runs\"| libs\n  http -->|\"pgx, role ppe_app\"| pg\n  applauncher -->|\"schema launcher\"| pg\n\n  classDef component fill:#85bbf0,stroke:#5d82a8,color:#0b2136\n  classDef container fill:#438dd5,stroke:#2e6295,color:#ffffff\n  classDef external fill:#8b8b8b,stroke:#6b6b6b,color:#ffffff",
+  "d4": "flowchart LR\n  subgraph writers[\"api: services that queue work\"]\n    direction TB\n    vup[\"vault/document<br/>upload, Read Again, Generate\"]:::component\n    give[\"asset Give, order confirmation<br/>Archiver after commit\"]:::component\n  end\n\n  jobs[(\"outbox.jobs<br/>[Postgres table]\")]:::container\n\n  subgraph worker[\"docworker: api -worker\"]\n    direction TB\n    claim[\"outbox worker<br/>[Go, internal/outbox]<br/>FOR UPDATE SKIP LOCKED, lease,<br/>back-off, heartbeat in outbox.workers\"]:::component\n    h1[\"vault.extract_text<br/>[handler]<br/>vault/extract\"]:::component\n    h2[\"vault.archive<br/>[handler]<br/>Records port: formpdf, recordpdf\"]:::component\n    h3[\"vault.render_docx<br/>[handler]<br/>docx.Converter\"]:::component\n  end\n\n  subgraph tools[\"Tools in the docworker image (Debian)\"]\n    direction TB\n    poppler[\"Poppler<br/>pdftotext, pdftoppm\"]:::external\n    tesseract[\"Tesseract<br/>eng, lit, rus, osd\"]:::external\n    soffice[\"LibreOffice<br/>soffice\"]:::external\n  end\n\n  subgraph upkeep[\"Hourly upkeep: foundation jobs, an advisory lock, runs in upkeep_runs\"]\n    direction TB\n    t1[\"security events purge<br/>error list purge<br/>usage activity purge<br/>database size sample<br/>data quality sample\"]:::component\n    t2[\"audit sealing<br/>audit timestamping<br/>audit verification<br/>audit purge\"]:::component\n    t3[\"personnel files shredding<br/>kept scans purge<br/>shared links erasing<br/>document shredding<br/>render purge\"]:::component\n  end\n\n  vup -->|\"insert in the change's transaction\"| jobs\n  give -->|\"queue vault.archive\"| jobs\n  claim -->|\"claim, finish, retry\"| jobs\n  claim --> h1\n  claim --> h2\n  claim --> h3\n  h1 --> poppler\n  h1 --> tesseract\n  h3 --> soffice\n  t2 -->|\"timestamps\"| tsa[\"DigiCert TSA<br/>[External system]\"]:::external\n\n  classDef component fill:#85bbf0,stroke:#5d82a8,color:#0b2136\n  classDef container fill:#438dd5,stroke:#2e6295,color:#ffffff\n  classDef external fill:#8b8b8b,stroke:#6b6b6b,color:#ffffff",
+  "d5": "flowchart TB\n  subgraph apps[\"Apps\"]\n    direction LR\n    workwear[\"workwear<br/>[React app]<br/>Staff app, at /\"]:::component\n    adminapp[\"admin<br/>[React app]<br/>Administration, at /admin/\"]:::component\n    launcherapp[\"launcher<br/>[React app]<br/>App Launcher, at /apps/\"]:::component\n    simscan[\"sim-scan<br/>[Published app]<br/>Scan SIMs\"]:::component\n    docsimport[\"docs-import<br/>[Published app]<br/>Import Documents\"]:::component\n    docsscan[\"docs-scan<br/>[Published app]<br/>Scan Documents\"]:::component\n  end\n\n  subgraph shared[\"Used by every app\"]\n    direction LR\n    appshell[\"@ppe/app-shell<br/>sign-in, session, frame\"]:::component\n    launcherpkg[\"@ppe/launcher<br/>Apps entry, SignedIn, AppFrame,<br/>ChannelStripe, published apps\"]:::component\n    ui[\"@ppe/ui<br/>components, charts, export\"]:::component\n    routing[\"@ppe/routing<br/>bases, filesBase\"]:::component\n    i18n[\"@ppe/i18n<br/>EN, LT, RU\"]:::component\n    apiclient[\"@ppe/api-client<br/>types, client, app slugs, audit events\"]:::component\n  end\n\n  subgraph feature[\"Feature packages\"]\n    direction LR\n    audit[\"@ppe/audit<br/>Changes, Audit log\"]:::component\n    backups[\"@ppe/backups\"]:::component\n    simscanpkg[\"@ppe/sim-scan<br/>rules, readers, review list\"]:::component\n    iddocs[\"@ppe/id-docs<br/>flow, scan, corners, printed\"]:::component\n    mrz[\"@ppe/mrz<br/>MRZ reader\"]:::component\n    scankit[\"@ppe/scan-kit<br/>camera, workers, perspective\"]:::component\n  end\n\n  subgraph extweb[\"Libraries from outside the workspace\"]\n    direction LR\n    lcore[\"@remisb/launcher-core<br/>[applauncher npm]\"]:::external\n    lreact[\"@remisb/launcher-react<br/>[applauncher npm]\"]:::external\n    uisdk[\"@ui-sdk/core, @ui-sdk/react,<br/>@base-ui/react, Tailwind\"]:::external\n    ocr[\"tesseract.js, zxing-wasm\"]:::external\n  end\n\n  api[\"API<br/>[Container: Go]<br/>/api/v1 via caddy\"]:::container\n\n  apps -->|\"every app\"| shared\n  workwear --> audit\n  workwear --> backups\n  adminapp --> audit\n  adminapp --> backups\n  launcherapp --> lcore\n  launcherapp --> lreact\n  simscan --> simscanpkg\n  simscan --> scankit\n  docsimport --> iddocs\n  docsimport --> mrz\n  docsimport --> scankit\n  docsscan --> iddocs\n  docsscan --> mrz\n  docsscan --> scankit\n  launcherpkg --> appshell\n  launcherpkg --> lcore\n  launcherpkg --> lreact\n  appshell --> ui\n  appshell --> routing\n  ui --> i18n\n  ui --> apiclient\n  ui --> uisdk\n  audit --> ui\n  backups --> ui\n  simscanpkg --> scankit\n  iddocs --> mrz\n  iddocs --> routing\n  mrz --> scankit\n  scankit --> ui\n  scankit --> ocr\n  apiclient -->|\"JSON over HTTPS\"| api\n\n  classDef component fill:#85bbf0,stroke:#5d82a8,color:#0b2136\n  classDef container fill:#438dd5,stroke:#2e6295,color:#ffffff\n  classDef external fill:#8b8b8b,stroke:#6b6b6b,color:#ffffff",
+  "d6": "flowchart TB\n  subgraph ppe[\"PPE-next2: this repository\"]\n    direction TB\n    subgraph ppego[\"Go\"]\n      direction LR\n      main[\"cmd/api main.go<br/>wiring\"]:::component\n      ports[\"Ports PPE implements<br/>launcherhttp.Host: Actor, Can, Decode, Write, Error<br/>launcher.Config: launcherConfig, launcher-tiles.go<br/>launcher.UserNames, launcherAudit, TrialStats<br/>releases.Config: releasesConfig\"]:::component\n      jobsgo[\"cmd/api jobs.go<br/>upkeep tasks\"]:::component\n      authz[\"platform/authz<br/>kit.Authorizer, kit.Principal\"]:::component\n      users[\"order, share<br/>confirmation and Share Link tokens\"]:::component\n      hashers[\"order, asset, vault/template,<br/>vault/document<br/>kit.Hash, kit.Encode\"]:::component\n      askers[\"asset, catalogue, employee,<br/>vault/document<br/>kit.Principal to the Authorizer\"]:::component\n      retainers[\"vault/document, personnel/document<br/>when a document is due\"]:::component\n      mig[\"internal/db migrations<br/>0042, 0068: schema launcher\"]:::component\n    end\n    subgraph ppeweb[\"Web and deploy\"]\n      direction LR\n      ppelauncher[\"@ppe/launcher<br/>binds the launcher to this site\"]:::component\n      launcherapp[\"web/apps/launcher\"]:::component\n      caddyfile[\"deploy/Caddyfile<br/>import launcher\"]:::component\n      snippet[\"deploy/caddy/launcher.caddy<br/>the module's snippet, same text\"]:::component\n    end\n  end\n\n  subgraph al[\"github.com/remisb/applauncher\"]\n    direction TB\n    subgraph algo[\"Go packages\"]\n      direction LR\n      almig[\"applauncher<br/>Migrations, SQL\"]:::external\n      allauncher[\"launcher<br/>registry: tiles, audiences, pins,<br/>feedback, versions, channels;<br/>Service, PostgresRepository\"]:::external\n      alhttp[\"launcherhttp<br/>the registry's routes\"]:::external\n      alrel[\"releases<br/>Pages at /apps/slug/,<br/>publish and prune builds\"]:::external\n    end\n    subgraph alweb[\"npm packages and Caddy\"]\n      direction LR\n      alcore[\"@remisb/launcher-core<br/>wire types, tile and channel rules,<br/>recent apps, words\"]:::external\n      alreact[\"@remisb/launcher-react<br/>LauncherScreen, ChannelStripe,<br/>TileIcon, useLauncherList\"]:::external\n      alcaddy[\"caddy/launcher.caddy\"]:::external\n    end\n  end\n\n  subgraph fd[\"github.com/remisb/foundation\"]\n    direction LR\n    kit[\"kit<br/>Principal, Action, Authorizer,<br/>Encode, Hash\"]:::external\n    kapperr[\"kit/apperr<br/>the one error type\"]:::external\n    links[\"links<br/>NewToken, HashToken\"]:::external\n    retention[\"retention<br/>documents' due dates\"]:::external\n    fjobs[\"jobs<br/>named tasks under an advisory lock\"]:::external\n    planned[\"identity, access, Auditor, launcher<br/>[planned: A11, P7]\"]:::planned\n  end\n\n  pg[(\"Postgres<br/>schema launcher\")]:::container\n\n  main -->|\"NewService, NewPostgresRepository\"| allauncher\n  main -->|\"mounts Routes\"| alhttp\n  main -->|\"NewPages, publish, prune\"| alrel\n  ports -->|\"given to\"| allauncher\n  ports -->|\"given to\"| alhttp\n  ports -->|\"given to\"| alrel\n  alhttp --> allauncher\n  alrel --> allauncher\n  allauncher --> pg\n  mig -->|\"same schema as<br/>applauncher.Migrations, tested\"| almig\n  mig --> pg\n  launcherapp --> ppelauncher\n  launcherapp --> alcore\n  launcherapp --> alreact\n  ppelauncher --> alcore\n  ppelauncher --> alreact\n  alreact --> alcore\n  caddyfile --> snippet\n  snippet -.->|\"copied from\"| alcaddy\n  authz --> kit\n  authz --> kapperr\n  users --> links\n  hashers --> kit\n  askers --> kit\n  askers -->|\"asks\"| authz\n  retainers --> retention\n  jobsgo --> fjobs\n  authz -.->|\"replaced at A11\"| planned\n  allauncher -.->|\"foundation's launcher, P7\"| planned\n\n  classDef component fill:#85bbf0,stroke:#5d82a8,color:#0b2136\n  classDef container fill:#438dd5,stroke:#2e6295,color:#ffffff\n  classDef external fill:#8b8b8b,stroke:#6b6b6b,color:#ffffff\n  classDef planned fill:#ffffff,stroke:#8b8b8b,color:#5b5e74,stroke-dasharray:5 4"
+};
+
+const css = getComputedStyle(document.documentElement);
+const v = name => css.getPropertyValue(name).trim();
+await document.fonts.ready;
+mermaid.initialize({
+  startOnLoad: false,
+  theme: 'base',
+  fontFamily: v('--font'),
+  flowchart: { htmlLabels: true, curve: 'basis', padding: 12 },
+  themeVariables: {
+    fontSize: '13px',
+    fontFamily: v('--font'),
+    background: v('--surface'),
+    primaryColor: v('--accent-soft'),
+    primaryTextColor: v('--fg'),
+    primaryBorderColor: v('--accent'),
+    lineColor: v('--edge'),
+    textColor: v('--fg'),
+    clusterBkg: v('--surface-2'),
+    clusterBorder: v('--line'),
+    titleColor: v('--fg'),
+    labelBackgroundColor: v('--surface'),
+    edgeLabelBackground: v('--surface'),
+  },
+});
+for (const [id, source] of Object.entries(diagrams)) {
+  const el = document.getElementById(id);
+  try {
+    const { svg } = await mermaid.render(id + '-svg', source);
+    el.innerHTML = svg;
+  } catch (err) {
+    el.innerHTML = '<div class="status">The diagram could not be drawn here (it needs cdn.jsdelivr.net). Its source is in c4-model.md.</div>';
+    console.error(err);
+  }
+}
+</script>
+</body>
+</html>
