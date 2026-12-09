@@ -759,9 +759,6 @@ export const lt: Guide = {
         {
           p: '**Versijos ir kanalai** programai, skelbiamai versijomis, pvz., „Skenuoti SIM“, rodo jos versijas, naujausias pirmas, ir kurią atidaro kiekvienas kanalas: **Stabili** – visiems, kurie mato programą, **Beta** ir **Peržiūra** – bandytojams. Kiekvienas diegimas paskelbia naują versiją kanale **Peržiūra**. Kad ją gautų visi, pasirinkite **⋯** šalia jos, tada **Padaryti: Stabili**; norėdami grąžinti ankstesnę, pasirinkite **Padaryti: Stabili** ant senesnės. **Padaryti: Beta** pasiūlo versiją bandytojams, kol ji netapo stabili. Kai peržiūroje yra naujesnė versija nei stabili, tai parašoma.',
         },
-        {
-          p: 'Programai, kurios niekas nebando pirma, įjunkite **Stabili seka diegimus**: tada kiekvieno diegimo versija visiems tampa ir stabilia. **Bandymai** pateikia versijas greta: kiekvienos – kas ja naudojosi per paskutines 30 dienų, paskutinį kartą joje matytas klaidas ir iš jos atsiųstus atsiliepimus, kad matytumėte, ar Beta ar Peržiūros versija jau tinka visiems.',
-        },
         { shots: [{ name: 'manage-apps', alt: 'Programų tvarkymas: „Skenuoti SIM“ šalia sąrašo, su versijomis ir kanalais' }] },
       ],
     },

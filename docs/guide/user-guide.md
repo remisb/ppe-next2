@@ -588,8 +588,6 @@ Or write it in Word: **⋯ → Upload DOCX Template…** makes a Word document t
 
 **Versions and channels**, for an app published in versions, such as Scan SIMs, lists its versions, newest first, and which one each channel opens: **Stable** for everyone who sees the app, **Beta** and **Preview** for testers. Each deploy publishes a new version to **Preview**. To give it to everyone, choose **⋯** beside it, then **Make Stable**; to roll back, choose **Make Stable** on an older one. **Make Beta** offers a version to testers before it becomes Stable. While Preview has a newer version than Stable, a note says so.
 
-Turn on **Stable follows deploys** for an app no one tries first: each deploy's version then becomes Stable too, for everyone. **Trials** sets the versions side by side: for each, who used it in the last 30 days, the errors last seen in it and the feedback sent from it, to tell whether a version on Beta or Preview is ready for everyone.
-
 ![Manage apps: Scan SIMs beside the list, with its versions and channels](../../web/apps/workwear/public/help-img/en/desktop/manage-apps.png)
 
 ## 29. Your account

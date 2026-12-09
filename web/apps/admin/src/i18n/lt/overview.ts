@@ -107,9 +107,9 @@ export const overview: OverviewText = {
       title: 'Stabili atsilieka nuo peržiūros',
       detail: ({ count, days }) =>
         plural(count, {
-          one: `Programos peržiūroje jau ${days} d. yra naujesnė versija nei stabili. Kai ji bus paruošta, padarykite ją stabilia arba įjunkite „Stabili seka diegimus“.`,
-          few: `# programų peržiūrose yra naujesnės versijos nei stabilios, seniausia – ${days} d. Kai jos bus paruoštos, padarykite jas stabiliomis arba įjunkite „Stabili seka diegimus“.`,
-          other: `# programų peržiūrose yra naujesnės versijos nei stabilios, seniausia – ${days} d. Kai jos bus paruoštos, padarykite jas stabiliomis arba įjunkite „Stabili seka diegimus“.`,
+          one: `Programos peržiūroje jau ${days} d. yra naujesnė versija nei stabili. Kai ji bus paruošta, padarykite ją stabilia.`,
+          few: `# programų peržiūrose yra naujesnės versijos nei stabilios, seniausia – ${days} d. Kai jos bus paruoštos, padarykite jas stabiliomis.`,
+          other: `# programų peržiūrose yra naujesnės versijos nei stabilios, seniausia – ${days} d. Kai jos bus paruoštos, padarykite jas stabiliomis.`,
         }),
       action: 'Atidaryti programų tvarkymą',
     },
