@@ -1,0 +1,14 @@
+{
+  "slug": "docs-scan",
+  "profile": "device",
+  "actions": [
+    "personnel.document.read",
+    "personnel.document.write",
+    "employee.employee.merge",
+    "employee.profile.read",
+    "employee.profile.write",
+    "employee.size.read",
+    "employee.size.write"
+  ],
+  "devPort": 5190
+}

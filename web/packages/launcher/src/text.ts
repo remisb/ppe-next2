@@ -1,11 +1,11 @@
-import type { AppGroup, LauncherApp } from '@ppe/api-client'
+import type { AppGroup, AppStage } from '@ppe/api-client'
 import { currentLang, localized } from '@ppe/i18n'
-import { appName as nameIn, appNames as namesIn, dictionaries as words, parentName as parentIn, type Words } from '@remisb/launcher-core'
+import { type LauncherWords, allLauncherWords, tileName } from '@remisb/foundation-core'
 
 /**
- * App Launcher's words, in each language: @remisb/launcher-core's, with this
- * site's group names (the API's launcherConfig.Groups). Tiles' names come
- * with them from the registry.
+ * App Launcher's words, in each language: @remisb/foundation-core's, with
+ * this site's group names (the API's launcherConfig's Groups). Tiles' names
+ * come with them from the API.
  */
 const groups = {
   en: { workwear: 'Workwear & PPE', assets: 'Company Assets', people: 'People & Crew', admin: 'Administration' },
@@ -13,22 +13,34 @@ const groups = {
   ru: { workwear: 'Спецодежда и СИЗ', assets: 'Имущество компании', people: 'Люди и бригады', admin: 'Администрирование' },
 } satisfies Record<'en' | 'lt' | 'ru', Record<AppGroup, string>>
 
-type Messages = Words & { groups: Record<AppGroup, string> }
+type Messages = LauncherWords & { groups: Record<AppGroup, string>; stages: Record<AppStage, string> }
 
-export const dictionaries: Record<'en' | 'lt' | 'ru', Messages> = {
-  en: { ...words.en!, groups: groups.en },
-  lt: { ...words.lt!, groups: groups.lt },
-  ru: { ...words.ru!, groups: groups.ru },
+const words = (lang: 'en' | 'lt' | 'ru'): Messages => {
+  const w = allLauncherWords[lang] as LauncherWords
+  return { ...w, groups: groups[lang], stages: w.stage }
 }
+
+export const dictionaries: Record<'en' | 'lt' | 'ru', Messages> = { en: words('en'), lt: words('lt'), ru: words('ru') }
 
 /** The launcher's words in the language in use. Never read at module level. */
 export const launcherText = localized(dictionaries)
 
 /** A tile's name in the language in use. */
-export const appName = (app: LauncherApp): string => nameIn(app, currentLang())
+export const appName = (app: { names: Record<string, string>; slug: string }): string => tileName(app, currentLang())
 
 /** The apps' names by slug, in the language in use: what the Audit log, System and Usage call a source. */
-export const appNames = (apps: readonly LauncherApp[]): Record<string, string> => namesIn(apps, currentLang())
+export const appNames = (apps: readonly { names: Record<string, string>; slug: string }[]): Record<string, string> =>
+  Object.fromEntries(apps.map((a) => [a.slug, appName(a)]))
 
-/** The name of a shortcut's app, when it is one and the app is in the list. */
-export const parentName = (app: LauncherApp, apps: readonly LauncherApp[]): string | undefined => parentIn(app, apps, currentLang())
+/**
+ * The words App Launcher's screen gets: its badges (a tile's stage and
+ * chosen channel) lead with a space, so a tile's name is read apart from
+ * them ("Scan SIMs Pilot", not "Scan SIMsPilot"): the foundation's screen
+ * puts them inside the tile's link with nothing between.
+ */
+export const launcherScreenWords = (): Partial<LauncherWords> => {
+  const w = launcherText()
+  const apart = <K extends string>(m: Record<K, string>) => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, ` ${v}`])) as Record<K, string>
+  return { ...w, stage: apart(w.stage), channel: apart(w.channel) }
+}
+

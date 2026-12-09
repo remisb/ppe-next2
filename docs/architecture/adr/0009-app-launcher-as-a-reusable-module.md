@@ -2,9 +2,9 @@
 
 - **Status:** accepted (decisions made 2026-11-27); built 2026-11-27: steps 1 to 4 in remisb/PPE-next2#82,
   #83, #84 and #85 (`github.com/remisb/applauncher` v0.1.0, and v0.2.0 with the npm packages), step 5 as
-  the reference host `remisb/launcher-demo` on v0.3.0, as "As built" below says. PPE stays on applauncher
-  until the foundation's `launcher` replaces it, after A12 (decided 2026-12-06 at A11-4, which only moved the
-  tiles' audiences to the permission keys)
+  the reference host `remisb/launcher-demo` on v0.3.0, as "As built" below says. **Superseded in PPE by the
+  foundation's `launcher`** (A15-3c, 2026-12-09; ADR 0006, "As built, A15-3c"): applauncher left `go.mod` and
+  the web; its build token and Trials' table go with A15-5
 - **Date:** 2026-11-27
 - **Scope:** backend (`internal/domain/launcher`, `cmd/api`'s launcher and published-app code,
   migrations 0042 to 0047), frontend (`@ppe/launcher`, `web/apps/launcher`, Administration's Manage

@@ -354,7 +354,7 @@ func buildOverview(r *http.Request, svc services) (Overview, error) {
 		}
 	}
 	if can(role.AppsManage) {
-		behind, err := svc.launcher.StableBehind(ctx)
+		behind, err := svc.launcher.StableBehind(ctx, principalOf(r))
 		if err != nil {
 			return out, err
 		}

@@ -7,8 +7,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/remisb/muxstack/middleware"
 
-	"github.com/remisb/applauncher/launcher"
 	"github.com/remisb/foundation/kit"
+	"github.com/remisb/foundation/launcher"
 
 	"github.com/remisb/ppe-next2/internal/audit"
 )
@@ -20,7 +20,7 @@ const maxUserAgent = 400
 // appHeader names the app a request comes from; @ppe/api-client sends it.
 const appHeader = "X-PPE-App"
 
-// appVersionHeader names the build of a published app (/apps/<slug>/) that sent the request.
+// appVersionHeader names the build of a published app (on the apps origin) that sent the request.
 const appVersionHeader = "X-PPE-App-Version"
 
 // requestContext gives every request an ID, returned as X-Request-ID, and puts

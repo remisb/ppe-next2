@@ -347,19 +347,23 @@ domain. The domain's DNS must point at the server, and ports 80 and 443 must be 
 Confirmation links carry a bearer token, and the page sets a `no-referrer` policy, but the
 links should still only be served over HTTPS.
 
-**Published apps** (App Launcher phase 3, `docs/specs/app-launcher.md`): Scan SIMs is not baked
-into the web image's site but published as versions under `/apps/sim-scan/`. On the droplet,
-`make prod-up` publishes the deployed commit's build to Preview (and to Stable the first
-time); Stable, Beta and variants move on Administration → Manage apps → Scan SIMs →
-Versions and channels. To publish another commit, fetch it and run:
+**Published apps** (App Launcher phase 3, `docs/specs/app-launcher.md`): Scan SIMs, Import
+Documents and Scan Documents are not baked into the web image's site but published as versions
+to the files store (`API_FILES_TARGET`), served by the API on their own origin, `API_APPS_URL`
+(`https://apps.gavort.nl`, since A15-3c). On the droplet, `make prod-up` publishes the deployed
+commit's build to Preview (and to Stable the first time); Stable and Beta move on
+Administration → Manage apps → Scan SIMs → Versions and channels. To publish another commit,
+fetch it and run:
 
 ```bash
 make prod-publish APP=sim-scan REF=<commit, tag or branch> CHANNEL=beta
 ```
 
-Locally, with `API_APPS_DIR=.published` in `.env` (an existing folder) and the API restarted,
-`make publish-app APP=sim-scan` builds and publishes it; behind Vite it is still Scan SIMs'
-dev server at `/apps/sim-scan/`.
+Locally, behind Vite, each published app is its own dev server at `/apps/<slug>/`, signed in by
+the cookie. To try a build on an apps origin as deployed, set `API_APPS_URL` in `.env` (an origin
+of its own, such as `http://localhost:8091`, forwarded to the API with its Host kept, as
+`web/e2e/apps-proxy.ts` does) and restart the API; `make publish-app APP=sim-scan` then builds it
+and publishes it to `API_FILES_TARGET`.
 
 **Backups:** the order records, confirmation evidence and audit trail exist only in
 Postgres. The `backup` service in `docker-compose.prod.yml` backs it up nightly and

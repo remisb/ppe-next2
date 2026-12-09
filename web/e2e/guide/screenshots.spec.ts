@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { type Browser, type Page, expect, test } from '@playwright/test'
 
 import { type ShotName, shotPath } from '../../apps/workwear/src/help/index.ts'
-import { admin, repoRoot } from '../env.ts'
+import { admin, appsURL, repoRoot } from '../env.ts'
 import { signInWith } from '../second-factor.ts'
 import { writeDocs } from './docs.ts'
 import { A, S, T, U, agents, device, deviceWindow, lang, locale } from './lang.ts'
@@ -316,7 +316,7 @@ test('the Document Vault: the list, a document, a kept form verified, a template
 
 test('Scan SIMs and Manage apps', async () => {
   // Scan SIMs, the trial: two made-up cards (fixtures/sim-cards/make.ts) read from photos and checked, not added.
-  await page.goto('/apps/sim-scan/')
+  await page.goto(`${appsURL}/sim-scan/`)
   const photos = ['card-1-front.png', 'card-1-back.png', 'card-2-front.png', 'card-2-back.png'].map((f) => join(repoRoot, 'web/e2e/fixtures/sim-cards', f))
   await page.locator('input[type=file][multiple]').setInputFiles(photos)
   await expect(page.getByText('8937099000000000056').first()).toBeVisible({ timeout: 120_000 })

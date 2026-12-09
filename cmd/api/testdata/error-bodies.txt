@@ -60,8 +60,6 @@ settings.ErrActorNotFound 401 {"error":"unauthenticated"}
 settings.ErrActorNotFound 401 {"error":"unauthenticated"}
 mailtemplate.ErrActorNotFound 401 {"error":"unauthenticated"}
 mailtemplate.ErrActorNotFound 401 {"error":"unauthenticated"}
-launcher.ErrActorNotFound 401 {"error":"unauthenticated"}
-launcher.ErrActorNotFound 401 {"error":"unauthenticated"}
 role.ErrActorNotFound 401 {"error":"unauthenticated"}
 role.ErrActorNotFound 401 {"error":"unauthenticated"}
 asset.ErrActorNotFound 401 {"error":"unauthenticated"}
@@ -110,8 +108,8 @@ audit.ErrNotFound 404 {"error":"not found","code":"audit.not_found"}
 audit.ErrNotFound 404 {"error":"not found: x","code":"audit.not_found"}
 mailtemplate.ErrNotFound 404 {"error":"mail template not found","code":"mail_template.not_found"}
 mailtemplate.ErrNotFound 404 {"error":"mail template not found: x","code":"mail_template.not_found"}
-launcher.ErrNotFound 404 {"error":"app not found","code":"launcher.not_found"}
-launcher.ErrNotFound 404 {"error":"app not found: x","code":"launcher.not_found"}
+launcher.ErrNotFound 404 {"error":"no such app","code":"launcher.not_found"}
+launcher.ErrNotFound 404 {"error":"no such app: x","code":"launcher.not_found"}
 asset.ErrNotFound 404 {"error":"asset not found","code":"asset.not_found"}
 asset.ErrNotFound 404 {"error":"asset not found: x","code":"asset.not_found"}
 asset.ErrEmployeeNotFound 404 {"error":"employee not found","code":"asset.employee_not_found"}
@@ -188,16 +186,14 @@ colour.ErrNotPortrait 415 {"error":"the portrait must be a JPEG of at most 2 MB 
 colour.ErrNotPortrait 415 {"error":"the portrait must be a JPEG of at most 2 MB and 2400 px: x","code":"colour.not_portrait"}
 errKeyRefused 400 {"error":"OpenAI refused this key; it was not saved","code":"ai.key_refused"}
 errKeyRefused 400 {"error":"OpenAI refused this key; it was not saved: x","code":"ai.key_refused"}
-errBuildTooOld 400 {"error":"this version was built before 2026-12-02 and can no longer stay signed in; choose a newer one","code":"launcher.version_too_old"}
-errBuildTooOld 400 {"error":"this version was built before 2026-12-02 and can no longer stay signed in; choose a newer one: x","code":"launcher.version_too_old"}
 user.ErrEmailTaken 409 {"error":"email already in use","code":"user.email_taken"}
 user.ErrEmailTaken 409 {"error":"email already in use: x","code":"user.email_taken"}
 user.ErrLastAdministrator 409 {"error":"at least one active user must keep the Administrator role","code":"user.last_administrator"}
 user.ErrLastAdministrator 409 {"error":"at least one active user must keep the Administrator role: x","code":"user.last_administrator"}
 role.ErrNameTaken 409 {"error":"role name already in use","code":"role.name_taken"}
 role.ErrNameTaken 409 {"error":"role name already in use: x","code":"role.name_taken"}
-launcher.ErrSlugTaken 409 {"error":"app slug already in use","code":"launcher.slug_taken"}
-launcher.ErrSlugTaken 409 {"error":"app slug already in use: x","code":"launcher.slug_taken"}
+launcher.ErrSlugTaken 409 {"error":"the app's address is taken","code":"launcher.slug_taken"}
+launcher.ErrSlugTaken 409 {"error":"the app's address is taken: x","code":"launcher.slug_taken"}
 role.ErrInUse 409 {"error":"role is held by users","code":"role.in_use"}
 role.ErrInUse 409 {"error":"role is held by users: x","code":"role.in_use"}
 role.ErrBuiltIn 409 {"error":"the built-in Administrator role cannot be changed or deleted","code":"role.built_in"}
@@ -310,8 +306,6 @@ settings.ErrInvalid 400 {"error":"invalid settings","code":"settings.invalid"}
 settings.ErrInvalid 400 {"error":"invalid settings: x","code":"settings.invalid"}
 mailtemplate.ErrInvalid 400 {"error":"invalid mail template","code":"mail_template.invalid"}
 mailtemplate.ErrInvalid 400 {"error":"invalid mail template: x","code":"mail_template.invalid"}
-launcher.ErrInvalid 400 {"error":"invalid app","code":"launcher.invalid"}
-launcher.ErrInvalid 400 {"error":"invalid app: x","code":"launcher.invalid"}
 audit.ErrInvalid 400 {"error":"invalid audit filter","code":"audit.invalid"}
 audit.ErrInvalid 400 {"error":"invalid audit filter: x","code":"audit.invalid"}
 security.ErrInvalid 400 {"error":"invalid security request","code":"security.invalid"}

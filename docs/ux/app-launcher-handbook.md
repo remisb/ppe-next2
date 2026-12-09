@@ -1,7 +1,10 @@
 # App Launcher handbook
 
 How App Launcher works today, how people use it, how an app joins it, how new
-apps should be designed, and what should change next. For everyone who uses the
+apps should be designed, and what should change next. **Written for applauncher (ADR
+0009)**: since A15-3c it is the foundation's launcher, published apps run on their own
+origin, and Stable follows deploys and Trials are gone; `docs/specs/app-launcher.md` is
+current where the two differ. For everyone who uses the
 apps, administers them or builds them.
 
 As of 2026-11-05: production `b276a0a`; improvements 1–9 built on main since; a second review proposed 10–24, all built since (22 replaced by 24). Decisions: [ADR 0006](../architecture/adr/0006-app-launcher.md).

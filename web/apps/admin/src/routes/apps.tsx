@@ -32,7 +32,6 @@ import { audienceLabel, permissionLabel } from '@/lib/roles'
 import { type Route, linkTo } from '@/lib/router'
 
 import { AppReleases } from './app-releases'
-import { AppTrials } from './app-trials'
 
 /** A row's key in the selection; a module constant, so the hook's memos hold. */
 const appSlug = (a: LauncherApp) => a.slug
@@ -203,12 +202,13 @@ function AppPane({
   const { client } = useApi()
   const action = useAction()
   const [moved, setMoved] = useState<string>()
-  // A channel moved: Trials and Changes read it again (the tile itself, and
-  // so its updated_at, did not change).
+  // A channel moved: Changes read it again (the tile itself, and so its
+  // updated_at, did not change).
   const [released, setReleased] = useState(0)
   const order = all.map((a) => a.slug)
   const place = order.indexOf(app.slug) + 1
   const parent = app.parent ? all.find((a) => a.slug === app.parent) : undefined
+  const published = app.kind === 'app' && app.tier === 'published'
   const move = (by: -1 | 1) => {
     const before = moveTarget(order, app.slug, by)
     if (before === null) return
@@ -245,13 +245,17 @@ function AppPane({
         {parent ? <Fact label={t.apps.parent}>{appName(parent)}</Fact> : null}
         <Fact label={t.apps.group}>{t.apps.groups[app.group]}</Fact>
         <Fact label={t.apps.tier}>{t.apps.tiers[app.tier]}</Fact>
-        <Fact label={t.apps.address}>
-          <code className="text-xs break-all">{app.href}</code>
-        </Fact>
+        {app.href ? (
+          <Fact label={t.apps.address}>
+            <code className="text-xs break-all">{app.href}</code>
+          </Fact>
+        ) : null}
         <Fact label={t.apps.names}>
           {app.names.en} · {app.names.lt} · {app.names.ru}
         </Fact>
         <Fact label={t.apps.audience}>{app.any_of.length === 0 ? t.apps.everyone : app.any_of.map(audienceLabel).join(', ')}</Fact>
+        {app.all_of.length > 0 ? <Fact label={t.apps.allOfThese}>{app.all_of.map(audienceLabel).join(', ')}</Fact> : null}
+        <Fact label={t.apps.owner}>{app.customized ? t.apps.customized : t.apps.fromCode}</Fact>
         <Fact label={t.apps.order}>
           <span className="flex flex-wrap items-center gap-2">
             {t.apps.place(place, order.length)}
@@ -277,15 +281,16 @@ function AppPane({
         </Fact>
       </FactGrid>
       <ActionError error={action.error} />
-      {app.kind === 'app' && app.tier === 'here' ? <AppReleases
+      {published ? (
+        <AppReleases
           app={app}
           timeZone={timeZone}
           onChanged={() => {
             setReleased((n) => n + 1)
             onMoved()
           }}
-        /> : null}
-      {app.kind === 'app' && app.tier === 'here' ? <AppTrials app={app} timeZone={timeZone} revision={released} /> : null}
+        />
+      ) : null}
       {app.kind === 'app' ? <Feedback slug={app.slug} timeZone={timeZone} /> : null}
       <RecordChanges
         className="mb-0"
@@ -317,7 +322,9 @@ function Feedback({ slug, timeZone }: { slug: string; timeZone: string | undefin
                 <Badge variant={f.rating === 'broken' ? 'destructive' : f.rating === 'confusing' ? 'secondary' : 'outline'}>{launcherText().ratings[f.rating]}</Badge>
                 <span className="font-medium">{f.user_name}</span>
                 <span className="text-muted-foreground">
-                  {t.apps.devices[f.device]} · {f.language.toUpperCase()} · <RelativeDate iso={f.created_at} timeZone={timeZone} />
+                  {f.device ? `${t.apps.devices[f.device]} · ` : ''}
+                  {f.language ? `${f.language.toUpperCase()} · ` : ''}
+                  <RelativeDate iso={f.created_at} timeZone={timeZone} />
                   {f.version ? <code className="text-xs"> · {f.version}</code> : null}
                 </span>
               </p>
@@ -362,18 +369,20 @@ function AppForm({
   }, [open, app])
 
   const set = (patch: Partial<AppDraft>) => setD((cur) => ({ ...cur, ...patch }))
-  const parents = all.filter((a) => a.kind === 'app' && a.tier === 'here')
-  const tier: AppTier = d.kind === 'shortcut' ? 'here' : d.tier
+  const parents = all.filter((a) => a.kind === 'app' && (a.tier === 'here' || a.tier === 'published'))
+  const tier: AppTier = d.kind === 'shortcut' ? (all.find((a) => a.slug === d.parent)?.tier === 'published' ? 'published' : 'here') : d.tier
+  // A published app's tile stays published: its builds are the code's (launcherSpecs).
+  const tiers: readonly AppTier[] = d.tier === 'published' && d.kind === 'app' ? ['published'] : ['here', 'linked']
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    const v = validateApp(d, isNew)
+    const v = validateApp(d, isNew, tier)
     setErrors(v)
     setServerError(undefined)
     if (Object.keys(v).length > 0) return
     setBusy(true)
     try {
-      onSaved(app ? await client.apps.update(app.slug, inputOf(d)) : await client.apps.create(newInputOf(d)))
+      onSaved(app ? await client.apps.update(app.slug, inputOf(d, tier)) : await client.apps.create(newInputOf(d, tier)))
     } catch (err) {
       if (err instanceof ApiError && err.isConflict) setErrors({ slug: t.apps.slugTaken })
       else setServerError(errorText(err))
@@ -461,14 +470,15 @@ function AppForm({
             {() => (
               <Segmented<AppTier>
                 label={t.apps.tier}
-                options={(['here', 'linked'] as const).map((k) => ({ value: k, label: t.apps.tiers[k] }))}
+                options={tiers.map((k) => ({ value: k, label: t.apps.tiers[k] }))}
                 value={tier}
                 onChange={(next) => set({ tier: next })}
               />
             )}
           </Field>
         )}
-        <Field label={t.apps.address} required hint={tier === 'here' ? t.apps.addressHere : t.apps.addressLinked} error={errors.href}>
+        {d.kind === 'app' && tier === 'published' ? null : (
+        <Field label={t.apps.address} required hint={tier === 'linked' ? t.apps.addressLinked : tier === 'published' ? t.apps.addressPublished : t.apps.addressHere} error={errors.href}>
           {(p) => (
             <Input
               {...controlProps(p)}
@@ -482,6 +492,7 @@ function AppForm({
             />
           )}
         </Field>
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t.apps.group}>
             {(p) => (

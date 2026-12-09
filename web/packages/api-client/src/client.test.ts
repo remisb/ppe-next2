@@ -55,6 +55,30 @@ describe('createClient', () => {
     expect((err as ApiError).code).toBeUndefined()
   })
 
+  it("reads a problem (App Launcher's routes, the foundation's): its detail, else its title, and its code", async () => {
+    const problem = '{"title":"Unprocessable Entity","status":422,"detail":"names an unknown action: x","code":"launcher.invalid","errors":[{"location":"audience","message":"names an unknown action: x"}]}'
+    const err = (await createClient({ fetch: fakeFetch(422, problem) as unknown as typeof fetch })
+      .apps.create({} as never)
+      .catch((e: unknown) => e)) as ApiError
+    expect(err.message).toBe('names an unknown action: x')
+    expect(err.code).toBe('launcher.invalid')
+    expect(err.isValidation).toBe(true)
+    const bare = (await createClient({ fetch: fakeFetch(404, '{"title":"Not Found","status":404}') as unknown as typeof fetch })
+      .apps.get('x')
+      .catch((e: unknown) => e)) as ApiError
+    expect(bare.message).toBe('Not Found')
+  })
+
+  it("calls App Launcher's routes under /api/v1/launcher, unwrapping its lists", async () => {
+    const f = fakeFetch(200, '{"apps":[{"slug":"workwear"}]}')
+    const client = createClient({ fetch: f as unknown as typeof fetch })
+    expect(await client.apps.list()).toEqual([{ slug: 'workwear' }])
+    expect(f.mock.calls[0]![0]).toBe('/api/v1/launcher/apps')
+    const g = fakeFetch(204, '')
+    await createClient({ fetch: g as unknown as typeof fetch }).launcher.chooseChannel('sim-scan', 'beta')
+    expect(g.mock.calls[0]![0]).toBe('/api/v1/launcher/channels/sim-scan')
+  })
+
   it('names the asset a number conflict is with, and sends the register\'s filters', async () => {
     const f = fakeFetch(409, '{"error":"SIM number already registered","code":"asset.sim_no_taken","existing_id":"a1"}')
     const client = createClient({ fetch: f as unknown as typeof fetch })

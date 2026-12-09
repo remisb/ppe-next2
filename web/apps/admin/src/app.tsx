@@ -85,8 +85,8 @@ export function App() {
   const { session, status, retry, signOut, passwordPrompt } = useApi()
   // The user's App Launcher tiles, for the Apps entry and the names the Audit log, System and Usage give apps.
   const launcher = useLauncher()
-  const severalApps = hasSeveralApps(launcher.list?.apps ?? [])
-  useEffect(() => setAppNames(appNames(launcher.list?.apps ?? [])), [launcher.list])
+  const severalApps = hasSeveralApps(launcher.mine?.tiles ?? [])
+  useEffect(() => setAppNames(appNames(launcher.mine?.tiles ?? [])), [launcher.mine])
   const { route: asked, navigate } = useRouter()
   const [moreOpen, setMoreOpen] = useState(false)
   const morePanel = useRef<HTMLDivElement>(null)

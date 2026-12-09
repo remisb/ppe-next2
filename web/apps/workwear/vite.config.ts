@@ -18,7 +18,7 @@ import { fixedApps, publishedApps, targetEnv } from '../../packages/launcher/src
 // VITE_ADMIN_TARGET overrides it), websocket and all for its hot reload, so
 // both apps are on this one origin and share the sign-in, as behind Caddy.
 // /apps/<slug> goes to each published app's dev server (every apps/<slug> with
-// a public/ppe-app.json, on its devPort: Scan SIMs' 5184;
+// a public/app.json, on its devPort: Scan SIMs' 5184;
 // VITE_APP_<SLUG>_TARGET, such as VITE_APP_SIM_SCAN_TARGET, overrides it) for
 // the same reason, and the rest of /apps to App Launcher's (apps/launcher, port
 // 5186; VITE_LAUNCHER_TARGET overrides it). Behind Caddy the API answers a

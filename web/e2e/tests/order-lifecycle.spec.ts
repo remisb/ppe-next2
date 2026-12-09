@@ -8,7 +8,7 @@ import { type Browser, type BrowserContext, type Download, type Page, chromium, 
 import pg from 'pg'
 
 import { signInWith } from '../second-factor.ts'
-import { admin, apiEnv, caddyMode, dbDSN, giveRoleSQL, openAIPort, publishBuild, repoRoot, runsApp, takeRoleSQL, webURL } from '../env.ts'
+import { admin, apiEnv, appsURL, caddyMode, dbDSN, giveRoleSQL, openAIPort, publishBuild, repoRoot, runsApp, takeRoleSQL, webURL } from '../env.ts'
 import { unzipStored } from '../../packages/ui/src/lib/table-export.ts'
 import { mrzOf, specimenDocuments } from '../fixtures/documents/specimens.ts'
 
@@ -270,10 +270,12 @@ test('App Launcher: the apps of the roles as tiles, pinned on this device, and a
   await expect(page.getByRole('heading', { name: 'Recent' })).toBeVisible()
   // An administrator's apps and shortcuts, in groups; Equipment is for Equipment Assignments alone.
   for (const name of ['Workwear & Equipment', 'Create Order', 'SIM Cards', 'Administration']) await expect(main.getByRole('link', { name, exact: true }).last()).toBeVisible()
-  await expect(main.getByRole('link', { name: 'Scan SIMs Pilot' })).toHaveAttribute('href', '/apps/sim-scan/')
+  // A published app opens on its own origin (A15-3c).
+  // The badge is read apart from the name (launcherScreenWords).
+  await expect(main.getByRole('link', { name: 'Scan SIMs Pilot', exact: true })).toHaveAttribute('href', `${appsURL}/sim-scan/`)
   await expect(main.getByRole('link', { name: 'Equipment', exact: true })).toHaveCount(0)
   // PPE Crew is another site, with its own sign-in: it opens in a new tab.
-  await expect(main.getByRole('link', { name: 'PPE Crew Pilot' })).toHaveAttribute('target', '_blank')
+  await expect(main.getByRole('link', { name: 'PPE Crew Pilot', exact: true })).toHaveAttribute('target', '_blank')
   await expect(page.getByRole('heading', { name: 'People & Crew' })).toBeVisible()
 
   // Typing narrows the tiles; Enter opens the first.
@@ -284,7 +286,7 @@ test('App Launcher: the apps of the roles as tiles, pinned on this device, and a
   // ⋯ says where a tile runs, and pins it; pins stay on this device.
   await page.getByRole('button', { name: 'More about Scan SIMs' }).click()
   const about = page.getByRole('dialog', { name: 'Scan SIMs' })
-  await expect(about.getByText('On this site, with your sign-in')).toBeVisible()
+  await expect(about.getByText('An address of its own, with your sign-in')).toBeVisible()
   await about.getByRole('button', { name: 'Pin' }).click()
   await about.getByRole('button', { name: 'Close' }).click()
   await page.reload()
@@ -300,8 +302,9 @@ test('App Launcher: the apps of the roles as tiles, pinned on this device, and a
   await page.getByRole('link', { name: 'Apps', exact: true }).filter({ visible: true }).click()
   await expect(page).toHaveURL(/\/apps\/$/)
   if (runsApp('sim-scan')) {
-    await page.goto('/apps/sim-scan/')
-    await expect(page.getByRole('link', { name: 'Apps', exact: true })).toHaveAttribute('href', '/apps/')
+    // On the apps origin it signs in by hand-over; its Apps entry is the staff origin's launcher.
+    await page.goto(`${appsURL}/sim-scan/`)
+    await expect(page.getByRole('link', { name: 'Apps', exact: true })).toHaveAttribute('href', `${webURL}/apps/`)
   }
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
@@ -347,7 +350,7 @@ test('Manage apps: register a POC, change it, move it; its feedback and pins fol
 
   // In App Launcher: a Pilot badge, a new tab; feedback and a pin.
   await page.goto('/apps/')
-  const sizeTile = page.getByRole('main').getByRole('link', { name: 'Size Helper Pilot' })
+  const sizeTile = page.getByRole('main').getByRole('link', { name: /^Size Helper/ })
   await expect(sizeTile).toHaveAttribute('target', '_blank')
   await page.getByRole('button', { name: 'More about Size Helper' }).click()
   const about = page.getByRole('dialog', { name: 'Size Helper' })
@@ -365,7 +368,7 @@ test('Manage apps: register a POC, change it, move it; its feedback and pins fol
   const other = await signInElsewhere(browser, admin.email, admin.password)
   await expect(other).toHaveURL(/\/apps\/$/)
   await expect(other.getByRole('heading', { name: 'Pinned' })).toBeVisible()
-  await expect(other.getByRole('main').getByRole('link', { name: 'Size Helper Pilot' }).first()).toBeVisible()
+  await expect(other.getByRole('main').getByRole('link', { name: /^Size Helper/ }).first()).toBeVisible()
   await other.context().close()
 
   // Manage apps reads the feedback; Retired takes the tile away from everyone.
@@ -4262,10 +4265,11 @@ test('Sign in: too many failed attempts for one account are refused for a while'
   await other.context().close()
 })
 
-test('Scan SIMs: photos of the cards read into a list, checked, added at once, then Show PIN and PUK', async () => {
-  test.skip(!runsApp('sim-scan'), 'Scan SIMs is not started (E2E_APPS)')
-  // The trial app at /apps/sim-scan/, on the staff app's sign-in. The cards are made up (fixtures/sim-cards/make.ts).
-  await page.goto('/apps/sim-scan/')
+test('Scan SIMs: photos of the cards read into a list, checked, added at once', async () => {
+  test.skip(!runsApp('sim-scan'), 'Scan SIMs is not published (E2E_APPS)')
+  // The trial app on the apps origin (A15-3c), signed in by hand-over from the staff app's session. The cards are
+  // made up (fixtures/sim-cards/make.ts).
+  await page.goto(`${appsURL}/sim-scan/`)
   await expect(page.getByRole('heading', { name: 'Scan SIMs' })).toBeVisible()
   // What every card of the batch shares, from Settings (the default provider, its plan and the default value):
   // a read-only line; Edit turns it over to the form, and Cancel or Save back.
@@ -4375,26 +4379,18 @@ test('Scan SIMs: photos of the cards read into a list, checked, added at once, t
   // The same card again is already in SIM Cards, named with a link to it.
   await page.getByLabel('Choose Photos').setInputFiles([photo('card-1-front.png')])
   await expect(rows.nth(0).getByText('Already in SIM Cards.')).toBeVisible({ timeout: 60_000 })
-  await expect(rows.nth(0).getByRole('link', { name: 'Open' })).toHaveAttribute('href', /^\/assets\/sim-cards\/[0-9a-f-]{36}$/)
+  await expect(rows.nth(0).getByRole('link', { name: 'Open' })).toHaveAttribute('href', new RegExp(`^${webURL}/assets/sim-cards/[0-9a-f-]{36}$`))
   await expect(page.getByRole('button', { name: 'Add 1 SIM' })).toBeDisabled()
   await expect(rows.nth(0).getByText('No back: added without PIN and PUK.')).toBeVisible()
 
-  // Show PIN and PUK: found by part of its number, shown, and recorded without the codes.
-  // The list scanned so far is kept meanwhile: the tab switch only hides Scan.
+  // The list scanned so far is kept while PIN and PUK is open: the tab switch only hides Scan. Show PIN and PUK
+  // needs a recent sign-in, which an app token never has (A15-4): SIM Cards' step below shows the codes.
   const nav = page.getByRole('navigation', { name: 'Main' })
   await nav.getByRole('link', { name: 'PIN and PUK' }).click()
   await expect(rows).toHaveCount(1)
   await expect(rows.nth(0)).toBeHidden()
-  await page.getByLabel('SIM No. or phone number').fill('0000000049')
-  const found = page.getByRole('listitem').filter({ hasText: '8937099000000000049' })
-  await found.getByRole('button', { name: 'Show PIN and PUK' }).click()
-  await expect(found.getByText('4826', { exact: true })).toBeVisible()
-  await expect(found.getByText('31597264', { exact: true })).toBeVisible()
-  await expect(found.getByText('Shown and recorded in the Audit log.')).toBeVisible()
-  // Back on Scan, the card is still in the list; leaving PIN and PUK took its shown codes with it.
   await nav.getByRole('link', { name: 'Scan', exact: true }).click()
   await expect(rows.nth(0).getByTestId('sim-no')).toHaveText('8937099000000000049')
-  await expect(page.getByText('31597264', { exact: true })).toHaveCount(0)
   // Leaving with SIMs not added asks first, and so does Clear List.
   let asked = ''
   page.once('dialog', (d) => {
@@ -4416,11 +4412,11 @@ test('Scan SIMs: photos of the cards read into a list, checked, added at once, t
   await expect(page.getByRole('row', { name: /8937099000000000056/ })).toBeVisible()
   await added.getByRole('link').first().click()
   await openSection(/^Changes/)
-  await expect(page.getByText('PIN and PUK shown')).toBeVisible()
+  await expect(page.getByText('PIN and PUK shown')).toHaveCount(0)
   await expect(page.getByText('4826')).toHaveCount(0)
 
-  // In the staff app the card's key shows them too (WARE-37): asked for on the click, so recorded again, with no
-  // password asked; Done takes them off the page. A card without them has the key greyed out.
+  // In the staff app the card's key shows them (WARE-37): asked for on the click, so recorded, with no password
+  // asked (a recent sign-in); Done takes them off the page. A card without them has the key greyed out.
   await page.getByRole('button', { name: 'Show PIN and PUK' }).click()
   const codes = page.getByRole('dialog', { name: 'PIN and PUK' })
   await expect(codes).toContainText('SIM-')
@@ -4431,7 +4427,7 @@ test('Scan SIMs: photos of the cards read into a list, checked, added at once, t
   await codes.getByRole('button', { name: 'Done' }).click()
   await expect(codes).toBeHidden()
   await expect(page.getByText('31597264')).toHaveCount(0)
-  await expect(page.getByText('PIN and PUK shown')).toHaveCount(2)
+  await expect(page.getByText('PIN and PUK shown')).toHaveCount(1)
   // The SIM added by hand on Add SIM, earlier, has none.
   await page.goto('/assets/sim-cards')
   await page.getByRole('row', { name: /0089370011/ }).getByRole('link').first().click()
@@ -4444,19 +4440,23 @@ test('Import Documents: a passport and an ID card read from photos, checked and 
   test.setTimeout(240_000)
   // The documents are made up (fixtures/documents/make.ts), in OCR-B, marked SPECIMEN.
   const specimen = (name: string) => join(repoRoot, 'web/e2e/fixtures/documents', name)
-  // Without Personnel Documents, an administrator included, the app says it is not for them.
-  await page.goto('/apps/docs-import/')
-  await expect(page.getByRole('heading', { name: 'Import Documents is not for your role' })).toBeVisible()
-  // The built-in role Personnel Documents (role.PersonnelID), given in the database and seen at the next load (permissionsSeen).
+  // Without Personnel Documents, an administrator included, the app is not theirs: its hand-over sends them to
+  // App Launcher, which shows the apps they have.
+  await page.goto(`${appsURL}/docs-import/`)
+  await expect(page).toHaveURL(`${webURL}/apps/`)
+  // The built-in role Personnel Documents (role.PersonnelID), given in the database and seen at the next load
+  // (permissionsSeen); and Testers (role.TestersID), as the app is a POC: its tile, and so its hand-over, is theirs.
   const db = new pg.Client({ connectionString: dbDSN })
   await db.connect()
   try {
     await db.query(giveRoleSQL, [admin.email, 'a0e1d000-0000-4000-8000-000000000006'])
+    await db.query(giveRoleSQL, [admin.email, 'a0e1d000-0000-4000-8000-000000000005'])
   } finally {
     await db.end()
   }
   await permissionsSeen(page, ['personnel.document.write'])
-  await page.reload()
+  await permissionsSeen(page, ['launcher.app.preview'])
+  await page.goto(`${appsURL}/docs-import/`)
 
   // A passport, for an employee made from it: one photo of its data page, read twice in the browser.
   await expect(page.getByRole('heading', { name: 'Whose document is it?' })).toBeVisible()
@@ -4610,6 +4610,8 @@ test('Import Documents, live: the camera reads a passport held inside its frame,
   try {
     await db.query(takeRoleSQL, [clerk.email, null])
     await db.query(giveRoleSQL, [clerk.email, 'a0e1d000-0000-4000-8000-000000000006'])
+    // A tester too: Import Documents is a POC, so its tile and hand-over are testers'.
+    await db.query(giveRoleSQL, [clerk.email, 'a0e1d000-0000-4000-8000-000000000005'])
   } finally {
     await db.end()
   }
@@ -4618,10 +4620,13 @@ test('Import Documents, live: the camera reads a passport held inside its frame,
   })
   try {
     const live = await (await camera.newContext()).newPage()
-    await live.goto(webURL + '/apps/docs-import/')
+    // Signed out, the app's hand-over sends them to sign in on the staff origin (App Launcher), then back to it.
+    await live.goto(`${appsURL}/docs-import/`)
+    await expect(live).toHaveURL(`${webURL}/apps/`)
     await live.getByLabel('Email').fill(clerk.email)
     await live.getByLabel(/^Password/).fill(clerk.password)
     await signInWith(live, clerk.email)
+    await live.goto(`${appsURL}/docs-import/`)
     await live.getByRole('button', { name: 'New Employee from Document' }).click()
     await live.getByRole('button', { name: 'Camera', exact: true }).click()
     await expect(live.getByLabel('The camera’s picture')).toBeVisible()
@@ -4716,7 +4721,7 @@ test('Import Documents, AI colour photo: Settings → AI with a key, a portrait 
 
     // Import Documents: a new employee's passport; on the portrait, Make Colour Photo waits for the consent.
     const specimen = (name: string) => join(repoRoot, 'web/e2e/fixtures/documents', name)
-    await page.goto('/apps/docs-import/')
+    await page.goto(`${appsURL}/docs-import/`)
     await page.getByRole('button', { name: 'New Employee from Document' }).click()
     await page.getByLabel('Choose Photo').setInputFiles(specimen('passport-de.jpg'))
     await expect(page.getByText(/^Code lines found\./)).toBeVisible({ timeout: 90_000 })
@@ -4771,7 +4776,7 @@ test('Import Documents, Scan Document: photos straightened in perspective, kept 
   // Each photo is turned, its corners found and flattened, then read again: several seconds each.
   test.setTimeout(300_000)
   const specimen = (name: string) => join(repoRoot, 'web/e2e/fixtures/documents', name)
-  await page.goto('/apps/docs-import/scan')
+  await page.goto(`${appsURL}/docs-import/scan`)
   await expect(page.getByRole('heading', { name: 'Scan Document' })).toBeVisible()
   // The same passport twice: flat, and photographed sideways at a slant on a patterned table (fixtures/documents/make.ts).
   await page.getByLabel('Choose Photos', { exact: true }).setInputFiles([specimen('passport-lt.jpg'), specimen('passport-lt-slanted.jpg')])
@@ -4858,12 +4863,13 @@ test('Scan Documents: read first, the printed names offered, then the person fou
     await db.end()
   }
   await permissionsSeen(page, ['personnel.document.write'])
-  await page.goto('/apps/docs-scan/')
-  // Signed in by the steps before; run alone (-g), it signs in here.
+  await page.goto(`${appsURL}/docs-scan/`)
+  // Signed in by the steps before; run alone (-g), the hand-over sends it to sign in on the staff origin first.
   if (await page.getByRole('heading', { name: 'Sign in' }).isVisible({ timeout: 5_000 }).catch(() => false)) {
     await page.getByLabel('Email').fill(admin.email)
     await page.getByLabel(/^Password/).fill(admin.password)
     await signInWith(page, admin.email)
+    await page.goto(`${appsURL}/docs-scan/`)
   }
   await expect(page.getByRole('heading', { name: 'Scans', level: 1 })).toBeVisible()
 
@@ -4957,10 +4963,9 @@ test('Scan Documents: read first, the printed names offered, then the person fou
 })
 
 test('Scan SIMs, published: a new version on Beta, chosen in App Launcher by a tester; Make Stable promotes and rolls back', async () => {
-  test.skip(!caddyMode, 'published apps are served behind Caddy (E2E_WEB_SERVER=caddy)')
   test.skip(!runsApp('sim-scan'), 'Scan SIMs is not published (E2E_APPS)')
   // A second build, as make prod-publish publishes one: no channel points at it yet.
-  expect(publishBuild('sim-scan', '2027.01.02-e2e')).toContain('sim-scan 2027.01.02-e2e published (device)')
+  expect(publishBuild('sim-scan', '2027.01.02-e2e')).toContain('published sim-scan 2027.01.02-e2e (device')
   await page.goto('/admin/apps/sim-scan')
   const pane = page.getByRole('article', { name: 'Scan SIMs' })
   await openSection(/^Versions and channels/)
@@ -4968,7 +4973,7 @@ test('Scan SIMs, published: a new version on Beta, chosen in App Launcher by a t
   await expect(pane.getByRole('row', { name: /2027\.01\.01-e2e/ })).toContainText('Stable')
 
   // Beta: the new version for testers to try beside Stable. Beta and Preview are for testers
-  // (Testers, apps.preview), so the administrator is one for this step: set up in the database,
+  // (Testers, launcher.app.preview), so the administrator is one for this step: set up in the database,
   // seen at the next load (permissionsSeen).
   const asTester = async (on: boolean) => {
     const db = new pg.Client({ connectionString: dbDSN })
@@ -4988,7 +4993,7 @@ test('Scan SIMs, published: a new version on Beta, chosen in App Launcher by a t
   await expect(pane.getByRole('status').filter({ hasText: 'now opens' })).toHaveText('Beta now opens 2027.01.02-e2e.')
   await expect(pane.getByRole('listitem').filter({ hasText: /^Beta/ })).toContainText('Testers')
 
-  // App Launcher: Versions offers Stable, Beta and Preview; the choice is kept and the tile says so.
+  // App Launcher: Versions offers Stable, Beta and Preview; the choice is kept and the tile opens it.
   await page.goto('/apps/')
   await page.getByRole('button', { name: 'More about Scan SIMs' }).click()
   const about = page.getByRole('dialog', { name: 'Scan SIMs' })
@@ -4997,50 +5002,30 @@ test('Scan SIMs, published: a new version on Beta, chosen in App Launcher by a t
   await about.getByRole('button', { name: 'Close' }).click()
   await page.reload()
   const tile = page.getByRole('main').getByRole('link', { name: /^Scan SIMs/ }).last()
-  await expect(tile).toHaveAttribute('href', '/apps/sim-scan/beta/')
-  await expect(tile).toContainText('Beta')
+  await expect(tile).toHaveAttribute('href', `${appsURL}/sim-scan/~beta/`)
   await tile.click()
-  await expect(page).toHaveURL(/\/apps\/sim-scan\/beta\/$/)
+  await expect(page).toHaveURL(`${appsURL}/sim-scan/~beta/`)
   await expect(page.getByRole('heading', { name: 'Scan SIMs' })).toBeVisible()
-  await expect(page.getByRole('status').filter({ hasText: 'You are using Beta' })).toContainText('2027.01.02-e2e')
-  // A link to Scan SIMs' own address, from another app or a bookmark, opens the chosen channel on the same screen.
-  await page.goto('/apps/sim-scan/find')
-  await expect(page).toHaveURL(/\/apps\/sim-scan\/beta\/find$/)
-  // Back to Stable, on the same screen, from now on.
+  await expect(page.getByRole('note').filter({ hasText: 'You are using Beta' })).toContainText('2027.01.02-e2e')
+  // The app's own address, from another app or a bookmark, opens the chosen channel on the same screen.
+  await page.goto(`${appsURL}/sim-scan/find`)
+  await expect(page).toHaveURL(`${appsURL}/sim-scan/~beta/find`)
+  // Back to Stable on purpose (~stable), on the same screen: no stripe, not sent on.
   await page.getByRole('link', { name: 'Back to Stable' }).click()
-  await expect(page).toHaveURL(/\/apps\/sim-scan\/find$/)
+  await expect(page).toHaveURL(`${appsURL}/sim-scan/~stable/find`)
+  await expect(page.getByRole('heading', { name: 'Show PIN and PUK' })).toBeVisible()
+  await expect(page.getByText('You are using')).toHaveCount(0)
+  await asTester(false)
+  // No longer a tester: Beta's address sends them to Stable, with no stripe (the page is public; their view decides).
+  await page.goto(`${appsURL}/sim-scan/~beta/find`)
+  await expect(page).toHaveURL(`${appsURL}/sim-scan/~stable/find`)
   await expect(page.getByRole('heading', { name: 'Show PIN and PUK' })).toBeVisible()
   await expect(page.getByText('You are using')).toHaveCount(0)
   await page.goto('/apps/')
-  await expect(page.getByRole('main').getByRole('link', { name: /^Scan SIMs/ }).last()).toHaveAttribute('href', '/apps/sim-scan/')
-
-  // Trials: Beta's version, opened above, counts its one person and the channel opening it.
-  await page.goto('/admin/apps/sim-scan')
-  await openSection(/^Trials/)
-  const tried = pane.getByRole('region', { name: /^Trials/ }).getByRole('row', { name: /2027\.01\.02-e2e/ })
-  await expect(tried).toContainText('Beta')
-  await expect(tried.getByRole('cell').nth(1)).toHaveText(/^1/)
-  await asTester(false)
-  // No longer a tester: Beta's address sends them to Stable, with no stripe (the page is public; the list decides).
-  await page.goto('/apps/sim-scan/beta/find')
-  await expect(page).toHaveURL(/\/apps\/sim-scan\/find$/)
-  await expect(page.getByRole('heading', { name: 'Show PIN and PUK' })).toBeVisible()
-  await expect(page.getByText('You are using')).toHaveCount(0)
-
-  // Stable follows deploys: on, a deploy's publish to Preview makes its version Stable too; off again for the rest.
-  await page.goto('/admin/apps/sim-scan')
-  await openSection(/^Versions and channels/)
-  await pane.getByRole('checkbox', { name: /Stable follows deploys/ }).check()
-  await expect(pane.getByRole('checkbox', { name: /Stable follows deploys/ })).toBeChecked()
-  expect(publishBuild('sim-scan', '2027.01.03-e2e', 'preview')).toContain('2027.01.03-e2e published')
-  expect(await (await page.request.get('/apps/sim-scan/')).text()).toContain('content="2027.01.03-e2e"')
-  await page.reload()
-  await openSection(/^Versions and channels/)
-  await pane.getByRole('checkbox', { name: /Stable follows deploys/ }).uncheck()
-  await expect(pane.getByRole('checkbox', { name: /Stable follows deploys/ })).not.toBeChecked()
+  await expect(page.getByRole('main').getByRole('link', { name: /^Scan SIMs/ }).last()).toHaveAttribute('href', `${appsURL}/sim-scan/`)
 
   // Make Stable promotes the new version for everyone; Make Stable on the first rolls it back.
-  const stableOpens = async () => /name="ppe-version" content="([^"]+)"/.exec(await (await page.request.get('/apps/sim-scan/')).text())?.[1]
+  const stableOpens = async () => /name="app-version" content="([^"]+)"/.exec(await (await page.request.get(`${appsURL}/sim-scan/`)).text())?.[1]
   await page.goto('/admin/apps/sim-scan')
   await openSection(/^Versions and channels/)
   for (const version of ['2027.01.02-e2e', '2027.01.01-e2e']) {
@@ -5053,6 +5038,12 @@ test('Scan SIMs, published: a new version on Beta, chosen in App Launcher by a t
   }
   await openSection(/^Changes/)
   await expect(pane.getByText('Channel moved').first()).toBeVisible()
+  // Its address on the staff origin, from before A15-3c, goes on to the apps origin.
+  if (caddyMode) {
+    const old = await page.request.get('/apps/sim-scan/find?x=1', { maxRedirects: 0 })
+    expect(old.status()).toBe(302)
+    expect(old.headers()['location']).toBe(`${appsURL}/sim-scan/find?x=1`)
+  }
 })
 
 test('Second factor on the screens: Users says who has one or still needs one, an administrator resets one, Roles and Account say so', async ({ browser }) => {
@@ -5154,17 +5145,29 @@ test('offline: a page that cannot be loaded shows the offline screen, which open
 test('no screen broke the Content-Security-Policy', async () => {
   // Behind Caddy (E2E_WEB_SERVER=caddy, as in CI) every step above ran under the policy.
   if (process.env['E2E_WEB_SERVER'] === 'caddy') {
-    // Scan SIMs' page comes from the API, its files from Caddy, each with the device profile's policy, and one policy each.
-    const worker = '/apps/files/device/sim-scan/2027.01.01-e2e/readers/worker.min.js'
-    const scanSIMs = runsApp('sim-scan') ? ['/apps/sim-scan/', '/apps/sim-scan/find', worker] : []
-    for (const path of ['/', '/admin/', '/admin/users', '/apps/', ...scanSIMs]) {
+    for (const path of ['/', '/admin/', '/admin/users', '/apps/']) {
       const res = await page.request.get(path)
       expect(res.status(), path).toBe(200)
       const policies = res.headersArray().filter((h) => h.name.toLowerCase() === 'content-security-policy')
       expect(policies, path).toHaveLength(1)
       expect(policies[0]!.value, path).toContain("default-src 'self'")
-      // Only Scan SIMs may compile its readers' WebAssembly (ADR 0005).
-      expect(policies[0]!.value.includes("'wasm-unsafe-eval'"), path).toBe(path.startsWith('/apps/sim-scan/') || path === worker)
+      // Only a published app on the apps origin may compile WebAssembly (ADR 0005).
+      expect(policies[0]!.value, path).not.toContain("'wasm-unsafe-eval'")
+    }
+  }
+  // Scan SIMs' page and files on the apps origin (the API's, in both modes; Caddy adds none), each with the
+  // device profile's policy, and one policy each: the camera for its own origin, no framing, the API to call.
+  if (runsApp('sim-scan')) {
+    const worker = `${appsURL}/files/sim-scan/2027.01.01-e2e/readers/worker.min.js`
+    for (const url of [`${appsURL}/sim-scan/`, `${appsURL}/sim-scan/find`, worker]) {
+      const res = await page.request.get(url)
+      expect(res.status(), url).toBe(200)
+      const policies = res.headersArray().filter((h) => h.name.toLowerCase() === 'content-security-policy')
+      expect(policies, url).toHaveLength(1)
+      expect(policies[0]!.value, url).toContain("'wasm-unsafe-eval'")
+      expect(policies[0]!.value, url).toContain("frame-ancestors 'none'")
+      expect(policies[0]!.value, url).toContain(`connect-src 'self' ${webURL}`)
+      expect(res.headers()['permissions-policy'], url).toContain('camera=(self)')
     }
   }
   expect(cspViolations).toEqual([])

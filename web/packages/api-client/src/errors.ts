@@ -57,8 +57,9 @@ export class ApiError extends Error {
   get isConflict(): boolean {
     return this.status === 409
   }
+  /** 400, or a problem's 422 (the foundation's modules answer invalid input so). */
   get isValidation(): boolean {
-    return this.status === 400
+    return this.status === 400 || this.status === 422
   }
 }
 

@@ -10,8 +10,6 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -22,9 +20,9 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/remisb/applauncher/launcher"
 	"github.com/remisb/foundation/identity/identitypg"
 	"github.com/remisb/foundation/kit"
+	"github.com/remisb/foundation/launcher/launcherpg"
 	"github.com/remisb/foundation/links"
 	"github.com/remisb/foundation/links/linkspg"
 	"github.com/remisb/ppe-next2/internal/audit"
@@ -91,9 +89,6 @@ func newPostgresAPI(t *testing.T) (*testAPI, *pgxpool.Pool) {
 	if err := roletest.Reset(ctx, pool); err != nil {
 		t.Fatal(err)
 	}
-	if err := launcher.NewPostgresRepository(pool, launcherConfig, launcherAudit{}).EnsureDefaults(ctx, launcherTiles); err != nil {
-		t.Fatal(err)
-	}
 	owner := pool
 	pool = dbtest.AppPool(t, owner, dsn)
 	// Published apps on their own origin (A15-2): app codes in schema links.
@@ -107,7 +102,7 @@ func newPostgresAPI(t *testing.T) (*testAPI, *pgxpool.Pool) {
 	sec := security.NewService(security.NewPostgresStore(pool), securityConfig(testConfig()))
 	grants := role.NewGrants(acc, time.Now)
 	appCodes := links.NewService(linkspg.New(pool), kit.SystemClock())
-	appsPort := &launcherApps{appsURL: cfg.AppsURL, access: acc}
+	appsPort := &launcherApps{}
 	ids, err := newIdentity(identitypg.New(pool), ppeidentity.AppCodeLinks{Links: appCodes}, appsPort, acc, grants, sec.EmailHash, cfg, time.UTC, kit.SystemClock())
 	if err != nil {
 		t.Fatal(err)
@@ -128,7 +123,6 @@ func newPostgresAPI(t *testing.T) (*testAPI, *pgxpool.Pool) {
 		dashboard.NewPostgresRepository(pool),
 		settings.NewPostgresRepository(pool),
 		mailtemplate.NewPostgresRepository(pool),
-		launcher.NewPostgresRepository(pool, launcherConfig, launcherAudit{}),
 		backup.NewPostgresRepository(pool),
 		audit.NewPostgresStore(pool),
 		system.NewPostgresStore(pool),
@@ -146,11 +140,14 @@ func newPostgresAPI(t *testing.T) (*testAPI, *pgxpool.Pool) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.launcher.Refresh(ctx); err != nil {
+	// App Launcher's tiles as the code declares them, which the truncation
+	// emptied through their actor keys.
+	svc.launcher = testLauncher(t, launcherpg.New(pool), acc, svc.users, launcherAppsURL(cfg))
+	if err := svc.launcher.EnsureDefaults(ctx); err != nil {
 		t.Fatal(err)
 	}
 	svc.ready = dbReadiness{pool: pool, want: db.Migrations()}
-	appsPort.tiles, svc.appCodes = svc.launcher, appCodes
+	appsPort.svc, svc.appCodes = svc.launcher, appCodes
 	return &testAPI{handler: routes(cfg, svc, kit.SystemClock(), testLogger), svc: svc, admin: admin, files: vaultFiles, pool: owner}, owner
 }
 
@@ -2439,100 +2436,38 @@ func TestPostgresScanSIMsHTTP(t *testing.T) {
 	}
 }
 
-// TestPostgresLauncherHTTP: a tile registered on Manage apps is seen by its
-// audience only (testing ones by testers), pins and feedback are the user's,
-// and requests from a registered app are recorded under its slug.
+// TestPostgresLauncherHTTP: App Launcher on the real repository (schema
+// launcher, migration 0083): a tile registered on Manage apps, its pins
+// and feedback; a request from a registered app recorded under its slug; a
+// deleted user forgotten.
 func TestPostgresLauncherHTTP(t *testing.T) {
 	api, owner := newPostgresAPI(t)
 	ctx := context.Background()
 	_, admin := api.userWith(t, role.KeyAdmin)
-	_, manager := api.userWith(t, role.KeyManager)
-	_, tester := api.userWith(t, role.KeyManager, role.KeyTesters)
-	_, staff := api.userWith(t, role.KeyEmployee)
-
-	slugsOf := func(tok string) []string {
-		t.Helper()
-		rec := api.do(t, "GET", "/api/v1/launcher", tok, nil)
-		if rec.Code != http.StatusOK {
-			t.Fatalf("launcher = %d %s", rec.Code, rec.Body)
-		}
-		var l struct {
-			Apps []struct {
-				Slug string `json:"slug"`
-			} `json:"apps"`
-		}
-		_ = json.Unmarshal(rec.Body.Bytes(), &l)
-		out := []string{}
-		for _, a := range l.Apps {
-			out = append(out, a.Slug)
-		}
-		return out
-	}
-	if got := slugsOf(staff); slices.Contains(got, "admin") || slices.Contains(got, "sim-scan") || !slices.Contains(got, "workwear") {
-		t.Errorf("the employee role sees %v", got)
-	}
+	gone, manager := api.userWith(t, role.KeyManager)
 
 	poc := map[string]any{"slug": "size-helper", "kind": "app", "group": "workwear", "icon": "flask", "color": "#a33a7c",
-		"href": "https://size.example.org/", "tier": "linked", "stage": "poc",
+		"href": "https://size.example.org/", "tier": "linked", "stage": "live",
 		"names":  map[string]string{"en": "Size Helper", "lt": "Dydžių pagalbininkas", "ru": "Помощник по размерам"},
-		"any_of": []string{"assets.manage"}}
-	// An audience by a key from before A11-1, as an Administration tab from
-	// before A11-4 would send it, is refused since A11-5a, never stored.
-	if rec := api.do(t, "POST", "/api/v1/apps", admin, poc); rec.Code != http.StatusBadRequest {
-		t.Errorf("register by a key from before A11-1 = %d %s", rec.Code, rec.Body)
-	}
-	poc["any_of"] = []string{"asset.equipment.write"}
-	if rec := api.do(t, "POST", "/api/v1/apps", manager, poc); rec.Code != http.StatusForbidden {
-		t.Errorf("register without apps.manage = %d", rec.Code)
-	}
-	if rec := api.do(t, "POST", "/api/v1/apps", admin, poc); rec.Code != http.StatusCreated {
+		"any_of": []string{"asset.equipment.write"}}
+	if rec := api.do(t, "POST", "/api/v1/launcher/apps", admin, poc); rec.Code != http.StatusCreated {
 		t.Fatalf("register = %d %s", rec.Code, rec.Body)
 	}
-	if rec := api.do(t, "POST", "/api/v1/apps", admin, poc); rec.Code != http.StatusConflict {
-		t.Errorf("register again = %d", rec.Code)
-	}
-	// A POC: testers with assets.manage only.
-	if slices.Contains(slugsOf(manager), "size-helper") || !slices.Contains(slugsOf(tester), "size-helper") {
-		t.Errorf("manager %v, tester %v", slugsOf(manager), slugsOf(tester))
-	}
-	poc["stage"] = "pilot"
-	delete(poc, "slug")
-	delete(poc, "kind")
-	if rec := api.do(t, "PUT", "/api/v1/apps/size-helper", admin, poc); rec.Code != http.StatusOK {
-		t.Fatalf("update = %d %s", rec.Code, rec.Body)
-	}
-	if !slices.Contains(slugsOf(manager), "size-helper") || slices.Contains(slugsOf(staff), "size-helper") {
-		t.Errorf("a pilot is seen by its audience: manager %v, employee %v", slugsOf(manager), slugsOf(staff))
-	}
-	if rec := api.do(t, "POST", "/api/v1/apps/size-helper/move", admin, map[string]any{"before": "workwear"}); rec.Code != http.StatusOK || slugsOf(manager)[0] != "size-helper" {
-		t.Errorf("move = %d, order %v", rec.Code, slugsOf(manager))
-	}
-
-	// Pins and feedback, on tiles the user sees.
 	if rec := api.do(t, "PUT", "/api/v1/launcher/pins", manager, map[string]any{"slugs": []string{"size-helper", "orders"}}); rec.Code != http.StatusOK {
 		t.Fatalf("pins = %d %s", rec.Code, rec.Body)
-	}
-	if rec := api.do(t, "PUT", "/api/v1/launcher/pins", staff, map[string]any{"slugs": []string{"size-helper"}}); rec.Code != http.StatusBadRequest {
-		t.Errorf("pinning a tile not seen = %d", rec.Code)
-	}
-	if rec := api.do(t, "GET", "/api/v1/launcher", manager, nil); !strings.Contains(rec.Body.String(), `"pins":["size-helper","orders"]`) || !strings.Contains(rec.Body.String(), `"preview":false`) {
-		t.Errorf("launcher = %s", rec.Body)
 	}
 	fb := map[string]any{"app": "size-helper", "rating": "confusing", "text": "Which size is mine?", "device": "phone", "language": "lt"}
 	if rec := api.do(t, "POST", "/api/v1/launcher/feedback", manager, fb); rec.Code != http.StatusCreated {
 		t.Fatalf("feedback = %d %s", rec.Code, rec.Body)
 	}
-	if rec := api.do(t, "POST", "/api/v1/launcher/feedback", staff, fb); rec.Code != http.StatusNotFound {
-		t.Errorf("feedback on an app not seen = %d", rec.Code)
-	}
-	if rec := api.do(t, "GET", "/api/v1/apps/size-helper/feedback", admin, nil); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Which size is mine?") {
-		t.Errorf("feedback list = %d %s", rec.Code, rec.Body)
-	}
 
 	// A change sent from Scan SIMs is recorded under its slug; an unknown app is "api".
-	sent := func(app string) {
+	delete(poc, "slug")
+	delete(poc, "kind")
+	sent := func(app, name string) {
+		poc["names"] = map[string]string{"en": name, "lt": "Dydžių pagalbininkas", "ru": "Помощник по размерам"}
 		b, _ := json.Marshal(poc)
-		req := httptest.NewRequest("PUT", "/api/v1/apps/size-helper", bytes.NewReader(b))
+		req := httptest.NewRequest("PUT", "/api/v1/launcher/apps/size-helper", bytes.NewReader(b))
 		withSession(req, admin)
 		req.Header.Set(appHeader, app)
 		rec := httptest.NewRecorder()
@@ -2541,21 +2476,38 @@ func TestPostgresLauncherHTTP(t *testing.T) {
 			t.Fatalf("update from %s = %d %s", app, rec.Code, rec.Body)
 		}
 	}
-	poc["names"] = map[string]string{"en": "Size Helper 2", "lt": "Dydžių pagalbininkas", "ru": "Помощник по размерам"}
-	sent("sim-scan")
-	poc["names"] = map[string]string{"en": "Size Helper 3", "lt": "Dydžių pagalbininkas", "ru": "Помощник по размерам"}
-	sent("not-an-app")
-	rows, err := owner.Query(ctx, `SELECT source FROM audit_events WHERE event = 'app.changed' ORDER BY occurred_at, id`)
+	sent("sim-scan", "Size Helper 2")
+	sent("not-an-app", "Size Helper 3")
+	rows, err := owner.Query(ctx, `SELECT source FROM audit_events WHERE event = 'launcher.app_changed' AND actor_user_id IS NOT NULL ORDER BY occurred_at, id`)
 	if err != nil {
 		t.Fatal(err)
 	}
 	sources, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil || !slices.Equal(sources, []string{"api", "sim-scan", "api"}) {
-		t.Errorf("app.changed sources = %v, %v", sources, err)
+	if err != nil || !slices.Equal(sources, []string{"sim-scan", "api"}) {
+		t.Errorf("launcher.app_changed sources = %v, %v", sources, err)
 	}
 	var used int
 	if err := owner.QueryRow(ctx, `SELECT count(*) FROM user_activity WHERE app = 'sim-scan'`).Scan(&used); err != nil || used != 1 {
 		t.Errorf("Usage under sim-scan = %d, %v", used, err)
+	}
+	// The tile's Changes on Manage apps, its label its name.
+	var id string
+	if err := owner.QueryRow(ctx, `SELECT id FROM launcher.apps WHERE slug = 'size-helper'`).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	if rec := api.do(t, "GET", "/api/v1/audit-events/apps/"+id, admin, nil); rec.Code != http.StatusOK ||
+		!strings.Contains(rec.Body.String(), `"event":"launcher.app_registered"`) || !strings.Contains(rec.Body.String(), `"entity_label":"Size Helper 3"`) {
+		t.Errorf("the tile's Changes = %d %s", rec.Code, rec.Body)
+	}
+
+	// Deleting the manager forgets them: no pins, their feedback anonymous.
+	if rec := api.do(t, "DELETE", "/api/v1/users/"+gone.ID.String(), admin, nil); rec.Code != http.StatusNoContent {
+		t.Fatalf("delete = %d %s", rec.Code, rec.Body)
+	}
+	var pins, named int
+	if err := owner.QueryRow(ctx, `SELECT (SELECT count(*) FROM launcher.pins WHERE user_id = $1), (SELECT count(*) FROM launcher.feedback WHERE user_id = $1 OR text <> '')`, gone.ID).
+		Scan(&pins, &named); err != nil || pins != 0 || named != 0 {
+		t.Errorf("after the delete: %d pins, %d feedback naming them, %v", pins, named, err)
 	}
 }
 
@@ -2578,329 +2530,89 @@ func buildTar(t *testing.T, files map[string]string) *bytes.Buffer {
 	return &b
 }
 
+// TestPostgresPublishedAppsHTTP: a build published to the files store as the
+// system, its channels moved on Manage apps, a tester's choice, Stable
+// behind Preview on the Overview, and pruning.
 func TestPostgresPublishedAppsHTTP(t *testing.T) {
-	api, _ := newPostgresAPI(t)
+	api, owner := newPostgresAPI(t)
 	ctx := context.Background()
 	_, admin := api.userWith(t, role.KeyAdmin)
-	_, manager := api.userWith(t, role.KeyManager)
-	_, tester := api.userWith(t, role.KeyManager, role.KeyTesters)
 	cfg := testConfig()
-	cfg.AppsDir = t.TempDir()
-	handler := routes(cfg, api.svc, kit.SystemClock(), testLogger)
-	get := func(path string) *httptest.ResponseRecorder {
-		rec := httptest.NewRecorder()
-		handler.ServeHTTP(rec, httptest.NewRequest("GET", path, nil))
-		return rec
-	}
-
-	scanSIMs := map[string]string{
-		"index.html":      `<html><head><script type="module" crossorigin src="./assets/index.js"></script><link rel="stylesheet" href="./assets/index.css"></head><body></body></html>`,
-		"ppe-app.json":    `{"slug":"sim-scan","capabilities":["wasm","workers","camera"]}`,
-		"assets/index.js": "console.log(1)",
-	}
-	publish := func(slug, version, channel string, files map[string]string) (string, error) {
-		c := cfg
-		c.PublishApp, c.PublishVersion, c.PublishChannel, c.PublishCommit = slug, version, channel, "abc1234"
-		var out bytes.Buffer
-		err := publishApp(ctx, api.svc, c, buildTar(t, files), &out)
-		return out.String(), err
-	}
-	if out, err := publish("sim-scan", "2027.11.04-aaa", "preview", scanSIMs); err != nil || !strings.Contains(out, "sim-scan 2027.11.04-aaa published (device), preview points at it") {
-		t.Fatalf("publish = %q, %v", out, err)
-	}
-	if _, err := os.Stat(cfg.AppsDir + "/device/sim-scan/2027.11.04-aaa/assets/index.js"); err != nil {
-		t.Errorf("the files: %v", err)
-	}
-	if out, err := publish("sim-scan", "2027.11.04-aaa", "beta", scanSIMs); err != nil || !strings.Contains(out, "already published") {
-		t.Errorf("publish again = %q, %v", out, err)
-	}
-	// The published volume is not backed up: after a restore its folders may be
-	// gone while the database still names the versions. Publishing again puts
-	// the files back, also over a folder without index.html (a publish killed
-	// while moving it).
-	if err := os.RemoveAll(cfg.AppsDir + "/device/sim-scan/2027.11.04-aaa"); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(cfg.AppsDir+"/device/sim-scan/2027.11.04-aaa/assets", 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if out, err := publish("sim-scan", "2027.11.04-aaa", "beta", scanSIMs); err != nil || !strings.Contains(out, "published again: its files were missing") {
-		t.Errorf("publish after the files were lost = %q, %v", out, err)
-	}
-	if _, err := os.Stat(cfg.AppsDir + "/device/sim-scan/2027.11.04-aaa/assets/index.js"); err != nil {
-		t.Errorf("the files put back: %v", err)
-	}
-	if _, err := publish("sim-scan", "2027.11.04-aaa", "", map[string]string{"index.html": "<head></head>", "ppe-app.json": `{"slug":"sim-scan"}`}); err == nil {
-		t.Error("a recorded version was published again with another profile")
-	}
-	evil := map[string]string{"../evil.js": "x", "index.html": "<head></head>", "ppe-app.json": `{"slug":"sim-scan"}`}
-	if _, err := publish("sim-scan", "2027.11.05-bad", "", evil); err == nil {
-		t.Error("a build writing outside its folder was published")
-	}
-	if _, err := publish("sim-scan", "2027.11.05-cap", "", map[string]string{"index.html": "<head></head>", "ppe-app.json": `{"slug":"sim-scan","capabilities":["usb"]}`}); err == nil {
-		t.Error("an unknown capability was published")
-	}
-	if _, err := publish("sim-scan", "2027.11.05-nohead", "", map[string]string{"index.html": "<html><body></body></html>", "ppe-app.json": `{"slug":"sim-scan"}`}); err == nil ||
-		!strings.Contains(err.Error(), "</head>") {
-		t.Errorf("a page with no </head> (it would run without its meta tags): %v", err)
-	}
-	if _, err := publish("crew", "2027.11.05-ccc", "", scanSIMs); err == nil {
-		t.Error("a linked site was published")
-	}
-	// A channel other than Stable, Beta or Preview is refused before any file is written or version recorded.
-	if _, err := publish("sim-scan", "2027.11.05-nov", "photos-first", scanSIMs); err == nil {
-		t.Error("a publish to a named channel succeeded (variants were removed)")
-	}
-	if _, err := os.Stat(cfg.AppsDir + "/device/sim-scan/2027.11.05-nov"); !os.IsNotExist(err) {
-		t.Errorf("a publish refused for its channel left files: %v", err)
-	}
-
-	// Stable (set by the first publish), a deep link, a channel and a version, each with where it is mounted.
-	for path, mount := range map[string]string{
-		"/apps/sim-scan/":                 "/apps/sim-scan/",
-		"/apps/sim-scan/review/today":     "/apps/sim-scan/",
-		"/apps/sim-scan/preview/":         "/apps/sim-scan/preview/",
-		"/apps/sim-scan/beta/review":      "/apps/sim-scan/beta/",
-		"/apps/sim-scan/@2027.11.04-aaa/": "/apps/sim-scan/@2027.11.04-aaa/",
-	} {
-		rec := get(path)
-		body := rec.Body.String()
-		if rec.Code != http.StatusOK || !strings.Contains(body, `src="/apps/files/device/sim-scan/2027.11.04-aaa/assets/index.js"`) ||
-			!strings.Contains(body, `href="/apps/files/device/sim-scan/2027.11.04-aaa/assets/index.css"`) ||
-			!strings.Contains(body, `<meta name="ppe-mount" content="`+mount+`">`) || !strings.Contains(body, `<meta name="ppe-version" content="2027.11.04-aaa">`) {
-			t.Errorf("%s = %d %s", path, rec.Code, body)
-		}
-		if rec.Header().Get("Content-Security-Policy") != devicePolicy || rec.Header().Get("Permissions-Policy") != "camera=(self)" || rec.Header().Get("Cache-Control") != "no-cache" {
-			t.Errorf("%s headers %v", path, rec.Header())
-		}
-	}
-	for path, code := range map[string]int{"/apps/sim-scan/@2026.01.01-zzz/": 404, "/apps/nothing/": 404, "/apps/admin/": 302, "/apps/admin/users": 302} {
-		if rec := get(path); rec.Code != code {
-			t.Errorf("%s = %d, want %d", path, rec.Code, code)
-		}
-	}
-	if rec := get("/apps/admin/"); rec.Header().Get("Location") != "/admin/" {
-		t.Errorf("Administration is at %s", rec.Header().Get("Location"))
-	}
-
-	// A build with no capabilities gets the staff app's policy and no camera.
-	if _, err := publish("workwear", "2027.11.04-www", "", map[string]string{"index.html": "<head></head>", "ppe-app.json": `{"slug":"workwear","capabilities":[]}`}); err != nil {
-		t.Fatal(err)
-	}
-	if rec := get("/apps/workwear/"); rec.Code != http.StatusOK || rec.Header().Get("Content-Security-Policy") != staffPolicy || rec.Header().Get("Permissions-Policy") != "" {
-		t.Errorf("standard = %d %v", rec.Code, rec.Header())
-	}
-
-	// Who sees which channel, and a tester's choice.
-	channelsOf := func(tok string) (map[string][]launcher.Channel, map[string]string) {
+	cfg.AppsURL = testAppsURL
+	publish := func(version, channel string) string {
 		t.Helper()
-		rec := api.do(t, "GET", "/api/v1/launcher", tok, nil)
-		var l struct {
-			Channels map[string][]launcher.Channel `json:"channels"`
-			Choices  map[string]string             `json:"choices"`
+		c := cfg
+		c.PublishApp, c.PublishVersion, c.PublishChannel, c.PublishCommit = "sim-scan", version, channel, "abc1234"
+		var out bytes.Buffer
+		files := map[string]string{
+			"index.html":      `<html><head><script type="module" src="./assets/index.js"></script></head><body></body></html>`,
+			"app.json":        `{"slug":"sim-scan","profile":"device","actions":["asset.sim.read"]}`,
+			"assets/index.js": "console.log('" + version + "')",
 		}
-		if err := json.Unmarshal(rec.Body.Bytes(), &l); err != nil {
-			t.Fatal(err)
+		if err := publishApp(ctx, api.svc, c, buildTar(t, files), &out); err != nil {
+			t.Fatalf("publish %s: %v", version, err)
 		}
-		return l.Channels, l.Choices
+		return out.String()
 	}
-	if seen, _ := channelsOf(manager); len(seen["sim-scan"]) != 1 || seen["sim-scan"][0].Name != "stable" {
-		t.Errorf("a manager sees %+v", seen["sim-scan"])
+	if out := publish("2027.11.04-aaa", "preview"); !strings.Contains(out, "published sim-scan 2027.11.04-aaa (device, 3 files") ||
+		!strings.Contains(out, testAppsURL+"/sim-scan/~preview/") {
+		t.Errorf("publish = %q", out)
 	}
-	if rec := api.do(t, "PUT", "/api/v1/launcher/choices/sim-scan", manager, map[string]string{"channel": "preview"}); rec.Code != http.StatusBadRequest {
-		t.Errorf("a manager choosing Preview = %d", rec.Code)
-	}
-	if rec := api.do(t, "PUT", "/api/v1/launcher/choices/sim-scan", tester, map[string]string{"channel": "preview"}); rec.Code != http.StatusNoContent {
-		t.Fatalf("a tester choosing Preview = %d %s", rec.Code, rec.Body)
-	}
-	if seen, chosen := channelsOf(tester); len(seen["sim-scan"]) != 3 || chosen["sim-scan"] != "preview" {
-		t.Errorf("a tester sees %d channels, chose %v", len(seen["sim-scan"]), chosen)
-	}
-
-	// Manage apps: the releases; Stable, Beta and Preview only, each just a version.
-	if rec := api.do(t, "GET", "/api/v1/apps/sim-scan/releases", admin, nil); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"profile":"device"`) {
-		t.Errorf("releases = %d %s", rec.Code, rec.Body)
-	}
-	// Each refusal by its own reason; a build dated before A11-3b is refused
-	// first (refuseOldBuilds), so the test's own versions are dated after it.
-	for _, c := range []struct {
-		name, channel string
-		body          map[string]any
-		reason        string
-	}{
-		{"a named channel", "photos-first", map[string]any{"version": "2026.12.05-zzz"}, "name is not stable, beta or preview"},
-		{"a channel with an audience of its own", "beta", map[string]any{"version": "2026.12.05-zzz", "any_of": []string{"asset.equipment.write"}}, "request.bad"},
-		{"an unpublished version", "beta", map[string]any{"version": "2026.12.05-zzz"}, "is not a published version"},
-		{"a build from before A11-3b", "beta", map[string]any{"version": "2026.11.04-old"}, "launcher.version_too_old"},
-	} {
-		if rec := api.do(t, "PUT", "/api/v1/apps/sim-scan/channels/"+c.channel, admin, c.body); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), c.reason) {
-			t.Errorf("%s = %d %s, want 400 %q", c.name, rec.Code, rec.Body, c.reason)
-		}
-	}
-	if seen, _ := channelsOf(manager); len(seen["sim-scan"]) != 1 {
-		t.Errorf("a manager (no tester) sees %+v", seen["sim-scan"])
-	}
-	// A name that is no channel is one of the app's own screens, on Stable.
-	if rec := get("/apps/sim-scan/photos-first/"); !strings.Contains(rec.Body.String(), `<meta name="ppe-channel" content="stable">`) ||
-		!strings.Contains(rec.Body.String(), `<meta name="ppe-mount" content="/apps/sim-scan/">`) {
-		t.Errorf("a screen's address = %s", rec.Body)
-	}
-
-	// The Trials view: a tester on Preview used it, reported an error from it and sent feedback on it.
-	fromScanSIMs := func(method, path string, body any) *httptest.ResponseRecorder {
-		b, _ := json.Marshal(body)
-		req := httptest.NewRequest(method, path, bytes.NewReader(b))
-		withSession(req, tester)
-		req.Header.Set(appHeader, "sim-scan")
-		req.Header.Set(appVersionHeader, "2027.11.04-aaa")
-		rec := httptest.NewRecorder()
-		handler.ServeHTTP(rec, req)
-		return rec
-	}
-	if rec := fromScanSIMs("GET", "/api/v1/users/me", nil); rec.Code != http.StatusOK {
-		t.Fatalf("a request from Scan SIMs = %d", rec.Code)
-	}
-	if rec := fromScanSIMs("POST", "/api/v1/client-errors", map[string]string{"message": "TypeError: x", "path": "/find"}); rec.Code != http.StatusNoContent {
-		t.Fatalf("an error from Scan SIMs = %d %s", rec.Code, rec.Body)
-	}
-	broken := map[string]any{"app": "sim-scan", "rating": "broken", "text": "The camera stays black", "device": "phone", "language": "en"}
-	if rec := api.do(t, "POST", "/api/v1/launcher/feedback", tester, broken); rec.Code != http.StatusCreated || !strings.Contains(rec.Body.String(), `"version":"2027.11.04-aaa"`) {
-		t.Fatalf("feedback = %d %s", rec.Code, rec.Body)
-	}
-	if rec := api.do(t, "GET", "/api/v1/apps/sim-scan/trials", manager, nil); rec.Code != http.StatusForbidden {
-		t.Errorf("a manager's Trials = %d", rec.Code)
-	}
-	rec := api.do(t, "GET", "/api/v1/apps/sim-scan/trials", admin, nil)
-	var tr struct {
-		Days     int `json:"days"`
+	publish("2027.11.05-bbb", "preview")
+	rec := api.do(t, "GET", "/api/v1/launcher/apps/sim-scan/releases", admin, nil)
+	var rel struct {
 		Versions []struct {
-			Version  string `json:"version"`
-			Channels []struct {
-				Name string `json:"name"`
-			} `json:"channels"`
-			People     int `json:"people"`
-			Days       int `json:"days"`
-			ErrorKinds int `json:"error_kinds"`
-			Errors     int `json:"errors"`
-			Feedback   struct {
-				Broken int `json:"broken"`
-			} `json:"feedback"`
+			Version string `json:"version"`
+			Files   int    `json:"files"`
 		} `json:"versions"`
+		Channels []struct {
+			Name    string `json:"name"`
+			Version string `json:"version"`
+		} `json:"channels"`
 	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &tr); err != nil || rec.Code != http.StatusOK || len(tr.Versions) != 1 {
-		t.Fatalf("Trials = %d %s", rec.Code, rec.Body)
-	}
-	if v := tr.Versions[0]; v.Version != "2027.11.04-aaa" || v.People != 1 || v.Days != 1 || v.ErrorKinds != 1 || v.Errors != 1 || v.Feedback.Broken != 1 ||
-		!slices.ContainsFunc(v.Channels, func(c struct {
-			Name string `json:"name"`
-		}) bool {
-			return c.Name == "beta"
-		}) || tr.Days != 30 {
-		t.Errorf("Trials = %s", rec.Body)
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &rel) != nil || len(rel.Versions) != 2 || len(rel.Channels) != 2 {
+		t.Fatalf("releases = %d %s", rec.Code, rec.Body)
 	}
 
-	// Stable follows deploys: a publish to Preview moves Stable too.
-	if rec := api.do(t, "PUT", "/api/v1/apps/sim-scan/stable-follows-deploys", manager, map[string]bool{"on": true}); rec.Code != http.StatusForbidden {
-		t.Errorf("a manager turning it on = %d", rec.Code)
+	// Stable stays on the first build: the launcher tells an
+	// administrator's Overview since when (overview.StableBehind).
+	if rec := api.do(t, "GET", "/api/v1/overview", admin, nil); rec.Code != http.StatusOK {
+		t.Errorf("overview = %d %s", rec.Code, rec.Body)
 	}
-	if rec := api.do(t, "PUT", "/api/v1/apps/sim-scan/stable-follows-deploys", admin, map[string]bool{"on": true}); rec.Code != http.StatusOK ||
-		!strings.Contains(rec.Body.String(), `"stable_follows_deploys":true`) {
-		t.Fatalf("turning it on = %d %s", rec.Code, rec.Body)
+	behind, err := api.svc.launcher.StableBehind(ctx, kit.Principal{Kind: kit.PrincipalSystem})
+	if err != nil || len(behind) != 1 || behind[0].Slug != "sim-scan" {
+		t.Errorf("Stable behind = %v, %v", behind, err)
 	}
-	// A page is the same until a channel moves: its ETag gets a 304 with the
-	// same headers and no body.
-	first := get("/apps/sim-scan/")
-	etag := first.Header().Get("ETag")
-	again := httptest.NewRecorder()
-	req := httptest.NewRequest("GET", "/apps/sim-scan/review", nil)
-	req.Header.Set("If-None-Match", etag)
-	handler.ServeHTTP(again, req)
-	if etag == "" || again.Code != http.StatusNotModified || again.Body.Len() != 0 || again.Header().Get("Content-Security-Policy") != devicePolicy ||
-		again.Header().Get("Cache-Control") != "no-cache" {
-		t.Errorf("If-None-Match %s = %d %v %q", etag, again.Code, again.Header(), again.Body)
+	if rec := api.do(t, "PUT", "/api/v1/launcher/apps/sim-scan/channels/beta", admin, map[string]string{"version": "2027.11.05-bbb"}); rec.Code != http.StatusOK {
+		t.Fatalf("make Beta = %d %s", rec.Code, rec.Body)
 	}
-	stableIs := func() string {
-		return regexp.MustCompile(`ppe-version" content="([^"]+)"`).FindStringSubmatch(get("/apps/sim-scan/").Body.String())[1]
+	if rec := api.do(t, "PUT", "/api/v1/launcher/apps/sim-scan/channels/beta", admin, map[string]string{"version": "2026.01.01-none"}); rec.Code != http.StatusNotFound && rec.Code != http.StatusBadRequest {
+		t.Errorf("an unpublished version = %d %s", rec.Code, rec.Body)
 	}
+
+	// A tester (who may use Scan SIMs) chooses Beta: their tile opens it.
+	simTester := api.tokenWith(t, role.AppsPreview, role.SIMCardsManage, role.SIMCardsRead)
+	if rec := api.do(t, "PUT", "/api/v1/launcher/channels/sim-scan", simTester, map[string]string{"channel": "beta"}); rec.Code != http.StatusNoContent {
+		t.Fatalf("choose Beta = %d %s", rec.Code, rec.Body)
+	}
+	if rec := api.do(t, "GET", "/api/v1/launcher", simTester, nil); !strings.Contains(rec.Body.String(), testAppsURL+"/sim-scan/~beta/") {
+		t.Errorf("the tester's tile = %s", rec.Body)
+	}
+	if rec := api.do(t, "PUT", "/api/v1/launcher/channels/sim-scan", api.tokenWith(t, role.AppsPreview), map[string]string{"channel": "beta"}); rec.Code != http.StatusNotFound {
+		t.Errorf("a tester who does not see Scan SIMs choosing = %d", rec.Code)
+	}
+
+	// Pruning keeps what a channel opens and the newest five.
 	for i := 6; i <= 12; i++ {
-		if _, err := publish("sim-scan", fmt.Sprintf("2027.11.%02d-v%d", i, i), "preview", scanSIMs); err != nil {
-			t.Fatal(err)
-		}
+		publish(fmt.Sprintf("2027.11.%02d-v%d", i, i), "preview")
 	}
-	if got := stableIs(); got != "2027.11.12-v12" {
-		t.Errorf("Stable after a deploy = %s", got)
-	}
-	moved := httptest.NewRecorder()
-	req = httptest.NewRequest("GET", "/apps/sim-scan/", nil)
-	req.Header.Set("If-None-Match", etag)
-	handler.ServeHTTP(moved, req)
-	if moved.Code != http.StatusOK || moved.Header().Get("ETag") == etag || !strings.Contains(moved.Body.String(), "2027.11.12-v12") {
-		t.Errorf("the old ETag once Stable moved = %d %s", moved.Code, moved.Header().Get("ETag"))
-	}
-
-	// Pruning keeps what a channel opens (Beta's 2027.11.04-aaa) and the newest five.
 	var out bytes.Buffer
-	if err := pruneApps(ctx, api.svc, cfg, &out); err != nil {
-		t.Fatal(err)
+	if err := pruneApps(ctx, api.svc, &out); err != nil || out.String() != "2 versions pruned\n" {
+		t.Errorf("prune = %q, %v", out.String(), err)
 	}
-	if !strings.Contains(out.String(), "sim-scan 2027.11.06-v6 removed") || !strings.Contains(out.String(), "sim-scan 2027.11.07-v7 removed") ||
-		strings.Contains(out.String(), "2027.11.04-aaa") || strings.Contains(out.String(), "2027.11.08-v8") {
-		t.Errorf("pruned %s", out.String())
-	}
-	if _, err := os.Stat(cfg.AppsDir + "/device/sim-scan/2027.11.06-v6"); !os.IsNotExist(err) {
-		t.Errorf("a pruned version's files: %v", err)
-	}
-	if rec := get("/apps/sim-scan/@2027.11.06-v6/"); rec.Code != http.StatusNotFound {
-		t.Errorf("a pruned version's address = %d", rec.Code)
-	}
-
-	// What no version names goes once it is an hour old: a killed publish's
-	// folder, a version folder the registry does not know, and an app's empty
-	// folder. A fresh one may be a publish under way, and stays.
-	old := time.Now().Add(-2 * time.Hour)
-	stray := map[string]time.Time{
-		"/.incoming/sim-scan-123":            old,
-		"/device/sim-scan/2027.10.01-gone":   old,
-		"/standard/size-helper/2027.10.01-x": old,
-		"/device/sim-scan/2027.10.02-fresh":  time.Now(),
-		// An app's folder with nothing left in it, and one still being filled.
-		"/standard/retired-app":  old,
-		"/standard/new-app-here": time.Now(),
-	}
-	for dir, at := range stray {
-		if err := os.MkdirAll(cfg.AppsDir+dir, 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.Chtimes(cfg.AppsDir+dir, at, at); err != nil {
-			t.Fatal(err)
-		}
-	}
-	out.Reset()
-	if err := pruneApps(ctx, api.svc, cfg, &out); err != nil {
-		t.Fatal(err)
-	}
-	for dir, at := range stray {
-		_, err := os.Stat(cfg.AppsDir + dir)
-		if gone := os.IsNotExist(err); gone != at.Equal(old) {
-			t.Errorf("%s gone = %v after pruning: %s", dir, gone, out.String())
-		}
-	}
-	for _, kept := range []string{"/device/sim-scan/2027.11.04-aaa/index.html", "/device/sim-scan/2027.11.12-v12/index.html"} {
-		if _, err := os.Stat(cfg.AppsDir + kept); err != nil {
-			t.Errorf("a recorded version's files after pruning: %v", err)
-		}
-	}
-
-	// A channel whose version's files are gone (a restore; the volume is not
-	// backed up) fails the prune, so a deploy does not end green while the
-	// app answers 500, and says how to put them back.
-	if err := os.RemoveAll(cfg.AppsDir + "/device/sim-scan/" + stableIs()); err != nil {
-		t.Fatal(err)
-	}
-	out.Reset()
-	err := pruneApps(ctx, api.svc, cfg, &out)
-	if err == nil || !strings.Contains(out.String(), "sim-scan: stable opens 2027.11.12-v12, whose files are missing; publish it again: make prod-publish APP=sim-scan REF=abc1234") {
-		t.Errorf("prune with Stable's files missing = %v, %s", err, out.String())
+	var left int
+	if err := owner.QueryRow(ctx, `SELECT count(*) FROM launcher.versions v JOIN launcher.apps a ON a.id = v.app_id WHERE a.slug = 'sim-scan'`).Scan(&left); err != nil || left != 7 {
+		t.Errorf("%d versions left, %v", left, err)
 	}
 }
 

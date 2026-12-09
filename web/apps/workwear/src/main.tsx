@@ -28,7 +28,7 @@ function signOutHere(userId: string) {
 async function signedInHere(s: Session, client: Client): Promise<boolean> {
   if (window.location.pathname !== '/') return false
   const list = await loadLauncher(client, s.userId)
-  if (!hasSeveralApps(list.apps)) return false
+  if (!hasSeveralApps(list.tiles)) return false
   window.location.replace(launcherHref('/'))
   return true
 }

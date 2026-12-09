@@ -12,9 +12,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/remisb/applauncher/launcher"
 	"github.com/remisb/foundation/identity"
 	"github.com/remisb/foundation/kit/apperr"
+	"github.com/remisb/foundation/launcher"
 	"github.com/remisb/ppe-next2/internal/aiusage"
 	"github.com/remisb/ppe-next2/internal/audit"
 	"github.com/remisb/ppe-next2/internal/domain/asset"
@@ -80,7 +80,6 @@ var errorStatusCases = []struct {
 	{"order.ErrActorNotFound", order.ErrActorNotFound, http.StatusUnauthorized},
 	{"settings.ErrActorNotFound", settings.ErrActorNotFound, http.StatusUnauthorized},
 	{"mailtemplate.ErrActorNotFound", mailtemplate.ErrActorNotFound, http.StatusUnauthorized},
-	{"launcher.ErrActorNotFound", launcher.ErrActorNotFound, http.StatusUnauthorized},
 	{"role.ErrActorNotFound", role.ErrActorNotFound, http.StatusUnauthorized},
 	{"asset.ErrActorNotFound", asset.ErrActorNotFound, http.StatusUnauthorized},
 	{"employeephoto.ErrActorNotFound", employeephoto.ErrActorNotFound, http.StatusUnauthorized},
@@ -144,7 +143,6 @@ var errorStatusCases = []struct {
 	{"colour.ErrTooOften", colour.ErrTooOften, http.StatusTooManyRequests},
 	{"colour.ErrNotPortrait", colour.ErrNotPortrait, http.StatusUnsupportedMediaType},
 	{"errKeyRefused", errKeyRefused, http.StatusBadRequest},
-	{"errBuildTooOld", errBuildTooOld, http.StatusBadRequest},
 	{"user.ErrEmailTaken", user.ErrEmailTaken, http.StatusConflict},
 	{"user.ErrLastAdministrator", user.ErrLastAdministrator, http.StatusConflict},
 	{"role.ErrNameTaken", role.ErrNameTaken, http.StatusConflict},
@@ -205,7 +203,6 @@ var errorStatusCases = []struct {
 	{"dashboard.ErrInvalid", dashboard.ErrInvalid, http.StatusBadRequest},
 	{"settings.ErrInvalid", settings.ErrInvalid, http.StatusBadRequest},
 	{"mailtemplate.ErrInvalid", mailtemplate.ErrInvalid, http.StatusBadRequest},
-	{"launcher.ErrInvalid", launcher.ErrInvalid, http.StatusBadRequest},
 	{"audit.ErrInvalid", audit.ErrInvalid, http.StatusBadRequest},
 	{"security.ErrInvalid", security.ErrInvalid, http.StatusBadRequest},
 	{"asset.ErrInvalid", asset.ErrInvalid, http.StatusBadRequest},

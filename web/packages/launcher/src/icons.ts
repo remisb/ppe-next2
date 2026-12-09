@@ -1,6 +1,46 @@
 import type { AppIcon } from '@ppe/api-client'
-import { appIcons as pictures } from '@remisb/launcher-react'
-import type { LucideIcon } from 'lucide-react'
+import {
+  BookOpen,
+  Box,
+  CalendarDays,
+  CardSim,
+  ChartColumn,
+  ClipboardCheck,
+  ClipboardList,
+  ClipboardPlus,
+  FlaskConical,
+  Gauge,
+  HardHat,
+  type LucideIcon,
+  Package,
+  PenLine,
+  ScanBarcode,
+  Shirt,
+  ShieldCheck,
+  Truck,
+  Users,
+  Wrench,
+} from 'lucide-react'
 
-/** The picture drawn for each of a tile's icons (the API's launcherConfig.Icons, app-icons.ts). */
-export const appIcons = pictures as Record<AppIcon, LucideIcon>
+/** The picture drawn for each of a tile's icons (the API's launcherConfig's Icons, app-icons.ts). */
+export const appIcons: Record<AppIcon, LucideIcon> = {
+  shirt: Shirt,
+  order: ClipboardPlus,
+  orders: ClipboardList,
+  employees: Users,
+  dashboard: Gauge,
+  sim: CardSim,
+  equipment: Package,
+  scan: ScanBarcode,
+  crew: HardHat,
+  admin: ShieldCheck,
+  help: BookOpen,
+  box: Box,
+  flask: FlaskConical,
+  pen: PenLine,
+  check: ClipboardCheck,
+  chart: ChartColumn,
+  calendar: CalendarDays,
+  truck: Truck,
+  wrench: Wrench,
+}

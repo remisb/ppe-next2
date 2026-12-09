@@ -1,14 +1,16 @@
+import type { LauncherAppView } from '@ppe/api-client'
 import { CheckingSignIn, ConfirmPassword, Offline, type Session, SignIn, applyDensity, loadDensity, useApi } from '@ppe/app-shell'
+import { currentLang } from '@ppe/i18n'
 import { launcherHref, staffHref } from '@ppe/routing'
 import { Button, buttonVariants } from '@ppe/ui/components/button'
 import { Brand } from '@ppe/ui/components/main-nav'
 import { EmptyState, PageHeader } from '@ppe/ui/components/states'
 import { cn } from '@ppe/ui/lib/utils'
+import { type AppClient, type AppView, chosenHref, hasSeveralApps, mayStay, screenOf, stableHref } from '@remisb/foundation-core'
+import { ChannelStripe } from '@remisb/foundation-react'
 import { ArrowLeft, Grip, LogOut } from 'lucide-react'
-import { type MouseEvent, type ReactNode, useEffect } from 'react'
+import { type MouseEvent, type ReactNode, useEffect, useState } from 'react'
 
-import { hasSeveralApps } from './catalogue.ts'
-import { ChannelStripe } from './channel-stripe.tsx'
 import { useLauncher } from './load.ts'
 import { launcherText } from './text.ts'
 
@@ -75,25 +77,57 @@ export interface FrameTab {
 }
 
 /**
+ * What a published app on the apps origin reads of the launcher by its
+ * token (GET /api/v1/launcher/app): whether its user has several apps, and
+ * for a tester the app's channels and the one they chose. failed: it could
+ * not be read, and the page may then stay only on Stable (fail closed).
+ */
+function useAppView(appClient: AppClient | undefined, signedIn: boolean): { view: AppView | null; failed: boolean } {
+  const { client } = useApi()
+  const [state, setState] = useState<{ view: AppView | null; failed: boolean }>({ view: null, failed: false })
+  useEffect(() => {
+    if (!appClient || !signedIn) return
+    let live = true
+    // A throw as the call starts fails as the answer would (fail closed).
+    Promise.resolve()
+      .then(() => client.launcher.forApp())
+      .then(
+        (v: LauncherAppView) => live && setState(v && Array.isArray(v.channels) ? { view: v as AppView, failed: false } : { view: null, failed: true }),
+        () => live && setState({ view: null, failed: true }),
+      )
+    return () => {
+      live = false
+    }
+  }, [appClient, client, signedIn])
+  return state
+}
+
+/**
  * The frame of a small app on this site, such as Scan SIMs (ADR 0006): a
  * published app's stripe off Stable, the app's name, the way back to where
  * it came from, App Launcher (for users with several apps) and Sign out, its
  * screens as tabs, then the screen.
+ *
+ * On the apps origin (A15-3c, signed in by its app token) it reads its view
+ * of the launcher (useAppView): the way to App Launcher is its "several";
+ * a tester who opened Stable is sent on to the channel they chose; and a page
+ * on an address their view does not give them (a channel, a version) goes
+ * back to Stable, as when the view cannot be read (@remisb/foundation-core's
+ * mayStay and chosenHref; the foundation's AppFrame does the same). The
+ * stripe is the foundation's. On the staff origin (development, with Vite)
+ * it is the user's launcher list, and there is no stripe.
  *
  * The bar scrolls away: each screen's own header (PageHeader) is the one that
  * sticks, as in the staff app. Two sticky headers cover each other, which is
  * how Scan SIMs' overlapped (8eb4fc0); the e2e Scan SIMs step checks it.
  */
 export function AppFrame({
-  slug,
   name,
   back,
   navLabel,
   tabs = [],
   children,
 }: {
-  /** The app's slug in App Launcher: its channel stripe's. */
-  slug: string
   name: string
   /** Where the app came from, such as SIM Cards in the staff app. */
   back?: { href: string; label: string }
@@ -103,9 +137,23 @@ export function AppFrame({
   tabs?: FrameTab[]
   children: ReactNode
 }) {
-  const { signOut } = useApi()
-  const severalApps = hasSeveralApps(useLauncher().list?.apps ?? [])
+  const { signOut, appClient, session } = useApi()
+  const launcher = useLauncher()
+  const { view, failed } = useAppView(appClient, session !== null)
+  const ctx = appClient?.context
+  const allowed = !ctx || mayStay(view, failed, ctx)
+  useEffect(() => {
+    if (!ctx || !session) return
+    const { pathname, search } = window.location
+    if (!allowed) window.location.replace(stableHref(ctx.slug, screenOf(pathname, ctx.mount), search))
+    else {
+      const chosen = chosenHref(view, ctx, pathname, search)
+      if (chosen) window.location.replace(chosen)
+    }
+  }, [ctx, session, allowed, view])
+  const severalApps = appClient ? (view?.several ?? false) : hasSeveralApps(launcher.mine?.tiles ?? [])
   const t = launcherText()
+  if (!allowed) return <CheckingSignIn />
   return (
     <div className="min-h-dvh">
       <a
@@ -115,7 +163,7 @@ export function AppFrame({
         {t.skipToContent}
       </a>
       <header data-slot="app-frame-bar" className="border-b border-border bg-background pt-[env(safe-area-inset-top)]">
-        <ChannelStripe slug={slug} />
+        {ctx ? <ChannelStripe channel={ctx.channel || ''} version={ctx.version} locale={currentLang()} context={ctx} view={view} /> : null}
         <div className="mx-auto flex h-14 max-w-5xl items-center gap-2 px-4 md:px-6">
           <Brand name={name} />
           {back ? (

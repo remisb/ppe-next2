@@ -11,7 +11,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/remisb/applauncher/launcher"
 	"github.com/remisb/foundation/kit/apperr"
 	"github.com/remisb/ppe-next2/internal/audit"
 	"github.com/remisb/ppe-next2/internal/personnel/mrz"
@@ -71,42 +70,19 @@ var kindStatuses = map[apperr.Kind]int{
 	apperr.BadRequest:      http.StatusBadRequest,
 }
 
-// launcherKinds are App Launcher's own kinds (github.com/remisb/applauncher,
-// ADR 0009), as the module knows no host's, until the foundation's launcher
-// replaces it. Checked with errors.Is after kindStatuses.
-var launcherKinds = []struct {
-	kind   error
-	status int
-}{
-	{launcher.KindUnauthenticated, http.StatusUnauthorized},
-	{launcher.KindNotFound, http.StatusNotFound},
-	{launcher.KindConflict, http.StatusConflict},
-	{launcher.KindInvalid, http.StatusBadRequest},
-}
-
 // statusOf is the status err is answered with, and false for an error no
 // kind names (a 500).
 func statusOf(err error) (int, bool) {
 	if s, ok := kindStatuses[apperr.KindOf(err)]; ok {
 		return s, true
 	}
-	for _, m := range launcherKinds {
-		if errors.Is(err, m.kind) {
-			return m.status, true
-		}
-	}
 	return 0, false
 }
 
-// codeOf is err's stable code: its kit/apperr error's, or applauncher's (a
-// Code method); "" for none.
+// codeOf is err's stable code, its kit/apperr error's; "" for none.
 func codeOf(err error) string {
 	if e, ok := apperr.As(err); ok {
 		return e.Code
-	}
-	var c interface{ Code() string }
-	if errors.As(err, &c) {
-		return c.Code()
 	}
 	return ""
 }

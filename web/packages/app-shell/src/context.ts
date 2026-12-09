@@ -1,5 +1,6 @@
 import type { Client, SignInNext } from '@ppe/api-client'
 import type { Lang } from '@ppe/i18n'
+import type { AppClient } from '@remisb/foundation-core'
 import { createContext, useContext } from 'react'
 
 import type { Session } from './session.ts'
@@ -40,6 +41,12 @@ export interface ApiContext {
   setUserLanguage: (lang: Lang) => Promise<void>
   /** Set while an action waits for the password to be confirmed. */
   passwordPrompt: PasswordPrompt | null
+  /**
+   * A published app on the apps origin (token mode, A15-3b): the
+   * foundation's app client it signed in with, whose context is the page's
+   * (slug, mount, channel, version); absent on the staff origin.
+   */
+  appClient?: AppClient | undefined
 }
 
 export const Ctx = createContext<ApiContext | null>(null)

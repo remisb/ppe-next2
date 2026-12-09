@@ -202,7 +202,7 @@ const fields: [key: keyof AuditText['fields'], format: Format][] = [
   ['cc', 'text'],
   ['subject', 'text'],
   ['body', 'text'],
-  // An App Launcher tile's (app.registered, app.changed …).
+  // An App Launcher tile's (app.registered, app.changed …; launcher.app_registered … since A15-3c).
   ['slug', 'text'],
   ['parent', 'text'],
   ['group', 'text'],
@@ -214,12 +214,15 @@ const fields: [key: keyof AuditText['fields'], format: Format][] = [
   ['name_lt', 'text'],
   ['name_ru', 'text'],
   ['any_of', 'permissions'],
+  ['all_of', 'permissions'],
   ['place', 'text'],
   // A published version's and a channel's (app.version_published, app.channel_moved …).
   ['version', 'text'],
   ['profile', 'text'],
   ['capabilities', 'list'],
   ['commit', 'text'],
+  ['files', 'text'],
+  ['bytes', 'text'],
   ['channel', 'text'],
   ['label_en', 'text'],
   ['label_lt', 'text'],

@@ -1,6 +1,6 @@
 /**
  * The published apps in this workspace (ADR 0006, phase 3): every
- * web/apps/<slug>/ with a public/ppe-app.json. The build, the deploy, the
+ * web/apps/<slug>/ with a public/app.json. The build, the deploy, the
  * staff app's dev proxy and the e2e servers all find them here, so a new
  * published app needs no edit outside its own folder (the handbook's
  * improvement 2). Node only: for vite.config.ts files, the e2e config and
@@ -35,7 +35,7 @@ export const fixedApps = { workwear: 5180, admin: 5182, launcher: 5186 } as cons
 /** Every port the fixed apps use, in development and in e2e. */
 export const fixedPorts = (): number[] => Object.values(fixedApps).flatMap((p) => [p, p + 1])
 
-/** The manifest at web/apps/<slug>/public/ppe-app.json. */
+/** The manifest at web/apps/<slug>/public/app.json. */
 interface Manifest {
   slug?: unknown
   profile?: unknown
@@ -47,7 +47,7 @@ export function publishedApps(webDir: string): PublishedApp[] {
   const apps = join(webDir, 'apps')
   const out: PublishedApp[] = []
   for (const slug of readdirSync(apps).sort()) {
-    const file = join(apps, slug, 'public', 'ppe-app.json')
+    const file = join(apps, slug, 'public', 'app.json')
     if (!existsSync(file)) continue
     const m = JSON.parse(readFileSync(file, 'utf8')) as Manifest
     if (m.slug !== slug) throw new Error(`${file}: its slug must be its folder's name, ${slug}`)

@@ -19,7 +19,8 @@ PPE-next2: workwear, equipment and personnel records for one organisation. It is
 (`cmd/api`, `internal/`) with a modular-monolith layout (one package per domain under
 `internal/domain/`, plus `internal/vault`, `internal/personnel`, `internal/audit` and others),
 backed by one Postgres. A pnpm workspace in `web/` holds several React apps on one origin: the
-staff app `workwear`, Administration `admin`, App Launcher `launcher`, and published trial apps.
+staff app `workwear`, Administration `admin`, App Launcher `launcher`; published trial apps run on
+an origin of their own (`API_APPS_URL`, served by the API from the files store).
 It runs on one droplet with docker compose and Caddy. The product contract is
 `../PPE-documents/Workwear_Equipment_App_Developer_Logic_Manual.docx`.
 
@@ -58,8 +59,9 @@ pnpm --dir apps/workwear dev                             # http://localhost:5180
 Ports and names are chosen not to clash with the sibling PPE-next project (5432/5433,
 8080, 5173–5175): Postgres 5442, API 8090, Vite 5180 (Administration 5182, reached through
 5180 at `/admin/`; Scan SIMs 5184, at `/apps/sim-scan/`; App Launcher 5186, at `/apps/`; Import Documents
-5188, at `/apps/docs-import/`; Scan Documents 5190, at `/apps/docs-scan/`), e2e 18090/5181 (Administration 5183,
-Scan SIMs 5185, App Launcher 5187, Import Documents 5189, Scan Documents 5191), compose project
+5188, at `/apps/docs-import/`; Scan Documents 5190, at `/apps/docs-scan/`: in development the published apps
+run on the staff origin, signed in by the cookie), e2e 18090/5181 (Administration 5183, App Launcher 5187, the
+apps origin 18096 with the published apps' builds), compose project
 `ppe-next2`, volume `ppe-next2-pgdata`, DB user/databases `ppe2`/`ppe2`/`ppe2_test`. Keep
 new ports out of PPE-next's range. Any psql target can point at another DB: `make migrate DB=ppe2_test`.
 Go test packages run in parallel: each clones a database of its own (`internal/db/dbtest`).
@@ -128,14 +130,13 @@ the Caddy mode and the published apps: `.claude/rules/e2e.md`.
 - `docs/architecture/` — the context map and the ADRs (0001 HR and timesheets, proposed; 0002
   permissions; 0003 security log; 0004 Company Assets; 0005 SIM codes and Scan SIMs; 0006 App
   Launcher; 0007 Personnel files and AI usage; 0008 Document Vault; 0009 App Launcher as a reusable
-  module, `github.com/remisb/applauncher`, private, required at a tag, and its npm packages
-  `@remisb/launcher-core`/`-react` installed from it at a tag; all five steps built, step 5 as the
-  reference host `remisb/launcher-demo`).
-- `github.com/remisb/foundation` (private, required at a tag, read as applauncher is): PPE uses its
+  module, `github.com/remisb/applauncher`, built, and replaced by the foundation's `launcher` in A15-3c).
+- `github.com/remisb/foundation` (private, required at a tag with the build token): PPE uses its
   `links`, `kit.Hash`, `retention`, `jobs`, since A11-6 `kit/apperr`, since A11-7 `kit.Auditor`
   (`audit.Auditor`), since A12-2a `access`, which stores the roles, and since A12-2b answers every request's
   permissions as the authorizer (`docs/project-map.md`, "Platform packages"), and since A12-4b `identity`, which holds the
-  users' sign-in details, the sign-ins and the security log; its `launcher` comes after A12 (its `docs/review/11-ppe-migration.md`).
+  users' sign-in details, the sign-ins and the security log, and since A15-3c `launcher` (App Launcher, the published
+  apps on their own origin; npm `@remisb/foundation-core`/`-react`).
 - `docs/domain-service-contract.md` — binding rules for every Go domain service. Read it
   before touching `internal/domain/` or `cmd/api/`.
 - `docs/specs/<name>-service.md` — per-service requirements (`user-service.md` and

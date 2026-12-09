@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/remisb/applauncher/launcher"
+	"github.com/remisb/foundation/launcher"
 	"github.com/remisb/ppe-next2/internal/aiusage"
 	"github.com/remisb/ppe-next2/internal/audit"
 	"github.com/remisb/ppe-next2/internal/domain/asset"
@@ -63,8 +63,11 @@ func TestEveryDomainEventIsKnown(t *testing.T) {
 		aiusage.EventSettingsChanged, aiusage.EventKeySet, aiusage.EventKeyRemoved,
 		company.EventCreated, company.EventUpdated, company.EventMadeDefault, company.EventDeleted,
 		mailtemplate.EventChanged,
+		// applauncher's, before A15-3c: still read on a tile's Changes.
+		"app.registered", "app.changed", "app.audience_changed", "app.moved",
+		"app.version_published", "app.channel_moved", "app.channel_changed", "app.versions_pruned",
 		launcher.EventRegistered, launcher.EventChanged, launcher.EventAudienceChanged, launcher.EventMoved,
-		launcher.EventVersionPublished, launcher.EventChannelMoved, launcher.EventChannelChanged, launcher.EventVersionsPruned,
+		launcher.EventVersionPublished, launcher.EventChannelMoved, launcher.EventVersionsPruned,
 		security.EventAccessReviewCompleted,
 		audit.EventExported, audit.EventPurged,
 	}

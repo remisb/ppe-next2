@@ -1025,6 +1025,8 @@ export type AuditEntityType =
   | 'settings'
   | 'mail_template'
   | 'app'
+  /** An App Launcher tile since A15-3c (the foundation's launcher); `app` before. */
+  | 'launcher.app'
   | 'access_review'
   | 'personnel_scan'
   | 'vault_document'
@@ -1736,45 +1738,51 @@ export interface AssignmentFormResult {
   document_hash: string
 }
 
-// App Launcher's registry (ADR 0006; GET /api/v1/launcher, /api/v1/apps).
+// App Launcher (ADR 0006; the foundation's launcher since A15-3c: launcherhttp's
+// JSON under /api/v1/launcher).
 
 export type AppKind = 'app' | 'shortcut'
 export type AppGroup = 'workwear' | 'assets' | 'people' | 'admin'
-/** Here: this site, with the user's sign-in. Linked: another site, with its own. */
-export type AppTier = 'here' | 'linked'
+/**
+ * Here: this site, with the user's sign-in. Linked: another site, with its
+ * own. Published: a published app on the apps origin (API_APPS_URL), at its
+ * slug's address there (its href is empty).
+ */
+export type AppTier = 'here' | 'linked' | 'published'
 export type AppStage = 'live' | 'pilot' | 'poc' | 'dev' | 'retired'
 
-/** A type, not an interface, so it reads as @remisb/launcher-core's names by language. */
+/** A type, not an interface, so it reads as a record of names by language (the foundation's Tile.names). */
 export type AppNames = {
   en: string
   lt: string
   ru: string
 }
 
-/** A tile: an app, opened by its address, or a shortcut to one screen inside an app. */
+/** A tile on Manage apps: an app, opened by its address, or a shortcut to one screen inside an app. */
 export interface LauncherApp {
   id: string
   slug: string
   kind: AppKind
-  /** The slug of a shortcut's app; '' for an app. */
-  parent: string
+  /** The slug of a shortcut's app; absent for an app. */
+  parent?: string
   group: AppGroup
   icon: AppIcon
   /** #rrggbb; white text on it passes 4.5:1. */
   color: string
-  /** A path on this site, or a linked site's https address. */
+  /** A path on this site, a linked site's https address, or '' for a published app. */
   href: string
   tier: AppTier
   stage: AppStage
   names: AppNames
   /** Seen by holders of any of these permission keys; none: every signed-in user. */
   any_of: string[]
+  /** And of every one of these. */
+  all_of: string[]
   position: number
-  /** A published app: a deploy's publish to Preview moves Stable too. */
-  stable_follows_deploys: boolean
+  /** An administrator changed it: the code's tiles no longer overwrite it. */
+  customized: boolean
   created_at: string
   updated_at: string
-  updated_by_user_id: string | null
 }
 
 /** What Manage apps sends for a tile; the slug and kind are set once, on register. */
@@ -1789,6 +1797,7 @@ export interface AppInput {
   names: AppNames
   /** By the permission keys; the API refuses any other. */
   any_of: string[]
+  all_of: string[]
 }
 
 export interface NewAppInput extends AppInput {
@@ -1796,48 +1805,72 @@ export interface NewAppInput extends AppInput {
   kind: AppKind
 }
 
-/**
- * One user's launcher: the tiles they see, their pins among them, whether they
- * may see apps in testing, and for each published app (by slug) the channels
- * they see and the one they chose (none: Stable).
- */
-export interface LauncherList {
-  apps: LauncherApp[]
-  pins: string[]
-  preview: boolean
-  channels: Record<string, AppChannel[]>
-  choices: Record<string, string>
+export type ChannelName = 'stable' | 'beta' | 'preview'
+
+/** One of a published app's channels and the version it opens, as a tester's tile shows it. */
+export interface TileChannel {
+  name: ChannelName
+  version: string
+  published_at: string
 }
 
-/** The policy a published version gets, named by its manifest (older builds: from the capabilities they declared). */
+/** A tile as its user sees it; url is the address it opens (a published app's on the apps origin). */
+export interface LauncherTile {
+  slug: string
+  kind: AppKind
+  parent?: string
+  group: AppGroup
+  icon: AppIcon
+  color: string
+  tier: AppTier
+  url: string
+  stage: AppStage
+  names: AppNames
+  /** A tester's chosen channel of a published app (absent: Stable). */
+  channel?: ChannelName
+  /** A published app's channels, Stable first, for a tester. */
+  channels?: TileChannel[]
+}
+
+/** One user's launcher: the tiles they see, their pins among them, and whether apps in testing are shown (a tester). */
+export interface LauncherMine {
+  tiles: LauncherTile[]
+  pins: string[]
+  preview: boolean
+}
+
+/** What a published app's frame reads by its token (GET /api/v1/launcher/app). */
+export interface LauncherAppView {
+  /** Its user has several apps: the frame offers the way to App Launcher. */
+  several: boolean
+  preview: boolean
+  channels: TileChannel[]
+  channel?: ChannelName
+}
+
+/** The policy a published version gets, named by its build's app.json. */
 export type AppProfile = 'standard' | 'device'
 
 /** One published build of an app (ADR 0006, phase 3), never changed once published. */
 export interface AppVersion {
-  id: string
-  app_id: string
   /** YYYY.MM.DD-<commit> */
   version: string
   profile: AppProfile
-  /** What builds declared before they named a profile; none for newer ones. */
-  capabilities: string[]
   commit: string
+  files: number
+  bytes: number
   published_at: string
   /** null for a deploy's. */
-  published_by_user_id: string | null
+  published_by: string | null
 }
 
 /** A name that points at one version of an app: stable, beta or preview. */
 export interface AppChannel {
-  id: string
-  app_id: string
-  /** stable, beta or preview. */
-  name: 'stable' | 'beta' | 'preview'
-  version_id: string
+  name: ChannelName
   version: string
-  published_at: string
-  updated_at: string
-  updated_by_user_id: string | null
+  updated_at?: string
+  /** Who moved it last; absent for a deploy's. */
+  updated_by?: string
 }
 
 export interface AppReleases {
@@ -1863,36 +1896,17 @@ export interface AppFeedbackInput {
 
 export interface AppFeedback {
   id: string
-  app_id: string
-  user_id: string
-  user_name: string
+  /** null once the sender's account was deleted (their text, device and language go too). */
+  user_id: string | null
+  user_name?: string
   rating: FeedbackRating
   text: string
-  device: FeedbackDevice
-  language: 'en' | 'lt' | 'ru'
-  /** The published version the sender's tile opened; null for an app with no versions. */
-  version: string | null
+  /** '' once the sender was forgotten. */
+  device: FeedbackDevice | ''
+  language: 'en' | 'lt' | 'ru' | ''
+  /** The published version the sender's tile opened; absent for an app with no versions. */
+  version?: string
   created_at: string
-}
-
-/** One version in a published app's Trials view (ADR 0006, phase 5). */
-export interface AppTrial {
-  version: string
-  published_at: string
-  /** The channels opening it now. */
-  channels: AppChannel[]
-  /** People who used it, and on how many days, over the last `days`. */
-  people: number
-  days: number
-  /** Kinds of error last seen on it, and how often they came. */
-  error_kinds: number
-  errors: number
-  feedback: { works: number; confusing: number; broken: number }
-}
-
-export interface AppTrials {
-  days: number
-  versions: AppTrial[]
 }
 
 // Personnel files: identity documents (ADR 0007, docs/specs/personnel-service.md).

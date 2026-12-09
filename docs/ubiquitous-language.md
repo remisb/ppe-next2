@@ -1203,9 +1203,15 @@ The front door of the company's apps (ADR 0006; rules in
 
 ### Registry
 - **Brief:** App Launcher's list of tiles, kept by the API (`launcher.apps`).
-- **Detail:** phase 1's tiles are its defaults, put back at start-up when missing, never
-  over a change. Managed on **Manage apps**.
-- **Code:** `github.com/remisb/applauncher/launcher`, `GET /api/v1/launcher`.
+- **Detail:** the code's tiles (`launcherSpecs`) are put back at start-up when missing and
+  kept as the code writes them until an administrator changes one, never over a change.
+  Managed on **Manage apps**, which says who keeps a tile: **Kept by** (LT *Tvarko*, RU
+  *Ведёт*) *The code* (LT *Kodas*, RU *Код*) or *Manage apps: changed here* (LT *Programų
+  tvarkymas: pakeista čia*, RU *Управление приложениями: изменено здесь*). A tile may also be
+  seen only with every one of some permissions: **Seen only with**, on Manage apps *And only
+  with every one of these permissions* (LT *Ir tik turintys visas šias teises*, RU *И только
+  со всеми этими правами*).
+- **Code:** the foundation's `launcher` (`cmd/api/launcher.go`), `GET /api/v1/launcher`.
 
 ### Manage apps
 - **Brief:** Administration's screen of App Launcher's tiles: **Register app**, **Edit**,
@@ -1240,20 +1246,22 @@ The front door of the company's apps (ADR 0006; rules in
 - **Code:** `launcher.pins`, `togglePin`, `noteOpened`.
 
 ### Published app
-- **Brief:** an app on this site whose builds are published as versions and opened under
-  `/apps/<slug>/` through channels, rather than baked in at a fixed address. Scan SIMs is one.
+- **Brief:** an app on this site whose builds are published as versions and opened on the
+  apps origin (`API_APPS_URL`, `/<slug>/`; under `/apps/<slug>/` before A15-3c) through
+  channels, rather than baked in at a fixed address. Scan SIMs is one.
 - **Detail:** not "deployed" (a deploy updates the whole site) nor "released". A deploy
   publishes its build to Preview; `make prod-publish` publishes one from a git ref.
 - **Code:** `launcher.versions`, `api -publish-app`, `PUBLISHED_APPS`. **UI:** *Published*
-  (a version's date).
+  (a version's date); on Manage apps' **Where it runs**, **Published app** (LT *Publikuota
+  programėlė*, RU *Опубликованное приложение*).
 
 ### App token
 - **Brief:** a published app's own sign-in on its own origin (A15-2, `API_APPS_URL`): its
   user's session hands it over, it lasts an hour at most and ends with the session, and it
-  may do only what the app declares (`publishedAppActions`), as its user holds it.
+  may do only what the app's tile declares (`launcherSpecs`' Actions), as its user holds it.
 - **Detail:** not a "session" (the app never holds the session cookie) nor an API token. It
   never confirms the password or the second factor: a step needing one is the staff apps'.
-- **Code:** identity's `app_tokens`, `/api/v1/apps/…`, `launcherApps`. **UI:** *Published
+- **Code:** identity's `app_tokens`, `/api/v1/apps/…`, `launcherApps` (the launcher's `AppFor`). **UI:** *Published
   app signed in / signed out* on Security.
 
 ### Version, Channel; Audience
@@ -1264,12 +1272,8 @@ The front door of the company's apps (ADR 0006; rules in
   **Make Stable** (and Beta, Preview) points it at a version: promoting is making a newer
   one Stable, rolling back an older one. Stable is for whoever sees the app; Beta and Preview
   for testers. Not "branch", "track" or "environment".
-- **Trials:** Manage apps' view of a published app's versions side by side: who used each
-  (over Usage's 30 days), the errors last seen on it and the feedback given on it. **UI:**
-  **Trials** (LT *Bandymai*, RU *Испытания*). Not "experiments" or "A/B tests".
-- **Stable follows deploys:** a published app's switch on Manage apps: each deploy's build
-  becomes Stable as well as Preview. **UI:** **Stable follows deploys** (LT *Stabili seka
-  diegimus*, RU *Стабильная следует за развёртываниями*).
+- **Trials**, **Stable follows deploys:** removed in A15-3c (2026-12-09, decided 2026-12-08); older
+  Audit log entries may still name them.
 - **Variant:** removed on 2026-11-05 (a channel with its own name, label and audience); an
   app's channels are Stable, Beta and Preview only. Older Audit log entries still say
   *Channel changed* for one.

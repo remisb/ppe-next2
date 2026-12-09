@@ -15,7 +15,7 @@ function workspace(apps: Record<string, object | null>): string {
   const dir = mkdtempSync(join(tmpdir(), 'published-apps-'))
   for (const [slug, manifest] of Object.entries(apps)) {
     mkdirSync(join(dir, 'apps', slug, 'public'), { recursive: true })
-    if (manifest) writeFileSync(join(dir, 'apps', slug, 'public', 'ppe-app.json'), JSON.stringify(manifest))
+    if (manifest) writeFileSync(join(dir, 'apps', slug, 'public', 'app.json'), JSON.stringify(manifest))
   }
   return dir
 }

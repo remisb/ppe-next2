@@ -8,8 +8,8 @@
 #                 base, and adminBase in @ppe/routing)
 #   LAUNCHER_ROOT web/apps/launcher/dist: App Launcher, at /apps/
 #                 (launcherBase in @ppe/routing; ADR 0006)
-#   PUBLISHED_ROOT the published apps' builds (the API's API_APPS_DIR, the
-#                 `published` volume), <profile>/<slug>/<version>/, read only
+#   APPS_ADDRESS  the published apps' own origin (the API's API_APPS_URL,
+#                 A15-3c): every request there is the API's
 #   HSTS_MAX_AGE  seconds; set 0 on a shared zone such as sslip.io, where a pin
 #                 would outlive the demo and cannot be taken back
 
@@ -23,9 +23,6 @@
 		lb_try_interval 250ms
 	}
 }
-
-# App Launcher's /apps/ addresses, as the snippet `launcher` (needs `api`).
-import caddy/launcher.caddy
 
 # Other sites this Caddy serves for applications sharing the host, one file
 # each in deploy/sites/ (mounted at /etc/caddy/sites). They belong to those
@@ -49,8 +46,24 @@ import sites/*.caddy
 	handle @probe {
 		import api
 	}
-	# App Launcher and published apps under /apps/: deploy/caddy/launcher.caddy.
-	import launcher
+	# App Launcher (ADR 0006), every app a user's roles open, on the same
+	# origin as the staff app, so they share the sign-in cookie: /apps/ and
+	# its files. Every other /apps/ address was a published app's before
+	# A15-3c: the API sends it to the apps origin.
+	redir /apps /apps/ 308
+	@launcher path /apps/ /apps/index.html /apps/assets/*
+	handle @launcher {
+		# header runs before uri, so it matches the path as requested.
+		uri strip_prefix /apps
+		root * {$LAUNCHER_ROOT:/srv/launcher/dist}
+		@unhashed not path /apps/assets/*
+		header /apps/assets/* Cache-Control "public, max-age=31536000, immutable"
+		header @unhashed Cache-Control "no-cache"
+		file_server
+	}
+	handle /apps/* {
+		import api
+	}
 	# Administration: the same origin as the staff app, so the two share the
 	# sign-in cookie. handle_path strips /admin, so its built /admin/assets/*
 	# are the files under ADMIN_ROOT/assets.
@@ -94,26 +107,23 @@ import sites/*.caddy
 	# Other sites still may not frame the app; X-Frame-Options stays DENY for
 	# browsers without frame-ancestors.
 	#
-	# Not in the header block above: its -Server defers the whole block, which
-	# would then write over a policy set for one path. The staff app's and
-	# Administration's policy stays first, as their csp.test.ts read the first.
-	# A published app's page gets its policy from the API, so none is set
-	# here (two would both be enforced); its files get their profile's, which
-	# matters for a worker, whose script's own policy is the one it runs under.
-	# The device profile (Scan SIMs, ADR 0005) may also compile WebAssembly
-	# (its barcode and text readers) and start workers from its own files, and
-	# use the camera. cmd/api's TestPublishedPoliciesMatchCaddy keeps the API's
-	# copies of both policies equal to these.
-	@staffpolicy {
-		not {
-			path_regexp ^/apps/[^/]+/
-			not path /apps/assets/* /apps/files/standard/*
-		}
-	}
-	@devicepolicy path /apps/files/device/*
-	header @staffpolicy Content-Security-Policy "default-src 'self'; frame-src 'self' blob:; script-src 'self' 'sha256-AKRvWbdPuFGkTUGtgLGUciQLScPr+u526xsQQFr2xgU='; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'"
-	header @devicepolicy {
-		Content-Security-Policy "default-src 'self'; frame-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval' 'sha256-AKRvWbdPuFGkTUGtgLGUciQLScPr+u526xsQQFr2xgU='; worker-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'"
-		Permissions-Policy "camera=(self)"
+	# Not in the header block above: its -Server defers the whole block,
+	# which would then write over a policy set for one path. The staff app's
+	# and Administration's csp.test.ts read the first policy here.
+	header Content-Security-Policy "default-src 'self'; frame-src 'self' blob:; script-src 'self' 'sha256-AKRvWbdPuFGkTUGtgLGUciQLScPr+u526xsQQFr2xgU='; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'"
+}
+
+# The published apps' own origin (API_APPS_URL, A15-3c): their pages and
+# files are the API's (launcherhttp.AppsOrigin, from the files store), each
+# with its build's profile's Content-Security-Policy and Permissions-Policy,
+# so Caddy sets none here (two would both be enforced). No cookie of the
+# staff origin reaches it: an app signs in by a token its user's session
+# hands over.
+{$APPS_ADDRESS:http://apps.localhost} {
+	encode zstd gzip
+	import api
+	header {
+		Strict-Transport-Security "max-age={$HSTS_MAX_AGE:31536000}"
+		-Server
 	}
 }

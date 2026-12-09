@@ -1,6 +1,6 @@
 import type { AppChannel, AppVersion, LauncherApp } from '@ppe/api-client'
 import { useApi } from '@ppe/app-shell'
-import { FIXED_CHANNELS, channelName } from '@ppe/launcher'
+import { CHANNELS, channelName } from '@ppe/launcher'
 import { Badge } from '@ppe/ui/components/badge'
 import { DisclosureSection } from '@ppe/ui/components/disclosure-section'
 import { DropdownMenuItem } from '@ppe/ui/components/dropdown-menu'
@@ -10,17 +10,17 @@ import { ActionError, ErrorState, ListSkeleton } from '@ppe/ui/components/states
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@ppe/ui/components/table'
 import { useAction } from '@ppe/ui/lib/use-action'
 import { useLoad } from '@ppe/ui/lib/use-load'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 import { t } from '@/i18n'
-import { channelRefusal } from '@/lib/apps'
 
 /**
  * A published app's versions and channels (ADR 0006, phase 3): which version
  * each channel opens and who sees it; Make Stable, Beta or Preview on any
- * version (promoting, or rolling back to an older one). Stable follows deploys moves Stable with
- * every deploy; off, a note says when Preview is newer than Stable. An app on
- * an address of its own has none, and says how one is published.
+ * version (promoting, or rolling back to an older one). A deploy publishes to
+ * Preview (and Stable, for an app with none yet), so a note says when Preview
+ * is newer than Stable. A published app with no build yet says how one is
+ * published. Builds are in the files store, on the apps origin (A15-3c).
  */
 export function AppReleases({ app, timeZone, onChanged }: { app: LauncherApp; timeZone: string | undefined; onChanged: () => void }) {
   const { client } = useApi()
@@ -32,36 +32,17 @@ export function AppReleases({ app, timeZone, onChanged }: { app: LauncherApp; ti
 
   const stable = channels.find((c) => c.name === 'stable')
   const preview = channels.find((c) => c.name === 'preview')
+  const publishedAt = (version: string | undefined) => versions.find((v) => v.version === version)?.published_at ?? ''
   // A deploy reaches only Preview: say so while Stable is behind it.
-  // Ticked at once; put back if saving fails.
-  const [follows, setFollows] = useState(app.stable_follows_deploys)
-  useEffect(() => setFollows(app.stable_follows_deploys), [app.stable_follows_deploys])
-  const behind = !follows && stable && preview && preview.version_id !== stable.version_id && preview.published_at > stable.published_at
-  const follow = (on: boolean) => {
-    setFollows(on)
-    void action.run(async () => {
-      try {
-        await client.apps.setStableFollowsDeploys(app.slug, on)
-      } catch (err) {
-        setFollows(!on)
-        throw err
-      }
-      onChanged()
-    })
-  }
+  const behind = stable && preview && preview.version !== stable.version && publishedAt(preview.version) > publishedAt(stable.version)
 
   const point = (name: string, version: AppVersion) =>
-    void action.run(
-      async () => {
-        await client.apps.pointChannel(app.slug, name, { version: version.version })
-        releases.reload()
-        onChanged()
-        setDone(t.apps.channelMoved(channelName(name), version.version))
-      },
-      {
-        mapError: (err) => channelRefusal(err, version.version),
-      },
-    )
+    void action.run(async () => {
+      await client.apps.pointChannel(app.slug, name, { version: version.version })
+      releases.reload()
+      onChanged()
+      setDone(t.apps.channelMoved(channelName(name), version.version))
+    })
 
   return (
     <DisclosureSection id="app-releases" title={t.apps.releases} count={versions.length || undefined} rememberAs="app-releases" className="mb-0">
@@ -75,18 +56,6 @@ export function AppReleases({ app, timeZone, onChanged }: { app: LauncherApp; ti
         <div className="flex flex-col gap-4">
           <section aria-label={t.apps.channels} className="flex flex-col gap-2">
             <h3 className="text-sm font-semibold">{t.apps.channels}</h3>
-            <label className="flex min-h-11 items-start gap-3 text-sm">
-              <input
-                type="checkbox"
-                className="mt-0.5 size-5 shrink-0 accent-primary"
-                checked={follows}
-                onChange={(e) => follow(e.target.checked)}
-              />
-              <span>
-                <span className="font-medium">{t.apps.stableFollowsDeploys}</span>
-                <span className="block text-xs text-muted-foreground">{t.apps.stableFollowsDeploysHint}</span>
-              </span>
-            </label>
             {behind ? (
               <p role="status" className="rounded-lg bg-warning/10 px-3 py-2 text-sm">
                 {t.apps.previewAhead(preview.version)}
@@ -120,9 +89,9 @@ export function AppReleases({ app, timeZone, onChanged }: { app: LauncherApp; ti
               </TableHeader>
               <TableBody>
                 {versions.map((v) => {
-                  const on = channels.filter((c) => c.version_id === v.id)
+                  const on = channels.filter((c) => c.version === v.version)
                   return (
-                    <TableRow key={v.id}>
+                    <TableRow key={v.version}>
                       <TableCell className="whitespace-normal stacked:w-auto stacked:min-w-0 stacked:flex-1">
                         <code className="text-xs">{v.version}</code>
                         <span className="mt-1 flex flex-wrap gap-1">
@@ -132,7 +101,7 @@ export function AppReleases({ app, timeZone, onChanged }: { app: LauncherApp; ti
                             </Badge>
                           ))}
                           <span className="text-xs text-muted-foreground">
-                            {t.apps.profiles[v.profile]}
+                            {t.apps.profiles[v.profile]} · {t.apps.files(v.files, v.bytes)}
                             {v.commit ? ` · ${v.commit}` : ''}
                           </span>
                         </span>
@@ -142,7 +111,7 @@ export function AppReleases({ app, timeZone, onChanged }: { app: LauncherApp; ti
                       </TableCell>
                       <TableCell className="w-0 text-right stacked:w-auto">
                         <MoreActions label={t.apps.versionActions(v.version)}>
-                          {FIXED_CHANNELS.map((name) => (
+                          {CHANNELS.map((name) => (
                             <DropdownMenuItem key={name} disabled={on.some((c) => c.name === name) || action.pending} onClick={() => point(name, v)}>
                               {t.apps.makeChannel(channelName(name))}
                             </DropdownMenuItem>

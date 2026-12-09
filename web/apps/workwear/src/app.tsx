@@ -131,7 +131,7 @@ export function App() {
   const { session, status, retry, signOut, client, passwordPrompt } = useApi()
   // The user's App Launcher tiles, for the Apps entry and ⌘K, and the names Changes give apps.
   const launcher = useLauncher()
-  useEffect(() => setAppNames(appNames(launcher.list?.apps ?? [])), [launcher.list])
+  useEffect(() => setAppNames(appNames(launcher.mine?.tiles ?? [])), [launcher.mine])
   const { route: asked, navigate } = useRouter()
   const [moreOpen, setMoreOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
@@ -207,14 +207,14 @@ export function App() {
   // Administration's link, for users who may open one of its screens.
   const administration = canAdminister(session)
   // App Launcher's link, and the other apps in ⌘K, for users with more than one app (ADR 0006).
-  const apps = launcher.list?.apps ?? []
+  const apps = launcher.mine?.tiles ?? []
   const severalApps = hasSeveralApps(apps)
   const otherApps: PaletteApp[] = severalApps
     ? [
         { key: 'launcher', label: launcherText().launcherName, href: launcherHref('/') },
         ...apps
           .filter((a) => a.kind === 'app' && a.slug !== 'workwear')
-          .map((a) => ({ key: a.slug, label: appName(a), href: a.href, newTab: a.tier === 'linked' })),
+          .map((a) => ({ key: a.slug, label: appName(a), href: a.url, newTab: a.tier === 'linked' })),
       ]
     : []
   const home = startRoute({ name: 'home' }, session.can)

@@ -10,7 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/remisb/applauncher/launcher"
+	"github.com/remisb/foundation/launcher"
 	"github.com/remisb/ppe-next2/internal/audit"
 	"github.com/remisb/ppe-next2/internal/domain/employee"
 	"github.com/remisb/ppe-next2/internal/domain/role"
@@ -185,14 +185,29 @@ func registerAuditRoutes(rt *router, svc services) {
 			return err
 		})(w, r)
 	}, vaultReaders...)
-	// An App Launcher tile's Changes, on Manage apps.
-	rt.restricted("GET /api/v1/audit-events/apps/{id}", history("app", func(ctx context.Context, id uuid.UUID) error {
-		apps, err := svc.launcher.List(ctx)
+	// An App Launcher tile's Changes, on Manage apps: applauncher's events
+	// ("app") and the foundation's launcher's ("launcher.app", A15-3c).
+	rt.restricted("GET /api/v1/audit-events/apps/{id}", func(w http.ResponseWriter, r *http.Request) {
+		id, err := parseUUIDPath(r, "id")
+		if err != nil {
+			writeError(w, r, err)
+			return
+		}
+		apps, err := svc.launcher.List(r.Context(), principalOf(r))
 		if err == nil && !slices.ContainsFunc(apps, func(a launcher.App) bool { return a.ID == id }) {
 			err = launcher.ErrNotFound
 		}
-		return err
-	}), role.AppsManage)
+		if err != nil {
+			writeError(w, r, err)
+			return
+		}
+		events, err := svc.audit.HistoryOf(r.Context(), []string{"app", "launcher.app"}, id)
+		if err != nil {
+			writeError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, events)
+	}, role.AppsManage)
 }
 
 // auditFilter reads the Audit log's query parameters; the service checks

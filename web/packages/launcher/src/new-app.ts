@@ -3,9 +3,13 @@
  * web/apps/<slug> from web/templates/published-app (a small app in
  * @ppe/launcher's frame, its manifest with the next free dev port, its words
  * in EN/LT/RU, its policy and Tailwind tests) and adds its tile to
- * cmd/api/launcher-tiles.go in POC, so only Testers see it until
- * an administrator moves it on. The tile is what lets a deploy publish it:
- * the API publishes only a registered app. Nothing else outside its folder
+ * cmd/api/launcher.go's launcherSpecs, published, in POC, so only Testers
+ * see it until an administrator moves it on. The tile is what lets a deploy
+ * publish it: the API publishes only a published app the code declares, and
+ * its token may do only the tile's Actions, which its app.json names too
+ * (both start with Item Sets' read, harmless, to be replaced by what its
+ * screens call; TestPublishedAppsDeclareTheirActions keeps them equal).
+ * Nothing else outside its folder
  * changes: the build, the deploy, the dev proxy and e2e find it by its
  * manifest (published-apps.ts).
  *
@@ -38,7 +42,7 @@ export interface Paths {
   webDir: string
   /** web/templates/published-app by default. */
   templateDir?: string
-  /** cmd/api/launcher-tiles.go, or null for no tile. */
+  /** cmd/api/launcher.go, or null for no tile. */
   defaultsFile?: string | null
   /** .claude/launch.json, where the app's dev server is added, or null for none. */
   launchFile?: string | null
@@ -73,7 +77,7 @@ const escapes: Record<string, (s: string) => string> = {
 export function newApp(app: NewApp, paths: Paths): Started {
   const webDir = paths.webDir
   const templateDir = paths.templateDir ?? join(webDir, 'templates', 'published-app')
-  const defaultsFile = paths.defaultsFile === undefined ? join(webDir, '..', 'cmd', 'api', 'launcher-tiles.go') : paths.defaultsFile
+  const defaultsFile = paths.defaultsFile === undefined ? join(webDir, '..', 'cmd', 'api', 'launcher.go') : paths.defaultsFile
   const defaultLaunch = join(webDir, '..', '.claude', 'launch.json')
   const launchFile = paths.launchFile === undefined ? (existsSync(defaultLaunch) ? defaultLaunch : null) : paths.launchFile
   const slug = app.slug.trim()
@@ -81,7 +85,7 @@ export function newApp(app: NewApp, paths: Paths): Started {
   const nameLt = app.nameLt?.trim() || name
   const nameRu = app.nameRu?.trim() || name
   if (!APP_SLUG_PATTERN.test(slug)) throw new Error(`slug ${JSON.stringify(slug)}: a lower-case letter, then 2 to 31 lower-case letters, digits or hyphens`)
-  if (RESERVED_APP_SLUGS.includes(slug)) throw new Error(`slug ${slug} is App Launcher's own path under /apps/`)
+  if (RESERVED_APP_SLUGS.includes(slug)) throw new Error(`slug ${slug} is one of App Launcher's own paths`)
   if (name === '') throw new Error('name: the app needs a name in English')
   const dir = join(webDir, 'apps', slug)
   if (existsSync(dir)) throw new Error(`${dir} exists already`)
@@ -116,8 +120,10 @@ export function newApp(app: NewApp, paths: Paths): Started {
 
   if (defaultsFile) {
     const tile =
-      `\t{Slug: ${JSON.stringify(slug)}, Kind: launcher.KindApp, Group: "workwear", Icon: "box", Color: "#3b4256", Href: "/apps/${slug}/", Tier: launcher.TierHere, Stage: launcher.StagePOC,\n` +
-      `\t\tNames: tileNames(${[name, nameLt, nameRu].map((n) => JSON.stringify(n)).join(', ')})},\n`
+      `\t{Slug: ${JSON.stringify(slug)}, Kind: launcher.KindApp, Group: "workwear", Icon: "box", Color: "#3b4256", Tier: launcher.TierPublished, Stage: launcher.StagePOC,\n` +
+      `\t\tNames: tileNames(${[name, nameLt, nameRu].map((n) => JSON.stringify(n)).join(', ')}),\n` +
+      `\t\t// What its screens call, as its app.json's actions: replace Item Sets' read.\n` +
+      `\t\tActions: actions(role.ItemSetsRead)},\n`
     const at = defaults.lastIndexOf('\n', defaults.indexOf(marker)) + 1
     writeFileSync(defaultsFile, defaults.slice(0, at) + tile + defaults.slice(at))
   }
@@ -167,7 +173,7 @@ function check(webDir: string): void {
     }
     const found = publishedApps(webDir).find((a) => a.slug === slug)
     if (found?.devPort !== started.devPort) throw new Error('the template\'s app is not found as a published app')
-    if (!existsSync(join(started.dir, 'dist', 'ppe-app.json'))) throw new Error("the template's build has no ppe-app.json")
+    if (!existsSync(join(started.dir, 'dist', 'app.json'))) throw new Error("the template's build has no app.json")
     console.log(`make new-app's template starts an app that typechecks, passes its tests and builds (dev port ${started.devPort}).`)
   } finally {
     rmSync(started.dir, { recursive: true, force: true })
@@ -190,8 +196,8 @@ function main(argv: string[]): void {
   const started = newApp({ slug, name, nameLt: arg('--name-lt'), nameRu: arg('--name-ru') }, { webDir })
   const repo = join(webDir, '..')
   console.log(`Started ${name} in ${relative(repo, started.dir)}: dev port ${started.devPort}, e2e ${started.devPort + 1}.`)
-  console.log(`Its tile is in cmd/api/launcher-tiles.go, in POC (Testers only), at /apps/${slug}/: set its group, icon and colour there.`)
-  if (started.untranslated) console.log('Its Lithuanian or Russian name is still English: translate it in src/i18n and cmd/api/launcher-tiles.go (its i18n test fails until then).')
+  console.log(`Its tile is in cmd/api/launcher.go, published, in POC (Testers only): set its group, icon, colour and actions there (and its actions in public/app.json).`)
+  if (started.untranslated) console.log('Its Lithuanian or Russian name is still English: translate it in src/i18n and cmd/api/launcher.go (its i18n test fails until then).')
   console.log(`Run it: pnpm --dir web/apps/${slug} dev, and open http://localhost:5180/apps/${slug}/ through the staff app's dev server.`)
 }
 

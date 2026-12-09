@@ -68,31 +68,35 @@ both; Sign in in one makes the others read the sign-in again, and one that finds
 plain `<a href>` (`staffHref`, `adminHref`), a full page load. In development open
 Administration through the staff app's server, `http://localhost:5180/admin/`, which
 proxies `/admin` to Administration's (port 5182, `pnpm --dir apps/admin dev`). The Scan SIMs
-trial is a third app on the same terms, published at `/apps/sim-scan/` (`simScanHref`; port
-5184, `pnpm --dir apps/sim-scan dev`, proxied from 5180 for `/apps/sim-scan` before the
-launcher's `/apps`). A **published app** (ADR 0006 phase 3, `docs/specs/app-launcher.md`)
-builds with Vite's `base: './'` (its dev server keeps `/apps/<slug>/`), ships
-`public/ppe-app.json` (`slug`, the folder's name; `profile`, `standard` or `device`;
-`devPort`, its dev server's, the e2e server taking the next; the
+trial is a third app on the same terms, published on the apps origin (`API_APPS_URL`,
+A15-3c; in development at `/apps/sim-scan/`, port 5184, `pnpm --dir apps/sim-scan dev`,
+proxied from 5180 for `/apps/sim-scan` before the launcher's `/apps`). A **published app**
+(ADR 0006 phase 3, `docs/specs/app-launcher.md`) builds with Vite's `base: './'` (its dev
+server keeps `/apps/<slug>/`; nothing in its `index.html` may link from `/`: its favicons
+are copies in its `public/`), ships `public/app.json` (`slug`, the folder's name; `profile`,
+`standard` or `device`; `actions`, what its screens call, equal to its tile's spec in
+`cmd/api/launcher.go`; `devPort`, its dev server's; the
 staff app's, Administration's and App Launcher's are `published-apps.ts`' `fixedApps`), which is all the build, the deploy, the staff app's dev proxy
 and e2e need to find it (start one with `make new-app SLUG= NAME=`, from
-`web/templates/published-app`, which also adds its tile in POC; change the template when the
+`web/templates/published-app`, which also adds its tile, published, in POC; change the template when the
 apps' shared setup changes, as `pnpm check:new-app` in CI builds it), and reads where it is mounted and where its
-files are from `@ppe/routing`'s `basePath` and `filesBase` (the API's meta tags), never from
-`import.meta.env.BASE_URL`; its frame is `@ppe/launcher`'s `SignedIn` and `AppFrame` (the
-channel stripe, a way back, the Apps entry, Sign out, tabs), never one of its own: the frame's
+files are from `@ppe/routing`'s `basePath` and `filesBase` (the apps origin's meta tags), never from
+`import.meta.env.BASE_URL`; on the apps origin it signs in by an app token (`@ppe/app-shell`'s
+`TokenApiProvider`), so its links to the staff apps are absolute (`staffHref`) and it never
+asks for a password (a token passes no step-up); its frame is `@ppe/launcher`'s `SignedIn` and `AppFrame` (the
+channel stripe and the channel rules, a way back, the Apps entry, Sign out, tabs), never one of its own: the frame's
 bar scrolls away so the screen's `PageHeader` is the only sticky header. A phone's camera needs a secure address:
 `VITE_HTTPS=1 pnpm --dir apps/sim-scan dev` serves it on the LAN over https with a throwaway
 certificate. App Launcher is a fourth, at `/apps/` (`launcherHref`; port 5186,
 `pnpm --dir apps/launcher dev`, proxied from 5180 for `/apps` and `/apps/…` only).
 
 **Every app has a way back to App Launcher, and no app gains a row for it** (ADR 0006,
-`docs/specs/app-launcher.md`). For a user with several apps (`hasSeveralApps(apps)`
-from `@ppe/launcher`, over `useLauncher().list`: the API's list, loaded once per user and
-page; `@ppe/launcher` binds `@remisb/launcher-core` and `-react`, ADR 0009), an **Apps** entry (`Grip` icon, `launcherText().apps`, `launcherHref('/')`) sits in the
+`docs/specs/app-launcher.md`). For a user with several apps (`hasSeveralApps(tiles)`
+from `@ppe/launcher`, over `useLauncher().mine`: the user's launcher, loaded once per user and
+page; a published app's frame by its view's `several`; `@ppe/launcher` binds `@remisb/foundation-core` and `-react`, A15-3c), an **Apps** entry (`Grip` icon, `launcherText().apps`, `launcherHref('/')`) sits in the
 app's own menu: the More panel on a phone and the rail's or sidebar's foot elsewhere, or an
 icon in the header of an app with no menu. A new tile is registered on Administration's
-**Manage apps** (or, for every installation, added to `cmd/api/launcher-tiles.go` `launcherTiles`).
+**Manage apps** (or, for every installation, added to `cmd/api/launcher.go`'s `launcherSpecs`).
 Each app's `ApiProvider` sends its own slug as `app` (the `X-PPE-App` header), and an app
 that shows records' sources calls `setAppNames(appNames(list.apps))` (`@ppe/audit`).
 
@@ -534,18 +538,17 @@ images and requests come from the app's own origin only. So:
   frame inherits the page's policy and Safari applies its `frame-ancestors` to it, so
   `'none'` left the preview blank in Safari (Chrome ignores it). Other sites still may not
   frame the app.
-- **Published apps get their policy by profile** (ADR 0006 phase 3): `standard` is the staff
-  policy; `device` (the manifest's profile, Scan SIMs, ADR 0005) adds `'wasm-unsafe-eval'`
-  in `script-src` (its barcode and text readers are WebAssembly; still no `eval`) and
-  `worker-src 'self'` (the text reader's worker, from its own file, `workerBlobURL: false`),
-  and `Permissions-Policy: camera=(self)`. The API sends it with the page
-  (`github.com/remisb/applauncher/releases`, its policies from `cmd/api/published-app-routes.go`), Caddy with the files under `/apps/files/<profile>/`
-  (`@devicepolicy`; the staff policy goes on `@staffpolicy`, everything but a published
-  app's page), outside the global `header` block (whose `-Server` defers it, so it would
-  overwrite a per-path policy). Keep the staff app's line first: the staff and
-  Administration `csp.test.ts` read the first policy; `apps/sim-scan/src/csp.test.ts` checks
-  that the device policy is the staff one with exactly those two additions, and Go's
-  `TestPublishedPoliciesMatchCaddy` that the API's copies equal Caddy's. Its readers' files
+- **Published apps get their policy by profile**, from the API on the apps origin (A15-3c,
+  `cmd/api/apps-origin.go` `appsPolicies`: the foundation's `launcherhttp.DefaultPolicies` with
+  the theme script's hash): `standard` (its own files, the API's origin to call and load
+  pictures from, no framing, no forms posted, no camera) or `device` (the manifest's profile,
+  Scan SIMs, ADR 0005), which adds `'wasm-unsafe-eval'` in `script-src` (its readers are
+  WebAssembly; still no `eval`), `worker-src 'self' blob:`, `media-src 'self' blob:` and
+  `Permissions-Policy: camera=(self)`. Caddy sets none on that site (two would both be
+  enforced). Each app's `csp.test.ts` checks its inline scripts are the staff app's and hash to
+  `themeScript`; Go's `TestAppsPoliciesAllowTheTheme` the same from the API's side. The staff
+  origin's policy is the first and only one in `deploy/Caddyfile`, which the staff and
+  Administration `csp.test.ts` read. Its readers' files
   (WebAssembly, the worker, the cores and the English data) are its own build's, under
   `<filesBase>readers/` (`@ppe/sim-scan/reader-files`, on `@ppe/scan-kit`'s plugin), never from a CDN.
 - The e2e suite fails on any violation when run behind Caddy (`E2E_WEB_SERVER=caddy`, as CI does).

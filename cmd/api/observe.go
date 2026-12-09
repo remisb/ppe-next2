@@ -96,6 +96,10 @@ func (w *statusWriter) Write(b []byte) (int, error) {
 	return w.ResponseWriter.Write(b)
 }
 
+// Unwrap is the writer underneath, so http.NewResponseController reaches
+// the connection's (the apps origin's files lift its write deadline).
+func (w *statusWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
 // statusClientClosed is the status a request the client abandoned is counted under.
 const statusClientClosed = 499
 

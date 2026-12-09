@@ -1,9 +1,9 @@
-import type { Client, LauncherList } from '@ppe/api-client'
+import type { Client, LauncherMine } from '@ppe/api-client'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { tile } from './testing.ts'
+import { mineTile } from './testing.ts'
 
 // The signed-in user, as @ppe/app-shell's useApi would give it.
 const api = vi.hoisted(() => ({ value: { client: null as unknown, session: null as { userId: string } | null } }))
@@ -15,29 +15,38 @@ const { useLauncher } = await import('./load.ts')
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 function Pins() {
-  const { list } = useLauncher()
-  return <p>{list ? list.pins.join(',') : 'loading'}</p>
+  const { mine, failed, retry } = useLauncher()
+  return (
+    <button type="button" onClick={retry}>
+      {failed ? 'failed' : mine ? mine.pins.join(',') : 'loading'}
+    </button>
+  )
 }
 
-const listOf = (pins: string[]): LauncherList => ({ apps: [tile('workwear'), tile('admin')], pins, preview: false, channels: {}, choices: {} })
+const mineOf = (pins: string[]): LauncherMine => ({ tiles: [mineTile('workwear'), mineTile('admin')], pins, preview: false })
 
 let unmount = () => {}
 afterEach(() => unmount())
 
+function mount() {
+  const container = document.body.appendChild(document.createElement('div'))
+  const root = createRoot(container)
+  unmount = () => {
+    act(() => root.unmount())
+    container.remove()
+  }
+  return { container, root }
+}
+
 describe('useLauncher', () => {
-  it("never gives one user the previous user's list", async () => {
-    let second: (l: LauncherList) => void = () => {}
-    const get = vi
+  it("never gives one user the previous user's launcher", async () => {
+    let second: (m: LauncherMine) => void = () => {}
+    const mine = vi
       .fn()
-      .mockResolvedValueOnce(listOf(['admin']))
-      .mockReturnValueOnce(new Promise<LauncherList>((resolve) => (second = resolve)))
-    const client = { launcher: { get } } as unknown as Client
-    const container = document.body.appendChild(document.createElement('div'))
-    const root = createRoot(container)
-    unmount = () => {
-      act(() => root.unmount())
-      container.remove()
-    }
+      .mockResolvedValueOnce(mineOf(['admin']))
+      .mockReturnValueOnce(new Promise<LauncherMine>((resolve) => (second = resolve)))
+    const client = { launcher: { mine } } as unknown as Client
+    const { container, root } = mount()
     const signIn = async (userId: string) => {
       api.value = { client, session: { userId } }
       await act(async () => root.render(<Pins />))
@@ -45,11 +54,22 @@ describe('useLauncher', () => {
 
     await signIn('switch-a')
     expect(container.textContent).toBe('admin')
-    // B signs in on the same page (signing out does not reload it): A's list is not B's.
+    // B signs in on the same page (signing out does not reload it): A's launcher is not B's.
     await signIn('switch-b')
     expect(container.textContent).toBe('loading')
-    await act(async () => second(listOf(['workwear'])))
+    await act(async () => second(mineOf(['workwear'])))
     expect(container.textContent).toBe('workwear')
-    expect(get).toHaveBeenCalledTimes(2)
+    expect(mine).toHaveBeenCalledTimes(2)
+  })
+
+  it('asks again on Try again after a failed load', async () => {
+    const mine = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(mineOf(['admin']))
+    api.value = { client: { launcher: { mine } } as unknown as Client, session: { userId: 'retry-a' } }
+    const { container, root } = mount()
+    await act(async () => root.render(<Pins />))
+    expect(container.textContent).toBe('failed')
+    await act(async () => container.querySelector('button')?.click())
+    expect(container.textContent).toBe('admin')
+    expect(mine).toHaveBeenCalledTimes(2)
   })
 })

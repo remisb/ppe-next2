@@ -31,6 +31,9 @@ in `apps/workwear/.env.local` when 8090 is taken) and `/admin` to `VITE_ADMIN_TA
 `VITE_LAUNCHER_TARGET` (5186). `.claude/launch.json` has `api` (port 8090), `workwear`
 (port 5180), `admin` (port 5182), `sim-scan` (5184), `launcher` (5186), `docs-import` (5188), `docs-scan`
 (5190, and `docs-scan-https` for a phone's camera) and `ui-sdk-csp-spike` (5199) configs.
+In development a published app runs there, on the staff origin, signed in by the session cookie;
+deployed (and in e2e) it is its build on the apps origin (`API_APPS_URL`, A15-3c), signed in by an
+app token (`TokenApiProvider`), its staff links absolute, its frame's channel rules the foundation's.
 
 - `packages/api-client` is a **hand-written** typed client (`types.ts` mirrors the Go JSON);
   update it with every API change. Its `permissions.ts` lists the permission catalogue in

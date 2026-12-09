@@ -274,60 +274,41 @@ adapted in `cmd/api/checkers.go`), updates, merges or adds them; kept scans gain
 a page route and a link to the saved document (migration 0056, built; `ppe_app` may update those three columns alone); its mockup is `docs/ux/mockups/docs-scan.html`. It replaces Import
 Documents after its trial, sharing `@ppe/id-docs`, and uses ui-sdk only through `@ppe/ui`.
 **App Launcher** (ADR 0006, accepted with every recommended decision; phases 1 to 3 built; spec
-`docs/specs/app-launcher.md`, guide `docs/ux/app-launcher.html`; ADR 0009, built (step 5: the reference host `remisb/launcher-demo`), makes
-App Launcher, registry and releases, a reusable Go module, `github.com/remisb/applauncher` (private,
-`../../remis-libs/applauncher`, required at a tag; its npm packages `@remisb/launcher-core` and `-react`
-installed from it at a tag, bound to this site by `@ppe/launcher`), embedded through ports
-(`Can`, `Auditor`, `UserNames`, `TrialStats`, `launcherConfig` and `releasesConfig` in `cmd/api`), its
-tables in schema `launcher`; to change it, `replace` the module with the checkout, run `make test-db`
-and e2e here, tag it, then require the tag): a fourth app at `/apps/`
-(`web/apps/launcher`) showing every app and shortcut a user sees as big tiles in groups, with pins
-(the user's, by the API) and recent apps (per device). Its list is the API's registry
-(`github.com/remisb/applauncher/launcher`, migration 0042: `launcher_apps`, `launcher_pins`, `launcher_feedback`, schema `launcher` since 0068;
-`GET /api/v1/launcher` filtered per user by permission), whose default tiles the API inserts at
-start-up (`EnsureDefaults` with `cmd/api/launcher-tiles.go`'s `launcherTiles`, also after a test empties the database); administrators manage it
-on Administration's **Manage apps** (`launcher.app.admin`: register, edit, move, retire, feedback, Changes;
-events `app.*`). Apps in testing (POC, In development) are for the built-in **Testers** role
-(`launcher.app.preview`), behind **Show apps in testing**. `@ppe/launcher` loads the list once per user and page
-(`useLauncher`) for every app's **Apps** entry (no extra row), the staff app's ⌘K and the landing:
-someone with several apps (`hasSeveralApps`) who signs in at the staff app's `/` lands on `/apps/`
-(`ApiProvider`'s async `onSignedIn`). Each app sends its slug as `X-PPE-App` (`workwear`, `admin`,
-`launcher`, `sim-scan`, `docs-import`, `docs-scan`); the audit trail, security log, error list and Usage record any registered slug
-(the four source CHECKs widened in 0042). PPE Crew (`../PPE-staff`) is a linked tile opening its own site.
-Phase 3, **published apps** (migration 0043: `launcher_versions`, `launcher_channels`,
-`launcher_channel_choices`; `error_events.app_version`): an app on this site may be published as
-immutable **versions** (`YYYY.MM.DD-<commit>`, a `dist/` with `ppe-app.json` declaring its slug and
-**profile**, `standard` or `device`; older builds' capabilities still read) and **channels**
-(Stable for whoever sees the tile, Beta and Preview for testers; named variants were removed,
-migration 0047; events `app.version_published`,
-`app.channel_moved`; older trails also hold `app.channel_changed`). Scan SIMs is the first, at `/apps/sim-scan/`. Caddy serves a version's files from the `published` volume at
-`/apps/files/<profile>/<slug>/<version>/`; the API (`github.com/remisb/applauncher/releases`' `Pages`, mounted by `cmd/api/published-app-routes.go`, public
-`GET /apps/{slug}/{rest...}`; Caddy's `/apps/` routes are the snippet `deploy/caddy/launcher.caddy`) answers only its `index.html`, links rewritten, with `ppe-mount`,
-`ppe-files`, `ppe-version`, `ppe-channel` meta tags (read by `@ppe/routing`'s `basePath`/`filesBase`;
-kept in memory per version, with an `ETag`)
-and the profile's CSP (`TestPublishedPoliciesMatchCaddy`). `api -publish-app` reads a build's tar on
-stdin into `API_APPS_DIR`; a published app is any `web/apps/<slug>` with `public/ppe-app.json`
-(slug, profile, devPort), found from it by the Makefile, the web image, the dev proxy and e2e
-(`@ppe/launcher`'s `published-apps.ts`), and `make new-app` starts one from `web/templates/published-app`
-with its tile in `cmd/api/launcher-tiles.go` (POC; CI's `pnpm check:new-app` builds the template); `make prod-up` publishes `PUBLISHED_APPS` from the web image's
-`/srv/build/<app>` to Preview (first time also Stable), `make prod-publish APP= REF= [CHANNEL=]`
-builds a git ref (`deploy/build-app.sh`). Manage apps has **Versions and channels** (Make Stable/Beta/
-Preview, **Stable follows deploys**: migration 0044, a deploy's new version then moves Stable too, a re-run
-never; the Overview's `stable_behind` says when Preview has been ahead for 3 days);
-the launcher's **Versions** keeps each user's choice (by the API), honoured at the app's own address,
-and a published app off Stable shows `@ppe/launcher`'s `ChannelStripe`. A channel's audience decides who
-sees it, not who may open it: the page and files are public, the data the API's (the stripe fails
-closed to Stable). The slug rule is in `@ppe/api-client`'s `app-slugs.ts` too, and profiles map to
-policies in `cmd/api` (tests hold both, and the reserved slugs, to Go and the Caddyfile). Small apps use
-`@ppe/launcher`'s `SignedIn` and `AppFrame` (its bar scrolls away; the screen's header alone sticks).
-Defaults are the code's until an administrator changes one (`EnsureDefaults` syncs untouched
-tiles, audited). Manage apps' **Trials** (migration 0045: `user_version_activity`,
-`launcher_feedback.version`) shows each version's people, errors and feedback.
-`make prod-up` runs `api -prune-apps` (keeps what a channel opens and the newest five per app,
-removes folders no version names, fails naming the `prod-publish` command when a channel's files
-are missing) and publishes nothing from a checkout with local changes or from a web image built from
-another commit (`/srv/build/.commit`); a
-publish writes a recorded version's files again when they are missing (a restore, a lost volume).
+`docs/specs/app-launcher.md`, guide `docs/ux/app-launcher.html`). Since A15-3c it is the foundation's
+`launcher` (`github.com/remisb/foundation/launcher`, `launcherpg`: schema `launcher`, migration 0083,
+`launcherhttp`: the routes and the apps origin) in place of `github.com/remisb/applauncher` (ADR 0009's
+module, which leaves `go.mod`; the build token keeps it until A15-5). This site's part is
+`cmd/api/launcher.go` (`launcherConfig`, the tiles as `kit.AppSpec`s in `launcherSpecs`, `newLauncher`,
+the routes mounted under `/api/v1` by their policies) and `cmd/api/apps-origin.go`: a fourth app at
+`/apps/` (`web/apps/launcher`, the foundation's `LauncherScreen` from `@remisb/foundation-react`) showing
+every app and shortcut a user sees as big tiles in groups, with pins (the user's, by the API) and recent
+apps (per device). `EnsureDefaults` brings the code's tiles in at start-up (also after a test empties the
+database); administrators manage them on Administration's **Manage apps** (`launcher.app.admin`:
+register, edit, move, retire, feedback, versions and channels, Changes; events `launcher.*`, entity
+`launcher.app`; applauncher's `app.*` still read). Apps in testing (POC, In development) are for the
+built-in **Testers** role (`launcher.app.preview`; Admin does not imply it here). `@ppe/launcher` loads
+the user's launcher once per user and page (`useLauncher`) for every app's **Apps** entry, the staff app's
+⌘K and the landing (someone with several apps who signs in at `/` lands on `/apps/`). Each app sends its
+slug as `X-PPE-App`; the audit trail, security log, error list and Usage record it for an app the code
+declares. PPE Crew (`../PPE-staff`) is a linked tile opening its own site.
+**Published apps** (Scan SIMs, Import Documents, Scan Documents) run on their own origin, `API_APPS_URL`
+(`https://apps.gavort.nl`): the API serves their pages and files there (`launcherhttp.AppsOrigin`, by the
+request's host, before CORS and the sign-in; Caddy's second site proxies it whole), from the files store
+(`launcher/<slug>/<version id>/`), each with its build's profile's policy (`appsPolicies`: the
+foundation's, with the theme script's hash). They sign in by an app token their user's session hands over
+(below), capped to the actions their spec declares (and their `app.json` names). A build is a `dist/` with
+`app.json` (slug, profile `standard` or `device`, actions, devPort), published as an immutable **version**
+(`YYYY.MM.DD-<commit>`) by `api -publish-app` (`make prod-up` publishes `PUBLISHED_APPS` to Preview, the
+first time also Stable; `make prod-publish APP= REF= [CHANNEL=]` a git ref; `make publish-app` locally),
+with **channels** (Stable for whoever sees the tile, Beta and Preview for testers, at `/<slug>/~beta/` …;
+Manage apps' Make Stable/Beta/Preview; the Overview's `stable_behind` after 3 days). The upkeep and
+`-prune-apps` keep what a channel opens and the newest five. A published app is any `web/apps/<slug>` with
+`public/app.json`, found by the Makefile, the web image, the dev proxy and e2e (`published-apps.ts`); `make
+new-app` starts one from `web/templates/published-app` with its tile in `launcherSpecs`. Small apps use
+`@ppe/launcher`'s `SignedIn` and `AppFrame` (its bar scrolls away; on the apps origin it reads its view of
+the launcher by its token, sends a tester on to their chosen channel and anyone else back to Stable, and
+shows the foundation's `ChannelStripe`). Their old addresses on the staff origin (`/apps/<slug>/…`) answer a
+302 to the apps origin.
 
 
 **Platform packages** (foundation review P2 and P3, `remisb/foundation` `docs/review/11-ppe-migration.md`): one
@@ -371,21 +352,22 @@ whoever holds a permission of `role.SecondFactorPermissions` signs in with an au
 (`make prod-reset-second-factor`) clears one (`cmd/api/reset-second-factor.go`), and since A12-5c an Administrator does on
 Administration's Users (`DELETE /api/v1/users/{id}/second-factor`; Users shows "Second factor" or "Not set up yet", Roles which
 roles ask for one, workwear's Account the recovery codes left). Spec:
-`docs/specs/session-service.md` "Second factor". Its `launcher` replaces `applauncher` in A15
+`docs/specs/session-service.md` "Second factor". Its `launcher` replaced `applauncher` in A15-3c
 (decided 2026-12-08: the published apps on an origin of their own, Stable follows deploys and Trials dropped, Manage apps
 kept in PPE); A11-4 moved only the tiles' audiences to the permission keys. **App tokens** (A15-2): with `API_APPS_URL`, a
 published app on that origin is handed an app token by its user's session (`GET /api/v1/apps/authorize`, `POST
 /api/v1/apps/token`, `/apps/me`, refresh and revoke; `cmd/api/apps-routes.go`), identity's, capped to the app's
-`publishedAppActions` (`launcher-tiles.go`) for a tile the user sees (`launcherApps`, identity's `Apps`). From that origin a
+actions its tile's spec declares (`launcherSpecs`) for a tile the user sees (the launcher's `AppFor`, through `launcherApps`, identity's `Apps`); one whose tile it is not is sent to App Launcher. From that origin a
 request signs in by its Bearer token alone, never the cookie, needs no CSRF header, never passes a recent sign-in, and
 reaches no route any signed-in user may call but those for apps (`rt.forApps`: the three above, and since A15-3b the
 reads the apps need with no permission of their own: settings, an asset by number, employees by name and by id, and
 client errors). The hand-over's one-time codes are in
 schema `links` (migration 0082, the foundation's `linkspg`; `ppeidentity.AppCodeLinks`, purged by the upkeep). Spec:
-`docs/specs/session-service.md` "App tokens for published apps". **The web side** (A15-3b, idle until a build is served
-on the apps origin in A15-3c): `@ppe/routing` reads the apps origin's `app-*` meta tags beside `ppe-*` (`appApi`; a version's
+`docs/specs/session-service.md` "App tokens for published apps". **The web side** (A15-3b; in use since A15-3c, when the
+builds are served on the apps origin): `@ppe/routing` reads the apps origin's `app-*` meta tags beside `ppe-*` (`appApi`; a version's
 `app-channel` "" reads `@<version>`), and from there links to the staff apps on the API's origin (`staffOrigin`);
 `@ppe/app-shell`'s `ApiProvider` then becomes `TokenApiProvider`: the foundation's `createAppClient`
 (`@remisb/foundation-core` from `github.com/remisb/foundation` at v0.20.0) hands over, and PPE's client runs on its
 `fetch` (`csrfHeader: false`); the session is `/apps/me` (`sessionFromApp`); no sign-in form, Confirm your password or
-other tabs; Sign out ends the token and goes to App Launcher.
+other tabs; Sign out ends the token and goes to App Launcher. It exposes its app client (`appClient`) to the frame.
+`appsCORS` lets the apps origin read `Content-Disposition` (a download's name) and `X-Request-ID`.
