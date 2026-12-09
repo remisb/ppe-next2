@@ -32,15 +32,3 @@ export const appName = (app: { names: Record<string, string>; slug: string }): s
 export const appNames = (apps: readonly { names: Record<string, string>; slug: string }[]): Record<string, string> =>
   Object.fromEntries(apps.map((a) => [a.slug, appName(a)]))
 
-/**
- * The words App Launcher's screen gets: its badges (a tile's stage and
- * chosen channel) lead with a space, so a tile's name is read apart from
- * them ("Scan SIMs Pilot", not "Scan SIMsPilot"): the foundation's screen
- * puts them inside the tile's link with nothing between.
- */
-export const launcherScreenWords = (): Partial<LauncherWords> => {
-  const w = launcherText()
-  const apart = <K extends string>(m: Record<K, string>) => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, ` ${v}`])) as Record<K, string>
-  return { ...w, stage: apart(w.stage), channel: apart(w.channel) }
-}
-

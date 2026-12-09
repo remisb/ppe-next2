@@ -127,8 +127,8 @@ named by the tile's English name.
   replaces them, in order, each a tile the user sees, at most 50. Saving pins or a channel
   choice that fails puts them back as they were and says so (**Your pins could not be
   saved.**, **Your choice of version could not be saved.**). **Recent** apps stay on the device
-  (the foundation's `launcher:recent`), each user's alone: the launcher forgets another user's
-  as it opens (`forgetOthersRecent`). A deleted user's pins go, and their feedback keeps its rating alone
+  each user's alone (the foundation's `launcher:recent:<user id>`, as `LauncherScreen` gets the
+  user's id; v0.20.1; App Launcher drops PPE's old marker `launcher:recent:user`). A deleted user's pins go, and their feedback keeps its rating alone
   (`ForgetUser`, called after the user's delete).
 - **Feedback** (`launcher.feedback`): from an app's ⋯ in the launcher, **Works well**,
   **Confusing** or **Something broke**, with what they were trying to do (at most 2000
@@ -179,9 +179,8 @@ from the user's launcher list (`setAppNames`), else its slug.
   sign-in*, *Another site, with its own sign-in* or *An address of its own, with your
   sign-in*), its stage, its address, **Open** and **Pin** / **Unpin**, for an app
   **Feedback**, and for a tester's published app **Versions** (below).
-- A tile's badge (its stage, its channel) is read apart from its name ("Scan SIMs Pilot"):
-  the foundation's screen puts it inside the link with nothing between, so PPE's words lead
-  it with a space (`launcherScreenWords`).
+- A tile's badge (its stage, its channel) is read apart from its name, after a hidden comma,
+  by the foundation's screen since v0.20.1 (Chrome names the link `Scan SIMs , Pilot`).
 
 ## Serving
 
@@ -248,8 +247,7 @@ and build.
   `nosniff`, `no-referrer` and `same-origin` opener policy; a file is cached for a year. A
   page has the request timeout, a file none, nor the server's write deadline (the readers are
   many megabytes). Nothing of the API answers on that host, nor any address whose first
-  segment is not a published app's or `files` (404: launcherhttp redirects `/{slug}` from the
-  decoded path, so `/%2Fevil.com` would otherwise redirect off the origin). Caddy proxies the whole site to the API and sets no policy
+  segment is not a published app's or `files` (404; launcherhttp itself redirects only a valid slug since v0.20.1). Caddy proxies the whole site to the API and sets no policy
   there (`TestCaddyLeavesTheAppsToTheAPI`). `assets`, `files` and `api` are reserved slugs.
   **A published app's old address** on the staff origin (`/apps/<slug>/…`, a bookmark, the
   installed home-screen app's start) answers 302 to the same on the apps origin

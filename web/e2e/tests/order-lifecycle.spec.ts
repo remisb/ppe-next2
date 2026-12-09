@@ -271,11 +271,12 @@ test('App Launcher: the apps of the roles as tiles, pinned on this device, and a
   // An administrator's apps and shortcuts, in groups; Equipment is for Equipment Assignments alone.
   for (const name of ['Workwear & Equipment', 'Create Order', 'SIM Cards', 'Administration']) await expect(main.getByRole('link', { name, exact: true }).last()).toBeVisible()
   // A published app opens on its own origin (A15-3c).
-  // The badge is read apart from the name (launcherScreenWords).
-  await expect(main.getByRole('link', { name: 'Scan SIMs Pilot', exact: true })).toHaveAttribute('href', `${appsURL}/sim-scan/`)
+  // The badge is read apart from the name, after a hidden comma (the foundation's screen; Chrome's name has a
+  // space before it, as the comma is positioned apart).
+  await expect(main.getByRole('link', { name: 'Scan SIMs , Pilot', exact: true })).toHaveAttribute('href', `${appsURL}/sim-scan/`)
   await expect(main.getByRole('link', { name: 'Equipment', exact: true })).toHaveCount(0)
   // PPE Crew is another site, with its own sign-in: it opens in a new tab.
-  await expect(main.getByRole('link', { name: 'PPE Crew Pilot', exact: true })).toHaveAttribute('target', '_blank')
+  await expect(main.getByRole('link', { name: 'PPE Crew , Pilot', exact: true })).toHaveAttribute('target', '_blank')
   await expect(page.getByRole('heading', { name: 'People & Crew' })).toBeVisible()
 
   // Typing narrows the tiles; Enter opens the first.
@@ -4383,14 +4384,22 @@ test('Scan SIMs: photos of the cards read into a list, checked, added at once', 
   await expect(page.getByRole('button', { name: 'Add 1 SIM' })).toBeDisabled()
   await expect(rows.nth(0).getByText('No back: added without PIN and PUK.')).toBeVisible()
 
-  // The list scanned so far is kept while PIN and PUK is open: the tab switch only hides Scan. Show PIN and PUK
-  // needs a recent sign-in, which an app token never has (A15-4): SIM Cards' step below shows the codes.
+  // Show PIN and PUK: found by part of its number, shown, and recorded without the codes, by the app's token
+  // (it needs no recent sign-in, A15-4). The list scanned so far is kept meanwhile: the tab switch only hides Scan.
   const nav = page.getByRole('navigation', { name: 'Main' })
   await nav.getByRole('link', { name: 'PIN and PUK' }).click()
   await expect(rows).toHaveCount(1)
   await expect(rows.nth(0)).toBeHidden()
+  await page.getByLabel('SIM No. or phone number').fill('0000000049')
+  const found = page.getByRole('listitem').filter({ hasText: '8937099000000000049' })
+  await found.getByRole('button', { name: 'Show PIN and PUK' }).click()
+  await expect(found.getByText('4826', { exact: true })).toBeVisible()
+  await expect(found.getByText('31597264', { exact: true })).toBeVisible()
+  await expect(found.getByText('Shown and recorded in the Audit log.')).toBeVisible()
+  // Back on Scan, the card is still in the list; leaving PIN and PUK took its shown codes with it.
   await nav.getByRole('link', { name: 'Scan', exact: true }).click()
   await expect(rows.nth(0).getByTestId('sim-no')).toHaveText('8937099000000000049')
+  await expect(page.getByText('31597264', { exact: true })).toHaveCount(0)
   // Leaving with SIMs not added asks first, and so does Clear List.
   let asked = ''
   page.once('dialog', (d) => {
@@ -4412,11 +4421,11 @@ test('Scan SIMs: photos of the cards read into a list, checked, added at once', 
   await expect(page.getByRole('row', { name: /8937099000000000056/ })).toBeVisible()
   await added.getByRole('link').first().click()
   await openSection(/^Changes/)
-  await expect(page.getByText('PIN and PUK shown')).toHaveCount(0)
+  await expect(page.getByText('PIN and PUK shown')).toBeVisible()
   await expect(page.getByText('4826')).toHaveCount(0)
 
-  // In the staff app the card's key shows them (WARE-37): asked for on the click, so recorded, with no password
-  // asked (a recent sign-in); Done takes them off the page. A card without them has the key greyed out.
+  // In the staff app the card's key shows them too (WARE-37): asked for on the click, so recorded again, with no
+  // password asked; Done takes them off the page. A card without them has the key greyed out.
   await page.getByRole('button', { name: 'Show PIN and PUK' }).click()
   const codes = page.getByRole('dialog', { name: 'PIN and PUK' })
   await expect(codes).toContainText('SIM-')
@@ -4427,7 +4436,7 @@ test('Scan SIMs: photos of the cards read into a list, checked, added at once', 
   await codes.getByRole('button', { name: 'Done' }).click()
   await expect(codes).toBeHidden()
   await expect(page.getByText('31597264')).toHaveCount(0)
-  await expect(page.getByText('PIN and PUK shown')).toHaveCount(1)
+  await expect(page.getByText('PIN and PUK shown')).toHaveCount(2)
   // The SIM added by hand on Add SIM, earlier, has none.
   await page.goto('/assets/sim-cards')
   await page.getByRole('row', { name: /0089370011/ }).getByRole('link').first().click()
