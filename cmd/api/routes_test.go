@@ -343,9 +343,6 @@ func (m *memSystem) CountErrors(context.Context) (map[system.Kind]int, error) {
 }
 func (m *memSystem) PurgeErrors(context.Context, time.Time) (int64, error) { return 0, nil }
 func (m *memSystem) SampleSize(context.Context, time.Time) error           { return nil }
-func (m *memSystem) VersionErrors(context.Context, string) (map[string]system.VersionErrors, error) {
-	return map[string]system.VersionErrors{}, nil
-}
 func (m *memSystem) Database(context.Context, time.Time) (system.Database, error) {
 	return system.Database{Connections: map[string]int{}, Tables: []system.Table{}}, nil
 }
@@ -353,15 +350,10 @@ func (m *memSystem) Database(context.Context, time.Time) (system.Database, error
 // memUsage records nothing and reports an empty Usage screen.
 type memUsage struct{}
 
-func (memUsage) RecordActivity(context.Context, time.Time, uuid.UUID, string, string) error {
-	return nil
-}
-func (memUsage) VersionUse(context.Context, string, time.Time) (map[string]usage.VersionUse, error) {
-	return map[string]usage.VersionUse{}, nil
-}
-func (memUsage) PurgeActivity(context.Context, time.Time) (int64, error)  { return 0, nil }
-func (memUsage) SampleQuality(context.Context, usage.Quality) error       { return nil }
-func (memUsage) Read(context.Context, usage.Window) (usage.Report, error) { return usage.Report{}, nil }
+func (memUsage) RecordActivity(context.Context, time.Time, uuid.UUID, string) error { return nil }
+func (memUsage) PurgeActivity(context.Context, time.Time) (int64, error)            { return 0, nil }
+func (memUsage) SampleQuality(context.Context, usage.Quality) error                 { return nil }
+func (memUsage) Read(context.Context, usage.Window) (usage.Report, error)           { return usage.Report{}, nil }
 
 // memSecurity is an in-memory security.Store. Its reads for the Security
 // screen find nothing: the Postgres tests cover them. identity writes the

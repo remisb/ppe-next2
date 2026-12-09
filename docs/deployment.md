@@ -38,7 +38,11 @@ refuses to start without it): the API serves the apps' pages and files there fro
 the Spaces bucket, under `launcher/`), hands them app tokens (`docs/specs/session-service.md` "App tokens for published
 apps"), and Caddy's second site (`APPS_ADDRESS`) gets its certificate. It needs a DNS A record, `apps.gavort.nl` →
 the droplet, before the deploy. Migration 0082 adds schema `links`, whose rows (one-time codes) the upkeep purges;
-0083 moves App Launcher onto the foundation's launcher (`docs/specs/app-launcher.md`).
+0083 moves App Launcher onto the foundation's launcher (`docs/specs/app-launcher.md`). 0084 (A15-5) drops Trials' table
+`user_version_activity`, which an older API still writes on a published app's requests: between `migrate` and the new
+`api` starting, a few `usage: activity not recorded` ERROR lines are expected, and rolling A15-5 back must first apply
+`0084_trials_gone.down.sql` and delete its `schema_migrations` row (as for 0083 below), or the old API logs one on every
+such request.
 
 **Deploying A15-3c** (the launcher swap): first the DNS record and the `.env.prod` line
 `API_APPS_URL=https://apps.gavort.nl`; check both, and the files store the builds go to
@@ -72,8 +76,7 @@ dbbackup, pdf-mini (the assignment form's PDF, `internal/formpdf`) and foundatio
 Launcher since A15-3c, `docs/project-map.md`) are **private** repositories: the `api` and `backup` image builds read them with the
 `github_token` build secret (and the `caddy` web image too, for `@remisb/foundation-core` and `-react` from
 remisb/foundation at a tag), the gitignored file `.github-token` (a fine-grained token, read-only on
-remisb/dbbackup, remisb/pdf-mini, remisb/applauncher and remisb/foundation; applauncher is no longer read, and
-leaves the token with A15-5) beside `.env.prod`; CI uses the
+remisb/dbbackup, remisb/pdf-mini and remisb/foundation) beside `.env.prod`; CI uses the
 `DBBACKUP_READ_TOKEN` secret.
 Locally, Go fetches it over your own git credentials with `GOPRIVATE=github.com/remisb/*`.
 The DigitalOcean droplet serves it at `https://workwear.gavort.nl` (an A record in

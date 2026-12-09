@@ -4,7 +4,8 @@
   #83, #84 and #85 (`github.com/remisb/applauncher` v0.1.0, and v0.2.0 with the npm packages), step 5 as
   the reference host `remisb/launcher-demo` on v0.3.0, as "As built" below says. **Superseded in PPE by the
   foundation's `launcher`** (A15-3c, 2026-12-09; ADR 0006, "As built, A15-3c"): applauncher left `go.mod` and
-  the web; its build token and Trials' table go with A15-5
+  the web, and in A15-5 (2026-12-09) the build stopped reading it and Trials' table went (migration 0084);
+  `remisb/applauncher` and `remisb/launcher-demo` are archived
 - **Date:** 2026-11-27
 - **Scope:** backend (`internal/domain/launcher`, `cmd/api`'s launcher and published-app code,
   migrations 0042 to 0047), frontend (`@ppe/launcher`, `web/apps/launcher`, Administration's Manage

@@ -1,8 +1,9 @@
 # C4 model
 
 The whole of PPE-next2 in the [C4 model](https://c4model.com)'s levels, from the system in its
-surroundings down to the Go packages, the web packages and the two remisb modules it is built on:
-App Launcher (`github.com/remisb/applauncher`) and the foundation (`github.com/remisb/foundation`).
+surroundings down to the Go packages, the web packages and the remisb module it is built on, the
+foundation (`github.com/remisb/foundation`: sign-in, roles, App Launcher and more), beside three
+remisb libraries (muxstack, pdf-mini, dbbackup).
 The same diagrams as a page are [c4-model.html](c4-model.html).
 
 Drawn from the code on 2026-12-09: `docker-compose.prod.yml`, `deploy/Caddyfile`, the
@@ -21,7 +22,6 @@ user of something to what it uses, and say how.
 | Blue | The software system, or a container in it |
 | Light blue | A component (a Go package, a web package or app) |
 | Grey | An external system, or a module or library from outside this repository |
-| Dashed | Planned, not built |
 
 - [Level 1: System context](#level-1-system-context)
 - [Level 2: Containers](#level-2-containers)
@@ -67,7 +67,7 @@ flowchart TB
   ppe -.->|"mailto: link"| mailapp
   ppe -.->|"group link, Copy for WhatsApp"| whatsapp
   ppe -.->|"linked tile"| crew
-  github -.->|"applauncher, foundation, dbbackup,<br/>pdf-mini, muxstack at build"| ppe
+  github -.->|"foundation, dbbackup, pdf-mini,<br/>muxstack at build"| ppe
 
   classDef person fill:#08427b,stroke:#052e56,color:#ffffff
   classDef system fill:#1168bd,stroke:#0b4884,color:#ffffff
@@ -76,30 +76,36 @@ flowchart TB
 
 ## Level 2: Containers
 
-What runs on the droplet (`docker-compose.prod.yml`) and in the browser. Every app is on one
-origin, so one sign-in (the session cookie) serves them all. The `api` image is also the
-command line: `-worker`, `-publish-app`, `-prune-apps`, `-import-sims`, `-vault-backfill`,
-`-vault-reindex`, `-rewrap`, `-reseal-sim-codes`, `-seed-admin`, `-seed-demo`, `-healthcheck`.
+What runs on the droplet (`docker-compose.prod.yml`) and in the browser. The staff app,
+Administration and App Launcher are on one origin, so one sign-in (the session cookie) serves them
+all. The published apps are on an origin of their own (`API_APPS_URL`, apps.gavort.nl): the API
+serves their pages and files there from the files store, and they sign in by an app token their
+user's session hands over. The `api` image is also the command line: `-worker`, `-publish-app`,
+`-prune-apps`, `-import-sims`, `-vault-backfill`, `-vault-reindex`, `-rewrap`, `-reseal-sim-codes`,
+`-reset-second-factor`, `-seed-admin`, `-seed-demo`, `-healthcheck`.
 
 ```mermaid
 flowchart TB
   people["Staff, employees, testers,<br/>link holders<br/>[Person]"]:::person
 
   subgraph browser["The user's browser"]
-    workwear["Staff app: workwear<br/>[React SPA, at /]<br/>Orders, Employees, Catalogue,<br/>Company Assets, Document Vault"]:::container
-    adminapp["Administration: admin<br/>[React SPA, at /admin/]<br/>Users, roles, audit, security,<br/>system, settings, Manage apps"]:::container
-    launcherapp["App Launcher: launcher<br/>[React SPA, at /apps/]<br/>Tiles, pins, versions"]:::container
-    published["Published apps<br/>[React SPAs, versioned, at /apps/slug/]<br/>sim-scan, docs-import, docs-scan"]:::container
+    subgraph staff["Staff origin: workwear.gavort.nl"]
+      workwear["Staff app: workwear<br/>[React SPA, at /]<br/>Orders, Employees, Catalogue,<br/>Company Assets, Document Vault"]:::container
+      adminapp["Administration: admin<br/>[React SPA, at /admin/]<br/>Users, roles, audit, security,<br/>system, settings, Manage apps"]:::container
+      launcherapp["App Launcher: launcher<br/>[React SPA, at /apps/]<br/>Tiles, pins, versions"]:::container
+    end
+    subgraph appsorigin["Apps origin: apps.gavort.nl"]
+      published["Published apps<br/>[React SPAs, versioned, at /slug/]<br/>sim-scan, docs-import, docs-scan"]:::container
+    end
   end
 
   subgraph droplet["DigitalOcean droplet: docker compose"]
-    caddy["caddy<br/>[Container: Caddy, web image]<br/>TLS on one origin; serves the SPAs<br/>and published files; proxies the API"]:::container
-    api["api<br/>[Container: Go, cmd/api]<br/>REST /api/v1, sign-in, permissions,<br/>domains, hourly upkeep; the CLI"]:::container
+    caddy["caddy<br/>[Container: Caddy, web image]<br/>TLS on both origins; serves the staff SPAs;<br/>proxies the API and the apps origin"]:::container
+    api["api<br/>[Container: Go, cmd/api]<br/>REST /api/v1, sign-in, permissions,<br/>domains, the apps origin's pages,<br/>hourly upkeep; the CLI"]:::container
     worker["docworker<br/>[Container: Go, api -worker]<br/>Outbox jobs: text and OCR,<br/>archive PDFs, DOCX to PDF"]:::container
     backup["backup<br/>[Container: dbbackup agent]<br/>Scheduled pg_dump"]:::container
     migrate["migrate<br/>[Container: one-shot, psql]<br/>Applies internal/db/migrations"]:::container
-    db[("db<br/>[Container: Postgres 18]<br/>Schemas public, vault, personnel,<br/>launcher, outbox")]:::container
-    vpub[("published<br/>[Volume]<br/>profile/slug/version builds")]:::store
+    db[("db<br/>[Container: Postgres 18]<br/>Schemas public, access, identity,<br/>launcher, links, outbox,<br/>personnel, vault")]:::container
     vbak[("backups<br/>[Volume]<br/>Dumps")]:::store
   end
 
@@ -109,17 +115,17 @@ flowchart TB
   insights["DigitalOcean Insights<br/>[External system]"]:::external
 
   people -->|"HTTPS"| caddy
-  caddy -->|"serves the builds"| browser
-  browser -->|"JSON /api/v1, session cookie,<br/>X-PPE-App, via caddy"| api
-  caddy -->|"reverse proxy /api/,<br/>/apps/slug/ pages"| api
-  caddy -->|"reads files"| vpub
-  api -->|"publish-app"| vpub
+  caddy -->|"serves the builds"| staff
+  staff -->|"JSON /api/v1, session cookie,<br/>X-PPE-App, via caddy"| api
+  published -->|"JSON /api/v1 on the staff origin,<br/>app token, CORS, via caddy"| api
+  api -->|"pages and files, via caddy"| published
+  caddy -->|"reverse proxy /api/;<br/>the apps origin whole"| api
   api -->|"pgx, role ppe_app"| db
   worker -->|"claims outbox.jobs, pgx"| db
   backup -->|"pg_dump, dbbackup_runs"| db
   backup -->|"writes"| vbak
   migrate -->|"owner role"| db
-  api -->|"files, S3"| spaces
+  api -->|"files, published builds, S3"| spaces
   worker -->|"files, S3"| spaces
   backup -.->|"optional target"| spaces
   api -->|"RFC 3161"| tsa
@@ -139,31 +145,33 @@ Every Go package of `cmd/api` and `internal/`, grouped by the bounded context it
 some package in the other; the exact imports are in the [Go table](#go-packages). `cmd/api`
 imports nearly every package, wires them through ports and adapters (`checkers.go`,
 `wire_vault.go`) and alone speaks HTTP; the domains know no HTTP and no other domain's
-tables.
+tables. Sign-in and roles are the foundation's `identity` and `access`, bound to PPE by
+`platform/ppeidentity`, `platform/identitykeys` and `domain/role`; App Launcher is the
+foundation's `launcher`; every error is the foundation's `kit/apperr`.
 
 ```mermaid
 flowchart TB
   subgraph http["cmd/api: HTTP, wiring and the command line"]
     direction LR
-    router["Router and sign-in<br/>[Go: router.go, http.go, authn.go, auth-cookie.go, authz.go]<br/>Routes, each with its permission; session cookie or access token"]:::component
+    router["Router and sign-in<br/>[Go: router.go, http.go, authn.go, auth-cookie.go,<br/>authz.go, identity.go]<br/>Routes, each with its permission; the session cookie,<br/>or an app token from the apps origin"]:::component
     routes["Route handlers<br/>[Go: *-routes.go]<br/>JSON per domain; the only code that speaks HTTP"]:::component
     adapters["Adapters<br/>[Go: checkers.go, wire_vault.go]<br/>Fill the domains' ports with other domains' services"]:::component
-    launcherwire["App Launcher's host<br/>[Go: launcher-routes.go, launcher-tiles.go, published-app-routes.go]"]:::component
+    launcherwire["App Launcher's host<br/>[Go: launcher.go, apps-origin.go,<br/>apps-routes.go, publish-app.go]"]:::component
     jobsgo["Background<br/>[Go: jobs.go, worker.go]<br/>Upkeep tasks, outbox handlers"]:::component
-    cli["Server and subcommands<br/>[Go: main.go, config.go, import-sims.go,<br/>publish-app.go, vault-backfill.go, seed-demo.go]"]:::component
+    cli["Server and subcommands<br/>[Go: main.go, config.go, import-sims.go,<br/>vault-backfill.go, reset-second-factor.go, seed-demo.go]"]:::component
   end
 
-  iam["Users and sign-in<br/>[Go packages]<br/>domain/user · domain/session · domain/role<br/>security · platform/authz"]:::component
+  iam["Users and sign-in<br/>[Go packages]<br/>domain/user · domain/role · security<br/>platform/ppeidentity · platform/identitykeys<br/>platform/authz"]:::component
   ww["Workwear and people<br/>[Go packages]<br/>domain/employee · employeephoto · company<br/>catalogue · supplier · itemset · size · order<br/>dashboard · share · settings · mailtemplate"]:::component
   assets["Company Assets<br/>[Go package]<br/>domain/asset: SIM cards, equipment"]:::component
   vault["Document Vault<br/>[Go packages]<br/>vault · vault/document · vault/template<br/>vault/docx · vault/extract"]:::component
   personnel["Personnel files, sensitive<br/>[Go packages]<br/>personnel/document · personnel/scan<br/>personnel/mrz · personnel/colour · aiusage"]:::component
   print["Printed documents<br/>[Go packages]<br/>docpdf · formpdf · recordpdf<br/>registerpdf · pdffonts"]:::component
   ops["Administration and operations<br/>[Go packages]<br/>audit · tsa · system · monitor<br/>overview · usage · domain/backup"]:::component
-  platform["Platform, knows no domain<br/>[Go packages]<br/>outbox · files · sealbox · platform/sealedtable<br/>placeholder · email · apperr · db"]:::component
+  platform["Platform, knows no domain<br/>[Go packages]<br/>outbox · files · sealbox · platform/sealedtable<br/>platform/errtext · placeholder · email · db"]:::component
 
-  applauncher["applauncher<br/>[remisb module]<br/>launcher · launcherhttp · releases"]:::external
-  foundation["foundation<br/>[remisb module]<br/>kit · kit/apperr · links · retention · jobs"]:::external
+  foundation["foundation<br/>[remisb module]<br/>identity · access · keys · links · files<br/>httpx · kit · kit/apperr · retention · jobs"]:::external
+  flauncher["foundation's launcher<br/>[remisb module]<br/>launcher · launcherpg · launcherhttp"]:::external
   libs["Libraries<br/>[remisb modules]<br/>muxstack/middleware · pdf-mini · dbbackup"]:::external
   pg[("Postgres<br/>[Container]")]:::container
 
@@ -174,14 +182,16 @@ flowchart TB
   http -->|"calls services"| personnel
   http -->|"calls services"| ops
   http -->|"draws PDFs"| print
-  http -->|"mounts registry and pages"| applauncher
-  http -->|"upkeep runner, kit"| foundation
+  http -->|"db, outbox, files, sealing"| platform
+  http -->|"mounts routes, apps origin"| flauncher
+  http -->|"identity, access, links,<br/>upkeep runner, kit"| foundation
   http -->|"middleware"| libs
   ww -->|"field masks, prices"| iam
   ww -->|"employee reads MRZ names"| personnel
   assets -->|"kinds' access"| iam
   vault -->|"labels' access"| iam
-  vault -->|"docpdf draws templates"| print
+  vault -->|"vault/document draws PDFs"| print
+  print -->|"docpdf reads templates"| vault
   print -->|"form, register"| assets
   print -->|"Items Given Record"| ww
   iam -->|"records changes"| ops
@@ -189,19 +199,24 @@ flowchart TB
   assets -->|"records changes"| ops
   vault -->|"records changes"| ops
   personnel -->|"records changes"| ops
+  iam -->|"email, sealing"| platform
   vault -->|"outbox, files, sealing"| platform
   personnel -->|"sealing"| platform
   assets -->|"files, sealing"| platform
-  ww -->|"files, placeholders, errors"| platform
-  ops -->|"errors"| platform
-  iam -->|"kit.Authorizer"| foundation
-  ww -->|"links, kit.Hash"| foundation
-  vault -->|"retention, kit.Hash"| foundation
-  personnel -->|"retention"| foundation
+  ww -->|"files, placeholders, email"| platform
+  iam -->|"identity, access, keys,<br/>links, kit, errors"| foundation
+  ww -->|"links, kit, errors"| foundation
+  assets -->|"kit, errors"| foundation
+  vault -->|"retention, kit, errors"| foundation
+  personnel -->|"retention, errors"| foundation
+  ops -->|"kit.Auditor, errors"| foundation
+  platform -->|"errtext reads apperr"| foundation
+  flauncher -->|"kit, files, httpx"| foundation
   print -->|"pdf-mini"| libs
   ops -->|"dbbackup's runs"| libs
   http -->|"pgx, role ppe_app"| pg
-  applauncher -->|"schema launcher"| pg
+  flauncher -->|"schema launcher"| pg
+  foundation -->|"schemas identity,<br/>access, links"| pg
 
   classDef component fill:#85bbf0,stroke:#5d82a8,color:#0b2136
   classDef container fill:#438dd5,stroke:#2e6295,color:#ffffff
@@ -241,9 +256,10 @@ flowchart LR
 
   subgraph upkeep["Hourly upkeep: foundation jobs, an advisory lock, runs in upkeep_runs"]
     direction TB
-    t1["security events purge<br/>error list purge<br/>usage activity purge<br/>database size sample<br/>data quality sample"]:::component
-    t2["audit sealing<br/>audit timestamping<br/>audit verification<br/>audit purge"]:::component
-    t3["personnel files shredding<br/>kept scans purge<br/>shared links erasing<br/>document shredding<br/>render purge"]:::component
+    t1["security events purge<br/>app codes purge<br/>published apps prune<br/>error list purge<br/>database size sample<br/>usage activity purge<br/>data quality sample"]:::component
+    t2["audit sealing<br/>audit timestamping<br/>audit purge<br/>audit verification"]:::component
+    t3["personnel files shredding<br/>kept scans purge<br/>shared links erasing"]:::component
+    t4["document shredding<br/>render purge<br/>outbox purge<br/>archive sweep<br/>document link names"]:::component
   end
 
   vup -->|"insert in the change's transaction"| jobs
@@ -266,8 +282,9 @@ flowchart LR
 
 The pnpm workspace `web/`: six apps and twelve `@ppe/*` packages. Every app uses the six shared
 packages in the middle row; the arrows show what each app adds and what the packages use. All of
-it reaches the API through `@ppe/api-client`. A new published app starts from
-`web/templates/published-app` (`make new-app`).
+it reaches the API through `@ppe/api-client`. The published apps are served on the apps origin; a
+new one starts from `web/templates/published-app` (`make new-app`). `@remisb/foundation-core` and
+`@remisb/foundation-react` are installed from the foundation at its tag.
 
 ```mermaid
 flowchart TB
@@ -283,8 +300,8 @@ flowchart TB
 
   subgraph shared["Used by every app"]
     direction LR
-    appshell["@ppe/app-shell<br/>sign-in, session, frame"]:::component
-    launcherpkg["@ppe/launcher<br/>Apps entry, SignedIn, AppFrame,<br/>ChannelStripe, published apps"]:::component
+    appshell["@ppe/app-shell<br/>sign-in, session, frame,<br/>app token on the apps origin"]:::component
+    launcherpkg["@ppe/launcher<br/>Apps entry, SignedIn, AppFrame,<br/>channels, published apps"]:::component
     ui["@ppe/ui<br/>components, charts, export"]:::component
     routing["@ppe/routing<br/>bases, filesBase"]:::component
     i18n["@ppe/i18n<br/>EN, LT, RU"]:::component
@@ -303,8 +320,8 @@ flowchart TB
 
   subgraph extweb["Libraries from outside the workspace"]
     direction LR
-    lcore["@remisb/launcher-core<br/>[applauncher npm]"]:::external
-    lreact["@remisb/launcher-react<br/>[applauncher npm]"]:::external
+    fcore["@remisb/foundation-core<br/>[foundation npm]"]:::external
+    freact["@remisb/foundation-react<br/>[foundation npm]"]:::external
     uisdk["@ui-sdk/core, @ui-sdk/react,<br/>@base-ui/react, Tailwind"]:::external
     ocr["tesseract.js, zxing-wasm"]:::external
   end
@@ -316,8 +333,8 @@ flowchart TB
   workwear --> backups
   adminapp --> audit
   adminapp --> backups
-  launcherapp --> lcore
-  launcherapp --> lreact
+  launcherapp --> fcore
+  launcherapp --> freact
   simscan --> simscanpkg
   simscan --> scankit
   docsimport --> iddocs
@@ -327,10 +344,11 @@ flowchart TB
   docsscan --> mrz
   docsscan --> scankit
   launcherpkg --> appshell
-  launcherpkg --> lcore
-  launcherpkg --> lreact
+  launcherpkg --> fcore
+  launcherpkg --> freact
   appshell --> ui
   appshell --> routing
+  appshell -->|"createAppClient"| fcore
   ui --> i18n
   ui --> apiclient
   ui --> uisdk
@@ -351,13 +369,14 @@ flowchart TB
 
 ## Level 3: App Launcher and the foundation
 
-Where PPE-next2 ends and the two remisb modules begin. Both are private repositories required at
-a tag; App Launcher also ships two npm packages installed from it at a tag. The module never signs
-anyone in, decides access or reads the host's tables: PPE gives it what it needs through the
-ports in the middle ([ADR 0009](adr/0009-app-launcher-as-a-reusable-module.md)). PPE uses five of
-the foundation's packages today; `identity`, `access`, the `Auditor` and its `launcher` come with
-A11 and P7 (`remisb/foundation` `docs/review/11-ppe-migration.md`). App Launcher does not depend
-on the foundation.
+Where PPE-next2 ends and the foundation begins. `github.com/remisb/foundation` is a private
+repository required at a tag (v0.20.1); its two npm packages are installed from it at the same tag.
+App Launcher is the foundation's `launcher` since A15-3c; `github.com/remisb/applauncher`, which it
+replaced, was retired in A15-5 (the status of [ADR 0009](adr/0009-app-launcher-as-a-reusable-module.md)).
+The modules never read PPE's tables: PPE gives them what they need through the ports it implements,
+in `cmd/api` and `internal/platform`. Schema `launcher` (migration 0083) is the module's SQL, kept
+equal to launcherpg's by `TestPostgresLauncherSchemaIsTheModules`; schemas `access`, `identity` and
+`links` (0077, 0079, 0082) are kept equal to their modules' by its three siblings in `cmd/api`.
 
 ```mermaid
 flowchart TB
@@ -365,88 +384,107 @@ flowchart TB
     direction TB
     subgraph ppego["Go"]
       direction LR
-      main["cmd/api main.go<br/>wiring"]:::component
-      ports["Ports PPE implements<br/>launcherhttp.Host: Actor, Can, Decode, Write, Error<br/>launcher.Config: launcherConfig, launcher-tiles.go<br/>launcher.UserNames, launcherAudit, TrialStats<br/>releases.Config: releasesConfig"]:::component
+      main["cmd/api main.go<br/>wiring: launcherpg.New, identitypg.New,<br/>linkspg.New, files.Open"]:::component
+      ports["Ports PPE implements: cmd/api launcher.go<br/>launcherConfig: languages, groups, icons, apps origin<br/>launcherSpecs: the tiles as kit.AppSpec<br/>newLauncher: launcher.Deps with access,<br/>audit.Auditor, launcherUserNames, the files store<br/>launcherApps: identity.Apps<br/>registerLauncherRoutes: on httpx, by policy"]:::component
+      appsgo["cmd/api apps-origin.go, apps-routes.go,<br/>publish-app.go<br/>appsPolicies, app tokens, publish, prune"]:::component
+      signin["cmd/api identity.go, authn.go<br/>platform/ppeidentity, platform/identitykeys<br/>identity's config, links, key ring"]:::component
+      roles["domain/role<br/>NewAccess, Grants: roles in access"]:::component
       jobsgo["cmd/api jobs.go<br/>upkeep tasks"]:::component
-      authz["platform/authz<br/>kit.Authorizer, kit.Principal"]:::component
-      users["order, share<br/>confirmation and Share Link tokens"]:::component
+      authz["platform/authz<br/>the domains' default and<br/>their tests' Authorizer"]:::component
+      tokens["order, share<br/>confirmation and Share Link tokens"]:::component
       hashers["order, asset, vault/template,<br/>vault/document<br/>kit.Hash, kit.Encode"]:::component
       askers["asset, catalogue, employee,<br/>vault/document<br/>kit.Principal to the Authorizer"]:::component
       retainers["vault/document, personnel/document<br/>when a document is due"]:::component
-      mig["internal/db migrations<br/>0042, 0068: schema launcher"]:::component
+      errs["every domain, platform/errtext<br/>errors and their text"]:::component
+      mig["internal/db migrations<br/>0077 access, 0079 identity,<br/>0082 links, 0083 launcher"]:::component
     end
     subgraph ppeweb["Web and deploy"]
       direction LR
-      ppelauncher["@ppe/launcher<br/>binds the launcher to this site"]:::component
       launcherapp["web/apps/launcher"]:::component
-      caddyfile["deploy/Caddyfile<br/>import launcher"]:::component
-      snippet["deploy/caddy/launcher.caddy<br/>the module's snippet, same text"]:::component
-    end
-  end
-
-  subgraph al["github.com/remisb/applauncher"]
-    direction TB
-    subgraph algo["Go packages"]
-      direction LR
-      almig["applauncher<br/>Migrations, SQL"]:::external
-      allauncher["launcher<br/>registry: tiles, audiences, pins,<br/>feedback, versions, channels;<br/>Service, PostgresRepository"]:::external
-      alhttp["launcherhttp<br/>the registry's routes"]:::external
-      alrel["releases<br/>Pages at /apps/slug/,<br/>publish and prune builds"]:::external
-    end
-    subgraph alweb["npm packages and Caddy"]
-      direction LR
-      alcore["@remisb/launcher-core<br/>wire types, tile and channel rules,<br/>recent apps, words"]:::external
-      alreact["@remisb/launcher-react<br/>LauncherScreen, ChannelStripe,<br/>TileIcon, useLauncherList"]:::external
-      alcaddy["caddy/launcher.caddy"]:::external
+      ppelauncher["@ppe/launcher<br/>binds the launcher to this site"]:::component
+      appshell["@ppe/app-shell<br/>TokenApiProvider on the apps origin"]:::component
+      caddyfile["deploy/Caddyfile<br/>/apps/ files; the apps origin<br/>proxied to the API whole"]:::component
     end
   end
 
   subgraph fd["github.com/remisb/foundation"]
-    direction LR
-    kit["kit<br/>Principal, Action, Authorizer,<br/>Encode, Hash"]:::external
-    kapperr["kit/apperr<br/>the one error type"]:::external
-    links["links<br/>NewToken, HashToken"]:::external
-    retention["retention<br/>documents' due dates"]:::external
-    fjobs["jobs<br/>named tasks under an advisory lock"]:::external
-    planned["identity, access, Auditor, launcher<br/>[planned: A11, P7]"]:::planned
+    direction TB
+    subgraph fdl["launcher"]
+      direction LR
+      fl["launcher<br/>registry: tiles, audiences, pins,<br/>feedback, versions, channels;<br/>Publish, Prune"]:::external
+      flpg["launcherpg<br/>the Repository, its SQL"]:::external
+      flhttp["launcherhttp<br/>the registry's routes;<br/>AppsOrigin: pages and files"]:::external
+    end
+    subgraph fdgo["Go packages PPE uses"]
+      direction LR
+      fid["identity · identitypg<br/>sign-in, sessions, security log,<br/>second factor, app tokens"]:::external
+      facc["access · accesspg<br/>roles and grants"]:::external
+      fkeys["keys<br/>key rings"]:::external
+      flinks["links · linkspg<br/>NewToken, HashToken;<br/>one-time codes"]:::external
+      ffiles["files<br/>the published builds' store"]:::external
+      fhttpx["httpx<br/>routes by policy, problem+json"]:::external
+      kit["kit<br/>Principal, Action, Authorizer,<br/>Auditor, AppSpec, Encode, Hash"]:::external
+      kapperr["kit/apperr<br/>the one error type"]:::external
+      retention["retention<br/>documents' due dates"]:::external
+      fjobs["jobs<br/>named tasks under an advisory lock"]:::external
+    end
+    subgraph fdweb["npm packages"]
+      direction LR
+      fcore["@remisb/foundation-core<br/>wire types, tile and channel rules,<br/>createAppClient, words"]:::external
+      freact["@remisb/foundation-react<br/>LauncherScreen, ChannelStripe"]:::external
+    end
   end
 
-  pg[("Postgres<br/>schema launcher")]:::container
+  pg[("Postgres<br/>schemas launcher, identity,<br/>access, links")]:::container
 
-  main -->|"NewService, NewPostgresRepository"| allauncher
-  main -->|"mounts Routes"| alhttp
-  main -->|"NewPages, publish, prune"| alrel
-  ports -->|"given to"| allauncher
-  ports -->|"given to"| alhttp
-  ports -->|"given to"| alrel
-  alhttp --> allauncher
-  alrel --> allauncher
-  allauncher --> pg
-  mig -->|"same schema as<br/>applauncher.Migrations, tested"| almig
+  main -->|"launcherpg.New"| flpg
+  main -->|"identitypg.New"| fid
+  main -->|"linkspg.New"| flinks
+  main -->|"files.Open"| ffiles
+  ports -->|"given to NewService"| fl
+  ports -->|"Register"| flhttp
+  ports -->|"launcherApps, given to"| fid
+  ports --> fhttpx
+  appsgo -->|"AppsOrigin, Policy"| flhttp
+  appsgo -->|"Publish, Prune"| fl
+  appsgo -->|"app tokens"| fid
+  signin --> fid
+  signin --> facc
+  signin --> fkeys
+  signin --> flinks
+  roles --> facc
+  flhttp --> fl
+  flhttp --> fhttpx
+  flpg --> fl
+  fl --> ffiles
+  flpg -->|"schema launcher"| pg
+  fid -->|"schema identity"| pg
+  facc -->|"schema access"| pg
+  flinks -->|"schema links"| pg
+  mig -->|"same SQL as launcherpg's,<br/>tested"| flpg
   mig --> pg
   launcherapp --> ppelauncher
-  launcherapp --> alcore
-  launcherapp --> alreact
-  ppelauncher --> alcore
-  ppelauncher --> alreact
-  alreact --> alcore
-  caddyfile --> snippet
-  snippet -.->|"copied from"| alcaddy
+  launcherapp --> fcore
+  launcherapp --> freact
+  ppelauncher --> fcore
+  ppelauncher --> freact
+  appshell -->|"createAppClient"| fcore
+  freact --> fcore
+  caddyfile -->|"the apps origin, whole"| appsgo
   authz --> kit
   authz --> kapperr
-  users --> links
+  tokens --> flinks
   hashers --> kit
   askers --> kit
-  askers -->|"asks"| authz
+  askers -->|"asks, in the API"| facc
+  askers -->|"asks, by default"| authz
   retainers --> retention
   jobsgo --> fjobs
-  authz -.->|"replaced at A11"| planned
-  allauncher -.->|"foundation's launcher, P7"| planned
+  errs --> kapperr
 
   classDef component fill:#85bbf0,stroke:#5d82a8,color:#0b2136
   classDef container fill:#438dd5,stroke:#2e6295,color:#ffffff
   classDef external fill:#8b8b8b,stroke:#6b6b6b,color:#ffffff
-  classDef planned fill:#ffffff,stroke:#8b8b8b,color:#5b5e74,stroke-dasharray:5 4
 ```
 
 ## Tables: every edge
@@ -457,49 +495,53 @@ them. They are `go list` and the `package.json` files on 2026-12-09.
 ### Go packages
 
 Each package's imports from this repository and from remisb modules (`internal/` and the module
-path `github.com/remisb/` left out). Tests, `internal/db/dbtest` and `internal/db/testlock` are
-left out.
+path `github.com/remisb/` left out), this repository's first. Tests, `internal/db/dbtest`,
+`internal/db/testlock` (and `cmd/testlock`, which imports only it) and the test helpers
+`domain/role/roletest` and `vault/docx/docxtest` are left out.
 
 | Package | Imports |
 | --- | --- |
-| `cmd/api` | every package below but `email`, `placeholder`, `pdffonts`, `platform/sealedtable`; `applauncher/launcher`, `applauncher/launcherhttp`, `applauncher/releases`, `foundation/jobs`, `foundation/kit`, `muxstack/middleware` |
-| `aiusage` | `apperr`, `audit`, `sealbox` |
-| `audit` | `apperr` |
+| `cmd/api` | every package below but `email`, `pdffonts`, `placeholder`, `platform/sealedtable`; `foundation/access`, `foundation/files`, `foundation/httpx`, `foundation/identity`, `foundation/identity/identitypg`, `foundation/jobs`, `foundation/kit`, `foundation/kit/apperr`, `foundation/launcher`, `foundation/launcher/launcherhttp`, `foundation/launcher/launcherpg`, `foundation/links`, `foundation/links/linkspg`, `muxstack/middleware` |
+| `aiusage` | `audit`, `sealbox`, `foundation/kit/apperr` |
+| `audit` | `foundation/kit`, `foundation/kit/apperr` |
 | `docpdf` | `pdffonts`, `vault/template`, `pdf-mini`, `pdf-mini/layout` |
-| `domain/asset` | `apperr`, `audit`, `files`, `platform/authz`, `sealbox`, `foundation/kit` |
+| `domain/asset` | `audit`, `files`, `platform/authz`, `sealbox`, `foundation/kit`, `foundation/kit/apperr` |
 | `domain/backup` | `dbbackup`, `dbbackup/postgres` |
-| `domain/catalogue` | `apperr`, `audit`, `domain/size`, `platform/authz`, `foundation/kit` |
-| `domain/company` | `apperr`, `audit` |
-| `domain/dashboard` | `apperr`, `domain/catalogue`, `domain/order`, `domain/size` |
-| `domain/employee` | `apperr`, `audit`, `domain/size`, `personnel/mrz`, `platform/authz`, `foundation/kit` |
-| `domain/employeephoto` | `apperr`, `audit`, `files` |
-| `domain/itemset` | `apperr`, `audit` |
-| `domain/mailtemplate` | `apperr`, `audit`, `placeholder` |
-| `domain/order` | `apperr`, `audit`, `domain/size`, `foundation/kit`, `foundation/links` |
-| `domain/role` | `apperr`, `audit` |
-| `domain/session` | `apperr`, `security` |
-| `domain/settings` | `apperr`, `audit`, `email` |
-| `domain/share` | `apperr`, `audit`, `foundation/links` |
-| `domain/supplier` | `apperr`, `audit`, `email` |
-| `domain/user` | `apperr`, `audit`, `domain/role`, `email` |
+| `domain/catalogue` | `audit`, `domain/size`, `platform/authz`, `foundation/kit`, `foundation/kit/apperr` |
+| `domain/company` | `audit`, `foundation/kit/apperr` |
+| `domain/dashboard` | `domain/catalogue`, `domain/order`, `domain/size`, `foundation/kit/apperr` |
+| `domain/employee` | `audit`, `domain/size`, `personnel/mrz`, `platform/authz`, `foundation/kit`, `foundation/kit/apperr` |
+| `domain/employeephoto` | `audit`, `files`, `foundation/kit/apperr` |
+| `domain/itemset` | `audit`, `foundation/kit/apperr` |
+| `domain/mailtemplate` | `audit`, `placeholder`, `foundation/kit/apperr` |
+| `domain/order` | `audit`, `domain/size`, `foundation/kit`, `foundation/kit/apperr`, `foundation/links` |
+| `domain/role` | `audit`, `foundation/access`, `foundation/access/accesspg`, `foundation/identity`, `foundation/kit`, `foundation/kit/apperr` |
+| `domain/settings` | `audit`, `email`, `foundation/kit/apperr` |
+| `domain/share` | `audit`, `foundation/kit/apperr`, `foundation/links` |
+| `domain/supplier` | `audit`, `email`, `foundation/kit/apperr` |
+| `domain/user` | `audit`, `domain/role`, `email`, `foundation/identity`, `foundation/kit`, `foundation/kit/apperr` |
 | `formpdf` | `domain/asset`, `pdffonts`, `pdf-mini`, `pdf-mini/layout` |
+| `outbox` | `platform/errtext` |
 | `pdffonts` | `pdf-mini` |
-| `personnel/colour` | `aiusage`, `apperr` |
-| `personnel/document` | `apperr`, `audit`, `personnel/mrz`, `platform/sealedtable`, `sealbox`, `foundation/retention` |
-| `personnel/scan` | `apperr`, `audit`, `personnel/document`, `personnel/mrz`, `platform/sealedtable`, `sealbox` |
+| `personnel/colour` | `aiusage`, `foundation/kit/apperr` |
+| `personnel/document` | `audit`, `personnel/mrz`, `platform/sealedtable`, `sealbox`, `foundation/kit/apperr`, `foundation/retention` |
+| `personnel/scan` | `audit`, `personnel/document`, `personnel/mrz`, `platform/sealedtable`, `sealbox`, `foundation/kit/apperr` |
 | `platform/authz` | `foundation/kit`, `foundation/kit/apperr` |
+| `platform/errtext` | `foundation/kit/apperr` |
+| `platform/identitykeys` | `sealbox`, `foundation/keys` |
+| `platform/ppeidentity` | `audit`, `platform/identitykeys`, `foundation/access`, `foundation/identity`, `foundation/kit`, `foundation/links` |
 | `platform/sealedtable` | `sealbox` |
 | `recordpdf` | `domain/order`, `formpdf`, `pdf-mini`, `pdf-mini/layout` |
 | `registerpdf` | `domain/asset`, `formpdf`, `pdf-mini`, `pdf-mini/layout` |
-| `security` | `apperr`, `audit` |
-| `system` | `apperr`, `audit` |
+| `security` | `audit`, `foundation/kit/apperr` |
+| `system` | `audit`, `foundation/kit/apperr` |
 | `usage` | `audit` |
 | `vault` | `files` |
+| `vault/document` | `audit`, `docpdf`, `files`, `outbox`, `platform/authz`, `platform/sealedtable`, `sealbox`, `vault`, `vault/docx`, `vault/extract`, `vault/template`, `foundation/kit`, `foundation/kit/apperr`, `foundation/retention` |
 | `vault/docx` | `placeholder` |
 | `vault/extract` | `files` |
-| `vault/template` | `apperr`, `audit`, `files`, `vault`, `vault/docx`, `foundation/kit` |
-| `vault/document` | `apperr`, `audit`, `docpdf`, `files`, `outbox`, `platform/authz`, `platform/sealedtable`, `sealbox`, `vault`, `vault/docx`, `vault/extract`, `vault/template`, `foundation/kit`, `foundation/retention` |
-| `apperr`, `db`, `domain/size`, `email`, `files`, `monitor`, `outbox`, `overview`, `personnel/mrz`, `placeholder`, `sealbox`, `tsa` | none |
+| `vault/template` | `audit`, `files`, `vault`, `vault/docx`, `foundation/kit`, `foundation/kit/apperr` |
+| `db`, `domain/size`, `email`, `files`, `monitor`, `overview`, `personnel/mrz`, `placeholder`, `sealbox`, `tsa` | none |
 
 ### Web packages
 
@@ -509,12 +551,12 @@ Each app's and package's `@ppe/*` and `@remisb/*` dependencies, and its main out
 | --- | --- |
 | `apps/workwear` | `api-client`, `app-shell`, `audit`, `backups`, `i18n`, `launcher`, `routing`, `ui`; `@base-ui/react` |
 | `apps/admin` | `api-client`, `app-shell`, `audit`, `backups`, `i18n`, `launcher`, `routing`, `ui` |
-| `apps/launcher` | `api-client`, `app-shell`, `i18n`, `launcher`, `routing`, `ui`, `@remisb/launcher-core`, `@remisb/launcher-react` |
+| `apps/launcher` | `api-client`, `app-shell`, `i18n`, `launcher`, `routing`, `ui`, `@remisb/foundation-core`, `@remisb/foundation-react` |
 | `apps/sim-scan` | `api-client`, `app-shell`, `i18n`, `launcher`, `routing`, `scan-kit`, `sim-scan`, `ui` |
 | `apps/docs-import` | `api-client`, `app-shell`, `i18n`, `id-docs`, `launcher`, `mrz`, `routing`, `scan-kit`, `ui` |
 | `apps/docs-scan` | `api-client`, `app-shell`, `i18n`, `id-docs`, `launcher`, `mrz`, `routing`, `scan-kit`, `ui`; `@tesseract.js-data/lit` |
-| `packages/app-shell` | `api-client`, `i18n`, `routing`, `ui` |
-| `packages/launcher` | `api-client`, `app-shell`, `i18n`, `routing`, `ui`, `@remisb/launcher-core`, `@remisb/launcher-react` |
+| `packages/app-shell` | `api-client`, `i18n`, `routing`, `ui`, `@remisb/foundation-core` |
+| `packages/launcher` | `api-client`, `app-shell`, `i18n`, `routing`, `ui`, `@remisb/foundation-core`, `@remisb/foundation-react` |
 | `packages/ui` | `api-client`, `i18n`; `@ui-sdk/core`, `@ui-sdk/react`, `@base-ui/react`, Tailwind, shadcn |
 | `packages/audit` | `api-client`, `i18n`, `ui` |
 | `packages/backups` | `api-client`, `i18n`, `ui` |
@@ -526,14 +568,14 @@ Each app's and package's `@ppe/*` and `@remisb/*` dependencies, and its main out
 
 ### Containers
 
-From `docker-compose.prod.yml`.
+From `docker-compose.prod.yml` and `deploy/Caddyfile`.
 
 | Service | Image | Does |
 | --- | --- | --- |
-| `caddy` | `ppe-next2-web` (Caddy with the built apps) | TLS, serves `/`, `/admin/`, `/apps/` and the `published` volume, proxies `/api/` and published apps' pages to `api`; imports `deploy/sites/*.caddy` (data-sync-ui on its own name) |
-| `api` | `ppe-next2-api` | The API and the hourly upkeep (by default); its subcommands are the command line |
+| `caddy` | `ppe-next2-web` (Caddy with the built apps) | TLS for two sites. The staff origin (`SITE_HOST`) serves `/`, `/admin/` and `/apps/` (App Launcher) and proxies `/api/`, `/health`, `/ready` and every other `/apps/` address to `api`; the apps origin (`API_APPS_URL`) is proxied to `api` whole. Imports `deploy/sites/*.caddy` (data-sync-ui on its own name) |
+| `api` | `ppe-next2-api` | The API, the apps origin's pages and files (from the files store), and the hourly upkeep (by default); its subcommands are the command line |
 | `docworker` | `ppe-next2-docworker` (root `Dockerfile`, target `docworker`) | `api -worker`: the outbox's jobs, with Poppler, Tesseract and LibreOffice |
 | `backup` | `ppe-next2-backup` (`deploy/backup.Dockerfile`) | dbbackup's agent on the Postgres image |
 | `migrate` | Postgres image | One-shot: `deploy/migrate.sh` applies `internal/db/migrations` |
 | `db` | `postgres:18-alpine` | The one database |
-| volumes | `db-data`, `backups`, `published`, `caddy-data`, `caddy-config` | |
+| volumes | `db-data`, `backups`, `caddy-data`, `caddy-config` | |

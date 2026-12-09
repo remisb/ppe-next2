@@ -21,7 +21,7 @@ the **Backups** screen. What the screen shows: [specs/backup-service.md](specs/b
 
 After a change: `make prod-build && make prod-up`.
 
-### The GitHub token (dbbackup, pdf-mini and foundation are private repositories; applauncher until A15-5)
+### The GitHub token (dbbackup, pdf-mini and foundation are private repositories)
 
 The `api` image (Go module download) fetches `github.com/remisb/dbbackup`,
 `github.com/remisb/pdf-mini` (the assignment form's PDF) and `github.com/remisb/foundation`
@@ -33,8 +33,9 @@ image or a layer:
 
 1. On GitHub: Settings → Developer settings → Fine-grained tokens → Generate. Resource
    owner remisb, repository access "Only select repositories": `remisb/dbbackup`,
-   `remisb/pdf-mini`, `remisb/applauncher` and `remisb/foundation`, permissions Contents: Read-only. (An existing
-   token: edit it and add the missing repositories; the file and the CI secret need not change.) Give it a long expiry and note the date.
+   `remisb/pdf-mini` and `remisb/foundation`, permissions Contents: Read-only. (An existing
+   token: edit it and add the missing repositories, or remove `remisb/applauncher`, which no build
+   reads since A15-5; the file and the CI secret need not change.) Give it a long expiry and note the date.
 2. On the droplet: `install -m 600 /dev/stdin /opt/ppe-next2/.github-token`, paste the
    token, then Ctrl-D.
 3. CI: add the same kind of token as the repository secret `DBBACKUP_READ_TOKEN` of

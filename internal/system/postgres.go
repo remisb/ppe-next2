@@ -226,26 +226,6 @@ func (s *PostgresStore) SampleSize(ctx context.Context, day time.Time) error {
 	return err
 }
 
-// VersionErrors counts source's rows and occurrences by app_version.
-func (s *PostgresStore) VersionErrors(ctx context.Context, source string) (map[string]VersionErrors, error) {
-	rows, err := s.pool.Query(ctx, `SELECT app_version, count(*), sum(count) FROM error_events
-		WHERE source = $1 AND app_version IS NOT NULL GROUP BY app_version`, source)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := map[string]VersionErrors{}
-	for rows.Next() {
-		var v string
-		var e VersionErrors
-		if err := rows.Scan(&v, &e.Kinds, &e.Occurrences); err != nil {
-			return nil, err
-		}
-		out[v] = e
-	}
-	return out, rows.Err()
-}
-
 // RecordUpkeep inserts run and deletes the runs that finished before prune,
 // in one transaction.
 func (s *PostgresStore) RecordUpkeep(ctx context.Context, run UpkeepRun, prune time.Time) error {
