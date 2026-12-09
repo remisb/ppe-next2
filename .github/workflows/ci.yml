@@ -16,11 +16,11 @@ env:
   # The Makefile runs psql inside docker compose locally; CI talks to the service directly.
   PSQL_CI: psql -d postgres://ppe2:ppe2@localhost:5432/ppe2_test?sslmode=disable -v ON_ERROR_STOP=1 -q
   PGOPTIONS: -c client_min_messages=warning
-  # github.com/remisb/dbbackup, pdf-mini, applauncher and foundation are
+  # github.com/remisb/dbbackup, pdf-mini and foundation are
   # private: fetched straight from GitHub (not the proxy) with the
   # DBBACKUP_READ_TOKEN secret, a fine-grained token that can only read those
-  # four repositories' contents.
-  GOPRIVATE: github.com/remisb/dbbackup,github.com/remisb/pdf-mini,github.com/remisb/applauncher,github.com/remisb/foundation
+  # three repositories' contents.
+  GOPRIVATE: github.com/remisb/dbbackup,github.com/remisb/pdf-mini,github.com/remisb/foundation
 
 jobs:
   go:
@@ -43,11 +43,10 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - name: Read access to the private dbbackup, pdf-mini, applauncher and foundation modules
+      - name: Read access to the private dbbackup, pdf-mini and foundation modules
         run: |
           git config --global url."https://x-access-token:${DBBACKUP_READ_TOKEN}@github.com/remisb/dbbackup".insteadOf "https://github.com/remisb/dbbackup"
           git config --global url."https://x-access-token:${DBBACKUP_READ_TOKEN}@github.com/remisb/pdf-mini".insteadOf "https://github.com/remisb/pdf-mini"
-          git config --global url."https://x-access-token:${DBBACKUP_READ_TOKEN}@github.com/remisb/applauncher".insteadOf "https://github.com/remisb/applauncher"
           git config --global url."https://x-access-token:${DBBACKUP_READ_TOKEN}@github.com/remisb/foundation".insteadOf "https://github.com/remisb/foundation"
         env:
           DBBACKUP_READ_TOKEN: ${{ secrets.DBBACKUP_READ_TOKEN }}
@@ -79,11 +78,10 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - name: Read access to the private dbbackup, pdf-mini, applauncher and foundation modules
+      - name: Read access to the private dbbackup, pdf-mini and foundation modules
         run: |
           git config --global url."https://x-access-token:${DBBACKUP_READ_TOKEN}@github.com/remisb/dbbackup".insteadOf "https://github.com/remisb/dbbackup"
           git config --global url."https://x-access-token:${DBBACKUP_READ_TOKEN}@github.com/remisb/pdf-mini".insteadOf "https://github.com/remisb/pdf-mini"
-          git config --global url."https://x-access-token:${DBBACKUP_READ_TOKEN}@github.com/remisb/applauncher".insteadOf "https://github.com/remisb/applauncher"
           git config --global url."https://x-access-token:${DBBACKUP_READ_TOKEN}@github.com/remisb/foundation".insteadOf "https://github.com/remisb/foundation"
         env:
           DBBACKUP_READ_TOKEN: ${{ secrets.DBBACKUP_READ_TOKEN }}
@@ -134,10 +132,9 @@ jobs:
           node-version: 22
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
-      # @remisb/launcher-core and -react are installed from the private remisb/applauncher, @remisb/foundation-core from remisb/foundation.
-      - name: Read access to the private applauncher and foundation packages
+      # @remisb/foundation-core and -react are installed from the private remisb/foundation.
+      - name: Read access to the private foundation packages
         run: |
-          git config --global url."https://x-access-token:${DBBACKUP_READ_TOKEN}@github.com/remisb/applauncher".insteadOf "https://github.com/remisb/applauncher"
           git config --global url."https://x-access-token:${DBBACKUP_READ_TOKEN}@github.com/remisb/foundation".insteadOf "https://github.com/remisb/foundation"
         env:
           DBBACKUP_READ_TOKEN: ${{ secrets.DBBACKUP_READ_TOKEN }}
@@ -174,11 +171,10 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - name: Read access to the private dbbackup, pdf-mini, applauncher and foundation modules
+      - name: Read access to the private dbbackup, pdf-mini and foundation modules
         run: |
           git config --global url."https://x-access-token:${DBBACKUP_READ_TOKEN}@github.com/remisb/dbbackup".insteadOf "https://github.com/remisb/dbbackup"
           git config --global url."https://x-access-token:${DBBACKUP_READ_TOKEN}@github.com/remisb/pdf-mini".insteadOf "https://github.com/remisb/pdf-mini"
-          git config --global url."https://x-access-token:${DBBACKUP_READ_TOKEN}@github.com/remisb/applauncher".insteadOf "https://github.com/remisb/applauncher"
           git config --global url."https://x-access-token:${DBBACKUP_READ_TOKEN}@github.com/remisb/foundation".insteadOf "https://github.com/remisb/foundation"
         env:
           DBBACKUP_READ_TOKEN: ${{ secrets.DBBACKUP_READ_TOKEN }}

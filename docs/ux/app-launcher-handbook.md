@@ -132,17 +132,7 @@ not worth their code until a second published app needs them.
 | `launcher.versions` | Published builds: `YYYY.MM.DD-<commit>`, profile, capabilities (older builds), commit, when, by whom |
 | `launcher.channels` | stable, beta or preview → a version |
 | `launcher.channel_choices` | Each user's chosen channel per app |
-| `user_version_activity` | Who opened which version on which day (Trials) |
-| `user_version_activity` | Who opened which version on which day (Trials) |
-| `user_version_activity` | Who opened which version on which day (Trials) |
-| `user_version_activity` | Who opened which version on which day (Trials) |
-| `user_version_activity` | Who opened which version on which day (Trials) |
-| `user_version_activity` | Who opened which version on which day (Trials) |
-| `user_version_activity` | Who opened which version on which day (Trials) |
-| `user_version_activity` | Who opened which version on which day (Trials) |
-| `user_version_activity` | Who opened which version on which day (Trials) |
-| `user_version_activity` | Who opened which version on which day (Trials) |
-| `user_version_activity` | Who opened which version on which day (Trials) |
+| `user_version_activity` | Who opened which version on which day (Trials); dropped by migration 0084 (A15-5) |
 
 Every change is audited (`app.registered`, `app.changed`, `app.audience_changed`,
 `app.moved`, `app.version_published`, `app.channel_moved`, `app.channel_changed`).

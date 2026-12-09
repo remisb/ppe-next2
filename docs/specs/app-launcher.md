@@ -5,7 +5,8 @@ open, as big tiles in groups, at `/apps/` on the staff app's origin. Phases 1 to
 built: the launcher, its tiles kept by the API and managed on Administration's **Manage
 apps**, and published apps' versions and channels, served on their own origin
 (`API_APPS_URL`, `https://apps.gavort.nl`) since A15-3c. Phase 5's Trials view and Stable
-follows deploys went with A15-3c (decided 2026-12-08). Phase 4 (the sandbox domain) follows
+follows deploys went with A15-3c (decided 2026-12-08), and Trials' table `user_version_activity`
+with A15-5 (migration 0084). Phase 4 (the sandbox domain) follows
 ADR 0006 and `docs/ux/app-launcher.md`.
 
 Code (A15-3c, the foundation's launcher in place of `github.com/remisb/applauncher`): the

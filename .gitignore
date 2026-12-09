@@ -4,6 +4,7 @@
 .env.*
 !.env.example
 /api
+/cmd/api/api
 node_modules/
 dist/
 playwright-report/
