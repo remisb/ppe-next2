@@ -19,6 +19,8 @@ export const SECURITY_KINDS = [
   'password_failed',
   'mfa_enrolled',
   'mfa_reset',
+  'app_signed_in',
+  'app_signed_out',
   'refresh_reused',
 ] as const
 

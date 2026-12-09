@@ -215,6 +215,13 @@ var errorStatusCases = []struct {
 	{"aiusage.ErrInvalid", aiusage.ErrInvalid, http.StatusBadRequest},
 	{"system.ErrNotFound", system.ErrNotFound, http.StatusNotFound},
 	{"system.ErrInvalid", system.ErrInvalid, http.StatusBadRequest},
+	// A15-2: published apps' sign-in.
+	{"errAppRoute", errAppRoute, http.StatusForbidden},
+	{"errNoApp", errNoApp, http.StatusNotFound},
+	{"identity.ErrAppCode", identity.ErrAppCode, http.StatusUnauthorized},
+	{"identity.ErrAppReturn", identity.ErrAppReturn, http.StatusBadRequest},
+	{"identity.ErrAppNotHandover", identity.ErrAppNotHandover, http.StatusForbidden},
+	{"identity.ErrAppsOff", identity.ErrAppsOff, http.StatusNotFound},
 }
 
 // TestErrorCodes: every sentinel's answer names its own code, `<area>.<name>`

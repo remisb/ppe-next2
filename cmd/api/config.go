@@ -134,7 +134,12 @@ type config struct {
 	// PublicBaseURL is where the web app is served; confirmation links are
 	// PublicBaseURL + "/confirm/" + token.
 	PublicBaseURL string
-	ConfirmTTL    time.Duration
+	// AppsURL is the published apps' own origin (D-13, A15-2), such as
+	// https://apps.gavort.nl: an app there signs in by an app token its user's
+	// session hands over (/api/v1/apps/…), never by the session cookie, and
+	// CORS lets it call the API. Empty: published apps get no app token.
+	AppsURL    string
+	ConfirmTTL time.Duration
 
 	// SeedAdmin runs Bootstrap with the API_SEED_USER_* values and exits.
 	SeedAdmin bool
@@ -229,6 +234,7 @@ func loadConfig(args []string) (config, error) {
 		AllowedOrigins:   splitList(env("API_ALLOWED_ORIGINS", "")),
 		OrgTimezone:      env("API_ORG_TIMEZONE", "Europe/Vilnius"),
 		PublicBaseURL:    strings.TrimRight(env("API_PUBLIC_BASE_URL", "http://localhost:5180"), "/"),
+		AppsURL:          strings.TrimRight(env("API_APPS_URL", ""), "/"),
 		MetricsAddr:      env("API_METRICS_ADDR", ""),
 		AuditTSAURL:      env("API_AUDIT_TSA_URL", ""),
 		FilesTarget:      env("API_FILES_TARGET", ""),
@@ -495,6 +501,18 @@ func (c config) validate() error {
 	}
 	if u, err := url.Parse(c.PublicBaseURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		errs = append(errs, errors.New("API_PUBLIC_BASE_URL must be an absolute http(s) URL"))
+	}
+	if c.AppsURL != "" {
+		u, err := url.Parse(c.AppsURL)
+		// As a browser sends it in Origin, which the API compares exactly:
+		// lower case, no default, empty or zero-padded port.
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || u.User != nil ||
+			c.AppsURL != strings.ToLower(c.AppsURL) || strings.HasSuffix(u.Host, ":") || strings.HasPrefix(u.Port(), "0") ||
+			(u.Scheme == "https" && u.Port() == "443") || (u.Scheme == "http" && u.Port() == "80") {
+			errs = append(errs, errors.New("API_APPS_URL must be empty or an origin as a browser sends it, such as https://apps.example.com (lower case, no default port)"))
+		} else if pub, err := url.Parse(c.PublicBaseURL); err == nil && pub.Scheme == u.Scheme && pub.Host == u.Host {
+			errs = append(errs, errors.New("API_APPS_URL must be an origin of its own, not API_PUBLIC_BASE_URL's"))
+		}
 	}
 	if c.AuditTSAURL != "" {
 		if u, err := url.Parse(c.AuditTSAURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {

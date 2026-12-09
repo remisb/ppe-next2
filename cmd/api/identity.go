@@ -29,12 +29,12 @@ import (
 // ppeidentity.NoLinks in production, identitytest's in the tests), with
 // access as its Access and Authorizer, emails indexed by emailHash
 // (security.Service.EmailHash), cfg's keys (identityKeys) and cfg's limits.
-func newIdentity(repo identity.Repository, ls identity.Links, acc *accessmod.Service, grants *role.Grants, emailHash func(string) []byte, cfg config, loc *time.Location, clock kit.Clock) (*identity.Service, error) {
+func newIdentity(repo identity.Repository, ls identity.Links, apps identity.Apps, acc *accessmod.Service, grants *role.Grants, emailHash func(string) []byte, cfg config, loc *time.Location, clock kit.Clock) (*identity.Service, error) {
 	ring, err := identityKeys(cfg, emailHash)
 	if err != nil {
 		return nil, err
 	}
-	return ppeidentity.New(repo, ls, acc, grants, role.HeldNeedsSecondFactor, ring, clock, identityConfig(cfg, loc))
+	return ppeidentity.New(repo, ls, apps, acc, grants, role.HeldNeedsSecondFactor, ring, clock, identityConfig(cfg, loc))
 }
 
 // identityKeys are identity's keys (A12-5b): emails indexed by emailHash,

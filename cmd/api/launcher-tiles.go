@@ -84,3 +84,24 @@ var launcherTiles = []launcher.App{
 		Names: tileNames("Scan Documents", "Dokumentų skenavimas", "Сканирование документов"), AnyOf: role.Strings([]role.Permission{role.PersonnelDocumentsManage})},
 	// make new-app adds each new published app's tile above this line, in POC (Testers only).
 }
+
+// publishedAppActions are the permissions each published app's token may
+// use at most (A15-2): what its screens call, as its user holds them. A
+// published app opens on its own origin (API_APPS_URL) with a token capped
+// to these; A15-3 moves them to the foundation's kit.AppSpec.Actions and
+// the apps' app.json.
+var publishedAppActions = map[string][]role.Permission{
+	// Scan, find, show and set a card's PIN and PUK.
+	"sim-scan": {role.SIMCardsRead, role.SIMCardsManage},
+	// Read a document, save it to a person (who may be new), their photo
+	// and its colour version; the people found show what their user may see.
+	"docs-import": {
+		role.PersonnelDocumentsRead, role.PersonnelDocumentsManage, role.PersonnelPortraitsColorize,
+		role.EmployeeProfilesRead, role.EmployeeSizesRead,
+	},
+	// Scan, then find the person and update or merge their records.
+	"docs-scan": {
+		role.PersonnelDocumentsRead, role.PersonnelDocumentsManage, role.EmployeesMerge,
+		role.EmployeeProfilesRead, role.EmployeeProfilesManage, role.EmployeeSizesRead, role.EmployeeSizesManage,
+	},
+}

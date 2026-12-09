@@ -28,6 +28,8 @@ import (
 	"github.com/remisb/foundation/identity/identitypg"
 	"github.com/remisb/foundation/jobs"
 	"github.com/remisb/foundation/kit"
+	"github.com/remisb/foundation/links"
+	"github.com/remisb/foundation/links/linkspg"
 	"github.com/remisb/ppe-next2/internal/aiusage"
 	"github.com/remisb/ppe-next2/internal/audit"
 	"github.com/remisb/ppe-next2/internal/db"
@@ -113,7 +115,20 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 	// Users sign in through the foundation's identity module (A12-4b).
 	sec := security.NewService(security.NewPostgresStore(pool), securityConfig(cfg), security.WithLocation(loc))
 	grants := role.NewGrants(acc, time.Now)
-	ids, err := newIdentity(identitypg.New(pool), ppeidentity.NoLinks{}, acc, grants, sec.EmailHash, cfg, loc, kit.SystemClock())
+	// Published apps on their own origin get app tokens (A15-2): their
+	// one-time codes kept in schema links, the apps App Launcher's tiles
+	// (launcherApps, whose tiles are set below).
+	var (
+		idLinks  identity.Links = ppeidentity.NoLinks{}
+		idApps   identity.Apps
+		appsPort = &launcherApps{appsURL: cfg.AppsURL, access: acc}
+		appCodes *links.Service
+	)
+	if cfg.AppsURL != "" {
+		appCodes = links.NewService(linkspg.New(pool), kit.SystemClock())
+		idLinks, idApps = ppeidentity.AppCodeLinks{Links: appCodes}, appsPort
+	}
+	ids, err := newIdentity(identitypg.New(pool), idLinks, idApps, acc, grants, sec.EmailHash, cfg, loc, kit.SystemClock())
 	if err != nil {
 		return err
 	}
@@ -161,6 +176,8 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 		pool,
 	)
 	svc.ready = dbReadiness{pool: pool, want: db.Migrations()}
+	appsPort.tiles = svc.launcher
+	svc.appCodes = appCodes
 	personnel, err := personnelKeys(cfg)
 	if err != nil {
 		return err
@@ -367,8 +384,11 @@ type services struct {
 	settings  *settings.Service
 	templates *mailtemplate.Service
 	launcher  *launcher.Service
-	backups   *backup.Service
-	audit     *audit.Service
+	// appCodes are published apps' one-time codes (A15-2), purged by the
+	// upkeep; nil without API_APPS_URL.
+	appCodes *links.Service
+	backups  *backup.Service
+	audit    *audit.Service
 	// system is the error list and the database's status; window and
 	// metrics are the API's own request figures (internal/monitor).
 	system  *system.Service
@@ -429,6 +449,7 @@ func buildRouter(cfg config, svc services, clock kit.Clock) *router {
 	}))
 	rt.public("GET /ready", readyHandler(svc.ready))
 	registerAuthRoutes(rt, svc, clock, cfg)
+	registerAppsRoutes(rt, svc.identity, cfg)
 	sensitive := requireSensitive(clock, cfg.RecentSignIn)
 	registerSecurityRoutes(rt, svc, sensitive)
 	registerUserRoutes(rt, svc.users, sensitive)
@@ -482,15 +503,17 @@ func routes(cfg config, svc services, clock kit.Clock, logger *slog.Logger) http
 		requestContext(&resolver{
 			sessions: svc.identity, access: svc.access,
 			cookies: sessionCookie{secure: strings.HasPrefix(cfg.PublicBaseURL, "https://")}, timeout: cfg.RequestTimeout,
+			apps: svc.identity, appsOrigin: cfg.AppsURL,
 		}, svc.launcher.IsApp),
 		middleware.Logger(logger),
 		observe(svc, logger),
+		appsCORS(cfg.AppsURL),
 	}
 	if len(cfg.AllowedOrigins) > 0 {
 		cors := middleware.DefaultCORSConfig()
 		cors.AllowedOrigins = cfg.AllowedOrigins
 		cors.AllowedHeaders = append(cors.AllowedHeaders, appHeader, appVersionHeader, csrfHeader)
-		global = append(global, middleware.CORS(cors))
+		global = append(global, exceptFrom(cfg.AppsURL, middleware.CORS(cors)))
 	}
 	// capturePanics inside Timeout, on the goroutine that runs the handler: Timeout
 	// re-raises a panic to Recoverer, but with its own stack and no JSON reference.

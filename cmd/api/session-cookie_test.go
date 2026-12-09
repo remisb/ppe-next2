@@ -87,7 +87,7 @@ func TestRoutePolicyWithSessions(t *testing.T) {
 		cookies[key] = api.cookieSession(t, u)
 	}
 	for pattern, rule := range policy {
-		if rule.audience == "public" {
+		if rule.audience == "public" || rule.audience == "apps" {
 			continue
 		}
 		method, path, _ := strings.Cut(pattern, " ")

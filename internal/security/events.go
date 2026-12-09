@@ -58,6 +58,11 @@ const (
 	// manages users (with the actor) or by the reset command (no actor); their
 	// sign-ins end with it.
 	KindMFAReset Kind = "mfa_reset"
+	// KindAppSignedIn and KindAppSignedOut: a published app on its own
+	// origin handed an app token by the user's session, and that token
+	// revoked (A15-2); the reason is the app's slug.
+	KindAppSignedIn  Kind = "app_signed_in"
+	KindAppSignedOut Kind = "app_signed_out"
 )
 
 // kinds is every Kind, in the Security screen filter's order: those
@@ -67,7 +72,7 @@ const (
 var kinds = []Kind{
 	KindSignIn, KindSignInFailed, KindMFAFailed, KindRecoveryCodeUsed, KindReauth, KindReauthFailed, KindStepUp,
 	KindSignedOut, KindSessionsEnded, KindSessionEnded, KindPasswordSet, KindPasswordFailed,
-	KindMFAEnrolled, KindMFAReset, KindRefreshReused,
+	KindMFAEnrolled, KindMFAReset, KindAppSignedIn, KindAppSignedOut, KindRefreshReused,
 }
 
 // Kinds returns every Kind in filter order.

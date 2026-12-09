@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -25,6 +26,16 @@ import (
 // them (A12-2b): access caches each user's by a version every change bumps,
 // so a role given or taken reaches the next request. An unsafe method needs
 // the CSRF header (router.go's authed).
+//
+// A published app on its own origin (API_APPS_URL, A15-2) signs in by an app
+// token instead, as Authorization: Bearer: identity's, handed over by its
+// user's session (apps-routes.go) and capped to the app's actions. A request
+// from that origin is never signed in by the cookie (the apps origin is the
+// same site, so SameSite would not stop the browser sending it), and an
+// Authorization header from anywhere else is still ignored. An app token's
+// request needs no CSRF header (no cookie signs it in), reaches only the
+// routes its permissions allow or that admit apps (router.go), and never
+// passes a recent sign-in's check.
 
 // authn is who a request acts for, resolved once by requestContext.
 type authn struct {
@@ -33,7 +44,13 @@ type authn struct {
 	// AuthTime is when the password was last entered in the sign-in.
 	AuthTime time.Time
 	Perms    []role.Permission
+	// app is the app token's principal (kit.PrincipalAppToken, its app and
+	// actions) when one signed the request in; zero for the session cookie.
+	app kit.Principal
 }
+
+// byApp reports whether an app token signed the request in.
+func (a authn) byApp() bool { return a.app.Kind == kit.PrincipalAppToken }
 
 type authnKey struct{}
 
@@ -85,6 +102,12 @@ type sessionTokens interface {
 	Resolve(ctx context.Context, token string) (kit.Principal, error)
 }
 
+// appTokens is what the resolver needs of identity for published apps: the
+// sign-in an app token holds (*identity.Service).
+type appTokens interface {
+	ResolveAppToken(ctx context.Context, raw string) (kit.Principal, error)
+}
+
 // requestAccess is what a request asks of the foundation's access: its
 // user's permissions, and every access question after (the Authorizer).
 type requestAccess interface {
@@ -97,19 +120,44 @@ type resolver struct {
 	sessions sessionTokens
 	access   requestAccess
 	cookies  sessionCookie
+	// apps resolves app tokens sent from appsOrigin (API_APPS_URL); with
+	// either unset no request is signed in by one.
+	apps       appTokens
+	appsOrigin string
 	// timeout bounds the lookups (API_REQUEST_TIMEOUT): resolve runs in
 	// requestContext, before the Timeout middleware, so a stuck database
 	// would otherwise hold the request past it.
 	timeout time.Duration
 }
 
-// resolve is the request's sign-in, by its session cookie. An Authorization
-// header is not read (A12-4c).
+// fromApps reports whether r comes from the published apps' origin.
+func (rs *resolver) fromApps(r *http.Request) bool {
+	return rs.appsOrigin != "" && r.Header.Get("Origin") == rs.appsOrigin
+}
+
+// resolve is the request's sign-in: from the apps origin by its app token
+// alone, else by its session cookie, an Authorization header not read
+// (A12-4c).
 func (rs *resolver) resolve(r *http.Request) (authn, error) {
 	if rs.timeout > 0 {
 		ctx, cancel := context.WithTimeout(r.Context(), rs.timeout)
 		defer cancel()
 		r = r.WithContext(ctx)
+	}
+	if rs.fromApps(r) {
+		raw, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		raw = strings.TrimSpace(raw)
+		if !ok || raw == "" || rs.apps == nil {
+			return authn{}, errNoSignIn
+		}
+		p, err := rs.apps.ResolveAppToken(r.Context(), raw)
+		if errors.Is(err, identity.ErrSessionNotFound) {
+			return authn{}, errUnauthenticated
+		}
+		if err != nil {
+			return authn{}, err
+		}
+		return rs.held(r.Context(), authn{UserID: p.UserID, SessionID: p.SessionID, app: p})
 	}
 	raw := rs.cookies.value(r)
 	if raw == "" || rs.sessions == nil {

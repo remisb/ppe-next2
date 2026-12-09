@@ -42,6 +42,8 @@ export const security: SecurityText = {
     password_failed: 'Не удалось сменить пароль',
     mfa_enrolled: 'Приложение-аутентификатор настроено',
     mfa_reset: 'Приложение-аутентификатор сброшено',
+    app_signed_in: 'Опубликованное приложение вошло',
+    app_signed_out: 'Опубликованное приложение вышло',
     refresh_reused: 'Скопированный вход остановлен',
   },
   reasons: {

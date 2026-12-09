@@ -774,6 +774,13 @@ type testAPI struct {
 
 func newTestAPI(t *testing.T) *testAPI {
 	t.Helper()
+	return newTestAPIWith(t, testConfig())
+}
+
+// newTestAPIWith is newTestAPI under cfg: with an AppsURL, identity hands
+// app tokens to the published apps App Launcher's code tiles list (A15-2).
+func newTestAPIWith(t *testing.T, cfg config) *testAPI {
+	t.Helper()
 	errs := &memSystem{}
 	sec := security.NewService(&memSecurity{}, securityConfig(testConfig()))
 	idRepo := identitytest.New(kit.SystemClock())
@@ -783,7 +790,12 @@ func newTestAPI(t *testing.T) *testAPI {
 		t.Fatal(err)
 	}
 	userRepo.grants = role.NewGrants(acc, time.Now)
-	ids, err := newIdentity(idRepo, idRepo.Links(), acc, userRepo.grants, sec.EmailHash, testConfig(), time.UTC, kit.SystemClock())
+	appsPort := &launcherApps{appsURL: cfg.AppsURL, access: acc}
+	var apps identity.Apps
+	if cfg.AppsURL != "" {
+		apps = appsPort
+	}
+	ids, err := newIdentity(idRepo, idRepo.Links(), apps, acc, userRepo.grants, sec.EmailHash, cfg, time.UTC, kit.SystemClock())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -802,7 +814,8 @@ func newTestAPI(t *testing.T) *testAPI {
 	svc.vault = vaultdoc.NewService(stubVault{}, vaultSubjects{})
 	svc.shares = share.NewService(nil)
 	svc.ai = newTestAI()
-	return &testAPI{handler: routes(testConfig(), svc, kit.SystemClock(), testLogger), svc: svc, admin: admin, ids: idRepo, errors: errs, mem: mem, users: userRepo}
+	appsPort.tiles = svc.launcher
+	return &testAPI{handler: routes(cfg, svc, kit.SystemClock(), testLogger), svc: svc, admin: admin, ids: idRepo, errors: errs, mem: mem, users: userRepo}
 }
 
 // userWith adds a user holding the built-in roles named by keys and signs them in.
@@ -987,17 +1000,25 @@ type rule struct {
 // policy pins who may call every route. Changing a route's access, or adding
 // a route, must change this table: TestRoutePolicy fails otherwise.
 var policy = map[string]rule{
-	"GET /health":                       {"", "public"},
-	"GET /ready":                        {"", "public"},
-	"POST /api/v1/auth/login":           {"", "public"},
-	"POST /api/v1/auth/totp":            {"", "public"},
-	"POST /api/v1/auth/totp/enroll":     {"", "public"},
-	"POST /api/v1/auth/totp/confirm":    {"", "public"},
-	"POST /api/v1/auth/logout":          {"", "public"},
-	"POST /api/v1/auth/reauth":          {"", "any"},
-	"GET /api/v1/auth/sessions":         {"", "any"},
-	"GET /api/v1/auth/session":          {"", "any"},
-	"POST /api/v1/auth/session":         {"", "public"},
+	"GET /health":                    {"", "public"},
+	"GET /ready":                     {"", "public"},
+	"POST /api/v1/auth/login":        {"", "public"},
+	"POST /api/v1/auth/totp":         {"", "public"},
+	"POST /api/v1/auth/totp/enroll":  {"", "public"},
+	"POST /api/v1/auth/totp/confirm": {"", "public"},
+	"POST /api/v1/auth/logout":       {"", "public"},
+	"POST /api/v1/auth/reauth":       {"", "any"},
+	"GET /api/v1/auth/sessions":      {"", "any"},
+	"GET /api/v1/auth/session":       {"", "any"},
+	"POST /api/v1/auth/session":      {"", "public"},
+	// Published apps' sign-in (A15-2): the hand-over is the session's (not
+	// signed in, a redirect to App Launcher), the exchange the app's code;
+	// the rest an app token's alone (TestAppTokensReachOnlyTheirRoutes).
+	"GET /api/v1/apps/authorize":        {"", "public"},
+	"POST /api/v1/apps/token":           {"", "public"},
+	"GET /api/v1/apps/me":               {"", "apps"},
+	"POST /api/v1/apps/token/refresh":   {"", "apps"},
+	"DELETE /api/v1/apps/token":         {"", "apps"},
 	"DELETE /api/v1/auth/sessions":      {"", "any"},
 	"DELETE /api/v1/auth/sessions/{id}": {"", "any"},
 
@@ -1391,7 +1412,7 @@ var wildcard = regexp.MustCompile(`\{[^}]+\}`)
 // each route to exactly the roles that could call it before permissions.
 func TestSeededRolesKeepPolicy(t *testing.T) {
 	for pattern, rule := range policy {
-		if rule.audience == "public" {
+		if rule.audience == "public" || rule.audience == "apps" {
 			continue
 		}
 		need := required(pattern, rule)
@@ -1439,7 +1460,7 @@ func TestRoutePolicy(t *testing.T) {
 			t.Errorf("route %q has no entry in the policy table", r.pattern)
 			continue
 		}
-		if r.access.public != (want.audience == "public") || r.access.perm != want.perm || !slices.Equal(r.access.anyOf, anyOf[r.pattern]) {
+		if r.access.public != (want.audience == "public") || r.access.apps != (want.audience == "apps") || r.access.perm != want.perm || !slices.Equal(r.access.anyOf, anyOf[r.pattern]) {
 			t.Errorf("%s: registered %+v, policy says %+v, any of %v", r.pattern, r.access, want, anyOf[r.pattern])
 		}
 	}
@@ -1453,7 +1474,9 @@ func TestRoutePolicy(t *testing.T) {
 	// 403 and one holding only it gets past authorization (any status but
 	// 401/403); and each built-in role gets exactly its old access.
 	for pattern, rule := range policy {
-		if rule.audience == "public" {
+		// A route for apps answers a session's request as identity does (401:
+		// no app token); TestAppTokensReachOnlyTheirRoutes covers them.
+		if rule.audience == "public" || rule.audience == "apps" {
 			continue
 		}
 		method, path, _ := strings.Cut(pattern, " ")
@@ -1574,7 +1597,7 @@ func TestLoginLimitedPerEmail(t *testing.T) {
 	cfg := testConfig()
 	cfg.TrustedProxies, cfg.LoginEmailFailures, cfg.LoginEmailInterval = trusted, 2, time.Minute
 	// The per-email limit is identity's (A12-4b): it over the same store, with cfg's.
-	ids, err := newIdentity(api.ids, api.ids.Links(), api.svc.access, api.users.grants, api.svc.security.EmailHash, cfg, time.UTC, kit.SystemClock())
+	ids, err := newIdentity(api.ids, api.ids.Links(), nil, api.svc.access, api.users.grants, api.svc.security.EmailHash, cfg, time.UTC, kit.SystemClock())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -371,6 +371,13 @@ whoever holds a permission of `role.SecondFactorPermissions` signs in with an au
 (`make prod-reset-second-factor`) clears one (`cmd/api/reset-second-factor.go`), and since A12-5c an Administrator does on
 Administration's Users (`DELETE /api/v1/users/{id}/second-factor`; Users shows "Second factor" or "Not set up yet", Roles which
 roles ask for one, workwear's Account the recovery codes left). Spec:
-`docs/specs/session-service.md` "Second factor". Its `launcher` replaces `applauncher` only after A12
-(decided 2026-12-06): it serves published apps from an origin of its own, signed in by `identity`, and has no Stable
-follows deploys or Trials yet; A11-4 moved only the tiles' audiences to the permission keys.
+`docs/specs/session-service.md` "Second factor". Its `launcher` replaces `applauncher` in A15
+(decided 2026-12-08: the published apps on an origin of their own, Stable follows deploys and Trials dropped, Manage apps
+kept in PPE); A11-4 moved only the tiles' audiences to the permission keys. **App tokens** (A15-2): with `API_APPS_URL`, a
+published app on that origin is handed an app token by its user's session (`GET /api/v1/apps/authorize`, `POST
+/api/v1/apps/token`, `/apps/me`, refresh and revoke; `cmd/api/apps-routes.go`), identity's, capped to the app's
+`publishedAppActions` (`launcher-tiles.go`) for a tile the user sees (`launcherApps`, identity's `Apps`). From that origin a
+request signs in by its Bearer token alone, never the cookie, needs no CSRF header, never passes a recent sign-in, and
+reaches no route any signed-in user may call but the three for apps (`rt.forApps`). The hand-over's one-time codes are in
+schema `links` (migration 0082, the foundation's `linkspg`; `ppeidentity.AppCodeLinks`, purged by the upkeep). Spec:
+`docs/specs/session-service.md` "App tokens for published apps".

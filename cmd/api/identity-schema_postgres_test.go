@@ -278,7 +278,7 @@ func TestPostgresIdentityMigrate(t *testing.T) {
 	}
 
 	// A browser signed in by its session cookie before the move is still signed in.
-	ids, err := newIdentity(identitypg.New(pool), ppeidentity.NoLinks{}, mustAccess(t, pool), nil, func(string) []byte { return hash }, testConfig(), time.UTC, kit.SystemClock())
+	ids, err := newIdentity(identitypg.New(pool), ppeidentity.NoLinks{}, nil, mustAccess(t, pool), nil, func(string) []byte { return hash }, testConfig(), time.UTC, kit.SystemClock())
 	if err != nil {
 		t.Fatal(err)
 	}

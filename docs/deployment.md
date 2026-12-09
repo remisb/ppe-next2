@@ -32,6 +32,10 @@ needs the same key; `docs/backups.md`), or the API does not start. Changing it: 
 It needs `API_MFA_KEY` too (A12-5b: it seals the authenticator apps' secrets; another
 `openssl rand -hex 32`, kept offline the same way), or neither the API nor any `prod-*` target
 that reads the compose file starts: add it to `.env.prod` before deploying A12-5b.
+`API_APPS_URL` (A15-2, empty by default) is the published apps' own origin, such as `https://apps.gavort.nl`. With it
+set, the API hands those apps app tokens (`docs/specs/session-service.md` "App tokens for published apps"). It stays empty
+until A15-3 serves the apps there, with a DNS record and a Caddy site of their own. Migration 0082 adds schema `links`,
+whose rows (one-time codes) the upkeep purges.
 `make prod-build`, `prod-up`, `prod-down`, `prod-ps`, `prod-logs`, `prod-seed-admin`, `prod-reset-second-factor`,
 `prod-seed-demo`, `prod-import-sims` (the list on standard input), `prod-backup`, `prod-backups`, `prod-restore`, `prod-drill` (the monthly restore drill into a throwaway database, `deploy/restore-drill.sh`); they run compose under `env -i` so `.env` values cannot leak in.
 The `backup` service (dbbackup agent) is built by `deploy/backup.Dockerfile`

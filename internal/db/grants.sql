@@ -99,5 +99,10 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA identity GRANT SELECT, INSERT, UPDATE, DELETE
 REVOKE UPDATE, DELETE ON identity.auth_events FROM ppe_app;
 REVOKE EXECUTE ON FUNCTION identity.purge_auth_events(TIMESTAMPTZ) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION identity.purge_auth_events(TIMESTAMPTZ) TO ppe_app;
+-- One-time codes for published apps (the foundation's links module, A15-2,
+-- migration 0082): issued, redeemed and purged by the API.
+GRANT USAGE ON SCHEMA links TO ppe_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA links TO ppe_app;
+ALTER DEFAULT PRIVILEGES IN SCHEMA links GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ppe_app;
 -- Other sessions' state on System (connections, the oldest transaction).
 GRANT pg_read_all_stats TO ppe_app;

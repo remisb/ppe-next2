@@ -330,3 +330,15 @@ system.ErrNotFound 404 {"error":"not found","code":"system.not_found"}
 system.ErrNotFound 404 {"error":"not found: x","code":"system.not_found"}
 system.ErrInvalid 400 {"error":"invalid system request","code":"system.invalid"}
 system.ErrInvalid 400 {"error":"invalid system request: x","code":"system.invalid"}
+errAppRoute 403 {"error":"a published app may not use this","code":"auth.app_not_allowed"}
+errAppRoute 403 {"error":"a published app may not use this: x","code":"auth.app_not_allowed"}
+errNoApp 404 {"error":"no such app","code":"apps.not_found"}
+errNoApp 404 {"error":"no such app: x","code":"apps.not_found"}
+identity.ErrAppCode 401 {"error":"unauthenticated"}
+identity.ErrAppCode 401 {"error":"unauthenticated"}
+identity.ErrAppReturn 400 {"error":"the app's return address is not the app's","code":"identity.app_return_invalid"}
+identity.ErrAppReturn 400 {"error":"the app's return address is not the app's: x","code":"identity.app_return_invalid"}
+identity.ErrAppNotHandover 403 {"error":"open the app from your signed-in session","code":"identity.app_handover_refused"}
+identity.ErrAppNotHandover 403 {"error":"open the app from your signed-in session: x","code":"identity.app_handover_refused"}
+identity.ErrAppsOff 404 {"error":"published apps are not set up","code":"identity.apps_off"}
+identity.ErrAppsOff 404 {"error":"published apps are not set up: x","code":"identity.apps_off"}
