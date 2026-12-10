@@ -52,6 +52,10 @@ export const vault = {
     'employment.annex': 'Annex',
     'employment.nda': 'NDA',
     'employment.other': 'Other employment document',
+    // ID documents (ADR 0010): the kinds' names, as on the employee page.
+    'identity.passport': 'Passport',
+    'identity.id_card': 'ID card',
+    'identity.residence_permit': 'Residence permit',
   } as Record<string, string>,
   kinds: { employee: 'Employee', company: 'Company', employment: 'Employment', asset: 'Asset', order: 'Order', supplier: 'Supplier' },
   // The pane.
@@ -74,7 +78,7 @@ export const vault = {
   readQueued: 'It will be read again shortly.',
   // ID documents from Personnel files (phase 7).
   identityTitle: 'ID documents',
-  identityInfo: 'From Personnel files: each document’s kind, issuing state and validity, nothing more. They open on the employee’s page; the Document Vault keeps no copy.',
+  identityInfo: 'From Personnel files: each current document’s kind, issuing state and validity, nothing more. They open on the employee’s page.',
   identityOpen: (name: string) => `Open ${name}’s ID documents`,
   superseded: 'Superseded',
   verify: 'Verify',

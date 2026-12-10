@@ -644,15 +644,18 @@ func TestTypesAreTheReadersOnly(t *testing.T) {
 	if got := svc.Types(context.Background(), readerOf(uuid.Nil, vault.PermRead, vault.PermEmploymentRead)); len(got) != len(vault.Types())-3 {
 		t.Errorf("with both: %d types", len(got))
 	}
-	// The identity types (ADR 0010) are no one's until their label is
-	// registered (A16-4): not offered even to Personnel files' readers, and
-	// not a type to add.
+	// The identity types (ADR 0010) are Personnel files' readers', to filter
+	// by; no one adds one here (Personnel files saves them).
 	all := readerOf(uuid.Nil, vault.PermRead, vault.PermManage, vault.PermEmploymentRead, vault.PermPersonnelRead)
-	if got := svc.Types(context.Background(), all); slices.ContainsFunc(got, func(ty vault.Type) bool { return ty.KeyScope == vault.PersonKey }) {
-		t.Errorf("identity types offered: %v", got)
+	if got := svc.Types(context.Background(), all); len(got) != len(vault.Types()) {
+		t.Errorf("with every read: %d types", len(got))
 	}
-	if _, err := svc.typeFor(context.Background(), vault.PassportType, all); !errors.Is(err, ErrInvalid) {
-		t.Errorf("typeFor(identity.passport) = %v, want not a document type", err)
+	if got := svc.Types(context.Background(), readerOf(uuid.Nil, vault.PermPersonnelRead)); len(got) != 3 ||
+		slices.ContainsFunc(got, func(ty vault.Type) bool { return ty.KeyScope != vault.PersonKey }) {
+		t.Errorf("with Personnel files' read: %v", got)
+	}
+	if _, err := svc.typeFor(context.Background(), vault.PassportType, all); !errors.Is(err, ErrForbidden) {
+		t.Errorf("typeFor(identity.passport) = %v, want forbidden", err)
 	}
 }
 

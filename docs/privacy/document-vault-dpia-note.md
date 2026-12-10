@@ -3,8 +3,10 @@
 Input for the data protection impact assessment, for the DPO. It describes what personal data
 the Document Vault ([ADR 0008](../architecture/adr/0008-document-vault.md)) processes, where it
 is kept, for how long and who reaches it. Questions the DPO must answer are marked **DPO**. It
-complements the DPIA that ADR 0007 requires for Personnel files; identity documents are not
-processed again here (the vault only lists their kind, issuing state and expiry).
+complements the DPIA that ADR 0007 requires for Personnel files. Identity documents are kept in
+the vault's tables since A16-3 ([ADR 0010](../architecture/adr/0010-identity-documents-in-the-document-vault.md)),
+sealed per person under `API_PERSONNEL_KEY` and opened only by Personnel files; that DPIA covers
+them (none is written yet).
 
 ## What is processed
 
@@ -16,6 +18,7 @@ processed again here (the vault only lists their kind, issuing state and expiry)
 | Assignment forms, Items Given Records, signed copies | the app's own records, copied as PDFs; signed copies moved from Company Assets | plain files; their text | as their source: the asset kind's permission, every signed-in user for orders |
 | Names of linked employees and companies | People | labels and search words on the document | as the document |
 | Text read from files (OCR) | the worker, from the files above | for types that are not sealed, the text; for sealed types, search words only, every word with a digit removed | as the document |
+| Passports, ID cards, residence permits (identity documents) | Personnel files (Import and Scan Documents) | **sealed** per person in the vault's tables and the files store (ADR 0010); the vault's list shows only the type, issuing state, expiry and holder, never the number or anything sealed, and opens none | `personnel.document.read` (Personnel Documents); without `personnel.document.write` only those on the Employee Record; other vault readers see the current ones' kind, state and expiry beside the employee, as the employee page shows everyone |
 | Who did what | the audit trail | events with type, number, dates, sizes; for sealed types never a title, file name, value or text | `audit.event.read` |
 
 ## Purposes and legal basis

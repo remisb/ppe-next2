@@ -107,7 +107,8 @@ them through their actor key, so Postgres tests and e2e get the defaults back
 `asset_signed_copies` is append-only (trigger and grants): uploading again adds a row.
 Identity documents live in the vault's tables (ADR 0010, 0085/0086) with a key per person: only the
 owner's `vault.shred_person` deletes a person's rows (refused while held through the day) and only
-`vault.rewrap_person_key` changes a person's key; `vault.shred_document` refuses them. The
+`vault.rewrap_person_key` changes a person's key; `vault.shred_document` refuses them; ppe_app
+deletes no `vault.documents` row (A16-4: only those two functions do). The
 files themselves are in the Spaces bucket, not in the database or its backups
 (`docs/backups.md`, "Uploaded files").
 An item's size group is its **picture's** (migration 0036, `catalogue_pictures`: one fixed

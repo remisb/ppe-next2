@@ -29,7 +29,7 @@ func TestShowRecordsBeforeItOpens(t *testing.T) {
 	svc, repo, store := newTestService(t)
 	doc := savedPassport(t, svc)
 	actor := uuid.New()
-	shown, err := svc.Show(context.Background(), doc.ID, actor)
+	shown, err := svc.Show(context.Background(), doc.ID, actor, EveryDocument)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +41,7 @@ func TestShowRecordsBeforeItOpens(t *testing.T) {
 		t.Errorf("event = %s %s", last.Event, last.After)
 	}
 
-	jpg, err := svc.ShowCopy(context.Background(), doc.ID, SidePage, actor)
+	jpg, err := svc.ShowCopy(context.Background(), doc.ID, SidePage, actor, EveryDocument)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +51,7 @@ func TestShowRecordsBeforeItOpens(t *testing.T) {
 	if last := repo.events[len(repo.events)-1]; !strings.Contains(string(last.After), `"shown":"page"`) {
 		t.Errorf("copy event = %s", last.After)
 	}
-	if _, err := svc.ShowCopy(context.Background(), doc.ID, SideFront, actor); !errors.Is(err, ErrNotFound) {
+	if _, err := svc.ShowCopy(context.Background(), doc.ID, SideFront, actor, EveryDocument); !errors.Is(err, ErrNotFound) {
 		t.Errorf("a side it has not = %v", err)
 	}
 	// A changed object does not open, and nothing is recorded as shown.
@@ -60,13 +60,48 @@ func TestShowRecordsBeforeItOpens(t *testing.T) {
 		store.objects[k] = v
 	}
 	n := len(repo.events)
-	if _, err := svc.ShowCopy(context.Background(), doc.ID, SidePage, actor); !errors.Is(err, ErrUnopenable) {
+	if _, err := svc.ShowCopy(context.Background(), doc.ID, SidePage, actor, EveryDocument); !errors.Is(err, ErrUnopenable) {
 		t.Errorf("a changed object = %v, want ErrUnopenable", err)
 	}
 	if len(repo.events) != n {
 		t.Error("a copy that did not open was recorded as shown")
 	}
 	noLeak(t, repo, store, "91234567", "33309240064")
+}
+
+// A reader without personnel.document.write sees only the documents on the
+// Employee Record (D11): the others are not listed, and are not found to
+// show, before anything is opened or recorded.
+func TestOnRecordOnlySeesTheEmployeeRecord(t *testing.T) {
+	ctx := context.Background()
+	svc, repo, _ := newTestService(t)
+	doc := savedPassport(t, svc)
+	actor := uuid.New()
+	n := len(repo.events)
+	if docs, err := svc.Documents(ctx, doc.EmployeeID, OnRecordOnly); err != nil || len(docs) != 0 {
+		t.Errorf("off the record: %d documents, %v", len(docs), err)
+	}
+	if _, err := svc.Show(ctx, doc.ID, actor, OnRecordOnly); !errors.Is(err, ErrNotFound) {
+		t.Errorf("Show off the record = %v, want not found", err)
+	}
+	if _, err := svc.ShowCopy(ctx, doc.ID, SidePage, actor, OnRecordOnly); !errors.Is(err, ErrNotFound) {
+		t.Errorf("ShowCopy off the record = %v, want not found", err)
+	}
+	if len(repo.events) != n {
+		t.Error("a document not seen was recorded as shown")
+	}
+	if docs, err := svc.Documents(ctx, doc.EmployeeID, EveryDocument); err != nil || len(docs) != 1 {
+		t.Errorf("every document: %d, %v", len(docs), err)
+	}
+	if err := svc.SetEmployeeRecord(ctx, doc.ID, true, actor); err != nil {
+		t.Fatal(err)
+	}
+	if docs, err := svc.Documents(ctx, doc.EmployeeID, OnRecordOnly); err != nil || len(docs) != 1 {
+		t.Errorf("on the record: %d documents, %v", len(docs), err)
+	}
+	if _, err := svc.Show(ctx, doc.ID, actor, OnRecordOnly); err != nil {
+		t.Errorf("Show on the record = %v", err)
+	}
 }
 
 func TestEmployeeRecordSwitchAndRemove(t *testing.T) {
@@ -89,7 +124,7 @@ func TestEmployeeRecordSwitchAndRemove(t *testing.T) {
 	if len(store.objects) != 0 || repo.events[len(repo.events)-1].Event != EventRemoved {
 		t.Errorf("after Remove: %d objects, last event %s", len(store.objects), repo.events[len(repo.events)-1].Event)
 	}
-	if _, err := svc.Show(context.Background(), doc.ID, actor); !errors.Is(err, ErrNotFound) {
+	if _, err := svc.Show(context.Background(), doc.ID, actor, EveryDocument); !errors.Is(err, ErrNotFound) {
 		t.Errorf("Show of a removed document = %v", err)
 	}
 	if err := svc.Remove(context.Background(), doc.ID, actor); !errors.Is(err, ErrNotFound) {

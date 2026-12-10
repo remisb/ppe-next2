@@ -94,10 +94,10 @@ training 3; invoices, asset papers 10 after their date; forms and signed copies 
 after the longest service period (rule `AfterSourceEnds`, `Records.Ended`); each from 1 January after. Every type with a period is
 shredded when due by `vault.shred_document`, sealed or not; Legal Hold for any such type (`vault.document.write` for archived ones).
 The decisions and sources: `docs/privacy/document-retention-policy.md`.
-Phase 7 (no migration): **ID documents are listed, metadata only**: the `IdentityDocuments` port (`vault/document/identity.go`,
-adapter `vaultIdentity` over Personnel files' `Documents`) adds `identity` to a search about an employee (filtered by them, or words
-naming a linked employee; at most 10; first page): kind, issuing state, expiry, and with `personnel.document.read` superseded ones and
-issue dates. The Document Vault shows them above its list; the holder opens `/employees/<id>/page#identity`. By-subject lists none.
+Phase 7 (no migration): **ID documents beside a search**: a vault reader without `personnel.document.write` gets `identity` with a
+search about an employee (filtered by them, or words naming a linked employee; at most 10; first page): their current ID documents'
+kind, issuing state and expiry that the hits do not list, read from the vault's tables (`vault/document/identity.go`, `PostgresRepository.IdentityDocuments`).
+The Document Vault shows them above its list; the holder opens `/employees/<id>/page#identity`. By-subject lists none.
 **Identity documents into the vault** (ADR 0010, A16): A16-2 (migration 0085) added the vault's person scope, empty and hidden:
 `vault.people`, `vault.person_keys`, `vault.identity_details`, `vault.blind_indexes`, `vault.documents.person_id`, copy sides as
 `vault.files` roles, `vault.shred_person` and `vault.rewrap_person_key`; the types `identity.*` (`vault.PersonKey`, `NoText`,
@@ -106,6 +106,11 @@ issue dates. The Document Vault shows them above its list; the holder opens `/em
 `document_copies` (read-only to `ppe_app` until A16-6 drops them); `internal/personnel/document`'s repository writes the vault's
 tables, `personnel.scans.document_id` points at `vault.documents`, the employee merge's guard reads `vault.people`, and
 `api -rewrap personnel` re-seals `vault.person_keys`.
+A16-4 (no migration) registered the label: `personnel.document.read` lists ID documents among the vault's search hits (`types` and
+`search` are open to it, so Personnel Documents alone opens the Document Vault), with `identity: {issuing_state, superseded}` and no
+number; without `personnel.document.write` only those on the Employee Record (D11, also on Personnel files' list and Show,
+`document.Reach`); `Get` finds none, so a row and ⌘K open the holder's Identity section; app tokens reach no vault route
+(`vaultReader`); `ppe_app` may not delete `vault.documents`.
 Phase 8 (migration 0067): **DOCX templates**: Administration's ⋯ → Upload DOCX Template… makes a Word document the draft
 (`internal/vault/docx`: placeholders joined across Word's runs, checked, filled; `template.Service.UploadDocx`, stored as
 `vault-templates/<template>/<sha>.docx`; Publish also needs `{{document.hash}}`). Generating from one is asynchronous: the API fills the

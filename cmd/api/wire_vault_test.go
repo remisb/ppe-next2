@@ -18,6 +18,7 @@ import (
 func TestVaultPermissionsAreTheCatalogues(t *testing.T) {
 	for key, p := range map[string]role.Permission{
 		vault.PermPersonnelRead:    role.PersonnelDocumentsRead,
+		vault.PermPersonnelWrite:   role.PersonnelDocumentsManage,
 		vault.PermRead:             role.VaultRead,
 		vault.PermManage:           role.VaultManage,
 		vault.PermEmploymentRead:   role.VaultEmploymentRead,
@@ -37,19 +38,20 @@ func TestVaultPermissionsAreTheCatalogues(t *testing.T) {
 		vault.LabelEmployment: role.VaultEmploymentRead,
 		vault.LabelSIM:        role.SIMCardsRead,
 		vault.LabelEquipment:  role.EquipmentRead,
+		vault.LabelPersonnel:  role.PersonnelDocumentsRead,
 	} {
 		if got, _ := vault.LabelAction(label); got != string(action) {
 			t.Errorf("label %s requires %s, want %s", label, got, action)
 		}
 	}
-	if len(vault.Labels()) != 4 {
-		t.Errorf("%d labels, the test knows 4", len(vault.Labels()))
+	if len(vault.Labels()) != 5 {
+		t.Errorf("%d labels, the test knows 5", len(vault.Labels()))
 	}
-	// Every type's label is registered but the identity documents' (ADR
-	// 0010), which A16-4 registers when the vault lists them.
+	// Every type's label is registered, the identity documents' since A16-4
+	// (ADR 0010).
 	for _, ty := range vault.Types() {
-		if _, ok := vault.LabelAction(ty.Label()); ok == (ty.Label() == vault.LabelPersonnel) {
-			t.Errorf("type %s: label %s registered = %v", ty.Key, ty.Label(), ok)
+		if _, ok := vault.LabelAction(ty.Label()); !ok {
+			t.Errorf("type %s: label %s is not registered", ty.Key, ty.Label())
 		}
 	}
 	// The Authorizer answers each label by the vault's own table.

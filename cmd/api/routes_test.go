@@ -1211,8 +1211,8 @@ var policy = map[string]rule{
 	"GET /api/v1/overview":                                                      {"", "any"},
 	"GET /api/v1/usage":                                                         {role.UsageRead, "admins"},
 	"GET /api/v1/audit-events/vault/{id}":                                       {"", "documents"},
-	"GET /api/v1/vault/types":                                                   {"", "documents"},
-	"POST /api/v1/vault/search":                                                 {"", "documents"},
+	"GET /api/v1/vault/types":                                                   {"", "documents+personnel"},
+	"POST /api/v1/vault/search":                                                 {"", "documents+personnel"},
 	"GET /api/v1/vault/by-subject/{kind}/{id}":                                  {"", "documents"},
 	"POST /api/v1/vault/documents":                                              {"", "documents"},
 	"GET /api/v1/vault/documents/{id}":                                          {"", "documents"},
@@ -1330,6 +1330,8 @@ var allowedRoles = map[string][]string{
 	"documents":  {role.KeyAdmin, role.KeyManager, role.KeyEmployment},
 	"employment": {role.KeyEmployment},
 	"personnel":  {role.KeyPersonnel},
+	// documents+personnel: the vault's list, where Personnel files' readers find identity documents (ADR 0010).
+	"documents+personnel": {role.KeyAdmin, role.KeyManager, role.KeyEmployment, role.KeyPersonnel},
 	// "nobody": what no built-in role holds, given by an administrator (AI colouring).
 	"nobody": {},
 	// staff+personnel: an employee's photo, added by staff or by Import Documents' portrait.
@@ -1350,8 +1352,11 @@ var anyOf = map[string][]role.Permission{}
 func init() {
 	managers := []role.Permission{role.SIMCardsManage, role.AssetsManage}
 	anyOf["POST /api/v1/employee-photos/{id}"] = []role.Permission{role.EmployeeProfilesManage, role.PersonnelDocumentsManage}
+	for _, pattern := range []string{"GET /api/v1/vault/types", "POST /api/v1/vault/search"} {
+		anyOf[pattern] = []role.Permission{role.VaultRead, role.VaultEmploymentRead, role.PersonnelDocumentsRead}
+	}
 	for _, pattern := range []string{
-		"GET /api/v1/vault/types", "POST /api/v1/vault/search", "GET /api/v1/vault/by-subject/{kind}/{id}",
+		"GET /api/v1/vault/by-subject/{kind}/{id}",
 		"GET /api/v1/vault/documents/{id}", "GET /api/v1/vault/documents/{id}/versions/{n}/file", "GET /api/v1/audit-events/vault/{id}",
 		"GET /api/v1/vault/documents/{id}/verify",
 	} {

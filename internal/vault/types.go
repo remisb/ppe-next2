@@ -24,9 +24,11 @@ const (
 	PermEmploymentRead   = "vault.employment.read"
 	PermEmploymentManage = "vault.employment.write"
 	// PermPersonnelRead is Personnel files' read permission
-	// (role.PersonnelDocumentsRead): with it, identity documents are listed
-	// in full (phase 7).
-	PermPersonnelRead = "personnel.document.read"
+	// (role.PersonnelDocumentsRead): the identity documents' label requires it
+	// (ADR 0010). PermPersonnelWrite (role.PersonnelDocumentsManage) also lists
+	// those not on the Employee Record (D11).
+	PermPersonnelRead  = "personnel.document.read"
+	PermPersonnelWrite = "personnel.document.write"
 )
 
 // Rule is how long a type's documents are kept.
@@ -358,8 +360,7 @@ func (t Type) Label() string {
 }
 
 // Listed reports whether the vault offers the type: its label is registered
-// (LabelAction). The identity types' is not until A16-4, so until then no one
-// is offered them, finds their documents or opens one in the vault.
+// (LabelAction). Every type's is since A16-4.
 func (t Type) Listed() bool {
 	_, ok := LabelAction(t.Label())
 	return ok

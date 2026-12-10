@@ -51,6 +51,10 @@ export const vault: VaultText = {
     'employment.annex': 'Priedas',
     'employment.nda': 'Konfidencialumo sutartis',
     'employment.other': 'Kitas darbo dokumentas',
+    // ID documents (ADR 0010): the kinds' names, as on the employee page.
+    'identity.passport': 'Pasas',
+    'identity.id_card': 'Asmens tapatybės kortelė',
+    'identity.residence_permit': 'Leidimas gyventi',
   },
   kinds: { employee: 'Darbuotojas', company: 'Įmonė', employment: 'Įdarbinimas', asset: 'Turtas', order: 'Užsakymas', supplier: 'Tiekėjas' },
   linkedTo: 'Susieta su',
@@ -72,7 +76,7 @@ export const vault: VaultText = {
   readQueued: 'Netrukus bus nuskaityta dar kartą.',
   // Asmens dokumentai iš asmens bylų (7 etapas).
   identityTitle: 'Asmens dokumentai',
-  identityInfo: 'Iš asmens bylų: tik dokumento rūšis, išdavusi valstybė ir galiojimas. Jie atidaromi darbuotojo puslapyje; dokumentų saugykla jų kopijos nelaiko.',
+  identityInfo: 'Iš asmens bylų: tik galiojančio dokumento rūšis, išdavusi valstybė ir galiojimas. Jie atidaromi darbuotojo puslapyje.',
   identityOpen: (name: string) => `Atidaryti asmens dokumentus: ${name}`,
   superseded: 'Pakeistas',
   verify: 'Patikrinti',

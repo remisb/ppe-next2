@@ -253,6 +253,27 @@ func TestAppTokensReachOnlyTheirRoutes(t *testing.T) {
 	}
 }
 
+// Scan Documents' token holds personnel.document.read, which lists identity
+// documents in the vault (ADR 0010), yet reaches no vault route: the apps keep
+// to Personnel files' routes.
+func TestAppTokensReachNoVaultRoute(t *testing.T) {
+	a := appsTestAPI(t)
+	token := appToken(t, a, a.tokenWith(t, role.PersonnelDocumentsRead, role.PersonnelDocumentsManage, role.AppsPreview), "docs-scan")
+	for _, c := range []struct{ method, path string }{
+		{http.MethodGet, "/api/v1/vault/types"},
+		{http.MethodPost, "/api/v1/vault/search"},
+	} {
+		var body any
+		if c.method == http.MethodPost {
+			body = map[string]any{"query": "a"}
+		}
+		rec := fromApps(t, a, c.method, c.path, token, body)
+		if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "auth.app_not_allowed") {
+			t.Errorf("%s %s by the token: %d %s", c.method, c.path, rec.Code, rec.Body)
+		}
+	}
+}
+
 // The hand-over against the database, as ppe_app: the code kept in schema
 // links and purged, the token in identity's, its sign-in and sign-out in the
 // security log; the token's request reaches the SIM cards' repository.

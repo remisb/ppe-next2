@@ -193,10 +193,14 @@ is 415 or 413.
   line every employee page may show. Other contexts may learn this much (the context map).
 - **Summary** (`GET …/by-employee/{id}`, `personnel.document.read`, `no-store`): every live
   document of the person, superseded ones included, current ones first, with the plain fields,
-  `on_employee_record` and which copies exist; the retention is `GET …/subjects/{employee}`. The Identity section shows it for
-  documents added to the employee record; holders of `personnel.document.write` see all.
+  `on_employee_record` and which copies exist; the retention is `GET …/subjects/{employee}`.
+  **D11, on the server since A16-4** (`document.Reach`, `reachOf` in `cmd/api/personnel-routes.go`):
+  a reader without `personnel.document.write` gets only the documents added to the employee
+  record, and the others are not found to Show Document or Show a copy either (404, nothing
+  opened or recorded); holders of `.write` get all. The Identity section shows what it is given;
+  the Document Vault lists ID documents by the same rule (vault-service.md).
 - **Show Document** (`POST …/documents/{id}/show`, `personnel.document.read`, a recent
-  sign-in): the sealed fields. `personnel.document_shown` is recorded first, the answer is
+  sign-in; D11 above): the sealed fields. `personnel.document_shown` is recorded first, the answer is
   `no-store`, and the app hides it again after 60 s or when the tab is hidden. Place of birth
   and issuing authority are sealed (D2), so they open here, not with the page.
 - **Show a copy** (`POST …/documents/{id}/copies/{side}/show`, the same rules): the JPEG,

@@ -326,6 +326,11 @@ func (s *Service) Get(ctx context.Context, reader Reader, id uuid.UUID) (Documen
 	if !s.labelsHeld(ctx, reader, d.Labels) {
 		return Document{}, ErrNotFound
 	}
+	// An identity document (ADR 0010) is listed here but opened only on the
+	// employee page, by Personnel files.
+	if t, ok := vault.TypeOf(d.Type); ok && t.KeyScope == vault.PersonKey {
+		return Document{}, ErrNotFound
+	}
 	return d, s.unseal(&d)
 }
 
@@ -586,6 +591,7 @@ func (s *Service) Search(ctx context.Context, reader Reader, q Query) (Page, err
 	if q.Subject != nil && q.Subject.ID == uuid.Nil {
 		return Page{}, fieldError("subject", "needs an id")
 	}
+	q.onRecordOnly = !s.holds(ctx, reader, vault.PermPersonnelWrite)
 	p, err := s.repo.Search(ctx, q, s.readableLabels(ctx, reader))
 	if err != nil {
 		return Page{}, err
@@ -597,9 +603,10 @@ func (s *Service) Search(ctx context.Context, reader Reader, q Query) (Page, err
 }
 
 // BySubject is every document reader may see that is linked to subject,
-// newest first (at most a page).
+// newest first (at most a page), but identity documents: the employee page
+// shows those in its Identity section.
 func (s *Service) BySubject(ctx context.Context, reader Reader, subject LinkRef) ([]Hit, error) {
-	p, err := s.Search(ctx, reader, Query{Subject: &subject, Page: 1})
+	p, err := s.Search(ctx, reader, Query{Subject: &subject, Page: 1, noIdentity: true})
 	if err != nil {
 		return nil, err
 	}

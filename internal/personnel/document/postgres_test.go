@@ -91,7 +91,7 @@ func TestPostgresSaveSupersedeAndEmployeeRecord(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	docs, err := svc.Documents(ctx, first.EmployeeID)
+	docs, err := svc.Documents(ctx, first.EmployeeID, EveryDocument)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,11 +213,11 @@ func TestPostgresShowRemoveAndShred(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	shown, err := svc.Show(ctx, doc.ID, actor)
+	shown, err := svc.Show(ctx, doc.ID, actor, EveryDocument)
 	if err != nil || shown.Fields.Number != "91234567" {
 		t.Fatalf("show = %+v, %v", shown, err)
 	}
-	if jpg, err := svc.ShowCopy(ctx, doc.ID, SidePage, actor); err != nil || len(jpg) == 0 {
+	if jpg, err := svc.ShowCopy(ctx, doc.ID, SidePage, actor, EveryDocument); err != nil || len(jpg) == 0 {
 		t.Fatalf("show copy = %d bytes, %v", len(jpg), err)
 	}
 	if n := count(t, owner, `SELECT count(*) FROM audit_events WHERE entity_id = $1 AND event = $2`, doc.EmployeeID, EventShown); n != 2 {

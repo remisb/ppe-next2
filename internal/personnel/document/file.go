@@ -30,13 +30,16 @@ type Shown struct {
 const maxReasonLen = 500
 
 // open is a document and its subject's data key, opened.
-func (s *Service) open(ctx context.Context, id uuid.UUID) (Opened, *sealbox.Box, error) {
+func (s *Service) open(ctx context.Context, id uuid.UUID, reach Reach) (Opened, *sealbox.Box, error) {
 	if !s.configured() {
 		return Opened{}, nil, ErrNotConfigured
 	}
 	o, err := s.repo.Document(ctx, id)
 	if err != nil {
 		return Opened{}, nil, err
+	}
+	if !reach.sees(o.Document) {
+		return Opened{}, nil, ErrNotFound
 	}
 	box, err := s.keys.openDataKey(o.Document.EmployeeID, o.SealedKey, o.KeyID)
 	if err != nil {
@@ -45,10 +48,10 @@ func (s *Service) open(ctx context.Context, id uuid.UUID) (Opened, *sealbox.Box,
 	return o, box, nil
 }
 
-// Show opens a document's sealed fields (FR-14). The showing is recorded
-// first; nothing is answered if that fails.
-func (s *Service) Show(ctx context.Context, id, actor uuid.UUID) (Shown, error) {
-	o, box, err := s.open(ctx, id)
+// Show opens a document's sealed fields (FR-14) when reach sees it, else
+// ErrNotFound. The showing is recorded first; nothing is answered if that fails.
+func (s *Service) Show(ctx context.Context, id, actor uuid.UUID, reach Reach) (Shown, error) {
+	o, box, err := s.open(ctx, id, reach)
 	if err != nil {
 		return Shown{}, err
 	}
@@ -68,8 +71,8 @@ func (s *Service) Show(ctx context.Context, id, actor uuid.UUID) (Shown, error) 
 
 // ShowCopy opens one of a document's copies, a JPEG, checked against the hash
 // kept when it was saved. The showing is recorded first.
-func (s *Service) ShowCopy(ctx context.Context, id uuid.UUID, side Side, actor uuid.UUID) ([]byte, error) {
-	o, box, err := s.open(ctx, id)
+func (s *Service) ShowCopy(ctx context.Context, id uuid.UUID, side Side, actor uuid.UUID, reach Reach) ([]byte, error) {
+	o, box, err := s.open(ctx, id, reach)
 	if err != nil {
 		return nil, err
 	}

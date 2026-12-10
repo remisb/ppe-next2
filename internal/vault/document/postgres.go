@@ -360,7 +360,11 @@ const hitColumns = `d.id, d.type, d.title, d.number, d.document_date::text, d.va
 		WHERE v.document_id = d.id ORDER BY v.number DESC LIMIT 1), ''),
 	coalesce((SELECT json_agg(json_build_object('kind', l.subject_kind, 'id', l.subject_id, 'label', l.label, 'locked', l.locked)
 		ORDER BY array_position($1::text[], l.subject_kind), lower(l.label)) FROM vault.links l WHERE l.document_id = d.id), '[]'),
-	d.created_at, d.updated_at, count(*) OVER ()`
+	d.created_at, d.updated_at, i.issuing_state, i.superseded_at IS NOT NULL, count(*) OVER ()`
+
+// hitFrom is what hitColumns read: a document, and its identity details when
+// it is an identity document.
+const hitFrom = `vault.documents d LEFT JOIN vault.identity_details i ON i.document_id = d.id`
 
 // nearThreshold is how alike (pg_trgm's word_similarity) the words must be to
 // a title or a linked name to be offered when nothing matches them: low
@@ -385,10 +389,16 @@ func (r *PostgresRepository) Search(ctx context.Context, q Query, readable []str
 		where = append(where, "EXISTS (SELECT 1 FROM vault.links l WHERE l.document_id = d.id AND l.subject_kind = "+
 			arg(string(q.Subject.Kind))+" AND l.subject_id = "+arg(q.Subject.ID)+")")
 	}
+	switch {
+	case q.noIdentity:
+		where = append(where, "d.person_id IS NULL")
+	case q.onRecordOnly:
+		where = append(where, "(d.person_id IS NULL OR i.on_employee_record)")
+	}
 	offset := (q.Page - 1) * pageSize
 	run := func(extraWhere []string, order string, extraArgs ...any) (Page, error) {
 		a := append(append([]any{}, args...), extraArgs...)
-		sql := `SELECT ` + hitColumns + ` FROM vault.documents d WHERE ` + strings.Join(append(append([]string{}, where...), extraWhere...), " AND ") +
+		sql := `SELECT ` + hitColumns + ` FROM ` + hitFrom + ` WHERE ` + strings.Join(append(append([]string{}, where...), extraWhere...), " AND ") +
 			` ORDER BY ` + order + fmt.Sprintf(` LIMIT %d OFFSET %d`, pageSize, offset)
 		rows, err := r.pool.Query(ctx, sql, a...)
 		if err != nil {
@@ -399,9 +409,14 @@ func (r *PostgresRepository) Search(ctx context.Context, q Query, readable []str
 		for rows.Next() {
 			var h Hit
 			var links []byte
+			var state *string
+			var superseded *bool
 			if err := rows.Scan(&h.ID, &h.Type, &h.Title, &h.Number, &h.DocumentDate, &h.ValidUntil, &h.Origin, &h.Sealed,
-				&h.Versions, &h.ContentType, &links, &h.CreatedAt, &h.UpdatedAt, &p.Total); err != nil {
+				&h.Versions, &h.ContentType, &links, &h.CreatedAt, &h.UpdatedAt, &state, &superseded, &p.Total); err != nil {
 				return Page{}, err
+			}
+			if state != nil {
+				h.Identity = &HitIdentity{IssuingState: *state, Superseded: superseded != nil && *superseded}
 			}
 			h.CreatedAt, h.UpdatedAt = h.CreatedAt.UTC(), h.UpdatedAt.UTC()
 			if err := json.Unmarshal(links, &h.Links); err != nil {
@@ -882,4 +897,25 @@ func (r *PostgresRepository) StaleRenders(ctx context.Context, before time.Time)
 func (r *PostgresRepository) DeleteRender(ctx context.Context, id uuid.UUID) error {
 	_, err := r.pool.Exec(ctx, `DELETE FROM vault.renders WHERE id = $1`, id)
 	return err
+}
+
+// IdentityDocuments reads employees' current identity documents (ADR 0010)
+// for searches: those not removed or superseded, the newest first.
+func (r *PostgresRepository) IdentityDocuments() IdentityDocuments { return pgIdentity{r.pool} }
+
+type pgIdentity struct{ pool *pgxpool.Pool }
+
+func (p pgIdentity) Of(ctx context.Context, employeeID uuid.UUID) ([]IdentityDocument, error) {
+	rows, err := p.pool.Query(ctx, `SELECT d.id, substr(d.type, length('identity.') + 1), i.issuing_state, d.valid_until::text
+		FROM vault.documents d JOIN vault.identity_details i ON i.document_id = d.id
+		WHERE d.person_id = $1 AND d.deleted_at IS NULL AND i.superseded_at IS NULL
+		ORDER BY d.created_at DESC, d.id`, employeeID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (IdentityDocument, error) {
+		var d IdentityDocument
+		err := row.Scan(&d.ID, &d.Kind, &d.IssuingState, &d.ExpiresOn)
+		return d, err
+	})
 }

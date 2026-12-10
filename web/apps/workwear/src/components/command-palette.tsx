@@ -11,7 +11,7 @@ import { holderText, looksLikeAssetNumber } from '@/lib/assets'
 import { looksLikeRecord, statusLabel } from '@/lib/history'
 import { matchItems } from '@/lib/items'
 import type { Route } from '@/lib/router'
-import { displayTitle, linkLabels, seesVault, typeLabel } from '@/lib/vault'
+import { displayTitle, hitRoute, linkLabels, seesVault, typeLabel } from '@/lib/vault'
 
 /** A screen the palette can jump to: the user's own navigation sections, and Account. */
 export interface PaletteSection {
@@ -254,7 +254,7 @@ export function CommandPalette({
         label: displayTitle(d),
         hint: linked ? `${typeLabel(d.type)} · ${linked}` : typeLabel(d.type),
         icon: <FileText aria-hidden className="size-4" />,
-        to: { name: 'vault', document: d.id },
+        to: hitRoute(d),
       })
     }
     if (term) {
