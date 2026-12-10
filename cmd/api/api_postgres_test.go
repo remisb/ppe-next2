@@ -2278,6 +2278,16 @@ func TestPostgresAPIRoleIsLeastPrivileged(t *testing.T) {
 		`UPDATE personnel.subject_keys SET sealed_key = sealed_key`,
 		`UPDATE personnel.scans SET sealed_key = sealed_key`,
 		`UPDATE vault.document_keys SET sealed_key = sealed_key`,
+		// Identity documents' rows (0085): a person's key only through
+		// vault.rewrap_person_key, every delete only through vault.shred_person.
+		`UPDATE vault.person_keys SET sealed_key = sealed_key`,
+		`DELETE FROM vault.person_keys`,
+		`DELETE FROM vault.people`,
+		`UPDATE vault.people SET created_at = created_at`,
+		`DELETE FROM vault.identity_details`,
+		`UPDATE vault.identity_details SET fields_sealed = fields_sealed`,
+		`DELETE FROM vault.blind_indexes`,
+		`UPDATE vault.blind_indexes SET digest = digest`,
 		`INSERT INTO catalogue_pictures (icon, id, size_group) VALUES ('boot', gen_random_uuid(), 'NONE')`,
 		`DROP TRIGGER audit_events_no_update_delete ON audit_events`,
 		`ALTER TABLE users ADD COLUMN x int`,
@@ -2296,6 +2306,11 @@ func TestPostgresAPIRoleIsLeastPrivileged(t *testing.T) {
 		`SELECT count(*) FROM pg_stat_activity WHERE state IS NOT NULL`,
 		`UPDATE vault.documents SET title = title`,
 		`DELETE FROM vault.links WHERE false`,
+		`UPDATE vault.people SET hold_until = hold_until, hold_reason = hold_reason, employment_ended_on = employment_ended_on, updated_at = updated_at, updated_by_user_id = updated_by_user_id`,
+		`UPDATE vault.identity_details SET on_employee_record = on_employee_record, superseded_at = superseded_at`,
+		`UPDATE vault.blind_indexes SET live = live`,
+		`SELECT vault.shred_person(gen_random_uuid(), current_date)`,
+		`SELECT vault.rewrap_person_key(gen_random_uuid(), '\x00'::bytea, 1::smallint, '\x00'::bytea)`,
 	} {
 		if _, err := app.Exec(ctx, sql); err != nil {
 			t.Errorf("%s: %v", sql, err)

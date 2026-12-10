@@ -75,6 +75,21 @@ REVOKE EXECUTE ON FUNCTION vault.shred_document(UUID, TIMESTAMPTZ, DATE) FROM PU
 GRANT EXECUTE ON FUNCTION vault.shred_document(UUID, TIMESTAMPTZ, DATE) TO ppe_app;
 REVOKE EXECUTE ON FUNCTION vault.rewrap_document_key(UUID, BYTEA, SMALLINT, BYTEA) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION vault.rewrap_document_key(UUID, BYTEA, SMALLINT, BYTEA) TO ppe_app;
+-- Identity documents (ADR 0010, 0085): a person's data key is written once,
+-- re-sealed only through vault.rewrap_person_key; a person, their documents'
+-- details and their blind indexes are deleted only by vault.shred_person (the
+-- owner's). ppe_app changes a person's end day and hold, a document's Add to
+-- Employee Record and superseding, and frees a number when its document is
+-- removed (live), nothing else.
+REVOKE UPDATE, DELETE ON vault.person_keys FROM ppe_app;
+REVOKE UPDATE, DELETE ON vault.people, vault.identity_details, vault.blind_indexes FROM ppe_app;
+GRANT UPDATE (employment_ended_on, hold_until, hold_reason, updated_at, updated_by_user_id) ON vault.people TO ppe_app;
+GRANT UPDATE (on_employee_record, superseded_at) ON vault.identity_details TO ppe_app;
+GRANT UPDATE (live) ON vault.blind_indexes TO ppe_app;
+REVOKE EXECUTE ON FUNCTION vault.shred_person(UUID, DATE) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION vault.shred_person(UUID, DATE) TO ppe_app;
+REVOKE EXECUTE ON FUNCTION vault.rewrap_person_key(UUID, BYTEA, SMALLINT, BYTEA) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION vault.rewrap_person_key(UUID, BYTEA, SMALLINT, BYTEA) TO ppe_app;
 -- The outbox (ADR 0008): jobs are inserted, claimed and finished, never
 -- deleted but by the owner's purge; workers' heartbeats are written freely.
 GRANT USAGE ON SCHEMA outbox TO ppe_app;

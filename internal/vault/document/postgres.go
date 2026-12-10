@@ -488,13 +488,15 @@ func (r *PostgresRepository) Record(ctx context.Context, ev audit.Event) error {
 }
 
 // Retained reads the documents not shredded, removed ones too, that are
-// sealed or of types, with their linked employees and source.
+// sealed or of types, with their linked employees and source; never an
+// identity document, whose person is shredded as a whole (ADR 0010).
 func (r *PostgresRepository) Retained(ctx context.Context, types []string) ([]Candidate, error) {
 	rows, err := r.pool.Query(ctx, `
 		SELECT d.id, d.type, d.number, d.document_date::text, d.retain_until::text, d.hold_until::text, d.deleted_at IS NOT NULL,
 			d.sealed, coalesce((SELECT array_agg(l.employee_id ORDER BY l.employee_id) FROM vault.links l
 				WHERE l.document_id = d.id AND l.employee_id IS NOT NULL), '{}'), d.source_kind, d.source_id
-		FROM vault.documents d WHERE (d.sealed OR d.type = ANY($1)) AND d.shredded_at IS NULL ORDER BY d.created_at, d.id`, types)
+		FROM vault.documents d WHERE (d.sealed OR d.type = ANY($1)) AND d.shredded_at IS NULL AND d.person_id IS NULL
+		ORDER BY d.created_at, d.id`, types)
 	if err != nil {
 		return nil, err
 	}
@@ -511,9 +513,9 @@ func (r *PostgresRepository) Retained(ctx context.Context, types []string) ([]Ca
 	return out, rows.Err()
 }
 
-// SetRetainUntil sets a document's retain_until.
+// SetRetainUntil sets a document's retain_until; an identity document has none.
 func (r *PostgresRepository) SetRetainUntil(ctx context.Context, id uuid.UUID, day *string) error {
-	_, err := r.pool.Exec(ctx, `UPDATE vault.documents SET retain_until = $2 WHERE id = $1`, id, day)
+	_, err := r.pool.Exec(ctx, `UPDATE vault.documents SET retain_until = $2 WHERE id = $1 AND person_id IS NULL`, id, day)
 	return err
 }
 

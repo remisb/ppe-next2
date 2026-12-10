@@ -46,6 +46,11 @@ const (
 	// record ended (an assignment's return, an order's items' service
 	// period); while it has not, kept.
 	AfterSourceEnds Rule = "after_source_ends"
+	// AfterPersonEnds: Months after the person's employment ended as Personnel
+	// files records it, or else the day their employee was deleted, on the
+	// exact day, all their identity documents at once (ADR 0010 decision 3).
+	// Not Timed: Personnel files' shredding runs it until A16-5 moves it here.
+	AfterPersonEnds Rule = "after_person_ends"
 )
 
 // Retention is a type's rule and its period: Lithuania's minimum retention
@@ -99,7 +104,20 @@ const (
 	GroupAssets     Group = "assets"
 	GroupWorkwear   Group = "workwear"
 	GroupFinance    Group = "finance"
+	GroupIdentity   Group = "identity"
 	GroupOther      Group = "other"
+)
+
+// KeyScope is what a sealed type's data key belongs to.
+type KeyScope string
+
+const (
+	// DocumentKey: a key per document (vault.document_keys), the default.
+	DocumentKey KeyScope = ""
+	// PersonKey: the person's key (vault.person_keys, under
+	// API_PERSONNEL_KEY), shared by all their identity documents, so that
+	// shredding them is deleting one key (ADR 0010 decision 1).
+	PersonKey KeyScope = "person"
 )
 
 // MaxUploadBytes is the size limit of an uploaded file unless its type sets a lower one.
@@ -139,6 +157,10 @@ type Type struct {
 	// context, through a port); none for the ones users add here. Manage is
 	// then empty: no one changes them in the vault.
 	Source string `json:"source,omitempty"`
+	// KeyScope is whose key seals the type's documents; NoText types' files
+	// are never read for text. Both are the identity types' (ADR 0010).
+	KeyScope KeyScope `json:"-"`
+	NoText   bool     `json:"-"`
 }
 
 // The signed copies' type and source (phase 5): the source's records are
@@ -156,6 +178,15 @@ const (
 	SourceAssignment   = "asset_assignment"
 	OrderRecordType    = "order.record"
 	SourceOrder        = "order"
+)
+
+// The identity documents' types (ADR 0010): Personnel files' passports, ID
+// cards and residence permits, kind for kind (personnel's Kind is the part
+// after "identity.").
+const (
+	PassportType        = "identity.passport"
+	IDCardType          = "identity.id_card"
+	ResidencePermitType = "identity.residence_permit"
 )
 
 // Allows reports whether a document of t may come to be by o.
@@ -241,6 +272,26 @@ var types = []Type{
 	employment("employment.annex", "annex amendment priedas pakeitimas приложение изменение", "EA", 600),
 	employment("employment.nda", "nda confidentiality non-disclosure konfidencialumo sutartis неразглашение конфиденциальность", "NDA", 600),
 	employment("employment.other", "employment document darbo dokumentas трудовой документ", "ED", 36),
+	// Identity documents (ADR 0010): added, changed and opened only through
+	// Personnel files (its routes, Import and Scan Documents), sealed with the
+	// person's key, never read for text; their label is registered only when
+	// the vault lists them (A16-4), until then they are no one's.
+	identity(PassportType, "passport pasas паспорт"),
+	identity(IDCardType, "identity card id card asmens tapatybės kortelė удостоверение личности"),
+	identity(ResidencePermitType, "residence permit leidimas gyventi вид на жительство"),
+}
+
+// identity is an identity document type: Personnel files' copies, JPEG pages
+// and sides of at most 5 MB, linked to the employee they are of, kept 36
+// months after the person's employment ends (API_PERSONNEL_RETENTION_MONTHS,
+// which Personnel files' shredding reads; the vault's from A16-5).
+func identity(key, words string) Type {
+	return Type{
+		Key: key, Group: GroupIdentity, Words: words, Sealed: true, KeyScope: PersonKey, NoText: true,
+		Read: PermPersonnelRead, Links: []SubjectKind{Employee}, Must: []SubjectKind{Employee},
+		Origins: []Origin{Uploaded}, FileTypes: []string{files.JPEG}, MaxBytes: 5 << 20, Expiring: true,
+		Retention: Retention{Rule: AfterPersonEnds, Months: 36},
+	}
 }
 
 // employment is an employment document type: sealed, linked to an employee,
@@ -294,10 +345,22 @@ func Permissions() []string {
 }
 
 // Label is the label every document of the type carries: employment for the
-// employment documents, vault for the rest (labels.go).
+// employment documents, personnel for the identity documents, vault for the
+// rest (labels.go).
 func (t Type) Label() string {
-	if t.Read == PermEmploymentRead {
+	switch t.Read {
+	case PermEmploymentRead:
 		return LabelEmployment
+	case PermPersonnelRead:
+		return LabelPersonnel
 	}
 	return LabelVault
+}
+
+// Listed reports whether the vault offers the type: its label is registered
+// (LabelAction). The identity types' is not until A16-4, so until then no one
+// is offered them, finds their documents or opens one in the vault.
+func (t Type) Listed() bool {
+	_, ok := LabelAction(t.Label())
+	return ok
 }

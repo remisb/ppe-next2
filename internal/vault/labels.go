@@ -11,6 +11,10 @@ const (
 	LabelEmployment = "employment"
 	LabelSIM        = "asset.sim"
 	LabelEquipment  = "asset.equipment"
+	// LabelPersonnel is the identity documents' (ADR 0010), requiring
+	// PermPersonnelRead once registered in labels (A16-4); until then it is
+	// no label, so a document carrying it is no one's (labelsHeld).
+	LabelPersonnel = "personnel"
 )
 
 // labels are each label with the action it requires: the catalogue's keys in

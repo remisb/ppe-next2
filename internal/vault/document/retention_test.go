@@ -32,6 +32,12 @@ func TestRetentionPeriods(t *testing.T) {
 		"employment.annex":       {Rule: vault.AfterEmploymentEnd, Months: 600},
 		"employment.nda":         {Rule: vault.AfterEmploymentEnd, Months: 600},
 		"employment.other":       {Rule: vault.AfterEmploymentEnd, Months: 36},
+		// Identity documents (ADR 0010): 36 months on the exact day after the
+		// person's employment ends, Personnel files' period; not Timed until
+		// A16-5 moves their shredding here.
+		vault.PassportType:        {Rule: vault.AfterPersonEnds, Months: 36},
+		vault.IDCardType:          {Rule: vault.AfterPersonEnds, Months: 36},
+		vault.ResidencePermitType: {Rule: vault.AfterPersonEnds, Months: 36},
 	}
 	for _, ty := range vault.Types() {
 		if got, ok := want[ty.Key]; !ok || ty.Retention != got {
