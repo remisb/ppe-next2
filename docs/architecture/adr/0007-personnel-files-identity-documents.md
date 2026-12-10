@@ -3,7 +3,9 @@
 - **Status:** accepted (decisions made 2026-11-05); being built: the Go MRZ parser
   (`internal/personnel/mrz`) is done, the rest is phase 2 onwards of the
   [docs-import plan](../../apps/docs-import-plan.md); amended 2026-11-13 (kept scans) and 2026-11-21
-  (Scan Documents, the [docs-scan plan](../../apps/docs-scan-plan.md))
+  (Scan Documents, the [docs-scan plan](../../apps/docs-scan-plan.md)); decision 1 amended
+  2026-12-10 by [ADR 0010](0010-identity-documents-in-the-document-vault.md): its identity
+  documents are to be stored in the Document Vault's tables (from A16-3), sealed per person as here
 - **Date:** 2026-11-05
 - **Scope:** backend (Go API, Postgres, files store), frontend (`web/apps/docs-import`,
   `@ppe/scan-kit`, `@ppe/mrz`, the staff app's employee page, Administration), deployment

@@ -2382,7 +2382,8 @@ func TestPostgresScanSIMsHTTP(t *testing.T) {
 	if problems := decode[map[string][]map[string]any](t, rec.Body.Bytes())["problems"]; len(problems) != 1 || problems[0]["code"] != "registered" || problems[0]["existing_id"] != id {
 		t.Errorf("check against the register = %s", rec.Body)
 	}
-	if rec := api.do(t, "GET", "/api/v1/assets/"+id, mgr, nil); strings.Contains(rec.Body.String(), "93691381") ||
+	// The codes as JSON strings, quoted: a random id may hold their digits.
+	if rec := api.do(t, "GET", "/api/v1/assets/"+id, mgr, nil); strings.Contains(rec.Body.String(), `"93691381"`) ||
 		!strings.Contains(rec.Body.String(), `"has_sim_codes":true`) {
 		t.Errorf("the asset answer holds the PUK or no has_sim_codes: %s", rec.Body)
 	}
@@ -2441,7 +2442,7 @@ func TestPostgresScanSIMsHTTP(t *testing.T) {
 
 	rec = api.do(t, "GET", "/api/v1/audit-events/assets/"+id, mgr, nil)
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "asset.sim_codes_shown") ||
-		strings.Contains(rec.Body.String(), "0306") || strings.Contains(rec.Body.String(), "93691381") {
+		strings.Contains(rec.Body.String(), `"0306"`) || strings.Contains(rec.Body.String(), `"93691381"`) {
 		t.Errorf("the card's changes = %d %s", rec.Code, rec.Body)
 	}
 	var plain int

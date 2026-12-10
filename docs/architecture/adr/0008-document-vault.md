@@ -2,7 +2,8 @@
 
 - **Status:** accepted (decisions made 2026-11-24); built: phase 0 (this record, the specs and the
   terms) and phases 1 to 3 on 2026-11-24, phases 4 to 8 on 2026-11-25, one pull request each
-  (remisb/PPE-next2#61 to #69; WARE-27)
+  (remisb/PPE-next2#61 to #69; WARE-27). Decision 5 superseded on 2026-12-10 by
+  [ADR 0010](0010-identity-documents-in-the-document-vault.md): identity documents move into the vault
 - **Date:** 2026-11-24
 - **Scope:** backend (Go API, Postgres, files store, a worker), frontend (the staff app's Document
   Vault and the employee page, Administration's Document Templates), deployment (`.env.prod`, a

@@ -20,6 +20,13 @@ import (
 // folder for the files store.
 func pgSetup(t *testing.T) (*Service, *pgxpool.Pool, uuid.UUID) {
 	t.Helper()
+	svc, owner, actor, _ := pgSetupWith(t, WithClock(func() time.Time { return today }))
+	return svc, owner, actor
+}
+
+// pgSetupWith is pgSetup with the service's options, and the app's pool too.
+func pgSetupWith(t *testing.T, opts ...Option) (*Service, *pgxpool.Pool, uuid.UUID, *pgxpool.Pool) {
+	t.Helper()
 	dsn := dbtest.DSN(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -41,8 +48,8 @@ func pgSetup(t *testing.T) (*Service, *pgxpool.Pool, uuid.UUID) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc := NewService(NewPostgresRepository(app), testKeys(t), store, WithClock(func() time.Time { return today }))
-	return svc, owner, actor
+	svc := NewService(NewPostgresRepository(app), testKeys(t), store, opts...)
+	return svc, owner, actor, app
 }
 
 func count(t *testing.T, pool *pgxpool.Pool, sql string, args ...any) int {

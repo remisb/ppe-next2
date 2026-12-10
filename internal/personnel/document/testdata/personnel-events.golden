@@ -1,0 +1,48 @@
+employee.created employee <employee> by <actor>
+  before -
+  after  {"height_cm": null, "shoe_size": null, "clothing_size": null}
+personnel.document_recorded employee <employee> by <actor>
+  before -
+  after  {"kind": "passport", "copies": 1, "issued_on": null, "expires_on": "2031-05-15", "document_id": "<first document>", "issuing_state": "LTU", "on_employee_record": false}
+employee.updated employee <employee> by <actor>
+  before {}
+  after  {"sex_changed": true, "birth_date_changed": true}
+personnel.document_recorded employee <employee> by <actor>
+  before -
+  after  {"kind": "passport", "copies": 2, "issued_on": "2026-01-02", "expires_on": "2036-01-01", "document_id": "<second document>", "issuing_state": "LTU", "on_employee_record": true}
+personnel.document_superseded employee <employee> by <actor>
+  before -
+  after  {"kind": "passport", "issued_on": null, "expires_on": "2031-05-15", "document_id": "<first document>", "issuing_state": "LTU"}
+personnel.document_shown employee <employee> by <actor>
+  before -
+  after  {"kind": "passport", "shown": "fields", "issued_on": "2026-01-02", "expires_on": "2036-01-01", "document_id": "<second document>", "issuing_state": "LTU"}
+personnel.document_shown employee <employee> by <actor>
+  before -
+  after  {"kind": "passport", "shown": "page", "issued_on": "2026-01-02", "expires_on": "2036-01-01", "document_id": "<second document>", "issuing_state": "LTU"}
+personnel.document_shown employee <employee> by <actor>
+  before -
+  after  {"kind": "passport", "shown": "portrait", "issued_on": "2026-01-02", "expires_on": "2036-01-01", "document_id": "<second document>", "issuing_state": "LTU"}
+personnel.document_updated employee <employee> by <actor>
+  before {"kind": "passport", "issued_on": "2026-01-02", "expires_on": "2036-01-01", "document_id": "<second document>", "issuing_state": "LTU", "on_employee_record": true}
+  after  {"kind": "passport", "issued_on": "2026-01-02", "expires_on": "2036-01-01", "document_id": "<second document>", "issuing_state": "LTU", "on_employee_record": false}
+personnel.employment_ended employee <employee> by <actor>
+  before {"employment_ended_on": null}
+  after  {"employment_ended_on": "2023-01-01"}
+personnel.employment_end_cleared employee <employee> by <actor>
+  before {"employment_ended_on": "2023-01-01"}
+  after  -
+personnel.employment_ended employee <employee> by <actor>
+  before {"employment_ended_on": null}
+  after  {"employment_ended_on": "2023-01-02"}
+personnel.hold_set employee <employee> by <actor>
+  before {"hold_until": null, "hold_reason": null}
+  after  {"hold_until": "2027-01-31", "hold_reason": "A dispute"}
+personnel.hold_cleared employee <employee> by <actor>
+  before {"hold_until": "2027-01-31", "hold_reason": "A dispute"}
+  after  -
+personnel.document_removed employee <employee> by <actor>
+  before {"kind": "passport", "issued_on": null, "expires_on": "2031-05-15", "document_id": "<first document>", "issuing_state": "LTU"}
+  after  -
+personnel.file_shredded employee <employee> by -
+  before -
+  after  {"documents": 2, "retention_months": 36}
