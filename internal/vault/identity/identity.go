@@ -3,10 +3,12 @@
 // sealed with their person's key (vault.person_keys) and found by blind
 // indexes (vault.blind_indexes), in the vault's own tables (migration 0085).
 //
-// It holds rows, never plaintext: Personnel files seals the fields and copies
-// and computes the HMACs, under its contexts (ppe.personnel.*), and calls
-// these functions inside its own transactions (since A16-3). The vault lists
-// these documents to Personnel files' readers (A16-4) and opens none.
+// It holds rows, never plaintext, and the person scope's sealing (keys.go,
+// A16-5): the contexts (ppe.personnel.*), the blind indexes' HMACs and a
+// person's data key. Personnel files seals and opens with them and calls the
+// storage functions inside its own transactions (since A16-3); the vault lists
+// these documents to Personnel files' readers (A16-4), opens none, and
+// shreds a person when due (internal/vault/document, A16-5).
 package identity
 
 import (
@@ -50,6 +52,14 @@ var (
 	ErrPersonalCodeTaken = errors.New("identity: the personal code is another person's")
 	// ErrHeld: the person is under a Legal Hold on the day.
 	ErrHeld = errors.New("identity: the person is held")
+)
+
+// The shredding's event (ADR 0003, ADR 0010: its name, entity and payload
+// unchanged from Personnel files'): a person's identity documents shredded
+// by the retention rule, by no one, {"documents", "retention_months"}.
+const (
+	EventFileShredded = "personnel.file_shredded"
+	EventEntity       = "employee"
 )
 
 // Person is someone with identity documents (vault.people): Personnel files'

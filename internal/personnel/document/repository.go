@@ -101,14 +101,8 @@ type Repository interface {
 	UpdateSubject(ctx context.Context, employeeID uuid.UUID, mutate func(cur Retention) (Retention, []audit.Event, error)) error
 	// Retention is the employee's personnel file's retention; false when they have no file.
 	Retention(ctx context.Context, employeeID uuid.UUID) (Retention, bool, error)
-	// Retained lists the files retention may shred: those whose employment
-	// ended (or whose employee was deleted, from that day), with their holds.
-	Retained(ctx context.Context) ([]Retained, error)
-	// Shred deletes the subject, their data key, documents and copies' rows
-	// and the kept scans saved as their documents, writes the events, and
-	// returns the copies' and scans' object keys, so their objects can go too. Idempotent: an employee with no file is no error.
-	// It re-reads the Legal Hold under its lock: errHeld while one keeps them on day (ISO).
-	Shred(ctx context.Context, employeeID uuid.UUID, day string, events func(documents int) []audit.Event) ([]string, error)
+	// The shredding is the vault's since A16-5 (internal/vault/document,
+	// ShredPeopleDue): this sets the day and the hold it reads.
 }
 
 // Opened is a document as Show Document opens it.
@@ -125,15 +119,6 @@ type Opened struct {
 type DocumentChange struct {
 	OnEmployeeRecord bool
 	Removed          bool
-}
-
-// Retained is a person's file as retention reads it: the day its period
-// counts from (the employment's end, else the employee's deletion, UTC) and
-// any Legal Hold.
-type Retained struct {
-	EmployeeID uuid.UUID
-	EndedOn    string
-	HoldUntil  *string
 }
 
 // Retention is a personnel file's retention: when employment ended, and a

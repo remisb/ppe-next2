@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/remisb/ppe-next2/internal/audit"
 	"github.com/remisb/ppe-next2/internal/vault"
 	"github.com/remisb/ppe-next2/internal/vault/identity"
 )
@@ -186,5 +187,55 @@ func TestPostgresIdentityRowsAreListedNotOpened(t *testing.T) {
 	}
 	if _, ok := store.files["personnel/x/AB2"]; !ok {
 		t.Error("its copy was deleted")
+	}
+}
+
+// A person's shredding and its record are one: when the event cannot be
+// made, nothing is shredded; with it, the person goes and the event is kept.
+func TestPostgresShredPersonKeepsItsRecord(t *testing.T) {
+	app, owner, actor := newTestPool(t)
+	ctx := context.Background()
+	ana := addEmployee(t, owner, actor, "Ana", "Žukauskaitė")
+	at := time.Date(2026, 11, 24, 9, 0, 0, 0, time.UTC)
+	sum := sha256.Sum256([]byte("number|LTU|AB1"))
+	doc := identity.Document{ID: uuid.New(), EmployeeID: ana, Kind: "passport", IssuingState: "LTU", ExpiresOn: "2030-01-01",
+		FieldsSealed: bytes.Repeat([]byte{1}, 64), NumberIndex: sum[:], CreatedAt: at, CreatedByUserID: actor,
+		Copies: []identity.Copy{{ID: uuid.New(), Side: "page", ObjectKey: "personnel/x/AB1", SHA256: sum[:], Bytes: 10}}}
+	if err := pgx.BeginFunc(ctx, app, func(tx pgx.Tx) error {
+		if err := identity.InsertPerson(ctx, tx, identity.Person{EmployeeID: ana, CreatedAt: at, UpdatedAt: at, UpdatedByUserID: actor},
+			identity.Key{Sealed: bytes.Repeat([]byte{2}, 60), KeyID: 1}, nil); err != nil {
+			return err
+		}
+		return identity.InsertDocument(ctx, tx, doc, "Ana Žukauskaitė")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	repo := NewPostgresRepository(app)
+	people := func() int {
+		var n int
+		if err := owner.QueryRow(ctx, `SELECT count(*) FROM vault.people WHERE employee_id = $1`, ana).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if _, _, err := repo.ShredPerson(ctx, ana, "2030-01-01", func(int) ([]audit.Event, error) {
+		return nil, errors.New("no event")
+	}); err == nil || people() != 1 {
+		t.Fatalf("without its event: %v, %d people left; want an error and the person kept", err, people())
+	}
+	keys, found, err := repo.ShredPerson(ctx, ana, "2030-01-01", func(documents int) ([]audit.Event, error) {
+		ev, err := audit.New(uuid.New(), nil, identity.EventFileShredded, identity.EventEntity, ana, at, nil,
+			map[string]any{"documents": documents, "retention_months": 36})
+		return []audit.Event{ev}, err
+	})
+	if err != nil || !found || !slices.Equal(keys, []string{"personnel/x/AB1"}) || people() != 0 {
+		t.Fatalf("with it: keys %v, found %v, %v, %d people", keys, found, err, people())
+	}
+	var events int
+	if err := owner.QueryRow(ctx, `SELECT count(*) FROM audit_events WHERE entity_id = $1 AND event = $2`, ana, identity.EventFileShredded).Scan(&events); err != nil || events != 1 {
+		t.Errorf("%d shredded events, %v", events, err)
+	}
+	if _, found, err := repo.ShredPerson(ctx, ana, "2030-01-01", nil); err != nil || found {
+		t.Errorf("again: found %v, %v; want no one", found, err)
 	}
 }

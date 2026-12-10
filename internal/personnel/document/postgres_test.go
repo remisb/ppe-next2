@@ -13,6 +13,7 @@ import (
 
 	"github.com/remisb/ppe-next2/internal/db/dbtest"
 	"github.com/remisb/ppe-next2/internal/files"
+	vaultdoc "github.com/remisb/ppe-next2/internal/vault/document"
 )
 
 // pgSetup empties the test database, adds an acting user, and returns the
@@ -50,6 +51,21 @@ func pgSetupWith(t *testing.T, opts ...Option) (*Service, *pgxpool.Pool, uuid.UU
 	}
 	svc := NewService(NewPostgresRepository(app), testKeys(t), store, opts...)
 	return svc, owner, actor, app
+}
+
+// shredDue runs the identity documents' shredding as the upkeep does: the
+// vault's since A16-5 (vaultdoc.ShredPeopleDue), on svc's pool (ppe_app),
+// files store, clock and time zone; forget clears AI usage (nil for none).
+func shredDue(t *testing.T, svc *Service, months int, forget vaultdoc.EmployeeForgetter) (vaultdoc.ShreddedPeople, error) {
+	t.Helper()
+	repo := vaultdoc.NewPostgresRepository(svc.repo.(*PostgresRepository).pool)
+	store, ok := svc.store.(files.Store)
+	if !ok {
+		t.Fatalf("the files store %T is not a files.Store", svc.store)
+	}
+	v := vaultdoc.NewService(repo, nil, vaultdoc.WithFiles(store), vaultdoc.WithClock(svc.now), vaultdoc.WithLocation(svc.loc),
+		vaultdoc.WithPersonRetention(repo, forget))
+	return v.ShredPeopleDue(context.Background(), months, quiet)
 }
 
 func count(t *testing.T, pool *pgxpool.Pool, sql string, args ...any) int {
@@ -232,7 +248,7 @@ func TestPostgresShowRemoveAndShred(t *testing.T) {
 	if _, err := svc.SetHold(ctx, doc.EmployeeID, ptr("2027-01-31"), "A dispute", actor); err != nil {
 		t.Fatal(err)
 	}
-	if res, err := svc.ShredDue(ctx, 36, quiet); err != nil || res.Files != 0 {
+	if res, err := shredDue(t, svc, 36, nil); err != nil || res.People != 0 {
 		t.Errorf("held = %+v, %v", res, err)
 	}
 
@@ -253,8 +269,8 @@ func TestPostgresShowRemoveAndShred(t *testing.T) {
 	if _, err := owner.Exec(ctx, `UPDATE employees SET deleted_at = '2022-06-01', deleted_by_user_id = $2 WHERE id = $1`, ona0.EmployeeID, actor); err != nil {
 		t.Fatal(err)
 	}
-	res, err := svc.ShredDue(ctx, 36, quiet)
-	if err != nil || res.Files != 1 || res.Failed != 0 {
+	res, err := shredDue(t, svc, 36, nil)
+	if err != nil || res.People != 1 || res.Failed != 0 {
 		t.Fatalf("due = %+v, %v", res, err)
 	}
 	for _, q := range []string{
@@ -273,7 +289,7 @@ func TestPostgresShowRemoveAndShred(t *testing.T) {
 		ona0.EmployeeID, EventFileShredded); n != 1 {
 		t.Errorf("shredded events = %d, want 1", n)
 	}
-	if res, _ := svc.ShredDue(ctx, 36, quiet); res.Files != 0 {
+	if res, _ := shredDue(t, svc, 36, nil); res.People != 0 {
 		t.Errorf("run again = %+v", res)
 	}
 }
@@ -352,7 +368,7 @@ func TestPostgresSaveLinksItsScanAndRemoveOrShreddingErasesIt(t *testing.T) {
 	if _, err := owner.Exec(ctx, `UPDATE employees SET deleted_at = '2022-06-01', deleted_by_user_id = $2 WHERE id = $1`, ona0.EmployeeID, actor); err != nil {
 		t.Fatal(err)
 	}
-	if res, err := svc.ShredDue(ctx, 36, quiet); err != nil || res.Files != 1 {
+	if res, err := shredDue(t, svc, 36, nil); err != nil || res.People != 1 {
 		t.Fatalf("shred = %+v, %v", res, err)
 	}
 	if n := count(t, owner, `SELECT count(*) FROM personnel.scans WHERE id = $1`, onas); n != 0 {

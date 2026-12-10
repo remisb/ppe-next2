@@ -52,10 +52,6 @@ func (stubDocuments) UpdateSubject(context.Context, uuid.UUID, func(document.Ret
 func (stubDocuments) Retention(context.Context, uuid.UUID) (document.Retention, bool, error) {
 	return document.Retention{}, false, nil
 }
-func (stubDocuments) Retained(context.Context) ([]document.Retained, error) { return nil, nil }
-func (stubDocuments) Shred(context.Context, uuid.UUID, string, func(int) []audit.Event) ([]string, error) {
-	return nil, nil
-}
 
 // tokenAs is a token for u granted exactly perms: u's roles become one of them.
 func (a *testAPI) tokenAs(t *testing.T, u user.User, perms ...role.Permission) string {

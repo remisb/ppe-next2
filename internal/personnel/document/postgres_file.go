@@ -2,7 +2,6 @@ package document
 
 import (
 	"context"
-	"errors"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -12,7 +11,8 @@ import (
 )
 
 // The personnel file's other writes: Show Document's reads, a document's
-// changes and removal, the retention dates and Legal Hold, and shredding.
+// changes and removal, the retention dates and Legal Hold (the shredding is
+// the vault's since A16-5).
 
 // Document reads a live document with its sealed fields, its copies' rows
 // and its subject's sealed data key; ErrNotFound when there is none.
@@ -104,47 +104,6 @@ func (r *PostgresRepository) Retention(ctx context.Context, employeeID uuid.UUID
 		return Retention{}, false, err
 	}
 	return Retention{EmploymentEndedOn: p.EmploymentEndedOn, HoldUntil: p.HoldUntil, HoldReason: p.HoldReason}, true, nil
-}
-
-// Retained lists the subjects whose period has started: their employment
-// ended, or, without an end date, their employee was deleted (the UTC date
-// of the deletion), so the employee service needs no call into Personnel
-// files. Whether one is due is the retention rule's (ShredDue).
-func (r *PostgresRepository) Retained(ctx context.Context) ([]Retained, error) {
-	people, err := identity.RetainedPeople(ctx, r.pool)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]Retained, len(people))
-	for i, p := range people {
-		out[i] = Retained{EmployeeID: p.EmployeeID, EndedOn: p.EndedOn, HoldUntil: p.HoldUntil}
-	}
-	return out, nil
-}
-
-// Shred deletes the person's documents (removed ones too), their copies'
-// and versions' rows, the kept scans saved as them, their indexes, data key
-// and row (vault.shred_person), writes events(documents) and returns the
-// copies' and scans' object keys; nothing to do when they have no row, and
-// errHeld while a Legal Hold keeps them on day.
-func (r *PostgresRepository) Shred(ctx context.Context, employeeID uuid.UUID, day string, events func(documents int) []audit.Event) ([]string, error) {
-	var keys []string
-	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
-		keys = nil
-		if _, found, err := identity.ReadPerson(ctx, tx, employeeID, true); err != nil || !found {
-			return err
-		}
-		var documents int
-		var err error
-		if keys, documents, err = identity.Shred(ctx, tx, employeeID, day); err != nil {
-			return err
-		}
-		return audit.InsertAll(ctx, tx, events(documents))
-	})
-	if errors.Is(err, identity.ErrHeld) {
-		return nil, errHeld
-	}
-	return keys, translate(err)
 }
 
 // actorOf is who made events, the first's actor.

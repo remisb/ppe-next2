@@ -22,9 +22,9 @@ import (
 // each personnel file is shredded, and every event's payload. A16-3 and
 // A16-5 run them unchanged.
 
-// TestPostgresRetentionDueDays: for each case, the first day ShredDue
-// shreds the file, and that it does not the day before; "" when it never
-// does. The organisation's days are Vilnius's, as in production.
+// TestPostgresRetentionDueDays: for each case, the first day the shredding
+// (the vault's since A16-5, shredDue) shreds the file, and that it does not
+// the day before; "" when it never does. The organisation's days are Vilnius's, as in production.
 func TestPostgresRetentionDueDays(t *testing.T) {
 	vilnius, err := time.LoadLocation("Europe/Vilnius")
 	if err != nil {
@@ -68,7 +68,7 @@ func TestPostgresRetentionDueDays(t *testing.T) {
 				mu.Unlock()
 			}
 			ledger := &laterLedger{}
-			svc, owner, actor, app := pgSetupWith(t, WithClock(clock), WithLocation(vilnius), WithAIUsage(ledger))
+			svc, owner, actor, app := pgSetupWith(t, WithClock(clock), WithLocation(vilnius))
 			ledger.store = aiusage.NewPostgresStore(app) // as ppe_app, through the owner's function
 			ctx := context.Background()
 			doc, err := svc.Save(ctx, passportParams(t, jonas, uuid.Nil), actor)
@@ -97,18 +97,18 @@ func TestPostgresRetentionDueDays(t *testing.T) {
 
 			if tc.first == "" {
 				setDay("2200-01-01")
-				if res, err := svc.ShredDue(ctx, tc.months, quiet); err != nil || res.Files != 0 {
+				if res, err := shredDue(t, svc, tc.months, ledger); err != nil || res.People != 0 {
 					t.Errorf("in 2200: shredded %+v, %v; want never", res, err)
 				}
 				return
 			}
 			first, _ := time.Parse(time.DateOnly, tc.first)
 			setDay(first.AddDate(0, 0, -1).Format(time.DateOnly))
-			if res, err := svc.ShredDue(ctx, tc.months, quiet); err != nil || res.Files != 0 {
+			if res, err := shredDue(t, svc, tc.months, ledger); err != nil || res.People != 0 {
 				t.Fatalf("the day before %s: shredded %+v, %v", tc.first, res, err)
 			}
 			setDay(tc.first)
-			if res, err := svc.ShredDue(ctx, tc.months, quiet); err != nil || res.Files != 1 {
+			if res, err := shredDue(t, svc, tc.months, ledger); err != nil || res.People != 1 {
 				t.Fatalf("on %s: shredded %+v, %v; want the file", tc.first, res, err)
 			}
 			if n := count(t, owner, `SELECT count(*) FROM vault.people WHERE employee_id = $1`, emp); n != 0 {
@@ -193,7 +193,7 @@ func TestPostgresEventsKeepTheirPayloads(t *testing.T) {
 			t.Fatalf("step %d: %v", i, err)
 		}
 	}
-	if res, err := svc.ShredDue(ctx, 36, quiet); err != nil || res.Files != 1 {
+	if res, err := shredDue(t, svc, 36, nil); err != nil || res.People != 1 {
 		t.Fatalf("shred = %+v, %v", res, err)
 	}
 

@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/remisb/ppe-next2/internal/vault/identity"
 )
 
 // Audit event names. Every one is on the employee (entity type "employee"), so
@@ -27,8 +29,10 @@ const (
 	EventEmploymentCleared = "personnel.employment_end_cleared"
 	EventHoldSet           = "personnel.hold_set"
 	EventHoldCleared       = "personnel.hold_cleared"
-	EventFileShredded      = "personnel.file_shredded"
-	auditEntity            = "employee"
+	// EventFileShredded is written by the vault's shredding since A16-5
+	// (internal/vault/identity), under this name.
+	EventFileShredded = identity.EventFileShredded
+	auditEntity       = identity.EventEntity
 )
 
 // Kind is what a document is.

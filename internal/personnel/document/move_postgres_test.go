@@ -214,7 +214,7 @@ func TestPostgresIdentityMove(t *testing.T) {
 	if _, err := svc.SetHold(ctx, j1.EmployeeID, nil, "", actor); err != nil {
 		t.Fatal(err)
 	}
-	if res, err := svc.ShredDue(ctx, 36, quiet); err != nil || res.Files != 1 || res.Failed != 0 {
+	if res, err := shredDue(t, svc, 36, nil); err != nil || res.People != 1 || res.Failed != 0 {
 		t.Fatalf("shred = %+v, %v", res, err)
 	}
 	if n := count(t, owner, `SELECT count(*) FROM personnel.scans WHERE id = $1`, scan); n != 0 {

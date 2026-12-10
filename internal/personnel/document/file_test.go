@@ -132,8 +132,11 @@ func TestEmployeeRecordSwitchAndRemove(t *testing.T) {
 	}
 }
 
+// Mark Employment Ended and the Legal Hold are set here and recorded; the
+// shredding they decide is the vault's (internal/vault/document,
+// ShredPeopleDue, since A16-5), tested there and in the Postgres tests.
 func TestRetentionAndLegalHold(t *testing.T) {
-	svc, repo, store := newTestService(t)
+	svc, repo, _ := newTestService(t)
 	doc := savedPassport(t, svc)
 	emp, actor := doc.EmployeeID, uuid.New()
 	ctx := context.Background()
@@ -144,14 +147,9 @@ func TestRetentionAndLegalHold(t *testing.T) {
 	if _, err := svc.SetEmploymentEnded(ctx, emp, ptr("2027-01-01"), actor); !errors.Is(err, ErrInvalid) {
 		t.Errorf("an end in the future = %v", err)
 	}
-	// Ended under three years ago: nothing goes.
 	if _, err := svc.SetEmploymentEnded(ctx, emp, ptr("2024-01-01"), actor); err != nil {
 		t.Fatal(err)
 	}
-	if res, err := svc.ShredDue(ctx, 36, quiet); err != nil || res.Files != 0 {
-		t.Errorf("before the period = %+v, %v", res, err)
-	}
-	// Ended over three years ago, but held: nothing goes.
 	if _, err := svc.SetEmploymentEnded(ctx, emp, ptr("2023-01-01"), actor); err != nil {
 		t.Fatal(err)
 	}
@@ -161,31 +159,17 @@ func TestRetentionAndLegalHold(t *testing.T) {
 	if _, err := svc.SetHold(ctx, emp, ptr("2027-06-30"), "Labour inspectorate check", actor); err != nil {
 		t.Fatal(err)
 	}
-	if res, _ := svc.ShredDue(ctx, 36, quiet); res.Files != 0 {
-		t.Errorf("held = %+v", res)
-	}
-	// The hold cleared: the file goes, with its objects, and only once.
 	if _, err := svc.SetHold(ctx, emp, nil, "", actor); err != nil {
 		t.Fatal(err)
 	}
-	res, err := svc.ShredDue(ctx, 36, quiet)
-	if err != nil || res.Files != 1 {
-		t.Fatalf("due = %+v, %v", res, err)
-	}
-	if len(store.objects) != 0 || len(repo.documents) != 0 || len(repo.subjects) != 0 {
-		t.Errorf("after shredding: %d objects, %d documents, %d subjects", len(store.objects), len(repo.documents), len(repo.subjects))
-	}
-	if last := repo.events[len(repo.events)-1]; last.Event != EventFileShredded || last.ActorUserID != nil || !strings.Contains(string(last.After), `"documents":1`) {
-		t.Errorf("shredded event = %s %v %s", last.Event, last.ActorUserID, last.After)
-	}
-	if res, _ := svc.ShredDue(ctx, 36, quiet); res.Files != 0 {
-		t.Errorf("run again = %+v", res)
+	if r := repo.retention[emp]; r.EmploymentEndedOn == nil || *r.EmploymentEndedOn != "2023-01-01" || r.HoldUntil != nil {
+		t.Errorf("retention = %+v", r)
 	}
 	var names []string
 	for _, e := range repo.events {
 		names = append(names, e.Event)
 	}
-	want := []string{EventEmploymentEnded, EventEmploymentEnded, EventHoldSet, EventHoldCleared, EventFileShredded}
+	want := []string{EventEmploymentEnded, EventEmploymentEnded, EventHoldSet, EventHoldCleared}
 	if got := strings.Join(names[len(names)-len(want):], ","); got != strings.Join(want, ",") {
 		t.Errorf("events = %v", names)
 	}
@@ -210,34 +194,5 @@ func TestRemoveErasesTheScanSavedAsTheDocument(t *testing.T) {
 	}
 	if _, ok := store.objects[scanObject]; ok {
 		t.Error("the scan saved as the removed document kept its object")
-	}
-}
-
-// The rule's edges as ShredDue applies them (today is 2026-11-05): a file is
-// due on its day, not the day before, and a Legal Hold keeps it through its
-// last day.
-func TestRetentionEdges(t *testing.T) {
-	for _, tc := range []struct {
-		name      string
-		ended     string
-		holdUntil *string
-		shredded  int
-	}{
-		{"due today", "2023-11-05", nil, 1},
-		{"due tomorrow", "2023-11-06", nil, 0},
-		{"held through today", "2023-11-05", ptr("2026-11-05"), 0},
-		{"a hold that ended yesterday", "2023-11-05", ptr("2026-11-04"), 1},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			svc, repo, _ := newTestService(t)
-			emp := savedPassport(t, svc).EmployeeID
-			repo.mu.Lock()
-			repo.retention[emp] = Retention{EmploymentEndedOn: ptr(tc.ended), HoldUntil: tc.holdUntil}
-			repo.mu.Unlock()
-			res, err := svc.ShredDue(context.Background(), 36, quiet)
-			if err != nil || res.Files != tc.shredded {
-				t.Errorf("shredded %d (%v), want %d", res.Files, err, tc.shredded)
-			}
-		})
 	}
 }

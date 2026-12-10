@@ -50,8 +50,9 @@ const (
 	AfterSourceEnds Rule = "after_source_ends"
 	// AfterPersonEnds: Months after the person's employment ended as Personnel
 	// files records it, or else the day their employee was deleted, on the
-	// exact day, all their identity documents at once (ADR 0010 decision 3).
-	// Not Timed: Personnel files' shredding runs it until A16-5 moves it here.
+	// exact day, all their identity documents at once (ADR 0010 decision 4).
+	// Not Timed: the documents' loop (document.ShredDue) never sees these; the
+	// person pass does (document.ShredPeopleDue, A16-5).
 	AfterPersonEnds Rule = "after_person_ends"
 )
 
@@ -285,8 +286,9 @@ var types = []Type{
 
 // identity is an identity document type: Personnel files' copies, JPEG pages
 // and sides of at most 5 MB, linked to the employee they are of, kept 36
-// months after the person's employment ends (API_PERSONNEL_RETENTION_MONTHS,
-// which Personnel files' shredding reads; the vault's from A16-5).
+// months after the person's employment ends (API_PERSONNEL_RETENTION_MONTHS
+// sets them: the upkeep passes it to document.ShredPeopleDue; 36 here is its
+// default, which the types answer shows).
 func identity(key, words string) Type {
 	return Type{
 		Key: key, Group: GroupIdentity, Words: words, Sealed: true, KeyScope: PersonKey, NoText: true,

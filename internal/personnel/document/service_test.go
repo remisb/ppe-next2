@@ -206,46 +206,6 @@ func (r *fakeRepo) Retention(_ context.Context, id uuid.UUID) (Retention, bool, 
 	return r.retention[id], ok, nil
 }
 
-func (r *fakeRepo) Retained(context.Context) ([]Retained, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	var out []Retained
-	for id := range r.subjects {
-		if ret := r.retention[id]; ret.EmploymentEndedOn != nil {
-			out = append(out, Retained{EmployeeID: id, EndedOn: *ret.EmploymentEndedOn, HoldUntil: ret.HoldUntil})
-		}
-	}
-	return out, nil
-}
-
-func (r *fakeRepo) Shred(_ context.Context, employeeID uuid.UUID, day string, events func(int) []audit.Event) ([]string, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if _, ok := r.subjects[employeeID]; !ok {
-		return nil, nil
-	}
-	if h := r.retention[employeeID].HoldUntil; h != nil && *h >= day {
-		return nil, errHeld
-	}
-	var keys []string
-	n := 0
-	for id, d := range r.documents {
-		if d.EmployeeID == employeeID {
-			for _, c := range r.copies[id] {
-				keys = append(keys, c.ObjectKey)
-			}
-			delete(r.documents, id)
-			delete(r.sealed, id)
-			delete(r.copies, id)
-			n++
-		}
-	}
-	delete(r.subjects, employeeID)
-	delete(r.retention, employeeID)
-	r.events = append(r.events, events(n)...)
-	return keys, nil
-}
-
 // fakeStore is the files store in memory.
 type fakeStore struct {
 	mu      sync.Mutex
