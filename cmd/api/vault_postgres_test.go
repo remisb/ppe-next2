@@ -11,6 +11,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -679,10 +680,12 @@ func outboxJob(payload []byte) outbox.Job {
 	return outbox.Job{ID: uuid.New(), Kind: vaultdoc.KindArchive, Payload: payload, State: "running", Attempts: 1, MaxAttempts: 5}
 }
 
-// TestPostgresVaultIdentityHTTP: a search for an employee's name lists their
-// identity documents from Personnel files beside the vault's own, metadata
-// only: the current one's kind, state and expiry for a manager, the issue
-// date too for Personnel Documents; never a number, name or personal code.
+// TestPostgresVaultIdentityHTTP: identity documents are listed in the vault
+// to Personnel files' readers (ADR 0010, A16-4), Personnel Documents alone
+// included, with their issuing state and never a number, name or personal
+// code; they open on the employee page, not here. A manager, who may not list
+// them, gets the current one's kind, state and expiry beside the employee a
+// search names, as before.
 func TestPostgresVaultIdentityHTTP(t *testing.T) {
 	api, _ := newPostgresAPI(t)
 	_, clerk := api.userWith(t, role.KeyPersonnel)
@@ -695,22 +698,37 @@ func TestPostgresVaultIdentityHTTP(t *testing.T) {
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("save = %d %s", rec.Code, rec.Body)
 	}
-	emp := decode[map[string]any](t, rec.Body.Bytes())["employee_id"].(string)
+	saved := decode[map[string]any](t, rec.Body.Bytes())
+	emp, passport := saved["employee_id"].(string), saved["id"].(string)
 	rec = api.uploadDocument(t, "/api/v1/vault/documents", mgr, "c.pdf", []byte("%PDF-1.7\n1 0 obj\n%%EOF\n"),
 		map[string]any{"type": "employee.certificate", "title": "Darbas aukštyje", "links": []map[string]any{{"kind": "employee", "id": emp}}})
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("upload = %d %s", rec.Code, rec.Body)
 	}
+	cert := decode[map[string]any](t, rec.Body.Bytes())["id"].(string)
 
 	type identity struct {
-		EmployeeID   string  `json:"employee_id"`
-		Holder       string  `json:"holder"`
-		Kind         string  `json:"kind"`
-		IssuingState string  `json:"issuing_state"`
-		IssuedOn     *string `json:"issued_on"`
-		ExpiresOn    string  `json:"expires_on"`
+		EmployeeID   string `json:"employee_id"`
+		Holder       string `json:"holder"`
+		Kind         string `json:"kind"`
+		IssuingState string `json:"issuing_state"`
+		ExpiresOn    string `json:"expires_on"`
 	}
-	search := func(token string, body map[string]any) []identity {
+	type hit struct {
+		ID       string  `json:"id"`
+		Type     string  `json:"type"`
+		Title    string  `json:"title"`
+		Number   *string `json:"number"`
+		Identity *struct {
+			IssuingState string `json:"issuing_state"`
+			Superseded   bool   `json:"superseded"`
+		} `json:"identity"`
+	}
+	type page struct {
+		Documents []hit      `json:"documents"`
+		Identity  []identity `json:"identity"`
+	}
+	search := func(token string, body map[string]any) page {
 		t.Helper()
 		rec := api.do(t, "POST", "/api/v1/vault/search", token, body)
 		if rec.Code != http.StatusOK {
@@ -721,21 +739,56 @@ func TestPostgresVaultIdentityHTTP(t *testing.T) {
 				t.Errorf("the search answers %s", v)
 			}
 		}
-		return decode[struct {
-			Identity []identity `json:"identity"`
-		}](t, rec.Body.Bytes()).Identity
+		return decode[page](t, rec.Body.Bytes())
 	}
+	ids := func(p page) []string {
+		out := []string{}
+		for _, h := range p.Documents {
+			out = append(out, h.ID)
+		}
+		slices.Sort(out)
+		return out
+	}
+	sorted := func(v ...string) []string { slices.Sort(v); return v }
+
 	got := search(mgr, map[string]any{"query": "pavyz"})
-	if len(got) != 1 || got[0].EmployeeID != emp || got[0].Holder != "Jonas Pavyzdys" || got[0].Kind != "passport" ||
-		got[0].IssuingState != "LTU" || got[0].ExpiresOn != "2031-05-15" || got[0].IssuedOn != nil {
+	if !slices.Equal(ids(got), []string{cert}) || len(got.Identity) != 1 || got.Identity[0].EmployeeID != emp ||
+		got.Identity[0].Holder != "Jonas Pavyzdys" || got.Identity[0].Kind != "passport" ||
+		got.Identity[0].IssuingState != "LTU" || got.Identity[0].ExpiresOn != "2031-05-15" {
 		t.Fatalf("a manager's = %+v", got)
 	}
-	got = search(both, map[string]any{"subject": map[string]any{"kind": "employee", "id": emp}})
-	if len(got) != 1 || got[0].IssuedOn == nil || *got[0].IssuedOn != "2021-05-16" {
-		t.Errorf("in full = %+v", got)
+	if got := search(mgr, map[string]any{"query": "aukst"}); len(got.Identity) != 0 {
+		t.Errorf("words naming no employee = %+v", got.Identity)
 	}
-	if got := search(mgr, map[string]any{"query": "aukst"}); len(got) != 0 {
-		t.Errorf("words naming no employee = %+v", got)
+	got = search(clerk, map[string]any{"query": "pavyz"})
+	if !slices.Equal(ids(got), []string{passport}) || len(got.Identity) != 0 {
+		t.Fatalf("Personnel Documents' = %+v", got)
+	}
+	if h := got.Documents[0]; h.Type != "identity.passport" || h.Title != "" || h.Number != nil || h.Identity == nil ||
+		h.Identity.IssuingState != "LTU" || h.Identity.Superseded {
+		t.Errorf("the passport's hit = %+v", h)
+	}
+	got = search(both, map[string]any{"subject": map[string]any{"kind": "employee", "id": emp}})
+	if !slices.Equal(ids(got), sorted(passport, cert)) || len(got.Identity) != 0 {
+		t.Errorf("both roles' = %+v", got)
+	}
+	if rec := api.do(t, "GET", "/api/v1/vault/types", clerk, nil); rec.Code != http.StatusOK ||
+		len(decode[[]map[string]any](t, rec.Body.Bytes())) != 3 {
+		t.Errorf("Personnel Documents' types = %d %s", rec.Code, rec.Body)
+	}
+	// Listed, not opened: the employee page's Documents section lists none,
+	// and the vault finds none to open.
+	rec = api.do(t, "GET", "/api/v1/vault/by-subject/employee/"+emp, both, nil)
+	if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), passport) {
+		t.Errorf("by subject = %d %s", rec.Code, rec.Body)
+	}
+	if rec := api.do(t, "GET", "/api/v1/vault/documents/"+passport, both, nil); rec.Code != http.StatusNotFound {
+		t.Errorf("get = %d %s", rec.Code, rec.Body)
+	}
+	for _, path := range []string{"/api/v1/vault/documents/" + passport, "/api/v1/vault/by-subject/employee/" + emp} {
+		if rec := api.do(t, "GET", path, clerk, nil); rec.Code != http.StatusForbidden {
+			t.Errorf("Personnel Documents' GET %s = %d", path, rec.Code)
+		}
 	}
 }
 

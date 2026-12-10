@@ -152,6 +152,16 @@ type Hit struct {
 	Links        []Link       `json:"links"`
 	CreatedAt    time.Time    `json:"created_at"`
 	UpdatedAt    time.Time    `json:"updated_at"`
+	// Identity is an identity document's (ADR 0010), else nil: its issuing
+	// state and whether a newer one replaced it. Never its number or fields.
+	Identity *HitIdentity `json:"identity"`
+}
+
+// HitIdentity is what a list shows of an identity document beside its type
+// and holder.
+type HitIdentity struct {
+	IssuingState string `json:"issuing_state"`
+	Superseded   bool   `json:"superseded"`
 }
 
 // Page is one page of a search.
@@ -162,8 +172,10 @@ type Page struct {
 	PageSize  int   `json:"page_size"`
 	// Near is true when nothing matched the words and these are near spellings.
 	Near bool `json:"near"`
-	// Identity are the identity documents of the employees the search is
-	// about (phase 7), on its first page; Total does not count them.
+	// Identity are the current identity documents of the employees the
+	// search is about that Documents does not list (phase 7), on its first
+	// page; Total does not count them. None for a reader with
+	// PermPersonnelWrite, who finds them all among the documents.
 	Identity []IdentityRow `json:"identity"`
 }
 
@@ -253,4 +265,9 @@ type Query struct {
 	Types   []string
 	Subject *LinkRef
 	Page    int // from 1
+	// onRecordOnly lists only the identity documents on the Employee Record
+	// (D11: a reader without PermPersonnelWrite); noIdentity lists none (by
+	// subject: the employee page has its own Identity section). The service
+	// sets them.
+	onRecordOnly, noIdentity bool
 }

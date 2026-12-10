@@ -3,6 +3,7 @@ import { type Router, linkWith, useAddressRouter } from '@ppe/app-shell'
 import { adminHref, basePath } from '@ppe/routing'
 import type { MouseEvent } from 'react'
 import type { ItemStatus } from './records'
+import { seesVault } from './vault'
 
 export type Route =
   /** The root: the signed-in user's start screen (see startRoute). */
@@ -324,6 +325,6 @@ export function startRoute(route: Route, can: (p: Permission) => boolean): Route
   if (route.name === 'simCards' && !can('asset.sim.read'))
     return can('asset.equipment.read') ? { name: 'equipment', ...(route.tile ? { tile: route.tile } : {}) } : home
   if (route.name === 'itemSets' && !can('catalogue.item_set.read')) return home
-  if (route.name === 'vault' && !can('vault.document.read') && !can('vault.employment.read')) return home
+  if (route.name === 'vault' && !seesVault(can)) return home
   return route
 }

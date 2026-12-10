@@ -9,25 +9,15 @@ import (
 	"github.com/remisb/ppe-next2/internal/vault"
 )
 
-// stubIdentity holds employees' identity documents, a superseded one among them.
+// stubIdentity holds employees' current identity documents.
 type stubIdentity struct {
 	docs  map[uuid.UUID][]IdentityDocument
 	asked []uuid.UUID
 }
 
-func (s *stubIdentity) Of(_ context.Context, id uuid.UUID, full bool) ([]IdentityDocument, error) {
+func (s *stubIdentity) Of(_ context.Context, id uuid.UUID) ([]IdentityDocument, error) {
 	s.asked = append(s.asked, id)
-	var out []IdentityDocument
-	for _, d := range s.docs[id] {
-		if d.Superseded && !full {
-			continue
-		}
-		if !full {
-			d.IssuedOn = nil
-		}
-		out = append(out, d)
-	}
-	return out, nil
+	return s.docs[id], nil
 }
 
 func TestNameMatches(t *testing.T) {
@@ -48,18 +38,16 @@ func TestNameMatches(t *testing.T) {
 	}
 }
 
-// A search about an employee lists their identity documents beside the
-// vault's own: by the employee's name, or filtered by them; the current
-// ones' kind, state and expiry for any vault reader, superseded ones and
-// issue dates with Personnel files' read permission; never on a later page,
-// filtered by type, or for words that name no linked employee.
+// A search about an employee lists their current identity documents beside
+// the vault's own, to a reader who may not list them (ADR 0010): by the
+// employee's name, or filtered by them; never on a later page, filtered by
+// type, for words that name no linked employee, or to a reader who finds
+// them all among the documents (Personnel files' write permission).
 func TestSearchListsIdentityDocuments(t *testing.T) {
 	f := newFixture()
 	ctx := context.Background()
-	issued := "2020-03-01"
 	ids := &stubIdentity{docs: map[uuid.UUID][]IdentityDocument{ana: {
-		{ID: uuid.New(), Kind: "passport", IssuingState: "LTU", IssuedOn: &issued, ExpiresOn: "2030-03-01"},
-		{ID: uuid.New(), Kind: "passport", IssuingState: "LTU", ExpiresOn: "2020-03-01", Superseded: true},
+		{ID: uuid.New(), Kind: "passport", IssuingState: "LTU", ExpiresOn: "2030-03-01"},
 	}}}
 	WithIdentityDocuments(ids)(f.svc)
 	if _, err := f.svc.Upload(ctx, manager, "employee.certificate", certificate(LinkRef{vault.Employee, ana}), Upload{FileName: "c.pdf", Data: pdf}); err != nil {
@@ -71,14 +59,11 @@ func TestSearchListsIdentityDocuments(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(p.Identity) != 1 || p.Identity[0].EmployeeID != ana || p.Identity[0].Holder != "Ana Žukauskaitė" ||
-		p.Identity[0].Kind != "passport" || p.Identity[0].IssuedOn != nil || p.Total != 1 {
+		p.Identity[0].Kind != "passport" || p.Total != 1 {
 		t.Fatalf("identity = %+v, total %d", p.Identity, p.Total)
 	}
-
-	personnel := readerOf(uuid.New(), vault.PermRead, vault.PermPersonnelRead)
-	p, _ = f.svc.Search(ctx, personnel, Query{Subject: &LinkRef{vault.Employee, ana}, Page: 1})
-	if len(p.Identity) != 2 || p.Identity[0].IssuedOn == nil || !p.Identity[1].Superseded {
-		t.Fatalf("in full = %+v", p.Identity)
+	if p, _ := f.svc.Search(ctx, reader, Query{Subject: &LinkRef{vault.Employee, ana}, Page: 1}); len(p.Identity) != 1 {
+		t.Fatalf("by subject = %+v", p.Identity)
 	}
 
 	asked := len(ids.asked)
@@ -95,6 +80,16 @@ func TestSearchListsIdentityDocuments(t *testing.T) {
 		}
 	}
 	if len(ids.asked) != asked {
-		t.Errorf("Personnel files asked %d more times", len(ids.asked)-asked)
+		t.Errorf("the identity documents asked %d more times", len(ids.asked)-asked)
+	}
+	personnel := readerOf(uuid.New(), vault.PermRead, vault.PermPersonnelRead, vault.PermPersonnelWrite)
+	if p, err := f.svc.Search(ctx, personnel, Query{Words: "zukausk", Page: 1}); err != nil || len(p.Identity) != 0 || p.Identity == nil {
+		t.Errorf("a Personnel reader who finds them all: identity %v, %v", p.Identity, err)
+	}
+	// One who reads but may not change them gets those the hits do not list
+	// (here none is a hit: the fake lists no identity document).
+	readOnly := readerOf(uuid.New(), vault.PermRead, vault.PermPersonnelRead)
+	if p, err := f.svc.Search(ctx, readOnly, Query{Words: "zukausk", Page: 1}); err != nil || len(p.Identity) != 1 {
+		t.Errorf("a read-only Personnel reader: identity %v, %v", p.Identity, err)
 	}
 }

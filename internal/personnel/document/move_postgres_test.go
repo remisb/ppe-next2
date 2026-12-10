@@ -185,14 +185,14 @@ func TestPostgresIdentityMove(t *testing.T) {
 	}
 
 	// The moved documents open with their keys, and are changed by the code.
-	shown, err := svc.Show(ctx, j2.ID, actor)
+	shown, err := svc.Show(ctx, j2.ID, actor, EveryDocument)
 	if err != nil || shown.Fields.Number != "91234568" || shown.Document.SupersededAt != nil {
 		t.Fatalf("show the current passport = %+v, %v", shown, err)
 	}
-	if old, err := svc.Show(ctx, j1.ID, actor); err != nil || old.Document.SupersededAt == nil {
+	if old, err := svc.Show(ctx, j1.ID, actor, EveryDocument); err != nil || old.Document.SupersededAt == nil {
 		t.Fatalf("show the superseded passport = %+v, %v", old, err)
 	}
-	if b, err := svc.ShowCopy(ctx, j3.ID, SideFront, actor); err != nil || !bytes.Equal(b, front) {
+	if b, err := svc.ShowCopy(ctx, j3.ID, SideFront, actor, EveryDocument); err != nil || !bytes.Equal(b, front) {
 		t.Fatalf("the card's front = %d bytes, %v", len(b), err)
 	}
 	if err := svc.SetEmployeeRecord(ctx, j3.ID, true, actor); err != nil {

@@ -2238,7 +2238,7 @@ export type VaultTextMethod = 'pdf_text' | 'ocr' | 'blocks'
 /** A document type, fixed in the API (GET /api/v1/vault/types: those the reader may see). */
 export interface VaultType {
   key: string
-  group: 'employee' | 'employment' | 'assets' | 'workwear' | 'finance' | 'other'
+  group: 'employee' | 'employment' | 'assets' | 'workwear' | 'finance' | 'identity' | 'other'
   sealed: boolean
   read: string
   manage: string
@@ -2250,7 +2250,10 @@ export interface VaultType {
   dated: boolean
   expiring: boolean
   /** How long its documents are kept: a sealed type's rule is applied by the API (shredded). */
-  retention: { rule: 'keep' | 'forever' | 'after_document_date' | 'after_employment_end' | 'after_source_ends'; months?: number }
+  retention: {
+    rule: 'keep' | 'forever' | 'after_document_date' | 'after_employment_end' | 'after_source_ends' | 'after_person_ends'
+    months?: number
+  }
   /** Starts a generated document's number: EC-2026-0001. */
   number_prefix?: string
   /**
@@ -2355,6 +2358,19 @@ export interface VaultHit {
   links: VaultLink[]
   created_at: string
   updated_at: string
+  /**
+   * An ID document's (ADR 0010; type identity.*), else null: listed to
+   * personnel.document.read, never with its number or title, opened on the
+   * employee page's Identity section.
+   */
+  identity: VaultHitIdentity | null
+}
+
+/** What a list shows of an ID document beside its type and holder. */
+export interface VaultHitIdentity {
+  issuing_state: string
+  /** A later document of the same kind replaced it. */
+  superseded: boolean
 }
 
 /** POST /api/v1/vault/search: words (prefixes, accents folded) and filters; a POST so names stay out of URLs. */
@@ -2373,25 +2389,23 @@ export interface VaultPage {
   /** Nothing matched the words: these are near spellings. */
   near: boolean
   /**
-   * The ID documents (Personnel files) of the employees the search is about:
-   * the one it is filtered by, or those its words name; first page only, not
-   * counted in total. Metadata only: they open on the employee's page.
+   * The current ID documents of the employees the search is about that the
+   * documents do not list, for a reader without personnel.document.write (who
+   * finds them all among the documents): the one it is filtered by, or those
+   * its words name; first page only, not counted in total. Metadata only: they
+   * open on the employee's page.
    */
   identity: VaultIdentityRow[]
 }
 
-/** An employee's ID document as the Document Vault lists it (phase 7). */
+/** An employee's current ID document beside a search, one the documents do not list (phase 7). */
 export interface VaultIdentityRow {
   id: string
   employee_id: string
   holder: string
   kind: 'passport' | 'id_card' | 'residence_permit'
   issuing_state: string
-  /** Only with personnel.documents.read. */
-  issued_on?: string
   expires_on: string
-  /** A later document of the same kind replaced it; only with personnel.documents.read. */
-  superseded: boolean
 }
 
 /** A document's editable fields, as Upload Document… and Edit send them. */

@@ -4,7 +4,19 @@
  * to expire, and the checks Upload Document…, Edit… and Add Version… make
  * before sending, which the API makes again.
  */
-import type { Permission, VaultDetails, VaultDocument, VaultLink, VaultLinkRef, VaultSubjectKind, VaultIdentityRow, VaultType, VaultVerification, VaultVersion } from '@ppe/api-client'
+import type {
+  Permission,
+  VaultDetails,
+  VaultDocument,
+  VaultHit,
+  VaultLink,
+  VaultLinkRef,
+  VaultSubjectKind,
+  VaultIdentityRow,
+  VaultType,
+  VaultVerification,
+  VaultVersion,
+} from '@ppe/api-client'
 import { isPermission } from '@ppe/api-client'
 
 import { t } from '@/i18n'
@@ -38,9 +50,31 @@ export function numberBesideTitle(d: { title: string; type: string; number?: str
   return displayTitle(d).includes(d.number) ? null : d.number
 }
 
-/** Whether the user may open the Document Vault: its own documents' readers, or the employment documents'. */
+/**
+ * Whether the user may open the Document Vault: its own documents' readers, the
+ * employment documents', or Personnel files' readers, who find ID documents
+ * there (ADR 0010).
+ */
 export function seesVault(can: (p: Permission) => boolean): boolean {
+  return seesVaultDocuments(can) || can('personnel.document.read')
+}
+
+/**
+ * Whether a page lists its own documents from the vault (Documents on an
+ * employee's or asset's page): the vault's readers; ID documents have the
+ * employee page's Identity section instead.
+ */
+export function seesVaultDocuments(can: (p: Permission) => boolean): boolean {
   return can('vault.document.read') || can('vault.employment.read')
+}
+
+/**
+ * Where a listed document opens: its page in the vault, or, for an ID document
+ * (opened only by Personnel files), its holder's page at the Identity section.
+ */
+export function hitRoute(d: Pick<VaultHit, 'id' | 'identity' | 'links'>, from?: string): Route {
+  const holder = d.identity ? d.links.find((l) => l.kind === 'employee') : undefined
+  return holder ? { name: 'employeePage', id: holder.id, ...(from ? { from } : {}), section: 'identity' } : { name: 'vault', document: d.id }
 }
 
 /** What a Legal Hold lacks; empty when it may be set. */
@@ -80,12 +114,13 @@ export function canHold(type: Pick<VaultType, 'manage' | 'retention'> | undefine
 }
 
 /**
- * The ID documents a search lists, as lines: by holder, current ones first,
- * each with its kind, issuing state and expiry, and whether it has expired.
+ * The ID documents a search lists beside the vault's own, as lines: by holder,
+ * the latest expiry first, each with its kind, issuing state and expiry, and
+ * whether it has expired.
  */
 export function identityLines(rows: readonly VaultIdentityRow[], today: string): (VaultIdentityRow & { expired: boolean })[] {
   return [...rows]
-    .sort((a, b) => a.holder.localeCompare(b.holder) || Number(a.superseded) - Number(b.superseded) || b.expires_on.localeCompare(a.expires_on))
+    .sort((a, b) => a.holder.localeCompare(b.holder) || b.expires_on.localeCompare(a.expires_on))
     .map((r) => ({ ...r, expired: r.expires_on < today }))
 }
 

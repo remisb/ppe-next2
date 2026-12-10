@@ -12,38 +12,37 @@ import (
 	"github.com/remisb/ppe-next2/internal/vault"
 )
 
-// Identity documents (phase 7; ADR 0008 decision 5, docs/specs/vault-service.md,
-// "Identity documents"): Personnel files keeps passports, ID cards and
-// residence permits, sealed per person; the vault only lists them beside an
-// employee's documents, metadata only, through a port. Nothing of them is
-// stored, opened or downloaded here: a row opens the employee page's
+// Identity documents (ADR 0010; docs/specs/vault-service.md, "Identity
+// documents"): Personnel files keeps passports, ID cards and residence
+// permits in the vault's tables, sealed per person. A reader who holds their
+// label (PermPersonnelRead) finds them among the documents (with
+// PermPersonnelWrite all of them, else those on the Employee Record); any
+// other vault reader gets, beside the employees a search is about, what
+// everyone signed in sees on the employee page for those it does not find: the
+// current ones' kind, issuing state and expiry. Nothing of them is opened here: a row opens the employee page's
 // Identity section.
 
 // maxIdentityEmployees caps how many employees a search lists identity
 // documents for.
 const maxIdentityEmployees = 10
 
-// IdentityDocument is one identity document as Personnel files tells it.
-// Superseded and IssuedOn are known only to a reader who may read Personnel
-// files' documents (full); others see the current ones' kind, issuing state
-// and expiry, as everyone signed in does on the employee page.
+// IdentityDocument is one current identity document: its kind, issuing
+// state and expiry.
 type IdentityDocument struct {
 	ID           uuid.UUID `json:"id"`
 	Kind         string    `json:"kind"`
 	IssuingState string    `json:"issuing_state"`
-	IssuedOn     *string   `json:"issued_on,omitempty"`
 	ExpiresOn    string    `json:"expires_on"`
-	Superseded   bool      `json:"superseded"`
 }
 
-// IdentityDocuments is the port to Personnel files, adapted in
-// cmd/api/wire_vault.go: an employee's identity documents, all of them
-// (superseded ones and issue dates) when full, else the current ones only.
+// IdentityDocuments are an employee's current identity documents (not
+// removed, not superseded); PostgresRepository.IdentityDocuments reads them.
 type IdentityDocuments interface {
-	Of(ctx context.Context, employeeID uuid.UUID, full bool) ([]IdentityDocument, error)
+	Of(ctx context.Context, employeeID uuid.UUID) ([]IdentityDocument, error)
 }
 
-// WithIdentityDocuments lets searches list employees' identity documents.
+// WithIdentityDocuments lets searches list, beside their hits, employees'
+// current identity documents that the hits do not (identityRows).
 func WithIdentityDocuments(p IdentityDocuments) Option {
 	return func(s *Service) { s.identity = p }
 }
@@ -55,13 +54,17 @@ type IdentityRow struct {
 	Holder     string    `json:"holder"`
 }
 
-// identityRows are the identity documents of the employees a search is
-// about: the subject it is filtered by, else, when it has words, the
+// identityRows are the current identity documents of the employees a search
+// is about: the subject it is filtered by, else, when it has words, the
 // employees linked to its hits whose names the words match (at most
-// maxIdentityEmployees). Only the first page, unfiltered by type, has them.
+// maxIdentityEmployees). Only the first page, unfiltered by type, has them,
+// and never one the hits list: none for a reader who finds every identity
+// document among them (PermPersonnelWrite); for one who finds only those on
+// the Employee Record (D11), the others, as the employee page's validity line
+// shows everyone.
 func (s *Service) identityRows(ctx context.Context, reader Reader, q Query, hits []Hit) ([]IdentityRow, error) {
 	out := make([]IdentityRow, 0)
-	if s.identity == nil || q.Page > 1 || len(q.Types) > 0 {
+	if s.identity == nil || q.Page > 1 || len(q.Types) > 0 || s.holds(ctx, reader, vault.PermPersonnelWrite) {
 		return out, nil
 	}
 	type person struct {
@@ -102,14 +105,15 @@ func (s *Service) identityRows(ctx context.Context, reader Reader, q Query, hits
 			}
 		}
 	}
-	full := s.holds(ctx, reader, vault.PermPersonnelRead)
 	for _, p := range people {
-		docs, err := s.identity.Of(ctx, p.id, full)
+		docs, err := s.identity.Of(ctx, p.id)
 		if err != nil {
 			return nil, err
 		}
 		for _, d := range docs {
-			out = append(out, IdentityRow{IdentityDocument: d, EmployeeID: p.id, Holder: p.name})
+			if !slices.ContainsFunc(hits, func(h Hit) bool { return h.ID == d.ID }) {
+				out = append(out, IdentityRow{IdentityDocument: d, EmployeeID: p.id, Holder: p.name})
+			}
 		}
 	}
 	return out, nil

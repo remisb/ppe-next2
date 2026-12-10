@@ -4971,6 +4971,50 @@ test('Scan Documents: read first, the printed names offered, then the person fou
   await expect(page.getByText('3 scans · 0 not saved yet')).toBeVisible()
 })
 
+test('Document Vault: Personnel Documents alone lists the ID documents, never their numbers, and opens each on its holder’s page', async ({ browser }) => {
+  test.skip(!runsApp('docs-scan'), 'Scan Documents is not started (E2E_APPS): it saves the passport listed here')
+  // A user holding Personnel Documents alone (ADR 0010, A16-4): made as the test admin is, then the role set in the database.
+  const clerk = { name: 'Vida Vault', email: 'vida@example.com', password: 'vida-password-1' }
+  execFileSync('go', ['run', './cmd/api', '-seed-admin'], {
+    cwd: repoRoot,
+    env: { ...apiEnv(), API_SEED_USER_EMAIL: clerk.email, API_SEED_USER_PASSWORD: clerk.password, API_SEED_USER_NAME: clerk.name },
+    stdio: 'ignore',
+  })
+  const db = new pg.Client({ connectionString: dbDSN })
+  await db.connect()
+  try {
+    await db.query(takeRoleSQL, [clerk.email, null])
+    await db.query(giveRoleSQL, [clerk.email, 'a0e1d000-0000-4000-8000-000000000006'])
+  } finally {
+    await db.end()
+  }
+  const context = await browser.newContext({ baseURL: webURL })
+  try {
+    const tab = await context.newPage()
+    await tab.goto('/vault')
+    await tab.getByLabel('Email').fill(clerk.email)
+    await tab.getByLabel(/^Password/).fill(clerk.password)
+    await signInWith(tab, clerk.email)
+    await expect(tab.getByRole('heading', { name: 'Document Vault', level: 1 })).toBeVisible()
+    // Scan Documents' case C saved Anna Maria Eriksson's expired passport: listed by its type and state, not its number.
+    await tab.getByRole('searchbox').fill('eriksson')
+    const row = tab.getByRole('row', { name: /Passport · UTO/ }).filter({ hasText: 'Anna Maria Eriksson' })
+    await expect(row).toBeVisible()
+    // The search narrowed the list to her (it waits a moment after typing).
+    await expect(tab.getByRole('row', { name: /Passport · UTO/ })).toHaveCount(1)
+    const passport = specimenDocuments.find((d) => d.id === 'passport-expired')!
+    await expect(tab.locator('body')).not.toContainText(passport.documentNumber)
+    // Upload Document… is not offered: no one adds an ID document here.
+    await expect(tab.getByRole('button', { name: /^Upload Document/ })).toHaveCount(0)
+    // It opens on the holder's page, at the Identity section.
+    await row.getByRole('link', { name: 'Passport' }).click()
+    await expect(tab).toHaveURL(/\/employees\/[0-9a-f-]{36}\/page#identity$/)
+    await expect(tab.locator('#identity')).toBeVisible()
+  } finally {
+    await context.close()
+  }
+})
+
 test('Scan SIMs, published: a new version on Beta, chosen in App Launcher by a tester; Make Stable promotes and rolls back', async () => {
   test.skip(!runsApp('sim-scan'), 'Scan SIMs is not published (E2E_APPS)')
   // A second build, as make prod-publish publishes one: no channel points at it yet.

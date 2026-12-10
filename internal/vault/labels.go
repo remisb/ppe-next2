@@ -12,8 +12,7 @@ const (
 	LabelSIM        = "asset.sim"
 	LabelEquipment  = "asset.equipment"
 	// LabelPersonnel is the identity documents' (ADR 0010), requiring
-	// PermPersonnelRead once registered in labels (A16-4); until then it is
-	// no label, so a document carrying it is no one's (labelsHeld).
+	// PermPersonnelRead (since A16-4).
 	LabelPersonnel = "personnel"
 )
 
@@ -27,6 +26,7 @@ var labels = map[string]string{
 	LabelEmployment: PermEmploymentRead,
 	LabelSIM:        "asset.sim.read",
 	LabelEquipment:  "asset.equipment.read",
+	LabelPersonnel:  PermPersonnelRead,
 }
 
 // Labels are each label with the action it requires, a copy: cmd/api gives

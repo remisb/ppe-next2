@@ -2,7 +2,7 @@ import type { VaultDocument, VaultHit, VaultType } from '@ppe/api-client'
 import { describe, expect, it } from 'vitest'
 
 import { vaultExportColumns } from './vault-export'
-import { canReadAgain, detailsOf, displayTitle, numberBesideTitle, draftProblems, holdProblems, seesVault, expiry, fileProblem, linkLabels, linkRoute, textLine, typeLabel, uploadRefusal, uploadTypes, verifyLine, withLink, canHold, identityLines } from './vault'
+import { canReadAgain, detailsOf, displayTitle, numberBesideTitle, draftProblems, holdProblems, seesVault, seesVaultDocuments, hitRoute, expiry, fileProblem, linkLabels, linkRoute, textLine, typeLabel, uploadRefusal, uploadTypes, verifyLine, withLink, canHold, identityLines } from './vault'
 
 // As the API sends a type: its permissions by their keys (since A11-2b).
 const type = (key: string, must: VaultType['must'], manage = 'vault.document.write'): VaultType => ({
@@ -31,10 +31,23 @@ describe('sealed', () => {
     expect(numberBesideTitle({ title: '', type: 'employment.contract', number: 'EC-2026-0001' })).toBe('EC-2026-0001')
     expect(numberBesideTitle({ title: 'Darbas aukštyje', type: 'employee.certificate', number: null })).toBeNull()
   })
-  it('opens the vault to either reader', () => {
+  it('opens the vault to its readers and Personnel files’, a page’s documents to the vault’s alone', () => {
     expect(seesVault((p) => p === 'vault.employment.read')).toBe(true)
     expect(seesVault((p) => p === 'vault.document.read')).toBe(true)
+    expect(seesVault((p) => p === 'personnel.document.read')).toBe(true)
     expect(seesVault(() => false)).toBe(false)
+    expect(seesVaultDocuments((p) => p === 'vault.document.read')).toBe(true)
+    expect(seesVaultDocuments((p) => p === 'personnel.document.read')).toBe(false)
+  })
+  it('opens a document here, an ID document at its holder’s Identity section', () => {
+    const links = [{ kind: 'employee' as const, id: 'e1', label: 'Ana Žukauskaitė', locked: true }]
+    expect(hitRoute({ id: 'd1', identity: null, links })).toEqual({ name: 'vault', document: 'd1' })
+    expect(hitRoute({ id: 'd2', identity: { issuing_state: 'LTU', superseded: false }, links }, 'Document Vault')).toEqual({
+      name: 'employeePage',
+      id: 'e1',
+      from: 'Document Vault',
+      section: 'identity',
+    })
   })
   it('needs a day and a reason for a Legal Hold', () => {
     expect(holdProblems('', ' ')).toEqual({ until: 'Choose the day.', reason: 'Say why.' })
@@ -48,6 +61,7 @@ describe('names', () => {
     expect(typeLabel('employment.contract')).toBe('Employment contract')
     expect(typeLabel('order.record')).toBe('Items Given Record')
     expect(typeLabel('payslip')).toBe('payslip')
+    expect(typeLabel('identity.passport')).toBe('Passport')
   })
   it('joins the links’ names', () => {
     expect(linkLabels([{ label: 'Ana Žukauskaitė' }, { label: 'EQ-0001 Laptop' }])).toBe('Ana Žukauskaitė, EQ-0001 Laptop')
@@ -61,10 +75,10 @@ describe('names', () => {
 })
 
 describe('identityLines', () => {
-  it('lists ID documents by holder, current ones first, each expired or not', () => {
-    const row = (holder: string, expires_on: string, superseded = false) =>
-      ({ id: holder + expires_on, employee_id: 'e', holder, kind: 'passport', issuing_state: 'LTU', expires_on, superseded }) as const
-    const lines = identityLines([row('Ona', '2020-01-01', true), row('Jonas', '2026-01-01'), row('Ona', '2031-01-01')], '2026-11-25')
+  it('lists ID documents by holder, the latest expiry first, each expired or not', () => {
+    const row = (holder: string, expires_on: string) =>
+      ({ id: holder + expires_on, employee_id: 'e', holder, kind: 'passport', issuing_state: 'LTU', expires_on }) as const
+    const lines = identityLines([row('Ona', '2020-01-01'), row('Jonas', '2026-01-01'), row('Ona', '2031-01-01')], '2026-11-25')
     expect(lines.map((l) => [l.holder, l.expires_on, l.expired])).toEqual([
       ['Jonas', '2026-01-01', true],
       ['Ona', '2031-01-01', false],
@@ -178,6 +192,7 @@ describe('export', () => {
       links: [{ kind: 'employee', id: 'e1', label: 'Ana Žukauskaitė', locked: false }],
       created_at: '2026-03-02T10:00:00Z',
       updated_at: '2026-04-01T10:00:00Z',
+      identity: null,
     }
     const row = Object.fromEntries(vaultExportColumns().map((c) => [c.key, c.value(hit)]))
     expect(row).toMatchObject({ title: 'Working at height', type: 'Certificate', linked: 'Ana Žukauskaitė', valid_until: '2028-03-01', origin: 'Uploaded', versions: 2, updated: '2026-04-01' })

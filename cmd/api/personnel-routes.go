@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+	"github.com/remisb/foundation/kit"
 
 	"github.com/remisb/ppe-next2/internal/domain/role"
 	"github.com/remisb/ppe-next2/internal/personnel/document"
@@ -195,14 +196,22 @@ func (h *personnelHandler) save(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, doc)
 }
 
-// documentsOf answers the employee's live documents, superseded ones included.
+// reachOf is how much of a person's file the request's reader sees (D11):
+// every document with personnel.document.write, else those on the Employee
+// Record only.
+func reachOf(r *http.Request) document.Reach {
+	return document.Reach(authorizerFrom(r.Context()).Anywhere(r.Context(), principalOf(r), kit.Action(role.PersonnelDocumentsManage)))
+}
+
+// documentsOf answers the employee's live documents that the reader sees
+// (D11), superseded ones included.
 func (h *personnelHandler) documentsOf(w http.ResponseWriter, r *http.Request) {
 	id, err := parseUUIDPath(r, "id")
 	if err != nil {
 		writeError(w, r, err)
 		return
 	}
-	docs, err := h.documents.Documents(r.Context(), id)
+	docs, err := h.documents.Documents(r.Context(), id, reachOf(r))
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -233,7 +242,7 @@ func (h *personnelHandler) show(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	shown, err := h.documents.Show(r.Context(), id, actor)
+	shown, err := h.documents.Show(r.Context(), id, actor, reachOf(r))
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -248,7 +257,7 @@ func (h *personnelHandler) showCopy(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	jpg, err := h.documents.ShowCopy(r.Context(), id, document.Side(r.PathValue("side")), actor)
+	jpg, err := h.documents.ShowCopy(r.Context(), id, document.Side(r.PathValue("side")), actor, reachOf(r))
 	if err != nil {
 		writeError(w, r, err)
 		return

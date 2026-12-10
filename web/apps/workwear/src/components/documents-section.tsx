@@ -17,7 +17,7 @@ import { t } from '@/i18n'
 import { todayIn } from '@/lib/assets'
 import { useOpenKey } from '@/lib/open-sections'
 import { type Route, linkTo } from '@/lib/router'
-import { displayTitle, expiry, seesVault, typeLabel, uploadTypes } from '@/lib/vault'
+import { displayTitle, expiry, seesVaultDocuments, typeLabel, uploadTypes } from '@/lib/vault'
 
 /**
  * Documents on an employee's page or an asset (ADR 0008): the Document Vault's
@@ -44,7 +44,7 @@ export function DocumentsSection({
 }) {
   const { client } = useApi()
   const session = useSession()
-  const can = seesVault((p) => session.can(p))
+  const can = seesVaultDocuments((p) => session.can(p))
   const docs = useLoad(() => (can ? client.vault.bySubject(kind, id) : Promise.resolve([])), [kind, id, can])
   const types = useLoad(() => (can ? client.vault.types() : Promise.resolve([])), [can])
   const [sheet, setSheet] = useState<DocumentSheet | null>(null)

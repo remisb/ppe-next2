@@ -51,6 +51,10 @@ export const vault: VaultText = {
     'employment.annex': 'Приложение',
     'employment.nda': 'Соглашение о неразглашении',
     'employment.other': 'Другой трудовой документ',
+    // ID documents (ADR 0010): the kinds' names, as on the employee page.
+    'identity.passport': 'Паспорт',
+    'identity.id_card': 'ID-карта',
+    'identity.residence_permit': 'Вид на жительство',
   },
   kinds: { employee: 'Сотрудник', company: 'Компания', employment: 'Трудоустройство', asset: 'Имущество', order: 'Заказ', supplier: 'Поставщик' },
   linkedTo: 'Связан с',
@@ -72,7 +76,7 @@ export const vault: VaultText = {
   readQueued: 'Скоро будет распознано снова.',
   // Документы личности из личных дел (этап 7).
   identityTitle: 'Документы личности',
-  identityInfo: 'Из личных дел: только вид документа, государство выдачи и срок действия. Они открываются на странице работника; хранилище документов не хранит их копий.',
+  identityInfo: 'Из личных дел: только вид действующего документа, государство выдачи и срок действия. Они открываются на странице работника.',
   identityOpen: (name: string) => `Открыть документы личности: ${name}`,
   superseded: 'Заменён',
   verify: 'Проверить',

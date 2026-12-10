@@ -411,9 +411,32 @@ func (s *Service) Validity(ctx context.Context, employeeID uuid.UUID) ([]Validit
 	return out, nil
 }
 
-// Documents are the employee's live documents (the summary; FR-15, D11).
-func (s *Service) Documents(ctx context.Context, employeeID uuid.UUID) ([]Document, error) {
-	return s.repo.Documents(ctx, employeeID)
+// Reach is how much of a person's file a reader sees (D11): every document
+// with personnel.document.write, else only those on the Employee Record.
+type Reach bool
+
+const (
+	EveryDocument Reach = true
+	OnRecordOnly  Reach = false
+)
+
+// sees reports whether a reader of this reach sees d.
+func (r Reach) sees(d Document) bool { return bool(r) || d.OnEmployeeRecord }
+
+// Documents are the employee's live documents that reach sees (the summary;
+// FR-15, D11).
+func (s *Service) Documents(ctx context.Context, employeeID uuid.UUID, reach Reach) ([]Document, error) {
+	docs, err := s.repo.Documents(ctx, employeeID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Document, 0, len(docs))
+	for _, d := range docs {
+		if reach.sees(d) {
+			out = append(out, d)
+		}
+	}
+	return out, nil
 }
 
 // parse reads the lines with the API's own parser (NFR-7).

@@ -66,7 +66,7 @@ Templates' use cases are. Administrators edit templates, never types. A type has
 | `asset.signed_form` | Company Assets | no | `AfterSourceEnds(120)`: the asset's return (VAD 11.6) | asset, employee | `vault.document.read` and the asset kind's read / none here: added by Company Assets' Upload Signed Form alone, with its permissions (`asset.sim.write`, `asset.equipment.write`) | uploaded (source `asset_signed_form`) | 5 |
 | `asset.assignment_form` | Company Assets | no | `AfterSourceEnds(120)`: the asset's return (VAD 11.6) | asset, employee | `vault.document.read` and the asset kind's read / none (archived only) | archived | 6 |
 | `order.record` | Workwear | no | `AfterSourceEnds(12)`: the end of the order's longest service period (VAD 2.30) | order, employee | `vault.document.read` (orders are every signed-in user's) / none (archived only) | archived | 6 |
-| `identity.passport`, `identity.id_card`, `identity.residence_permit` | Identity | yes, with the person's key | `AfterPersonEnds(36)`: Personnel files' rule, on the exact day (not Timed: Personnel files shreds them, ADR 0010) | employee | `personnel.document.read` / none here: added, changed and opened only through Personnel files | uploaded (JPEG copies, 5 MB) | A16-2, not listed until A16-4 |
+| `identity.passport`, `identity.id_card`, `identity.residence_permit` | Identity | yes, with the person's key | `AfterPersonEnds(36)`: Personnel files' rule, on the exact day (not Timed: Personnel files shreds them, ADR 0010) | employee | `personnel.document.read` / none here: added, changed and opened only through Personnel files | uploaded (JPEG copies, 5 MB) | A16-2, listed from A16-4 |
 
 The periods are Lithuania's minimum retention periods, from the national index for internal records
 (*Vidaus administravimo dokumentų saugojimo terminų rodyklė*, "VAD", in force from 2024-10-01; it
@@ -315,8 +315,8 @@ Built (migration 0062, `internal/vault/document/sealed.go`).
 
 **Stored in the vault's tables (ADR 0010).** A16-2 (migration 0085) added the schema; A16-3
 (migration 0086) moved Personnel files' rows into it, and Personnel files writes them there
-through `internal/vault/identity`; A16-4 lists them. Until then the vault's own code offers,
-finds and changes none of them (their label is not registered).
+through `internal/vault/identity`; A16-4 lists them (below). The vault's own code changes and
+opens none of them.
 0086 keeps every id, sealed byte, digest and object key, writes each document as
 `identity.InsertDocument` does (checked by `TestPostgresIdentityMove`), checks the copy, points
 `personnel.scans.document_id` at `vault.documents`, and empties Personnel files' four old tables;
@@ -341,39 +341,56 @@ its down refills them.
   unless held through `day`, and returns the object keys; `vault.rewrap_person_key` re-seals a
   person's key. ppe_app may not delete these rows or change a key, a digest or the fields.
 - `internal/vault/identity` stores them (rows only: Personnel files seals and computes the HMACs).
-- Hidden: the label `personnel` is not registered (`vault.Labels()`), so `Types` leaves the
-  identity types out (`Type.Listed`), Search and Get find none of them, and the retention, Hold,
-  sealed opening and text reading never touch one (`Retained` skips rows with a person).
+- The retention, Hold, sealed opening and text reading never touch one (`Retained` skips rows
+  with a person). A person's Legal Hold and end of employment are set through the API alone
+  (Personnel files), and `shred_person` trusts them as `shred_document` trusts a document's: they
+  are only as trustworthy as the API that sets them.
 
-Personnel files keeps passports, ID cards and residence permits sealed per person (ADR 0007); the
-vault lists them beside an employee's documents, **metadata only** (ADR 0008 decision 5).
-Nothing of them is stored, opened or downloaded in the vault.
+**Listed, never opened (A16-4).** The label `personnel` requires `personnel.document.read`
+(`vault.LabelPersonnel`, `vault.PermPersonnelRead`); Personnel files adds, changes and opens them,
+the employee page's Identity section shows them.
 
-- **Port.** `IdentityDocuments.Of(ctx, employeeID, full bool)` (`internal/vault/document/identity.go`),
-  adapted by `vaultIdentity` in `cmd/api/wire_vault.go` over Personnel files' `Documents`: in full
-  (the reader holds `personnel.document.read`, `vault.PermPersonnelRead`) every live document with
-  its issue date and whether it is superseded; else the current ones' kind, issuing state and expiry
-  only, what every signed-in user sees on the employee page (`Validity`). Never a number, name,
-  personal code or copy.
-- **Search.** `POST /api/v1/vault/search` answers `identity`: the ID documents of the employees the
-  search is about, each with its holder (`IdentityRow`: id, employee id, holder, kind, issuing
-  state, expiry, issue date and superseded in full). The employees are the subject it is filtered
-  by, else, when it has words, those linked to its hits whose names the words match (every word
-  begins a word of the name, case and accents aside, `NameMatches`), at most 10. Only on the first
-  page and with no type filter; `total` does not count them; `[]` otherwise.
-- **Staff app.** The Document Vault shows them above the list, **ID documents** (ⓘ: from
-  Personnel files, metadata only): the holder, then "Passport · LTU · valid until …" (expired in
-  the warning colour; **Superseded** in full). The holder opens `/employees/<id>/page#identity`,
-  which scrolls to the Identity section (the documents for Personnel readers, else the validity
-  line).
-- By-subject lists none (above): the employee page has its own Identity section.
+- **Who finds them:** holders of `personnel.document.read`, among the documents of
+  `POST /api/v1/vault/search`, which with `GET /api/v1/vault/types` is open to them too (the
+  built-in **Personnel Documents** role alone opens the Document Vault with only ID documents in
+  it). A hit has the type, no title and no number, the employee link (the holder) and
+  `identity: {issuing_state, superseded}` (`HitIdentity`; `null` for every other document); the
+  search words reach its type's words and the holder's name, nothing sealed. Removed ones are not
+  listed; superseded ones are, marked.
+- **D11 on the server:** a reader without `personnel.document.write` (`vault.PermPersonnelWrite`)
+  finds only those on the Employee Record (`identity_details.on_employee_record`; the near
+  spellings and `total` too), as Personnel files' own routes answer them (personnel-service.md).
+- **Not opened here:** `Get` answers 404 for one, to every reader, so every route behind it
+  (update, remove, hold, add version, read again, verify, open, history) finds none; by-subject
+  lists none (the employee page has its own Identity section). App tokens reach no vault route:
+  Import Documents and Scan Documents hold `personnel.document.read`, yet `vaultReader` refuses a
+  published app's token (403 `auth.app_not_allowed`, `TestAppTokensReachNoVaultRoute`).
+- **The box beside a search:** a vault reader who does not find every ID document among the
+  hits (no `personnel.document.write`) gets, beside the employees a search is about, their
+  current ID documents the hits do not list in `identity` (`IdentityRow`: id, employee id, holder, kind,
+  issuing state, expiry), read from these tables (`PostgresRepository.IdentityDocuments`: not
+  removed, not superseded), what every signed-in user sees on the employee page (`Validity`). The
+  employees are the subject it is filtered by, else, when it has words, those linked to its hits
+  whose names the words match (every word begins a word of the name, case and accents aside,
+  `NameMatches`), at most 10. Only on the first page and with no type filter; `total` does not
+  count them; `[]` for a reader with `personnel.document.write`, and otherwise. So a reader with
+  `.read` alone sees those off the Employee Record only as that line, as everyone does.
+- **Staff app.** An ID document's row reads "Passport · LTU" (**Superseded** when replaced), its
+  holder as linked to, its expiry as Valid until; it and ⌘K open `/employees/<id>/page#identity`,
+  which scrolls to the Identity section. Another reader's **ID documents** above the list
+  (ⓘ: from Personnel files) read the holder, then "Passport · LTU · valid until …" (expired in the
+  warning colour), the holder opening the same place. j and k step through the documents that open
+beside the list only. The employee page's Documents section asks
+  the vault only for `vault.document.read` or `vault.employment.read` (`seesVaultDocuments`).
+- `grants.sql` revokes DELETE on `vault.documents` from ppe_app: only the owner's
+  `shred_document` and `shred_person` delete a document.
 
 ## Routes
 
 | Route | Permission | Phase | Notes |
 | --- | --- | --- | --- |
-| `GET /api/v1/vault/types` | `vault.document.read` or `vault.employment.read` | 1 | the types the reader may see and add |
-| `POST /api/v1/vault/search` | `vault.document.read` or `vault.employment.read` | 1 | `no-store`; `identity` from phase 7 |
+| `GET /api/v1/vault/types` | `vault.document.read`, `vault.employment.read` or `personnel.document.read` | 1 | the types the reader may see and add |
+| `POST /api/v1/vault/search` | `vault.document.read`, `vault.employment.read` or `personnel.document.read` | 1 | `no-store`; `identity` from phase 7; ID documents among the hits from A16-4 |
 | `GET /api/v1/vault/by-subject/{kind}/{id}` | `vault.document.read` or `vault.employment.read` | 1 | |
 | `POST /api/v1/vault/documents` | the type's `manage` | 1 | multipart; 400, 413, 415 |
 | `GET /api/v1/vault/documents/{id}` | the type's `read` | 1 | |

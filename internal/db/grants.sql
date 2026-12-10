@@ -77,6 +77,9 @@ REVOKE UPDATE, DELETE ON vault.versions, vault.files FROM ppe_app;
 -- never changed in place (re-sealing under a new master key is the owner's);
 -- the shredding runs as the owner.
 REVOKE UPDATE ON vault.document_keys FROM ppe_app;
+-- A document is deleted only by the owner's shredding (vault.shred_document,
+-- vault.shred_person); identity documents are listed since A16-4 (ADR 0010).
+REVOKE DELETE ON vault.documents FROM ppe_app;
 REVOKE EXECUTE ON FUNCTION vault.shred_document(UUID, TIMESTAMPTZ, DATE) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION vault.shred_document(UUID, TIMESTAMPTZ, DATE) TO ppe_app;
 REVOKE EXECUTE ON FUNCTION vault.rewrap_document_key(UUID, BYTEA, SMALLINT, BYTEA) FROM PUBLIC;

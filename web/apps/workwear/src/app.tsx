@@ -19,6 +19,7 @@ import { t } from '@/i18n'
 import { useOpenKey } from '@/lib/open-sections'
 import { type Route, cameFrom, canGoBack, linkTo, startRoute, useRouter } from '@/lib/router'
 import { type GoTarget, shortcutList, useShortcuts } from '@/lib/shortcuts'
+import { seesVault } from '@/lib/vault'
 import { draftLineCount } from '@/lib/working-order'
 
 import { Account } from './routes/account'
@@ -78,8 +79,8 @@ const tabs = (can: (p: Permission) => boolean): Tab[] => [
         } satisfies Tab,
       ]
     : []),
-  // Document Vault (ADR 0008) takes See documents (vault.read) or See employment documents.
-  ...(can('vault.document.read') || can('vault.employment.read') ? [{ route: { name: 'vault' }, label: t.shell.vault, short: t.shell.shortVault, icon: FileText } satisfies Tab] : []),
+  // Document Vault (ADR 0008): its readers', and Personnel files' readers', who find ID documents there (seesVault).
+  ...(seesVault(can) ? [{ route: { name: 'vault' }, label: t.shell.vault, short: t.shell.shortVault, icon: FileText } satisfies Tab] : []),
   { route: { name: 'catalogue' }, label: t.shell.catalogue, short: t.shell.shortCatalogue, icon: Shirt },
   // Item Sets take See Item Sets (item_sets.read); Create Order offers the active ones to everyone.
   ...(can('catalogue.item_set.read') ? [{ route: { name: 'itemSets' }, label: t.shell.itemSets, short: t.shell.shortItemSets, icon: Package } satisfies Tab] : []),

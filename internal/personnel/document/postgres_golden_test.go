@@ -171,11 +171,11 @@ func TestPostgresEventsKeepTheirPayloads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.Show(ctx, second.ID, actor); err != nil {
+	if _, err := svc.Show(ctx, second.ID, actor, EveryDocument); err != nil {
 		t.Fatal(err)
 	}
 	for _, side := range []Side{SidePage, SidePortrait} {
-		if _, err := svc.ShowCopy(ctx, second.ID, side, actor); err != nil {
+		if _, err := svc.ShowCopy(ctx, second.ID, side, actor, EveryDocument); err != nil {
 			t.Fatal(err)
 		}
 	}

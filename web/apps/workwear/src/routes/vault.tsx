@@ -24,7 +24,7 @@ import { DocumentDetailsSheet, type DocumentSheet } from '@/components/document-
 import { t } from '@/i18n'
 import { todayIn } from '@/lib/assets'
 import { type NavigateOptions, type Route, linkTo } from '@/lib/router'
-import { displayTitle, expiry, numberBesideTitle, identityLines, linkLabels, typeLabel, uploadTypes } from '@/lib/vault'
+import { displayTitle, expiry, hitRoute, numberBesideTitle, identityLines, linkLabels, typeLabel, uploadTypes } from '@/lib/vault'
 import { vaultExportColumns } from '@/lib/vault-export'
 
 /** A document's key in the selection; a module constant, so the hook's memos hold. */
@@ -68,9 +68,15 @@ export function Vault({ selected, navigate }: { selected: string | undefined; na
   const key = JSON.stringify(query)
   const docs = useLoad(() => client.vault.search(query), [key])
 
-  const open = (id: string) => navigate({ name: 'vault', document: id }, { scroll: !besideList() })
+  // A row opens its document here, or an ID document its holder's Identity section (ADR 0010).
+  const routeOf = (id: string): Route => {
+    const d = docs.data?.documents.find((x) => x.id === id)
+    return d ? hitRoute(d, t.vault.title) : { name: 'vault', document: id }
+  }
+  const open = (id: string) => navigate(routeOf(id), { scroll: !besideList() })
   const close = () => navigate({ name: 'vault' }, { scroll: false })
-  const shownIds = useMemo(() => docs.data?.documents.map((d) => d.id), [docs.data])
+  // j and k step through the documents that open beside the list, never off to an ID document's holder.
+  const shownIds = useMemo(() => docs.data?.documents.filter((d) => !d.identity).map((d) => d.id), [docs.data])
   useListKeys({ ids: shownIds, selected, onOpen: (id) => navigate({ name: 'vault', document: id }, { scroll: false }), onClose: close })
   const selection = useSelection(useMemo(() => docs.data?.documents ?? [], [docs.data]), documentId)
 
@@ -225,11 +231,18 @@ export function Vault({ selected, navigate }: { selected: string | undefined; na
                       </TableCell>
                     ) : null}
                     <TableCell className="whitespace-normal font-medium stacked:order-1 stacked:w-auto stacked:min-w-0 stacked:flex-1">
-                      <a {...linkTo({ name: 'vault', document: d.id }, () => open(d.id))} className={linkVariants()}>
+                      <a {...linkTo(hitRoute(d, t.vault.title), () => open(d.id))} className={linkVariants()}>
                         {displayTitle(d)}
                       </a>
-                      {d.sealed ? <Badge variant="outline" className="ml-2 align-middle">{t.vault.sealed}</Badge> : null}
+                      {d.sealed && !d.identity ? <Badge variant="outline" className="ml-2 align-middle">{t.vault.sealed}</Badge> : null}
                       {numberBesideTitle(d) ? <span className="font-normal text-muted-foreground"> · {numberBesideTitle(d)}</span> : null}
+                      {/* An ID document: its issuing state, never its number (ADR 0010). */}
+                      {d.identity ? <span className="font-normal text-muted-foreground"> · {d.identity.issuing_state}</span> : null}
+                      {d.identity?.superseded ? (
+                        <Badge variant="secondary" className="ml-2 align-middle">
+                          {t.vault.superseded}
+                        </Badge>
+                      ) : null}
                     </TableCell>
                     {/* On a phone the linked names follow the type in one run of text, so a long line wraps inside
                         the names and the · stays after the type; as a cell of its own it moved down, dot first. */}
@@ -291,9 +304,11 @@ export function Vault({ selected, navigate }: { selected: string | undefined; na
 }
 
 /**
- * The ID documents of the employees the search is about (Personnel files,
- * metadata only): each opens the holder's page at its Identity section; the
- * Document Vault keeps, opens and downloads none of them.
+ * The current ID documents of the employees the search is about that the
+ * documents do not list (none for a user who may change Personnel files'
+ * documents, who finds them all there): metadata only, each opening the
+ * holder's page at its Identity section; the Document Vault opens and
+ * downloads none of them.
  */
 function IdentityRows({ rows, today, navigate }: { rows: readonly VaultIdentityRow[]; today: string; navigate: (to: Route) => void }) {
   return (
@@ -315,10 +330,9 @@ function IdentityRows({ rows, today, navigate }: { rows: readonly VaultIdentityR
               >
                 {r.holder}
               </a>
-              <span className={r.expired && !r.superseded ? 'text-warning' : 'text-muted-foreground'}>
+              <span className={r.expired ? 'text-warning' : 'text-muted-foreground'}>
                 {r.expired ? t.identity.expiredOn(kind, r.issuing_state, until) : t.identity.validUntil(kind, r.issuing_state, until)}
               </span>
-              {r.superseded ? <Badge variant="secondary">{t.vault.superseded}</Badge> : null}
             </li>
           )
         })}

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"mime"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -23,14 +24,18 @@ type vaultHandler struct {
 var (
 	vaultReaders  = []role.Permission{role.VaultRead, role.VaultEmploymentRead}
 	vaultManagers = []role.Permission{role.VaultManage, role.VaultEmploymentManage}
+	// vaultListers also find documents (the types and the search): Personnel
+	// files' readers list identity documents, opened on the employee page
+	// (ADR 0010).
+	vaultListers = append(slices.Clone(vaultReaders), role.PersonnelDocumentsRead)
 )
 
 // registerVaultRoutes mounts /api/v1/vault. A sealed document's file opens
 // only by POST with a recent sign-in, recorded first (sensitive).
 func registerVaultRoutes(rt *router, documents *vaultdoc.Service, sensitive func(role.Permission, http.HandlerFunc) http.HandlerFunc) {
 	h := &vaultHandler{documents: documents}
-	rt.restrictedAny("GET /api/v1/vault/types", h.types, vaultReaders...)
-	rt.restrictedAny("POST /api/v1/vault/search", h.search, vaultReaders...)
+	rt.restrictedAny("GET /api/v1/vault/types", h.types, vaultListers...)
+	rt.restrictedAny("POST /api/v1/vault/search", h.search, vaultListers...)
 	rt.restrictedAny("GET /api/v1/vault/by-subject/{kind}/{id}", h.bySubject, vaultReaders...)
 	rt.restrictedAny("POST /api/v1/vault/documents", h.upload, vaultManagers...)
 	rt.restrictedAny("GET /api/v1/vault/documents/{id}", h.get, vaultReaders...)
@@ -46,8 +51,14 @@ func registerVaultRoutes(rt *router, documents *vaultdoc.Service, sensitive func
 }
 
 // vaultReader is the request's principal: its user and what their token
-// grants, which the vault asks the Authorizer about (A11-2b).
+// grants, which the vault asks the Authorizer about (A11-2b). A published
+// app's token is refused on every vault route: Import Documents and Scan
+// Documents hold personnel.document.read, which lists identity documents
+// here (ADR 0010), and keep to Personnel files' routes.
 func vaultReader(r *http.Request) (vaultdoc.Reader, error) {
+	if a, ok := authnFrom(r.Context()); ok && a.byApp() {
+		return vaultdoc.Reader{}, errAppRoute
+	}
 	if _, err := actorID(r); err != nil {
 		return vaultdoc.Reader{}, err
 	}

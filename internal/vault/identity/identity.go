@@ -5,9 +5,8 @@
 //
 // It holds rows, never plaintext: Personnel files seals the fields and copies
 // and computes the HMACs, under its contexts (ppe.personnel.*), and calls
-// these functions inside its own transactions. Until A16-3 nothing calls them
-// but the tests; until A16-4 the vault lists none of these documents (their
-// label is not registered).
+// these functions inside its own transactions (since A16-3). The vault lists
+// these documents to Personnel files' readers (A16-4) and opens none.
 package identity
 
 import (
