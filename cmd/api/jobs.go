@@ -222,18 +222,19 @@ func upkeepTasks(svc services, logger *slog.Logger, run *JobRun) []jobs.Task {
 		}
 		return err
 	})
-	// Personnel files whose retention has ended (D3) are shredded; a rule
-	// applied every run, so it shreds again after a restore.
-	if svc.documents != nil && svc.personnelRetentionMonths > 0 {
+	// Personnel files whose retention has ended (D3) are shredded, by the
+	// vault since A16-5 (ADR 0010); a rule applied every run, so it shreds
+	// again after a restore.
+	if svc.vault != nil && svc.personnelRetentionMonths > 0 {
 		add("personnel files shredding", func(ctx context.Context) error {
-			res, err := svc.documents.ShredDue(ctx, svc.personnelRetentionMonths, logger)
+			res, err := svc.vault.ShredPeopleDue(ctx, svc.personnelRetentionMonths, logger)
 			switch {
 			case err != nil:
 				return err
 			case res.Failed > 0:
 				return jobs.ErrPartly
-			case res.Files > 0:
-				logger.Info("personnel files shredded", slog.Int("files", res.Files))
+			case res.People > 0:
+				logger.Info("personnel files shredded", slog.Int("files", res.People))
 			}
 			return nil
 		})

@@ -2,7 +2,6 @@ package document
 
 import (
 	"bytes"
-	"crypto/hmac"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -12,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/remisb/ppe-next2/internal/sealbox"
+	"github.com/remisb/ppe-next2/internal/vault/identity"
 )
 
 // Sealer is the master keyring over the people's data keys
@@ -36,40 +36,32 @@ func (k Keys) configured() bool { return k.Master != nil && len(k.Index) == seal
 // that seal with the master too (kept scans, internal/personnel/scan).
 func (k Keys) Configured() bool { return k.configured() }
 
-// The contexts each sealed value is bound to, so none opens in another row.
-func subjectKeyContext(employee uuid.UUID) []byte {
-	return []byte("ppe.personnel.subject_key.v1|" + employee.String())
-}
-func documentContext(document uuid.UUID) []byte {
-	return []byte("ppe.personnel.document.v1|" + document.String())
-}
-func copyContext(copyID uuid.UUID) []byte { return []byte("ppe.personnel.copy.v1|" + copyID.String()) }
+// The contexts each sealed value is bound to, so none opens in another row:
+// the vault's person scope's (internal/vault/identity, ADR 0010).
+func subjectKeyContext(employee uuid.UUID) []byte { return identity.PersonKeyContext(employee) }
+func documentContext(document uuid.UUID) []byte   { return identity.DocumentContext(document) }
+func copyContext(copyID uuid.UUID) []byte         { return identity.CopyContext(copyID) }
 
-// numberIndex is the blind index of a document number: HMAC-SHA256 under the
-// index key, the number's purpose and issuing state in the message so an
-// index never matches across them.
+// numberIndex is the blind index of a document number (identity.NumberIndex).
 func (k Keys) numberIndex(issuingState, number string) []byte {
-	return k.hmac("number|" + issuingState + "|" + number)
+	return identity.NumberIndex(k.Index, issuingState, number)
 }
 
-// personalIndex is the blind index of a personal code.
-func (k Keys) personalIndex(code string) []byte { return k.hmac("personal_code|" + code) }
-
-// hmac is HMAC-SHA256 of msg under the index key.
-func (k Keys) hmac(msg string) []byte {
-	m := hmac.New(sha256.New, k.Index)
-	m.Write([]byte(msg))
-	return m.Sum(nil)
-}
+// personalIndex is the blind index of a personal code (identity.PersonalCodeIndex).
+func (k Keys) personalIndex(code string) []byte { return identity.PersonalCodeIndex(k.Index, code) }
 
 // newDataKey is a fresh data key for employee, and it sealed by the master.
 func (k Keys) newDataKey(employee uuid.UUID) (*sealbox.Box, []byte, int16, error) {
-	return k.NewDataKey(subjectKeyContext(employee))
+	return identity.NewPersonKey(k.Master, employee)
 }
 
-// openDataKey opens employee's sealed data key.
+// openDataKey opens employee's sealed data key; ErrUnopenable when it does not open.
 func (k Keys) openDataKey(employee uuid.UUID, sealed []byte, keyID int16) (*sealbox.Box, error) {
-	return k.OpenDataKey(sealed, keyID, subjectKeyContext(employee))
+	box, err := identity.OpenPersonKey(k.Master, employee, sealed, keyID)
+	if errors.Is(err, sealbox.ErrOpen) {
+		return nil, ErrUnopenable
+	}
+	return box, err
 }
 
 // NewDataKey is a fresh data key and it sealed by the master, bound to

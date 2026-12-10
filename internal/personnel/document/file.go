@@ -4,21 +4,19 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"io"
-	"log/slog"
 	"strings"
 
 	"github.com/google/uuid"
 
-	"github.com/remisb/foundation/retention"
 	"github.com/remisb/ppe-next2/internal/audit"
 	"github.com/remisb/ppe-next2/internal/sealbox"
 )
 
 // What a personnel file's actions are: Show Document and its copies, Add to
-// Employee Record changed later, Remove, Mark Employment Ended, Legal Hold,
-// and the shredding the retention rule does (docs/specs/personnel-service.md).
+// Employee Record changed later, Remove, Mark Employment Ended and Legal Hold
+// (docs/specs/personnel-service.md). The shredding those two decide is the
+// vault's since A16-5 (internal/vault/document, ShredPeopleDue).
 
 // Shown is what Show Document opens: the sealed fields, and which copies there are.
 type Shown struct {
@@ -253,70 +251,4 @@ func (s *Service) SetHold(ctx context.Context, employeeID uuid.UUID, until *stri
 		return next, []audit.Event{ev}, err
 	})
 	return out, err
-}
-
-// ShredResult is what a shredding run did: how many personnel files went.
-type ShredResult struct {
-	Files  int `json:"files"`
-	Failed int `json:"failed"`
-}
-
-// ShredDue applies the retention rule (D3, PR-8): every personnel file whose
-// employment ended at least months ago, and that no Legal Hold keeps, is
-// shredded: its data key, documents and copies go, and their objects. It is
-// a rule, not an action: run again, or after a restore, it shreds again what
-// the rule says is gone, and finds nothing else to do.
-func (s *Service) ShredDue(ctx context.Context, months int, logger *slog.Logger) (ShredResult, error) {
-	var res ShredResult
-	if months < 1 {
-		return res, errors.New("document: the retention period must be at least a month")
-	}
-	retained, err := s.repo.Retained(ctx)
-	if err != nil {
-		return res, err
-	}
-	today, class := s.today(), retention.Class{Months: months, Count: retention.ExactDay}
-	for _, r := range retained {
-		employeeID := r.EmployeeID
-		due, err := class.DueDay(r.EndedOn)
-		if err != nil {
-			res.Failed++
-			logger.Error("personnel file retention failed", slog.String("employee", employeeID.String()), slog.Any("error", err))
-			continue
-		}
-		if !retention.IsDue(&due, today) || retention.Held(r.HoldUntil, today) {
-			continue
-		}
-		keys, err := s.repo.Shred(ctx, employeeID, today, func(documents int) []audit.Event {
-			ev, err := audit.New(s.newID(), nil, EventFileShredded, auditEntity, employeeID, s.now(), nil,
-				map[string]any{"documents": documents, "retention_months": months})
-			if err != nil {
-				return nil
-			}
-			return []audit.Event{ev}
-		})
-		if errors.Is(err, errHeld) {
-			continue // held since it was listed
-		}
-		if err != nil {
-			res.Failed++
-			logger.Error("personnel file shredding failed", slog.String("employee", employeeID.String()), slog.Any("error", err))
-			continue
-		}
-		res.Files++
-		if s.aiUsage != nil {
-			if err := s.aiUsage.ClearEmployee(context.WithoutCancel(ctx), employeeID); err != nil {
-				logger.Error("clearing a shredded person from AI usage failed", slog.String("employee", employeeID.String()), slog.Any("error", err))
-			}
-		}
-		if s.store != nil {
-			for _, k := range keys {
-				if err := s.store.Delete(context.WithoutCancel(ctx), k); err != nil {
-					// Unreadable without the key already; logged for the bucket's sake.
-					logger.Warn("a shredded copy's object was not deleted", slog.String("object", k), slog.Any("error", err))
-				}
-			}
-		}
-	}
-	return res, nil
 }

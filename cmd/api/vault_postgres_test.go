@@ -8,6 +8,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
+	"log/slog"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -916,5 +918,46 @@ func TestPostgresDocxTemplateHTTP(t *testing.T) {
 		WHERE v.document_id = $1 AND f.sealed AND ((f.role = 'main' AND f.content_type = 'application/pdf') OR (f.role = 'source' AND f.content_type = $2))),
 		(SELECT count(*) FROM vault.documents)`, doc["id"], docx.ContentType).Scan(&files, &docs); err != nil || files != 2 || docs != 1 {
 		t.Errorf("%d sealed files (want PDF and DOCX), %d documents, %v", files, docs, err)
+	}
+}
+
+// The upkeep's "personnel files shredding" is the vault's (A16-5) as run
+// builds it: a person past their period is shredded, with their event.
+func TestPostgresUpkeepShredsPeopleThroughTheVault(t *testing.T) {
+	api, owner := newPostgresAPI(t)
+	_, clerk := api.userWith(t, role.KeyPersonnel)
+	rec := api.saveDocument(t, clerk, map[string]any{
+		"employee": map[string]any{"new": map[string]any{"first_name": "Jonas", "last_name": "Pavyzdys"}},
+		"mrz":      specimenPassport, "kind": "passport", "surname": "Pavyzdys", "given_names": "Jonas",
+	}, map[string][]byte{"copy_page": specimenJPEG(t)})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("save = %d %s", rec.Code, rec.Body)
+	}
+	emp := decode[map[string]any](t, rec.Body.Bytes())["employee_id"].(string)
+	ctx := t.Context()
+	if _, err := owner.Exec(ctx, `UPDATE vault.people SET employment_ended_on = '2020-01-01' WHERE employee_id = $1`, emp); err != nil {
+		t.Fatal(err)
+	}
+	svc := api.svc
+	svc.personnelRetentionMonths = 36
+	var task func(context.Context) error
+	for _, tk := range upkeepTasks(svc, slog.New(slog.NewTextHandler(io.Discard, nil)), &JobRun{}) {
+		if tk.Name == "personnel files shredding" {
+			task = tk.Run
+		}
+	}
+	if task == nil {
+		t.Fatal("no personnel files shredding task")
+	}
+	if err := task(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var people, events int
+	if err := owner.QueryRow(ctx, `SELECT (SELECT count(*) FROM vault.people WHERE employee_id = $1),
+		(SELECT count(*) FROM audit_events WHERE entity_id = $1 AND event = 'personnel.file_shredded')`, emp).Scan(&people, &events); err != nil {
+		t.Fatal(err)
+	}
+	if people != 0 || events != 1 {
+		t.Errorf("after the task: %d people, %d shredded events; want 0 and 1", people, events)
 	}
 }

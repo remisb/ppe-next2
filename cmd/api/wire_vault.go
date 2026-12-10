@@ -44,8 +44,9 @@ func newVault(svc services, repo vaultdoc.Repository, store files.Store, keys *s
 	}
 	if pg, ok := repo.(*vaultdoc.PostgresRepository); ok {
 		// Identity documents' kind, state and expiry, beside the employees a
-		// search is about, for readers who may not list them (ADR 0010).
-		opts = append(opts, vaultdoc.WithIdentityDocuments(pg.IdentityDocuments()))
+		// search is about, for readers who may not list them (ADR 0010); and
+		// their people's shredding (A16-5), which clears AI usage too.
+		opts = append(opts, vaultdoc.WithIdentityDocuments(pg.IdentityDocuments()), vaultdoc.WithPersonRetention(pg, svc.aiUsage))
 	}
 	// The one Authorizer, access, which knows the vault's labels (authz.go).
 	opts = append(opts, vaultdoc.WithAuthorizer(svc.access))

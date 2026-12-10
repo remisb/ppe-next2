@@ -87,6 +87,8 @@ type Service struct {
 	records     Records
 	converter   Converter
 	identity    IdentityDocuments
+	persons     Persons
+	forget      EmployeeForgetter
 	loc         *time.Location
 	now         func() time.Time
 	newID       func() uuid.UUID

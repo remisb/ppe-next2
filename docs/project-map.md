@@ -111,6 +111,10 @@ A16-4 (no migration) registered the label: `personnel.document.read` lists ID do
 number; without `personnel.document.write` only those on the Employee Record (D11, also on Personnel files' list and Show,
 `document.Reach`); `Get` finds none, so a row and ⌘K open the holder's Identity section; app tokens reach no vault route
 (`vaultReader`); `ppe_app` may not delete `vault.documents`.
+A16-5 (no migration) moved the shredding and the sealing: `vault/document`'s `ShredPeopleDue` (`people.go`; the upkeep's
+"personnel files shredding", `API_PERSONNEL_RETENTION_MONTHS`, AI usage cleared through `WithPersonRetention`) shreds people
+as Personnel files' `ShredDue` did; `vault/identity`'s `keys.go` holds the person scope's contexts, HMACs and data keys, which
+Personnel files' `Keys` calls.
 Phase 8 (migration 0067): **DOCX templates**: Administration's ⋯ → Upload DOCX Template… makes a Word document the draft
 (`internal/vault/docx`: placeholders joined across Word's runs, checked, filled; `template.Service.UploadDocx`, stored as
 `vault-templates/<template>/<sha>.docx`; Publish also needs `{{document.hash}}`). Generating from one is asynchronous: the API fills the

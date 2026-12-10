@@ -155,8 +155,9 @@ Outside this policy, with their own settings (CLAUDE.md, the specs):
   files), months added as Postgres adds them (a day the month lacks is its last day), a Legal Hold
   keeping a record through its last day (`Held`).
 - `internal/vault/document/retention.go`: `ShredDue` (the upkeep), `dueDay` (the rule's day for a
-  type), `holdable` (R7). Personnel files' `ShredDue` (`internal/personnel/document/file.go`) uses
-  the same rule with `API_PERSONNEL_RETENTION_MONTHS`.
+  type), `holdable` (R7). Identity documents: `ShredPeopleDue` (`internal/vault/document/people.go`,
+  since A16-5; Personnel files' `ShredDue` before) uses the same rule on the exact day with
+  `API_PERSONNEL_RETENTION_MONTHS`, per person.
 - `cmd/api/wire_vault.go`: `vaultEmployments` (employment ended), `vaultRecords.Ended` (the asset's
   return; the order's longest service period).
 - `internal/db/migrations/0066_vault_retention.up.sql`: `vault.shred_document` for every document,

@@ -44,7 +44,7 @@ Templates' use cases are. Administrators edit templates, never types. A type has
 | `key` | stable name, stored on the document (`employment.contract`) |
 | `group` | how screens group types: Employee, Employment, Company Assets, Workwear, Finance, Identity (ADR 0010), Other |
 | `sealed` | files and data sealed with a data key per document (phase 2), or the person's (`KeyScope` `PersonKey`, identity documents) |
-| `retention` | `Keep` (until removed), `Forever`, `AfterDocDate(months)`, `AfterEmploymentEnd(months)`, `AfterSourceEnds(months)` (after the source's record ended: an assignment's return, an order's items' service period), `AfterPersonEnds(months)` (identity documents: after the person's employment ended, on the exact day; Personnel files runs it) |
+| `retention` | `Keep` (until removed), `Forever`, `AfterDocDate(months)`, `AfterEmploymentEnd(months)`, `AfterSourceEnds(months)` (after the source's record ended: an assignment's return, an order's items' service period), `AfterPersonEnds(months)` (identity documents: after the person's employment ended, on the exact day, the person pass `ShredPeopleDue` runs it) |
 | `links` | the subject kinds it may be linked to, and which it must be (at least one employee, say) |
 | `read`, `manage` | the permissions that let someone see it and change it |
 | `origins` | `uploaded`, `generated`, `archived`: how a document of the type comes to be |
@@ -66,7 +66,7 @@ Templates' use cases are. Administrators edit templates, never types. A type has
 | `asset.signed_form` | Company Assets | no | `AfterSourceEnds(120)`: the asset's return (VAD 11.6) | asset, employee | `vault.document.read` and the asset kind's read / none here: added by Company Assets' Upload Signed Form alone, with its permissions (`asset.sim.write`, `asset.equipment.write`) | uploaded (source `asset_signed_form`) | 5 |
 | `asset.assignment_form` | Company Assets | no | `AfterSourceEnds(120)`: the asset's return (VAD 11.6) | asset, employee | `vault.document.read` and the asset kind's read / none (archived only) | archived | 6 |
 | `order.record` | Workwear | no | `AfterSourceEnds(12)`: the end of the order's longest service period (VAD 2.30) | order, employee | `vault.document.read` (orders are every signed-in user's) / none (archived only) | archived | 6 |
-| `identity.passport`, `identity.id_card`, `identity.residence_permit` | Identity | yes, with the person's key | `AfterPersonEnds(36)`: Personnel files' rule, on the exact day (not Timed: Personnel files shreds them, ADR 0010) | employee | `personnel.document.read` / none here: added, changed and opened only through Personnel files | uploaded (JPEG copies, 5 MB) | A16-2, listed from A16-4 |
+| `identity.passport`, `identity.id_card`, `identity.residence_permit` | Identity | yes, with the person's key | `AfterPersonEnds(36)`: Personnel files' rule, on the exact day, per person (not Timed: the person pass shreds them, `API_PERSONNEL_RETENTION_MONTHS` months, ADR 0010) | employee | `personnel.document.read` / none here: added, changed and opened only through Personnel files | uploaded (JPEG copies, 5 MB) | A16-2, listed from A16-4 |
 
 The periods are Lithuania's minimum retention periods, from the national index for internal records
 (*Vidaus administravimo dokumentų saugojimo terminų rodyklė*, "VAD", in force from 2024-10-01; it
@@ -345,6 +345,17 @@ its down refills them.
   with a person). A person's Legal Hold and end of employment are set through the API alone
   (Personnel files), and `shred_person` trusts them as `shred_document` trusts a document's: they
   are only as trustworthy as the API that sets them.
+- **Shredding a person (A16-5).** The upkeep's task "personnel files shredding" calls
+  `ShredPeopleDue(months)` (`internal/vault/document/people.go`; months are
+  `API_PERSONNEL_RETENTION_MONTHS`): for each person in `vault.people` whose period has started
+  (`employment_ended_on`, else the employee's deletion day in UTC), due on the exact day months
+  later (`retention.ExactDay`) and not held through today, it runs `vault.shred_person` and records
+  `personnel.file_shredded` on the employee, by no one, `{"documents", "retention_months"}`, in one
+  transaction; then clears them from AI usage (`WithPersonRetention`'s forgetter) and deletes the
+  objects it returned (copies and kept scans). A hold set or a person shredded since the listing is
+  skipped; an event that cannot be made rolls the shredding back; without the person storage the
+  task fails rather than report nothing due. The documents' own loop (`ShredDue`) never sees
+  identity documents.
 
 **Listed, never opened (A16-4).** The label `personnel` requires `personnel.document.read`
 (`vault.LabelPersonnel`, `vault.PermPersonnelRead`); Personnel files adds, changes and opens them,

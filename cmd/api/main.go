@@ -212,8 +212,9 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 	}
 	svc.ai = &aiHandler{settings: aiSettings, ledger: aiLedger, report: aiStore, checker: openAI, colour: colour.NewService(aiSettings, aiLedger, openAI)}
 	svc.documents = document.NewService(document.NewPostgresRepository(pool), personnel, store, document.WithLocation(loc),
-		document.WithAIUsage(aiStore), document.WithPeople(peopleOf(svc)))
+		document.WithPeople(peopleOf(svc)))
 	svc.personnelRetentionMonths = cfg.PersonnelRetentionMonths
+	svc.aiUsage = aiStore
 	svc.scans = scan.NewService(scan.NewPostgresRepository(pool), personnel, store, scan.WithDays(cfg.PersonnelScanDays),
 		scan.WithLocation(loc))
 	vaultKeys, err := vaultKeyring(cfg)
@@ -368,6 +369,9 @@ type services struct {
 	documents *document.Service
 	// personnelRetentionMonths is API_PERSONNEL_RETENTION_MONTHS, for the upkeep.
 	personnelRetentionMonths int
+	// aiUsage forgets a shredded person in the AI usage ledger (the vault's
+	// identity documents' shredding).
+	aiUsage vaultdoc.EmployeeForgetter
 	// scans are Import Documents' kept scans (ADR 0007 amendment); run sets them.
 	scans *scan.Service
 	// vault is the Document Vault's documents (ADR 0008); run sets it.

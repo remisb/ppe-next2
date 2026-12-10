@@ -119,7 +119,7 @@ not match logs `audit seals do not match` with the day.
 What it deleted and when are shown on System, and a part that failed is logged: `security
 events purge failed`, `error list purge failed`, `database size sample failed`, `usage
 activity purge failed`, `data quality sample failed`, `audit timestamping failed`, `audit
-verification failed`, `personnel files shredding failed`, `kept scans purge failed`, `shared links erasing
+verification failed`, `personnel files shredding failed` (the vault's person pass since A16-5), `kept scans purge failed`, `shared links erasing
 failed`, `document shredding failed`, `render purge failed`, `outbox purge failed`, `archive sweep failed`,
 `document link names failed`; a run that could not take its lock or record itself logs `upkeep not run` or
 `upkeep run not recorded`.

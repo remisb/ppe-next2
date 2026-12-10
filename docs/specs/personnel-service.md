@@ -15,8 +15,9 @@ their API is **built** (`document/match.go`, migration 0056), and so is the app;
 - **Packages:** `internal/personnel/mrz` (the MRZ parser, **built**), `internal/personnel/document`
   (entity, service, repository, Postgres; the five-file layout of `internal/domain/user`; **built:**
   the keys and blind indexes, Check, Save with its copies, the summary and validity, Show Document
-  and its copies, Add to Employee Record later, Remove, the retention, Mark Employment Ended, Legal
-  Hold and the shredding; `file.go`, `postgres_file.go`), `internal/personnel/colour` (the AI colour
+  and its copies, Add to Employee Record later, Remove, the retention, Mark Employment Ended and Legal
+  Hold; `file.go`, `postgres_file.go`; the shredding is the vault's since A16-5, and the keys,
+  contexts and blind indexes' HMACs are `internal/vault/identity`'s, which `Keys` calls), `internal/personnel/colour` (the AI colour
   photo, **built**), `internal/personnel/scan` (kept scans, **built**), routes in
   `cmd/api/personnel-routes.go`, `cmd/api/personnel-scan-routes.go` and, for colouring,
   `cmd/api/ai-routes.go` (**built**), `@ppe/api-client`'s `personnel`. **To come:** the Overview
@@ -230,7 +231,10 @@ opened with the person's key until it goes (retention); the screen says so.
 - **Legal Hold** (`PUT …/subjects/{employee}/hold` `{"until": "…", "reason": "…"}`, `null`
   to clear; `personnel.document.write`): `personnel.hold_set`, `personnel.hold_cleared`. The
   reason is free text the user is told not to put identity data in; it is in the event.
-- **The shredding job** runs with the API's hourly upkeep (`cmd/api/jobs.go`, `ShredDue`). For each
+- **The shredding job** runs with the API's hourly upkeep (`cmd/api/jobs.go`, task "personnel files
+  shredding"), in the Document Vault's code since A16-5 (`internal/vault/document`, `ShredPeopleDue`,
+  ADR 0010; same rule, day, event and payload, pinned by `TestPostgresRetentionDueDays` and
+  `TestPostgresEventsKeepTheirPayloads`). For each
   subject whose end of employment `+ API_PERSONNEL_RETENTION_MONTHS` has passed and whose hold has
   ended: delete the data key, the documents' and copies' rows and the subject (hard deletes, the one
   exception to soft delete, PR-8), then the objects' current versions, and record
@@ -238,7 +242,8 @@ opened with the person's key until it goes (retention); the screen says so.
   and the period. It is idempotent and runs again after a restore. Still to come: deleting the
   objects' older versions (they cannot be opened without the key). A shredded person's AI usage
   calls keep their cost and lose their employee (`aiusage.PostgresStore.ClearEmployee`, after the
-  shredding commits; a failure is logged).
+  shredding commits; a failure is logged). A hold set, or the person shredded, since the job listed
+  them is skipped: neither counted nor cleared.
 - **The Overview** (to come) is to list for `personnel.document.write` the people whose file goes
   within 30 days.
 
