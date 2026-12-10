@@ -320,7 +320,7 @@ opens none of them.
 0086 keeps every id, sealed byte, digest and object key, writes each document as
 `identity.InsertDocument` does (checked by `TestPostgresIdentityMove`), checks the copy, points
 `personnel.scans.document_id` at `vault.documents`, and empties Personnel files' four old tables;
-its down refills them.
+its down refills them. Migration 0087 (A16-6) drops those tables (its down recreates them empty).
 
 - `vault.people` (a person with identity documents: Personnel files' end of their employment and
   the Legal Hold on all their documents), `vault.person_keys` (their data key, sealed under

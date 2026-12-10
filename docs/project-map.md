@@ -103,7 +103,7 @@ The Document Vault shows them above its list; the holder opens `/employees/<id>/
 `vault.files` roles, `vault.shred_person` and `vault.rewrap_person_key`; the types `identity.*` (`vault.PersonKey`, `NoText`,
 `AfterPersonEnds`) whose label `personnel` is not registered until A16-4; storage in `internal/vault/identity`. A16-3 (migration
 0086) moved Personnel files' rows there and emptied `personnel.subjects`, `subject_keys`, `identity_documents` and
-`document_copies` (read-only to `ppe_app` until A16-6 drops them); `internal/personnel/document`'s repository writes the vault's
+`document_copies` (only read by `ppe_app` until A16-6 dropped them); `internal/personnel/document`'s repository writes the vault's
 tables, `personnel.scans.document_id` points at `vault.documents`, the employee merge's guard reads `vault.people`, and
 `api -rewrap personnel` re-seals `vault.person_keys`.
 A16-4 (no migration) registered the label: `personnel.document.read` lists ID documents among the vault's search hits (`types` and
@@ -115,6 +115,8 @@ A16-5 (no migration) moved the shredding and the sealing: `vault/document`'s `Sh
 "personnel files shredding", `API_PERSONNEL_RETENTION_MONTHS`, AI usage cleared through `WithPersonRetention`) shreds people
 as Personnel files' `ShredDue` did; `vault/identity`'s `keys.go` holds the person scope's contexts, HMACs and data keys, which
 Personnel files' `Keys` calls.
+A16-6 (migration 0087) dropped the four emptied tables and `personnel.rewrap_subject_key` (it refuses while any holds a row; its
+down recreates them empty and only readable to `ppe_app`); schema `personnel` keeps `scans`.
 Phase 8 (migration 0067): **DOCX templates**: Administration's ⋯ → Upload DOCX Template… makes a Word document the draft
 (`internal/vault/docx`: placeholders joined across Word's runs, checked, filled; `template.Service.UploadDocx`, stored as
 `vault-templates/<template>/<sha>.docx`; Publish also needs `{{document.hash}}`). Generating from one is asynchronous: the API fills the

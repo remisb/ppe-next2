@@ -80,7 +80,21 @@ has none) and build the A16-2 commit's images; then stop the A16-3 `api` and `do
 identity tables once they are emptied (a document saved then would be lost to A16-2 and fail 0086's check at the next
 deploy), run the down with the deletion of its `schema_migrations` row in one transaction, and start the A16-2
 commit (`make prod-up`). The down moves every identity document back into `personnel.*` as it stands then (changes and
-shreddings since included) and empties the vault's identity tables.
+shreddings since included) and empties the vault's identity tables. Once A16-6 is deployed, roll it back first
+(below): 0086's down needs the tables 0087 dropped.
+
+**Deploying A16-6** (migration 0087, Personnel files' old identity tables dropped; ADR 0010), after A16-5: no window
+and nothing visible. Before, count the four tables with read-only SQL (`personnel.subjects`, `subject_keys`,
+`identity_documents`, `document_copies`: all 0; 0087 refuses, and the deploy fails with nothing changed, while any
+holds a row). It waits at most 10 s for its locks: if a backup's `pg_dump` holds them then, it fails with nothing
+changed, and deploying again is the fix. After, `to_regclass` is NULL for each, `personnel.rewrap_subject_key` is gone,
+and `personnel.scans` and `personnel.rewrap_scan_key` are still there.
+
+**Rolling A16-6 back**: as for 0079 below, keep `0087_personnel_identity_tables_gone.down.sql` aside first (the A16-5
+commit has none), build the A16-5 commit's images, run the down with the deletion of its `schema_migrations` row in one
+transaction, and start the A16-5 commit (`make prod-up`). The down must come first even though A16-5's code reads none of
+the four tables: A16-5's `grants.sql` still revokes on them, so its migrate step fails while they are missing. The
+down recreates them empty, only readable to `ppe_app`; nothing reads them, so the running API serves on meanwhile.
 
 `make prod-build`, `prod-up`, `prod-down`, `prod-ps`, `prod-logs`, `prod-seed-admin`, `prod-reset-second-factor`,
 `prod-seed-demo`, `prod-import-sims` (the list on standard input), `prod-backup`, `prod-backups`, `prod-restore`, `prod-drill` (the monthly restore drill into a throwaway database, `deploy/restore-drill.sh`); they run compose under `env -i` so `.env` values cannot leak in.

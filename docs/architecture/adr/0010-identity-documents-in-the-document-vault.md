@@ -4,7 +4,7 @@
   record and the tests that pin today's behaviour) built; A16-2 (the vault's identity schema,
   empty and hidden) built; A16-3 (the move, migration 0086, and Personnel files' storage on the
   vault) built; A16-4 (the vault lists them; D11 on the server) built; A16-5 (the shredding and
-  the keys in the vault's code) in review
+  the keys in the vault's code) built; A16-6 (the old tables dropped, migration 0087) in review
 - **Date:** 2026-12-10
 - **Scope:** backend (Go API, Postgres schemas `personnel` and `vault`, the files store), frontend
   (the staff app's Document Vault; Import Documents, Scan Documents and the employee page keep

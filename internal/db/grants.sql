@@ -36,21 +36,25 @@ GRANT EXECUTE ON FUNCTION purge_audit_events(TIMESTAMPTZ) TO ppe_app;
 -- The ledger's one allowed change: an employee's link cleared when their personnel file is shredded.
 REVOKE EXECUTE ON FUNCTION clear_ai_usage_employee(UUID) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION clear_ai_usage_employee(UUID) TO ppe_app;
--- Personnel files (ADR 0007), in its own schema: the same DML, except that a
--- person's data key is written once and deleted by the shredding, never
--- changed in place (re-sealing under a new master key is the owner's).
+-- Personnel files (ADR 0007), in its own schema: the same DML. Its identity
+-- documents and people's keys live in the vault since 0086 (ADR 0010; 0087
+-- dropped the old tables), so what is left here is the kept scans.
 GRANT USAGE ON SCHEMA personnel TO ppe_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA personnel TO ppe_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA personnel GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ppe_app;
-REVOKE UPDATE ON personnel.subject_keys FROM ppe_app;
--- Identity documents live in the vault since 0086 (ADR 0010): the old tables are
--- empty, kept for 0086's down until A16-6 drops them, and only read.
-REVOKE INSERT, UPDATE, DELETE ON personnel.subjects, personnel.subject_keys, personnel.identity_documents,
-    personnel.document_copies FROM ppe_app;
 -- A kept scan (migration 0053) is written once and deleted (Remove, or once it expires); the one
 -- change it gets is being saved as a document (migration 0056): its state and links, nothing sealed.
 REVOKE UPDATE ON personnel.scans FROM ppe_app;
 GRANT UPDATE (state, document_id, employee_id) ON personnel.scans TO ppe_app;
+-- 0087 dropped the old identity tables; its down brings them back only readable, as 0086 left them.
+DO $$
+BEGIN
+    IF to_regclass('personnel.subjects') IS NOT NULL THEN
+        REVOKE INSERT, UPDATE, DELETE ON personnel.subjects, personnel.subject_keys, personnel.identity_documents,
+            personnel.document_copies FROM ppe_app;
+    END IF;
+END;
+$$;
 -- Rewrapping a data key under a new master key (api -rewrap, migration 0069)
 -- runs as the owner: ppe_app may not UPDATE a key, but through these functions
 -- it can replace one with another blob under another key id. That gives it no
@@ -59,7 +63,6 @@ GRANT UPDATE (state, document_id, employee_id) ON personnel.scans TO ppe_app;
 -- (vault.rewrap_person_key, below) is the exception: ppe_app may not DELETE it,
 -- yet could replace it and so make the person's documents unreadable; trusting
 -- the API with that is as trusting it with the Legal Hold (ADR 0010).
-REVOKE EXECUTE ON FUNCTION personnel.rewrap_subject_key(UUID, BYTEA, SMALLINT, BYTEA) FROM PUBLIC, ppe_app;
 REVOKE EXECUTE ON FUNCTION personnel.rewrap_scan_key(UUID, BYTEA, SMALLINT, BYTEA) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION personnel.rewrap_scan_key(UUID, BYTEA, SMALLINT, BYTEA) TO ppe_app;
 -- App Launcher (ADR 0009), in its own schema: the same DML as the business
