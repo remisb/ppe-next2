@@ -30,8 +30,9 @@ their API is **built** (`document/match.go`, migration 0056), and so is the app;
   over it; the routes, answers, events, keys and contexts are unchanged. The entities below name
   where each now lives. 0086 moved every row with its ids, sealed bytes, digests and object keys,
   checked the copy, and emptied the four old tables (`personnel.subjects`, `subject_keys`,
-  `identity_documents`, `document_copies`), which `ppe_app` may only read until A16-6 drops them;
-  its down refills them from the vault. Kept scans stay in `personnel.scans`, whose `document_id`
+  `identity_documents`, `document_copies`); its down refills them from the vault. Migration 0087
+  (A16-6) dropped them and `personnel.rewrap_subject_key`, refusing while any holds a row; its down
+  recreates them empty, only readable to `ppe_app`, for 0086's down. Kept scans stay in `personnel.scans`, whose `document_id`
   points at `vault.documents`. Shredding goes through `vault.shred_person`, which re-reads the
   Legal Hold under its lock: a hold set after the job listed the person leaves them.
 - **Keys:** optional. Without `API_PERSONNEL_KEY` and `API_PERSONNEL_INDEX_KEY` (both or neither,
@@ -40,7 +41,8 @@ their API is **built** (`document/match.go`, migration 0056), and so is the app;
   `existing_id`; a 400 for the MRZ lists `problems` as codes and fields.
 - **Migrations:** `0048_personnel` (schema `personnel`, its tables, the employee's `birth_date`,
   `nationality` and `sex`, the permissions and the built-in role; **built**); `grants.sql` gives
-  `ppe_app` the schema, but not UPDATE on `subject_keys` (and, since 0086, no writes on the four old tables). `0051_ai_usage` adds `employee_photos`'
+  `ppe_app` the schema; it withheld UPDATE on `subject_keys` (and, from 0086, every write on the four old tables)
+  until 0087 dropped them. `0051_ai_usage` adds `employee_photos`'
   `ai_generated` and `consent` (with the colour photo; **built**). `0053_personnel_scans` adds
   `personnel.scans` (kept scans; `ppe_app` may not UPDATE it; **built**). `0056_personnel_scan_links` adds the scans' `state`,
   `document_id` and `employee_id`; `grants.sql` gives `ppe_app` UPDATE on those three columns alone.
@@ -402,7 +404,10 @@ Each is read in `loadConfig` and checked in `validate`. AI settings are in
 - `TestPostgresIdentityMove`: migration 0086 there and back after saving, changing and shredding
   through the code, every row the same byte for byte (the migration's SQL writes what
   `identity.InsertDocument` writes), the moved documents opening with their keys, a kept scan linked
-  until its document's person is shredded.
+  until its document's person is shredded; each round trip passes through 0087's down and up.
+- `TestPostgresOldIdentityTablesGone`: migration 0087 leaves only `personnel.scans`; its down brings
+  the four tables and `personnel.rewrap_subject_key` back empty, read by `ppe_app` and nothing more,
+  and `grants.sql` run over them keeps them so; its up drops them again, and refuses while one holds a row.
 - Postgres tests: the schema and grants (`ppe_app` may insert `vault.person_keys` rows but neither
   update nor delete them: only `vault.shred_person` deletes one, and only re-sealing changes `key_id`, through an owner's function;
   `TestPostgresAPIRoleIsLeastPrivileged`); two concurrent saves of one

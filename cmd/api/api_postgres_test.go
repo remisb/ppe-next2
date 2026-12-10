@@ -2276,7 +2276,6 @@ func TestPostgresAPIRoleIsLeastPrivileged(t *testing.T) {
 		`DELETE FROM vault.files`,
 		`DELETE FROM vault.documents WHERE false`,
 		// Data keys are rewritten only through the owner's rewrap functions (0069).
-		`UPDATE personnel.subject_keys SET sealed_key = sealed_key`,
 		`UPDATE personnel.scans SET sealed_key = sealed_key`,
 		`UPDATE vault.document_keys SET sealed_key = sealed_key`,
 		// Identity documents' rows (0085): a person's key only through
@@ -2289,18 +2288,6 @@ func TestPostgresAPIRoleIsLeastPrivileged(t *testing.T) {
 		`UPDATE vault.identity_details SET fields_sealed = fields_sealed`,
 		`DELETE FROM vault.blind_indexes`,
 		`UPDATE vault.blind_indexes SET digest = digest`,
-		// Personnel files' old tables (0086): empty, only read until A16-6 drops them.
-		`INSERT INTO personnel.subjects SELECT * FROM personnel.subjects WHERE false`,
-		`UPDATE personnel.subjects SET hold_until = hold_until`,
-		`DELETE FROM personnel.subjects`,
-		`INSERT INTO personnel.subject_keys SELECT * FROM personnel.subject_keys WHERE false`,
-		`DELETE FROM personnel.subject_keys`,
-		`INSERT INTO personnel.identity_documents SELECT * FROM personnel.identity_documents WHERE false`,
-		`UPDATE personnel.identity_documents SET on_employee_record = on_employee_record`,
-		`DELETE FROM personnel.identity_documents`,
-		`INSERT INTO personnel.document_copies SELECT * FROM personnel.document_copies WHERE false`,
-		`DELETE FROM personnel.document_copies`,
-		`SELECT personnel.rewrap_subject_key(gen_random_uuid(), '\x00'::bytea, 1::smallint, '\x00'::bytea)`,
 		`INSERT INTO catalogue_pictures (icon, id, size_group) VALUES ('boot', gen_random_uuid(), 'NONE')`,
 		`DROP TRIGGER audit_events_no_update_delete ON audit_events`,
 		`ALTER TABLE users ADD COLUMN x int`,

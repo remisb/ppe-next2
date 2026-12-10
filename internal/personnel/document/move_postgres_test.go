@@ -3,12 +3,16 @@ package document
 import (
 	"bytes"
 	"context"
+	"errors"
 	"os"
 	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/remisb/ppe-next2/internal/db"
@@ -81,6 +85,7 @@ func sameRows(t *testing.T, what string, queries []string, got, want [][]string)
 // file names, the link, the search). Then the moved documents open with
 // their keys, change, and are shredded through the code, with a round trip
 // after each; a kept scan saved as one stays linked until it is shredded.
+// Each round trip passes through 0087 too, which drops the emptied tables.
 func TestPostgresIdentityMove(t *testing.T) {
 	svc, owner, actor := pgSetup(t)
 	ctx := context.Background()
@@ -93,6 +98,10 @@ func TestPostgresIdentityMove(t *testing.T) {
 		return string(b)
 	}
 	up, down := file("0086_vault_identity_move.up.sql"), file("0086_vault_identity_move.down.sql")
+	// 0087 dropped personnel.*'s empty tables: its down brings them back
+	// before 0086's down refills them, and its up drops them again after
+	// 0086's up has emptied them.
+	goneUp, goneDown := file("0087_personnel_identity_tables_gone.up.sql"), file("0087_personnel_identity_tables_gone.down.sql")
 	moved := func() bool {
 		var to string
 		if err := owner.QueryRow(ctx, `SELECT confrelid::regclass::text FROM pg_constraint WHERE conname = 'scans_document_id_fkey'`).Scan(&to); err != nil {
@@ -100,10 +109,20 @@ func TestPostgresIdentityMove(t *testing.T) {
 		}
 		return to == "vault.documents"
 	}
-	// Whatever happens, the package's other tests find 0086 and the grants.
+	tablesBack := func() bool {
+		var back bool
+		if err := owner.QueryRow(ctx, `SELECT to_regclass('personnel.subjects') IS NOT NULL`).Scan(&back); err != nil {
+			t.Fatal(err)
+		}
+		return back
+	}
+	// Whatever happens, the package's other tests find 0086, 0087 and the grants.
 	t.Cleanup(func() {
 		if !moved() {
 			_, _ = owner.Exec(context.Background(), up)
+		}
+		if tablesBack() {
+			_, _ = owner.Exec(context.Background(), goneUp)
 		}
 		_, _ = owner.Exec(context.Background(), db.Grants())
 	})
@@ -117,6 +136,9 @@ func TestPostgresIdentityMove(t *testing.T) {
 			t.Fatalf("%.60s: %v", sql, err)
 		}
 	}
+	// Back to the release before A16-3 (0087's down, then 0086's), and forth.
+	back := func() { exec(goneDown); exec(down) }
+	forth := func() { exec(up); exec(goneUp) }
 
 	// Jonas: a passport saved from a kept scan, superseded by a newer one,
 	// and an ID card with both sides; his employment ended, and he is held.
@@ -161,7 +183,7 @@ func TestPostgresIdentityMove(t *testing.T) {
 	}
 
 	inVault := snapshot(t, owner, vaultRows)
-	exec(down)
+	back()
 	if moved() {
 		t.Fatal("after the down, the scans still point at the vault")
 	}
@@ -183,6 +205,7 @@ func TestPostgresIdentityMove(t *testing.T) {
 	if got := snapshot(t, owner, personnelRows); len(got[0])+len(got[1])+len(got[2])+len(got[3]) != 0 {
 		t.Errorf("the up left personnel.*'s rows: %v", got)
 	}
+	exec(goneUp)
 
 	// The moved documents open with their keys, and are changed by the code.
 	shown, err := svc.Show(ctx, j2.ID, actor, EveryDocument)
@@ -205,8 +228,8 @@ func TestPostgresIdentityMove(t *testing.T) {
 		t.Errorf("the kept scan saved as the first passport: %d", n)
 	}
 	changed := snapshot(t, owner, vaultRows)
-	exec(down)
-	exec(up)
+	back()
+	forth()
 	sameRows(t, "changed, moved back", vaultRows, snapshot(t, owner, vaultRows), changed)
 
 	// Shredding through the code: the hold lifted, Jonas goes (his kept scan
@@ -221,10 +244,137 @@ func TestPostgresIdentityMove(t *testing.T) {
 		t.Errorf("the shredded passport's kept scan is left")
 	}
 	shredded := snapshot(t, owner, vaultRows)
-	exec(down)
+	back()
 	if got := snapshot(t, owner, personnelRows); len(got[0]) != 1 || len(got[2]) != 1 || len(got[3]) != 0 {
 		t.Errorf("after the shredding, the down gave personnel.* %v", got)
 	}
-	exec(up)
+	forth()
 	sameRows(t, "shredded, moved back", vaultRows, snapshot(t, owner, vaultRows), shredded)
+}
+
+// TestPostgresOldIdentityTablesGone: migration 0087 drops personnel.*'s
+// identity tables, empty since 0086, and the function that rewrapped their
+// keys; its down brings them back empty and only readable to ppe_app, as
+// 0086 left them, and its up refuses to drop a table that holds a row.
+func TestPostgresOldIdentityTablesGone(t *testing.T) {
+	svc, owner, actor, app := pgSetupWith(t, WithClock(func() time.Time { return today }))
+	ctx := context.Background()
+	file := func(name string) string {
+		t.Helper()
+		b, err := os.ReadFile("../../db/migrations/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	up, down := file("0087_personnel_identity_tables_gone.up.sql"), file("0087_personnel_identity_tables_gone.down.sql")
+	tables := []string{"personnel.subjects", "personnel.subject_keys", "personnel.identity_documents", "personnel.document_copies"}
+	const rewrap = "personnel.rewrap_subject_key(uuid,bytea,smallint,bytea)"
+	there := func() (n int) {
+		t.Helper()
+		for _, table := range append(tables, "personnel.scans") {
+			var ok bool
+			if err := owner.QueryRow(ctx, `SELECT to_regclass($1) IS NOT NULL`, table).Scan(&ok); err != nil {
+				t.Fatal(err)
+			}
+			if ok {
+				n++
+			}
+		}
+		var fn bool
+		if err := owner.QueryRow(ctx, `SELECT to_regprocedure($1) IS NOT NULL`, rewrap).Scan(&fn); err != nil {
+			t.Fatal(err)
+		}
+		if fn {
+			n++
+		}
+		return n
+	}
+	// Whatever happens, the package's other tests find 0087 applied.
+	t.Cleanup(func() {
+		_, _ = owner.Exec(context.Background(), `DELETE FROM personnel.subjects`)
+		if there() > 1 {
+			_, _ = owner.Exec(context.Background(), up)
+		}
+	})
+	exec := func(sql string) error {
+		return pgx.BeginFunc(ctx, owner, func(tx pgx.Tx) error {
+			_, err := tx.Exec(ctx, sql)
+			return err
+		})
+	}
+
+	// After every migration only the kept scans are left.
+	if n := there(); n != 1 {
+		t.Fatalf("after the migrations, %d of the old tables, the function and personnel.scans are there; want only the scans", n)
+	}
+
+	// The down: back, empty; ppe_app reads them, and nothing more.
+	if err := exec(down); err != nil {
+		t.Fatalf("down: %v", err)
+	}
+	if n := there(); n != 6 {
+		t.Fatalf("after the down, %d of the 4 tables, the function and the scans are there", n)
+	}
+	for _, table := range tables {
+		if n := count(t, app, `SELECT count(*) FROM `+table); n != 0 {
+			t.Errorf("%s: %d rows after the down", table, n)
+		}
+	}
+	readOnly := func(after string) {
+		t.Helper()
+		for _, sql := range []string{
+			`INSERT INTO personnel.subjects SELECT * FROM personnel.subjects WHERE false`,
+			`UPDATE personnel.subjects SET hold_until = hold_until`,
+			`DELETE FROM personnel.subjects`,
+			`INSERT INTO personnel.subject_keys SELECT * FROM personnel.subject_keys WHERE false`,
+			`UPDATE personnel.subject_keys SET sealed_key = sealed_key`,
+			`DELETE FROM personnel.subject_keys`,
+			`INSERT INTO personnel.identity_documents SELECT * FROM personnel.identity_documents WHERE false`,
+			`UPDATE personnel.identity_documents SET on_employee_record = on_employee_record`,
+			`DELETE FROM personnel.identity_documents`,
+			`INSERT INTO personnel.document_copies SELECT * FROM personnel.document_copies WHERE false`,
+			`UPDATE personnel.document_copies SET bytes = bytes`,
+			`DELETE FROM personnel.document_copies`,
+			`SELECT personnel.rewrap_subject_key(gen_random_uuid(), '\x00'::bytea, 1::smallint, '\x00'::bytea)`,
+		} {
+			var pgErr *pgconn.PgError
+			if _, err := app.Exec(ctx, sql); !errors.As(err, &pgErr) || pgErr.Code != "42501" {
+				t.Errorf("after %s, ppe_app: %s = %v, want permission denied", after, sql, err)
+			}
+		}
+	}
+	readOnly("the down")
+	// grants.sql, run over them, keeps them so (its GRANT on every table in the schema).
+	if _, err := owner.Exec(ctx, db.Grants()); err != nil {
+		t.Fatalf("grants: %v", err)
+	}
+	readOnly("grants.sql")
+
+	// The up drops them again.
+	if err := exec(up); err != nil {
+		t.Fatalf("up: %v", err)
+	}
+	if n := there(); n != 1 {
+		t.Fatalf("after the up again, %d are there; want only the scans", n)
+	}
+
+	// With a row in one of them, the up refuses and drops nothing.
+	saved, err := svc.Save(ctx, passportParams(t, jonas, uuid.Nil), actor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := exec(down); err != nil {
+		t.Fatalf("down: %v", err)
+	}
+	if _, err := owner.Exec(ctx, `INSERT INTO personnel.subjects (employee_id, created_at, updated_at, updated_by_user_id)
+		VALUES ($1, now(), now(), $2)`, saved.EmployeeID, actor); err != nil {
+		t.Fatal(err)
+	}
+	if err := exec(up); err == nil || !strings.Contains(err.Error(), "not empty") {
+		t.Fatalf("up over a row = %v, want it refused", err)
+	}
+	if n := there(); n != 6 {
+		t.Errorf("after the refused up, %d are there; want all 6", n)
+	}
 }
