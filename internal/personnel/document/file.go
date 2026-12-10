@@ -284,7 +284,7 @@ func (s *Service) ShredDue(ctx context.Context, months int, logger *slog.Logger)
 		if !retention.IsDue(&due, today) || retention.Held(r.HoldUntil, today) {
 			continue
 		}
-		keys, err := s.repo.Shred(ctx, employeeID, func(documents int) []audit.Event {
+		keys, err := s.repo.Shred(ctx, employeeID, today, func(documents int) []audit.Event {
 			ev, err := audit.New(s.newID(), nil, EventFileShredded, auditEntity, employeeID, s.now(), nil,
 				map[string]any{"documents": documents, "retention_months": months})
 			if err != nil {
@@ -292,6 +292,9 @@ func (s *Service) ShredDue(ctx context.Context, months int, logger *slog.Logger)
 			}
 			return []audit.Event{ev}
 		})
+		if errors.Is(err, errHeld) {
+			continue // held since it was listed
+		}
 		if err != nil {
 			res.Failed++
 			logger.Error("personnel file shredding failed", slog.String("employee", employeeID.String()), slog.Any("error", err))

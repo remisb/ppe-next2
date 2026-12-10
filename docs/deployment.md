@@ -64,6 +64,24 @@ volume is no longer mounted; remove it (`docker volume rm ppe-next2-prod_publish
 3. Empty `API_APPS_URL` (the old API hands no app tokens without it) and `make prod-up` again. Bookmarks of
    `/apps/<slug>/` work again: the redirect to the apps origin was a 302, which browsers do not keep.
 
+**Deploying A16-3** (migration 0086, identity documents into the vault; ADR 0010), after A16-2 (0085) is
+deployed: deploy when nobody is scanning documents or merging employees (until the new `api` runs, the old one's
+Merge Employees sees no identity documents, so it would let a record that has them be merged away). 0086 locks Personnel files' four tables (waiting at most
+10 s, else it fails and nothing changes), moves their rows, checks the copy and empties them. Between `migrate`
+and the new `api` starting, the old API lists no identity documents and its saves fail with a permission
+error (nothing is lost; the user saves again). Before and after, count with read-only SQL: after, `vault.people`,
+`vault.person_keys`, the identity documents (`vault.documents WHERE person_id IS NOT NULL`) and their side files
+equal what `personnel.subjects`, `subject_keys`, `identity_documents` and `document_copies` held before, and those
+four are 0. Then open a document on an employee's page.
+
+**Rolling A16-3 back**: as for 0079 below, keep `0086_vault_identity_move.down.sql` aside first (the A16-2 commit
+has none) and build the A16-2 commit's images; then stop the A16-3 `api` and `docworker`
+(`docker compose -f docker-compose.prod.yml --env-file .env.prod stop api docworker`), so nothing writes the vault's
+identity tables once they are emptied (a document saved then would be lost to A16-2 and fail 0086's check at the next
+deploy), run the down with the deletion of its `schema_migrations` row in one transaction, and start the A16-2
+commit (`make prod-up`). The down moves every identity document back into `personnel.*` as it stands then (changes and
+shreddings since included) and empties the vault's identity tables.
+
 `make prod-build`, `prod-up`, `prod-down`, `prod-ps`, `prod-logs`, `prod-seed-admin`, `prod-reset-second-factor`,
 `prod-seed-demo`, `prod-import-sims` (the list on standard input), `prod-backup`, `prod-backups`, `prod-restore`, `prod-drill` (the monthly restore drill into a throwaway database, `deploy/restore-drill.sh`); they run compose under `env -i` so `.env` values cannot leak in.
 The `backup` service (dbbackup agent) is built by `deploy/backup.Dockerfile`

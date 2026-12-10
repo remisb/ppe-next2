@@ -107,7 +107,8 @@ type Repository interface {
 	// Shred deletes the subject, their data key, documents and copies' rows
 	// and the kept scans saved as their documents, writes the events, and
 	// returns the copies' and scans' object keys, so their objects can go too. Idempotent: an employee with no file is no error.
-	Shred(ctx context.Context, employeeID uuid.UUID, events func(documents int) []audit.Event) ([]string, error)
+	// It re-reads the Legal Hold under its lock: errHeld while one keeps them on day (ISO).
+	Shred(ctx context.Context, employeeID uuid.UUID, day string, events func(documents int) []audit.Event) ([]string, error)
 }
 
 // Opened is a document as Show Document opens it.

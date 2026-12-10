@@ -22,14 +22,24 @@ their API is **built** (`document/match.go`, migration 0056), and so is the app;
   `cmd/api/ai-routes.go` (**built**), `@ppe/api-client`'s `personnel`. **To come:** the Overview
   item and deleting every version of a shredded object. Changing the master key: `api -rewrap personnel`
   (`make prod-rewrap PURPOSE=personnel`, docs/backups.md), which seals the people's and kept scans' data keys
-  again through the owner's `personnel.rewrap_subject_key` and `rewrap_scan_key` (migration 0069).
+  again through the owner's `vault.rewrap_person_key` (migration 0085; `personnel.rewrap_subject_key` before A16-3)
+  and `personnel.rewrap_scan_key` (migration 0069).
+- **Storage (ADR 0010, A16-3):** since migration 0086 the identity documents are kept in the Document
+  Vault's tables, through `internal/vault/identity`, and `postgres.go`/`postgres_file.go` are written
+  over it; the routes, answers, events, keys and contexts are unchanged. The entities below name
+  where each now lives. 0086 moved every row with its ids, sealed bytes, digests and object keys,
+  checked the copy, and emptied the four old tables (`personnel.subjects`, `subject_keys`,
+  `identity_documents`, `document_copies`), which `ppe_app` may only read until A16-6 drops them;
+  its down refills them from the vault. Kept scans stay in `personnel.scans`, whose `document_id`
+  points at `vault.documents`. Shredding goes through `vault.shred_person`, which re-reads the
+  Legal Hold under its lock: a hold set after the job listed the person leaves them.
 - **Keys:** optional. Without `API_PERSONNEL_KEY` and `API_PERSONNEL_INDEX_KEY` (both or neither,
   `config.personnelKeyErrors`) Check, Save and Show Document and its copies answer 503 and nothing
   is kept; the summary, validity and the file's other actions work on what is there. A 409 says `conflict` (`document_on_file`, `other_employee`) and
   `existing_id`; a 400 for the MRZ lists `problems` as codes and fields.
 - **Migrations:** `0048_personnel` (schema `personnel`, its tables, the employee's `birth_date`,
   `nationality` and `sex`, the permissions and the built-in role; **built**); `grants.sql` gives
-  `ppe_app` the schema, but not UPDATE on `subject_keys`. `0051_ai_usage` adds `employee_photos`'
+  `ppe_app` the schema, but not UPDATE on `subject_keys` (and, since 0086, no writes on the four old tables). `0051_ai_usage` adds `employee_photos`'
   `ai_generated` and `consent` (with the colour photo; **built**). `0053_personnel_scans` adds
   `personnel.scans` (kept scans; `ppe_app` may not UPDATE it; **built**). `0056_personnel_scan_links` adds the scans' `state`,
   `document_id` and `employee_id`; `grants.sql` gives `ppe_app` UPDATE on those three columns alone.
@@ -47,7 +57,7 @@ error list or a URL. Problems are codes with a field's name (`@ppe/mrz`'s and
 
 ## Entities
 
-### Subject (`personnel.subjects`, `personnel.subject_keys`)
+### Subject (`vault.people`, `vault.person_keys`, the personal code in `vault.blind_indexes`; `personnel.subjects` and `subject_keys` before 0086)
 
 The person as Personnel files sees them: one per employee who has, or had, a document.
 
@@ -57,9 +67,14 @@ The person as Personnel files sees them: one per employee who has, or had, a doc
 | `personal_index` | HMAC blind index of the personal code; unique, so one personal code is one person |
 | `employment_ended_on` | the date retention runs from (Mark Employment Ended); null while employed |
 | `hold_until`, `hold_reason` | a Legal Hold: the shredding job leaves the person alone until the date |
-| data key | in `subject_keys`: 32 random bytes, sealed by `API_PERSONNEL_KEY`'s keyring, bound to `"ppe.personnel.subject_key.v1\|" + employee id`, with its `key_id`. Created with the person's first document; deleting it is the shredding |
+| data key | in `vault.person_keys`: 32 random bytes, sealed by `API_PERSONNEL_KEY`'s keyring, bound to `"ppe.personnel.subject_key.v1\|" + employee id`, with its `key_id`. Created with the person's first document; deleting it is the shredding |
 
-### Identity Document (`personnel.identity_documents`)
+### Identity Document (`vault.documents` of type `identity.<kind>` with `vault.identity_details`, its number in `vault.blind_indexes`; `personnel.identity_documents` before 0086)
+
+In the vault a document is sealed per person (`person_id`, no `vault.document_keys` row), has no
+title or number, is valid from its issue to its expiry, carries the label `personnel` alone, one
+version (whose id is the document's) with its text skipped, and a locked link to the employee.
+`issued_on`/`expires_on` are its `valid_from`/`valid_until`; `sealed` is `fields_sealed`.
 
 | Field | Stored | Notes |
 | --- | --- | --- |
@@ -78,7 +93,7 @@ The person as Personnel files sees them: one per employee who has, or had, a doc
 `personal_index` lives on the subject, not the document: the same code on another employee is
 refused there.
 
-### Document Copy (`personnel.document_copies`)
+### Document Copy (a `vault.files` row of the document's version, `role` its side, file name `<side>.jpg`; `personnel.document_copies` before 0086)
 
 One image per side: `page` (a passport's data page), `front` and `back` (a card's), and
 `portrait` (the crop the photo is made from). Columns: `document_id`, `side` (unique per
@@ -375,8 +390,12 @@ Each is read in `loadConfig` and checked in `validate`. AI settings are in
   (PR-2, the same way the SIM codes tests do); a second document supersedes; `other_employee`
   through the blind index; Add to Employee Record writes only the `take` fields; a copy that is
   not a JPEG is refused.
-- Postgres tests: the schema and grants (`ppe_app` may insert and delete `subject_keys` rows but
-  not update them, and only re-sealing changes `key_id`, through an owner's function;
+- `TestPostgresIdentityMove`: migration 0086 there and back after saving, changing and shredding
+  through the code, every row the same byte for byte (the migration's SQL writes what
+  `identity.InsertDocument` writes), the moved documents opening with their keys, a kept scan linked
+  until its document's person is shredded.
+- Postgres tests: the schema and grants (`ppe_app` may insert `vault.person_keys` rows but neither
+  update nor delete them: only `vault.shred_person` deletes one, and only re-sealing changes `key_id`, through an owner's function;
   `TestPostgresAPIRoleIsLeastPrivileged`); two concurrent saves of one
   document and of one personal code on two employees; shredding: after the job, nothing opens
   and running it again changes nothing; a hold stops it (`TestPostgresShowRemoveAndShred`).

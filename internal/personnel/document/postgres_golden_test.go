@@ -31,9 +31,9 @@ func TestPostgresRetentionDueDays(t *testing.T) {
 		t.Fatal(err)
 	}
 	type state struct {
-		endedOn   string // personnel.subjects.employment_ended_on
+		endedOn   string // vault.people.employment_ended_on
 		deletedAt string // employees.deleted_at, a timestamp with its zone
-		hold      string // personnel.subjects.hold_until
+		hold      string // vault.people.hold_until
 		employed  string // employments.ended_on, which Personnel files does not read
 	}
 	for _, tc := range []struct {
@@ -81,8 +81,8 @@ func TestPostgresRetentionDueDays(t *testing.T) {
 				sql  string
 				args []any
 			}{
-				{s.endedOn, `UPDATE personnel.subjects SET employment_ended_on = $2 WHERE employee_id = $1`, []any{emp, s.endedOn}},
-				{s.hold, `UPDATE personnel.subjects SET hold_until = $2, hold_reason = 'A dispute' WHERE employee_id = $1`, []any{emp, s.hold}},
+				{s.endedOn, `UPDATE vault.people SET employment_ended_on = $2 WHERE employee_id = $1`, []any{emp, s.endedOn}},
+				{s.hold, `UPDATE vault.people SET hold_until = $2, hold_reason = 'A dispute' WHERE employee_id = $1`, []any{emp, s.hold}},
 				{s.deletedAt, `UPDATE employees SET deleted_at = $2::timestamptz, deleted_by_user_id = $3 WHERE id = $1`, []any{emp, s.deletedAt, actor}},
 				{s.employed, `UPDATE employments SET ended_on = $2 WHERE employee_id = $1`, []any{emp, s.employed}},
 			} {
@@ -111,7 +111,7 @@ func TestPostgresRetentionDueDays(t *testing.T) {
 			if res, err := svc.ShredDue(ctx, tc.months, quiet); err != nil || res.Files != 1 {
 				t.Fatalf("on %s: shredded %+v, %v; want the file", tc.first, res, err)
 			}
-			if n := count(t, owner, `SELECT count(*) FROM personnel.subjects WHERE employee_id = $1`, emp); n != 0 {
+			if n := count(t, owner, `SELECT count(*) FROM vault.people WHERE employee_id = $1`, emp); n != 0 {
 				t.Error("the file's subject is still there")
 			}
 			if n := count(t, owner, `SELECT count(*) FROM ai_usage WHERE employee_id = $1`, emp); n != 0 {

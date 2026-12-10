@@ -43,6 +43,10 @@ GRANT USAGE ON SCHEMA personnel TO ppe_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA personnel TO ppe_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA personnel GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ppe_app;
 REVOKE UPDATE ON personnel.subject_keys FROM ppe_app;
+-- Identity documents live in the vault since 0086 (ADR 0010): the old tables are
+-- empty, kept for 0086's down until A16-6 drops them, and only read.
+REVOKE INSERT, UPDATE, DELETE ON personnel.subjects, personnel.subject_keys, personnel.identity_documents,
+    personnel.document_copies FROM ppe_app;
 -- A kept scan (migration 0053) is written once and deleted (Remove, or once it expires); the one
 -- change it gets is being saved as a document (migration 0056): its state and links, nothing sealed.
 REVOKE UPDATE ON personnel.scans FROM ppe_app;
@@ -51,9 +55,11 @@ GRANT UPDATE (state, document_id, employee_id) ON personnel.scans TO ppe_app;
 -- runs as the owner: ppe_app may not UPDATE a key, but through these functions
 -- it can replace one with another blob under another key id. That gives it no
 -- more than its DELETE already does: a data key opens only with the master key,
--- which ppe_app never holds, and only for its own row's context.
-REVOKE EXECUTE ON FUNCTION personnel.rewrap_subject_key(UUID, BYTEA, SMALLINT, BYTEA) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION personnel.rewrap_subject_key(UUID, BYTEA, SMALLINT, BYTEA) TO ppe_app;
+-- which ppe_app never holds, and only for its own row's context. A person's key
+-- (vault.rewrap_person_key, below) is the exception: ppe_app may not DELETE it,
+-- yet could replace it and so make the person's documents unreadable; trusting
+-- the API with that is as trusting it with the Legal Hold (ADR 0010).
+REVOKE EXECUTE ON FUNCTION personnel.rewrap_subject_key(UUID, BYTEA, SMALLINT, BYTEA) FROM PUBLIC, ppe_app;
 REVOKE EXECUTE ON FUNCTION personnel.rewrap_scan_key(UUID, BYTEA, SMALLINT, BYTEA) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION personnel.rewrap_scan_key(UUID, BYTEA, SMALLINT, BYTEA) TO ppe_app;
 -- App Launcher (ADR 0009), in its own schema: the same DML as the business

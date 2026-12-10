@@ -70,6 +70,35 @@ func ReadPerson(ctx context.Context, db DB, employee uuid.UUID, lock bool) (Pers
 	return p, err == nil, err
 }
 
+// PersonKey reads a person's data key and their personal code's index (nil
+// when none is on file); false when they have no row.
+func PersonKey(ctx context.Context, db DB, employee uuid.UUID) (Key, []byte, bool, error) {
+	var key Key
+	var personalIndex []byte
+	err := db.QueryRow(ctx, `SELECT k.sealed_key, k.key_id,
+			(SELECT b.digest FROM vault.blind_indexes b WHERE b.purpose = $2 AND b.employee_id = k.employee_id)
+		FROM vault.person_keys k WHERE k.employee_id = $1`, employee, PersonalCodePurpose).
+		Scan(&key.Sealed, &key.KeyID, &personalIndex)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Key{}, nil, false, nil
+	}
+	if err != nil {
+		return Key{}, nil, false, err
+	}
+	return key, personalIndex, true, nil
+}
+
+// TouchPerson records a change to a person's documents at at by actor
+// (Personnel files writes it with every Save); ErrNotFound when they have no row.
+func TouchPerson(ctx context.Context, db DB, employee uuid.UUID, at time.Time, actor uuid.UUID) error {
+	tag, err := db.Exec(ctx, `UPDATE vault.people SET updated_at = $2, updated_by_user_id = $3 WHERE employee_id = $1`,
+		employee, at, actor)
+	if err == nil && tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return err
+}
+
 // SetRetention writes a person's end day and hold.
 func SetRetention(ctx context.Context, db DB, p Person) error {
 	tag, err := db.Exec(ctx, `UPDATE vault.people SET employment_ended_on = $2::text::date, hold_until = $3::text::date,

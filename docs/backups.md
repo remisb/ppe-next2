@@ -113,7 +113,7 @@ Generate it once with `openssl rand -hex 32` and never reuse `API_AUTH_KEY` (or 
 #### Changing a sealing key
 
 The same steps change any of the five sealing keys: SIM codes (`API_SIM_CODES_KEY`, purpose
-`sim_codes`), Personnel files (`API_PERSONNEL_KEY`, `personnel`), the Document Vault
+`sim_codes`), Personnel files (`API_PERSONNEL_KEY`, `personnel`: the people's data keys in `vault.person_keys` since A16-3, and the kept scans'), the Document Vault
 (`API_VAULT_KEY`, `vault`), Settings secrets (`API_SECRETS_KEY`, `secrets`) and authenticator
 apps (`API_MFA_KEY`, `mfa`). Below they read for the SIM codes key; for another, use its
 variables and purpose. Each sealed row names its key (`key_id`; an authenticator's secret has

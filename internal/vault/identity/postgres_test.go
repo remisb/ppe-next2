@@ -321,6 +321,15 @@ func TestPostgresShredPerson(t *testing.T) {
 	if err := pgx.BeginFunc(ctx, app, func(tx pgx.Tx) error { return Remove(ctx, tx, two.ID, at, actor) }); err != nil {
 		t.Fatal(err)
 	}
+	// A kept scan saved as one of Ana's documents (its foreign key points at
+	// vault.documents since 0086): shredding her erases it too.
+	scanKey := "personnel-scans/" + uuid.NewString()
+	if _, err := owner.Exec(ctx, `INSERT INTO personnel.scans (id, created_by_user_id, created_at, expires_at, object_key, bytes,
+		sha256, sealed_key, key_id, sealed_meta, pages, state, document_id, employee_id)
+		VALUES (gen_random_uuid(), $1, $2::timestamptz, $2::timestamptz + interval '1 day', $3, 100, sha256('scan'::bytea), $4, 1, $4, 1, 'saved', $5, $6)`,
+		actor, at, scanKey, bytes.Repeat([]byte{1}, 40), one.ID, ana); err != nil {
+		t.Fatal(err)
+	}
 
 	var pgErr *pgconn.PgError
 	if _, err := app.Exec(ctx, `SELECT vault.shred_document($1, now(), current_date)`, one.ID); !errors.As(err, &pgErr) {
@@ -359,7 +368,7 @@ func TestPostgresShredPerson(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{one.Copies[0].ObjectKey, one.Copies[1].ObjectKey, two.Copies[0].ObjectKey}
+	want := []string{one.Copies[0].ObjectKey, one.Copies[1].ObjectKey, two.Copies[0].ObjectKey, scanKey}
 	slices.Sort(keys)
 	slices.Sort(want)
 	if n != 2 || !slices.Equal(keys, want) {
@@ -375,6 +384,7 @@ func TestPostgresShredPerson(t *testing.T) {
 		"versions":         `SELECT count(*) FROM vault.versions v LEFT JOIN vault.documents d ON d.id = v.document_id WHERE d.id IS NULL OR d.person_id = $1`,
 		"files":            `SELECT count(*) FROM vault.files f LEFT JOIN vault.versions v ON v.id = f.version_id WHERE v.id IS NULL AND $1::uuid IS NOT NULL`,
 		"version_text":     `SELECT count(*) FROM vault.version_text t LEFT JOIN vault.versions v ON v.id = t.version_id WHERE v.id IS NULL AND $1::uuid IS NOT NULL`,
+		"scans":            `SELECT count(*) FROM personnel.scans WHERE employee_id = $1`,
 	} {
 		if got := count(t, owner, sql, ana); got != 0 {
 			t.Errorf("%s: %d rows of Ana's left", table, got)
@@ -462,6 +472,8 @@ func TestPostgresNothingElsePointsAtIdentityDocuments(t *testing.T) {
 		"vault.document_keys", "vault.documents", "vault.renders",
 		// Cleared by shred_person.
 		"vault.blind_indexes", "vault.identity_details", "vault.links", "vault.versions",
+		// Kept scans saved as a document (0086); shred_person deletes them first.
+		"personnel.scans",
 	}
 	slices.Sort(want)
 	if !slices.Equal(got, want) {

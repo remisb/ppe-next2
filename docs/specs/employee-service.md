@@ -134,7 +134,7 @@ changed only through the employee, under the employee's row lock.
   was an employee; with no company yet they are a candidate.
 - **From before companies** (migration 0058): every live employee got one open period at the
   default company with `started_on` not recorded; where Personnel's Mark Employment Ended had a
-  day (`personnel.subjects.employment_ended_on`) it closed the period. Mark Employment Ended
+  day (`personnel.subjects.employment_ended_on`, now `vault.people`'s) it closed the period. Mark Employment Ended
   itself still keeps its own day for retention (ADR 0007); reading it from the employment is a
   later change.
 
@@ -207,7 +207,7 @@ Ordered share-lock the employee, so neither passes a merge):
   as `employee.updated` and `employee.sizes_changed` record them, the record merged in, and the
   ids of what moved) and `employee.merged_away` on the one removed (`merged_into_id`).
 
-A record with identity documents (`personnel.subjects`) cannot be the one removed: its data key
+A record with identity documents (a person in the vault, `vault.people`; `personnel.subjects` before A16-3) cannot be the one removed: its data key
 is sealed to its id (ADR 0007), so it is kept (the review chooses it and says why), and when both
 have documents the merge is refused (409, `employee.ErrMergePersonnel`). The kept employee's
 Changes include the removed record's (`audit.Query.MergedIDs`); `employee.merged` shows only the

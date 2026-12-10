@@ -8,8 +8,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/remisb/ppe-next2/internal/domain/role"
+	"github.com/remisb/ppe-next2/internal/vault/identity"
 )
 
 // TestPostgresEmployeeDuplicatesHTTP runs Duplicates and merging
@@ -118,8 +120,8 @@ func TestPostgresEmployeeDuplicatesHTTP(t *testing.T) {
 		t.Fatalf("preview = %d %s", rec.Code, rec.Body)
 	}
 
-	// The removed record has identity documents: refused.
-	if _, err := owner.Exec(ctx, `INSERT INTO personnel.subjects (employee_id, created_at, updated_at, updated_by_user_id)
+	// The removed record has identity documents (a person in the vault, ADR 0010): refused.
+	if _, err := owner.Exec(ctx, `INSERT INTO vault.people (employee_id, created_at, updated_at, updated_by_user_id)
 		VALUES ($1, now(), now(), $2)`, newer, mgrUser.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +130,21 @@ func TestPostgresEmployeeDuplicatesHTTP(t *testing.T) {
 	if rec := api.do(t, "POST", path, mgr, chosen); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "identity documents") {
 		t.Errorf("merge away identity documents = %d %s", rec.Code, rec.Body)
 	}
-	if _, err := owner.Exec(ctx, `DELETE FROM personnel.subjects WHERE employee_id = $1`, newer); err != nil {
+	if _, err := owner.Exec(ctx, `DELETE FROM vault.people WHERE employee_id = $1`, newer); err != nil {
+		t.Fatal(err)
+	}
+	// The kept record's identity document stays theirs: the merge only names
+	// its link as the kept record is called (moveDocumentLinks).
+	olderID := uuid.MustParse(older)
+	passport := identity.Document{ID: uuid.New(), EmployeeID: olderID, Kind: "passport", IssuingState: "LTU", ExpiresOn: "2030-01-01",
+		FieldsSealed: make([]byte, 40), NumberIndex: make([]byte, 32), CreatedAt: time.Now().UTC(), CreatedByUserID: mgrUser.ID}
+	if err := pgx.BeginFunc(ctx, owner, func(tx pgx.Tx) error {
+		if err := identity.InsertPerson(ctx, tx, identity.Person{EmployeeID: olderID, CreatedAt: passport.CreatedAt,
+			UpdatedAt: passport.CreatedAt, UpdatedByUserID: mgrUser.ID}, identity.Key{Sealed: make([]byte, 40), KeyID: 1}, nil); err != nil {
+			return err
+		}
+		return identity.InsertDocument(ctx, tx, passport, "Old Name")
+	}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -156,6 +172,14 @@ func TestPostgresEmployeeDuplicatesHTTP(t *testing.T) {
 	}
 	if photoEmployee != older || photoDefault {
 		t.Errorf("photo = %s default %v; the kept record's default stays the default", photoEmployee, photoDefault)
+	}
+	var personID, linkEmployee, linkLabel string
+	var links int
+	owner.QueryRow(ctx, `SELECT d.person_id::text, l.employee_id::text, l.label, (SELECT count(*) FROM vault.links WHERE document_id = d.id)
+		FROM vault.documents d JOIN vault.links l ON l.document_id = d.id WHERE d.id = $1`, passport.ID).
+		Scan(&personID, &linkEmployee, &linkLabel, &links)
+	if personID != older || linkEmployee != older || linkLabel != "Abhijith Palanil Sajeevan" || links != 1 {
+		t.Errorf("the kept record's passport = person %s, link %s %q (%d links)", personID, linkEmployee, linkLabel, links)
 	}
 	// The SIM card is held by the kept record, by its name.
 	rec = api.do(t, "GET", "/api/v1/assets/"+simID, mgr, nil)
