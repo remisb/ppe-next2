@@ -1310,7 +1310,7 @@ replaced by **Scan Documents** (docs-scan, decided 2026-11-21, to build).
   personal code, MRZ, place of birth, issuing authority, and the names, birth date, nationality
   and sex it gives are sealed. A later document of the same kind **supersedes** the earlier one,
   which stays in the file until the file goes.
-- **Code:** `personnel.identity_documents`. **UI:** "ID document", the kind's own name (Passport,
+- **Code:** `vault.documents` of type `identity.<kind>` with `vault.identity_details` (ADR 0010; `personnel.identity_documents` before A16-3). **UI:** "ID document", the kind's own name (Passport,
   ID card, Residence permit) where it is known.
 
 ### MRZ (machine-readable zone)
@@ -1327,7 +1327,7 @@ replaced by **Scan Documents** (docs-scan, decided 2026-11-21, to build).
   front and back.
 - **Detail:** re-encoded on the phone before it is sent (metadata gone), sealed with the person's
   key. Not an employee **photo**, and never sent to the AI.
-- **Code:** `personnel.document_copies`. **UI:** Document Copy, Document Copies.
+- **Code:** a `vault.files` row in the role of its side (`personnel.document_copies` before A16-3). **UI:** Document Copy, Document Copies.
 
 ### Portrait
 - **Brief:** the person's picture on the document, cut out of the page.

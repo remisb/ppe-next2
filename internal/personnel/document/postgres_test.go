@@ -76,7 +76,7 @@ func TestPostgresSaveSupersedeAndEmployeeRecord(t *testing.T) {
 	if first0 != "Jonas" || last0 != "Pavyzdys" {
 		t.Errorf("new employee = %s %s", first0, last0)
 	}
-	if n := count(t, owner, `SELECT count(*) FROM personnel.subject_keys WHERE employee_id = $1`, first.EmployeeID); n != 1 {
+	if n := count(t, owner, `SELECT count(*) FROM vault.person_keys WHERE employee_id = $1`, first.EmployeeID); n != 1 {
 		t.Errorf("data keys = %d, want 1", n)
 	}
 
@@ -119,7 +119,7 @@ func TestPostgresSaveSupersedeAndEmployeeRecord(t *testing.T) {
 			AND event LIKE 'personnel.%'`, first.EmployeeID, v); n != 0 {
 			t.Errorf("%d personnel events hold %s", n, v)
 		}
-		if n := count(t, owner, `SELECT count(*) FROM personnel.identity_documents WHERE position(convert_to($1, 'UTF8') in sealed) > 0`, v); n != 0 {
+		if n := count(t, owner, `SELECT count(*) FROM vault.identity_details WHERE position(convert_to($1, 'UTF8') in fields_sealed) > 0`, v); n != 0 {
 			t.Errorf("a sealed row holds %s in plain", v)
 		}
 	}
@@ -157,7 +157,7 @@ func TestPostgresSameDocumentAtTheSameMoment(t *testing.T) {
 	if n := count(t, owner, `SELECT count(*) FROM employees`); n != 1 {
 		t.Errorf("employees = %d, want 1", n)
 	}
-	if n := count(t, owner, `SELECT count(*) FROM personnel.subjects`); n != 1 {
+	if n := count(t, owner, `SELECT count(*) FROM vault.people`); n != 1 {
 		t.Errorf("subjects = %d, want 1", n)
 	}
 }
@@ -196,12 +196,12 @@ func TestPostgresAppRoleMayNotChangeADataKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	app := dbtest.AppPool(t, owner, dbtest.DSN(t))
-	_, err = app.Exec(ctx, `UPDATE personnel.subject_keys SET key_id = 2 WHERE employee_id = $1`, doc.EmployeeID)
+	_, err = app.Exec(ctx, `UPDATE vault.person_keys SET key_id = 2 WHERE employee_id = $1`, doc.EmployeeID)
 	var pgErr *pgconn.PgError
 	if !errors.As(err, &pgErr) || pgErr.Code != "42501" {
 		t.Errorf("ppe_app updating a data key = %v, want permission denied", err)
 	}
-	if _, err := app.Exec(ctx, `SELECT count(*) FROM personnel.identity_documents`); err != nil {
+	if _, err := app.Exec(ctx, `SELECT count(*) FROM vault.identity_details`); err != nil {
 		t.Errorf("ppe_app reading documents: %v", err)
 	}
 }
@@ -258,9 +258,9 @@ func TestPostgresShowRemoveAndShred(t *testing.T) {
 		t.Fatalf("due = %+v, %v", res, err)
 	}
 	for _, q := range []string{
-		`SELECT count(*) FROM personnel.subjects WHERE employee_id = $1`,
-		`SELECT count(*) FROM personnel.subject_keys WHERE employee_id = $1`,
-		`SELECT count(*) FROM personnel.identity_documents WHERE employee_id = $1`,
+		`SELECT count(*) FROM vault.people WHERE employee_id = $1`,
+		`SELECT count(*) FROM vault.person_keys WHERE employee_id = $1`,
+		`SELECT count(*) FROM vault.documents WHERE person_id = $1`,
 	} {
 		if n := count(t, owner, q, ona0.EmployeeID); n != 0 {
 			t.Errorf("%s = %d after shredding", q, n)
@@ -308,7 +308,7 @@ func TestPostgresSaveLinksItsScanAndRemoveOrShreddingErasesIt(t *testing.T) {
 	if _, err := svc.Save(ctx, p, actor); !errors.Is(err, ErrScanNotFound) {
 		t.Fatalf("Save naming another user's scan = %v", err)
 	}
-	if n := count(t, owner, `SELECT count(*) FROM personnel.identity_documents`); n != 0 {
+	if n := count(t, owner, `SELECT count(*) FROM vault.documents WHERE person_id IS NOT NULL`); n != 0 {
 		t.Errorf("a refused Save left %d documents", n)
 	}
 

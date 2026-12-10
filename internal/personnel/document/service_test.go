@@ -27,6 +27,8 @@ type fakeRepo struct {
 	copies    map[uuid.UUID][]Copy
 	events    []audit.Event
 	failSave  error
+	// raceOnce makes the next first save of a person lose to another's.
+	raceOnce  bool
 	removed   map[uuid.UUID]bool
 	retention map[uuid.UUID]Retention
 	// scans are the kept scans Save linked, by document.
@@ -93,6 +95,11 @@ func (r *fakeRepo) Save(_ context.Context, rec SaveRecord) error {
 	defer r.mu.Unlock()
 	if r.failSave != nil {
 		return r.failSave
+	}
+	if r.raceOnce && rec.NewSubject != nil {
+		r.raceOnce = false
+		r.subjects[rec.EmployeeID] = Subject{EmployeeID: rec.EmployeeID, SealedKey: rec.NewSubject.SealedKey, KeyID: rec.NewSubject.KeyID}
+		return errPersonRaced
 	}
 	cur, ok := r.employees[rec.EmployeeID]
 	if rec.NewEmployee != nil {
@@ -211,11 +218,14 @@ func (r *fakeRepo) Retained(context.Context) ([]Retained, error) {
 	return out, nil
 }
 
-func (r *fakeRepo) Shred(_ context.Context, employeeID uuid.UUID, events func(int) []audit.Event) ([]string, error) {
+func (r *fakeRepo) Shred(_ context.Context, employeeID uuid.UUID, day string, events func(int) []audit.Event) ([]string, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if _, ok := r.subjects[employeeID]; !ok {
 		return nil, nil
+	}
+	if h := r.retention[employeeID].HoldUntil; h != nil && *h >= day {
+		return nil, errHeld
 	}
 	var keys []string
 	n := 0
@@ -459,6 +469,23 @@ func TestSaveRefusesDuplicatesAndLeavesNoObjects(t *testing.T) {
 	}
 	if len(store.objects) != before {
 		t.Errorf("objects after a failed save = %d, want %d", len(store.objects), before)
+	}
+}
+
+// Two first documents of one person saved at once: the one that loses is
+// saved again as the person's next, under the key the other gave them, and
+// the objects it wrote first are deleted.
+func TestSaveRetriesAFirstSaveThatRaced(t *testing.T) {
+	svc, repo, store := newTestService(t)
+	emp := uuid.New()
+	repo.employees[emp] = EmployeeRecord{ID: emp, FirstName: "Jonas", LastName: "Pavyzdys"}
+	repo.raceOnce = true
+	doc, err := svc.Save(context.Background(), passportParams(t, jonas, emp), uuid.New())
+	if err != nil || repo.raceOnce {
+		t.Fatalf("save after a race = %v (raced %v)", err, !repo.raceOnce)
+	}
+	if len(repo.documents) != 1 || len(store.objects) != 1 || repo.documents[doc.ID].ID != doc.ID {
+		t.Errorf("documents %d, objects %d; want 1 and 1", len(repo.documents), len(store.objects))
 	}
 }
 

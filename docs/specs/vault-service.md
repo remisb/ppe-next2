@@ -313,9 +313,14 @@ Built (migration 0062, `internal/vault/document/sealed.go`).
 
 ## Identity documents (phase 7)
 
-**Stored in the vault's tables (ADR 0010).** A16-2 (migration 0085) added the schema, empty: A16-3
-moves Personnel files' rows into it and A16-4 lists them. Until then nothing writes it and the
-vault offers none of it.
+**Stored in the vault's tables (ADR 0010).** A16-2 (migration 0085) added the schema; A16-3
+(migration 0086) moved Personnel files' rows into it, and Personnel files writes them there
+through `internal/vault/identity`; A16-4 lists them. Until then the vault's own code offers,
+finds and changes none of them (their label is not registered).
+0086 keeps every id, sealed byte, digest and object key, writes each document as
+`identity.InsertDocument` does (checked by `TestPostgresIdentityMove`), checks the copy, points
+`personnel.scans.document_id` at `vault.documents`, and empties Personnel files' four old tables;
+its down refills them.
 
 - `vault.people` (a person with identity documents: Personnel files' end of their employment and
   the Legal Hold on all their documents), `vault.person_keys` (their data key, sealed under
@@ -529,8 +534,9 @@ Worker settings are in [outbox-service.md](outbox-service.md).
   `TestPostgresArchiveSweep`).
 - Identity documents' rows (ADR 0010, A16-2): `internal/vault/identity`'s Postgres tests (the
   round trip, a number taken until removed, the races on a number and on a personal code, the
-  hash in Go and SQL, `shred_person`, the checks, what references `vault.documents`, the key's
-  rewrap); `TestPostgresIdentityRowsAreNotTheVaults`, `TestIdentityDocumentsAreNotTheVaults`.
+  hash in Go and SQL, `shred_person` with a kept scan, the checks, what references
+  `vault.documents`, the key's rewrap); `TestPostgresIdentityRowsAreNotTheVaults`,
+  `TestIdentityDocumentsAreNotTheVaults`; the move (A16-3): `document.TestPostgresIdentityMove`.
 - `internal/vault/imports_test.go`; `TestRoutePolicy`, `TestSeededRolesKeepPolicy`,
   `TestEveryDomainEventIsKnown`, `TestLoadConfigDefaults`.
 - e2e: upload a certificate and find it by its unaccented name; the existing signed-copy steps

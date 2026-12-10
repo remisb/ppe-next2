@@ -10,7 +10,7 @@ import (
 	"github.com/remisb/ppe-next2/internal/sealbox"
 )
 
-// A person's data key as personnel.subject_keys holds it, sealed on
+// A person's data key as vault.person_keys holds it, sealed on
 // 2026-11-28, and a value sealed under that data key: whatever implements
 // the data keys must open both, or every identity document is lost.
 func TestStoredDataKeyOpens(t *testing.T) {
@@ -82,8 +82,8 @@ func TestStoredFieldsAndCopyOpen(t *testing.T) {
 	}
 }
 
-// The blind indexes as personnel.identity_documents.number_index and
-// personnel.subjects.personal_index hold them: HMAC-SHA256 under the index
+// The blind indexes as vault.blind_indexes holds them (personnel.identity_documents.number_index and
+// personnel.subjects.personal_index before 0086): HMAC-SHA256 under the index
 // key (here 32 bytes of 0x22), checked with openssl. A16 keeps them, so a
 // document saved before the move is still found by its number afterwards.
 func TestBlindIndexVectors(t *testing.T) {

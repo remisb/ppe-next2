@@ -1,8 +1,11 @@
 package document
 
 import (
+	"bytes"
+	"cmp"
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -10,11 +13,15 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/remisb/ppe-next2/internal/audit"
+	"github.com/remisb/ppe-next2/internal/vault/identity"
 )
 
-// PostgresRepository keeps identity documents in the personnel schema
-// (migration 0048: subjects, subject_keys, identity_documents,
-// document_copies) and writes the employee's row in employees.
+// PostgresRepository keeps identity documents in the Document Vault's
+// identity tables (ADR 0010, migrations 0085 and 0086: vault.people,
+// person_keys, documents, identity_details, blind_indexes and the versions'
+// files) through internal/vault/identity, writes the employee's row in
+// employees, and links kept scans (personnel.scans) to the documents saved
+// from them.
 type PostgresRepository struct {
 	pool *pgxpool.Pool
 }
@@ -26,44 +33,26 @@ func NewPostgresRepository(pool *pgxpool.Pool) *PostgresRepository {
 	return &PostgresRepository{pool: pool}
 }
 
-// The unique indexes whose violation is a duplicate, by name.
-const (
-	numberLiveIndex     = "identity_documents_number_live_idx"
-	personalIndexUnique = "subjects_personal_index_key"
-)
-
-// DocumentByNumber reads the live document with the number's index and state.
-func (r *PostgresRepository) DocumentByNumber(ctx context.Context, numberIndex []byte, issuingState string) (Ref, bool, error) {
-	var ref Ref
-	err := r.pool.QueryRow(ctx, `SELECT employee_id, id FROM personnel.identity_documents
-		WHERE number_index = $1 AND issuing_state = $2 AND deleted_at IS NULL`, numberIndex, issuingState).
-		Scan(&ref.EmployeeID, &ref.DocumentID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return Ref{}, false, nil
-	}
-	return ref, err == nil, err
+// DocumentByNumber reads the live document with the number's index. The
+// index's message holds the issuing state (keys.go), so issuingState only
+// says which state that is.
+func (r *PostgresRepository) DocumentByNumber(ctx context.Context, numberIndex []byte, _ string) (Ref, bool, error) {
+	ref, found, err := identity.DocumentByNumber(ctx, r.pool, numberIndex)
+	return Ref{EmployeeID: ref.EmployeeID, DocumentID: ref.ID}, found, err
 }
 
 // SubjectByPersonalCode reads the employee whose personal code has the index.
 func (r *PostgresRepository) SubjectByPersonalCode(ctx context.Context, personalIndex []byte) (uuid.UUID, bool, error) {
-	var id uuid.UUID
-	err := r.pool.QueryRow(ctx, `SELECT employee_id FROM personnel.subjects WHERE personal_index = $1`, personalIndex).Scan(&id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return uuid.Nil, false, nil
-	}
-	return id, err == nil, err
+	return identity.PersonByPersonalCode(ctx, r.pool, personalIndex)
 }
 
-// Subject reads the employee's subject with their sealed data key.
+// Subject reads the employee's subject (their person in the vault) with their sealed data key.
 func (r *PostgresRepository) Subject(ctx context.Context, employeeID uuid.UUID) (Subject, bool, error) {
-	s := Subject{EmployeeID: employeeID}
-	err := r.pool.QueryRow(ctx, `SELECT s.personal_index, k.sealed_key, k.key_id
-		FROM personnel.subjects s JOIN personnel.subject_keys k ON k.employee_id = s.employee_id
-		WHERE s.employee_id = $1`, employeeID).Scan(&s.PersonalIndex, &s.SealedKey, &s.KeyID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return Subject{}, false, nil
+	key, personalIndex, found, err := identity.PersonKey(ctx, r.pool, employeeID)
+	if err != nil || !found {
+		return Subject{}, false, err
 	}
-	return s, err == nil, err
+	return Subject{EmployeeID: employeeID, PersonalIndex: personalIndex, SealedKey: key.Sealed, KeyID: key.KeyID}, true, nil
 }
 
 // PossibleDuplicates reads up to five live employees with the same first and
@@ -84,51 +73,48 @@ func (r *PostgresRepository) PossibleDuplicates(ctx context.Context, firstName, 
 	return ids, err
 }
 
-// documentColumns are a document's (d) as scanDocument reads them, with its
-// copies' sides.
-const documentColumns = `d.id, d.employee_id, d.kind, d.issuing_state, d.issued_on::text, d.expires_on::text,
-	d.on_employee_record, d.superseded_at, d.created_at, d.created_by_user_id,
-	coalesce((SELECT array_agg(c.side ORDER BY c.side) FROM personnel.document_copies c WHERE c.document_id = d.id), '{}')`
-
-// scanDocument reads a row of documentColumns, times in UTC.
-func scanDocument(row pgx.Row) (Document, error) {
-	var d Document
-	var sides []string
-	err := row.Scan(&d.ID, &d.EmployeeID, &d.Kind, &d.IssuingState, &d.IssuedOn, &d.ExpiresOn,
-		&d.OnEmployeeRecord, &d.SupersededAt, &d.CreatedAt, &d.CreatedByUserID, &sides)
-	if err != nil {
-		return Document{}, err
+// fromVault is the vault's document as this package's (its copies' sides,
+// in side order).
+func fromVault(v identity.Document) Document {
+	d := Document{
+		ID: v.ID, EmployeeID: v.EmployeeID, Kind: Kind(v.Kind), IssuingState: v.IssuingState, IssuedOn: v.IssuedOn,
+		ExpiresOn: v.ExpiresOn, OnEmployeeRecord: v.OnEmployeeRecord, Copies: make([]Side, len(v.Copies)),
+		SupersededAt: v.SupersededAt, CreatedAt: v.CreatedAt, CreatedByUserID: v.CreatedByUserID,
 	}
-	d.Copies = make([]Side, len(sides))
-	for i, s := range sides {
-		d.Copies[i] = Side(s)
+	for i, c := range v.Copies {
+		d.Copies[i] = Side(c.Side)
 	}
-	d.CreatedAt = d.CreatedAt.UTC()
-	if d.SupersededAt != nil {
-		t := d.SupersededAt.UTC()
-		d.SupersededAt = &t
-	}
-	return d, nil
+	return d
 }
 
-// Documents reads the employee's live documents, current ones first, then newest first.
+// Documents reads the employee's live documents, current ones first, then
+// newest first, then by id (as Postgres orders uuids, byte by byte).
 func (r *PostgresRepository) Documents(ctx context.Context, employeeID uuid.UUID) ([]Document, error) {
-	rows, err := r.pool.Query(ctx, `SELECT `+documentColumns+` FROM personnel.identity_documents d
-		WHERE d.employee_id = $1 AND d.deleted_at IS NULL
-		ORDER BY d.superseded_at IS NOT NULL, d.created_at DESC, d.id`, employeeID)
+	docs, err := identity.Documents(ctx, r.pool, employeeID, "", false, false)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	out := make([]Document, 0)
-	for rows.Next() {
-		d, err := scanDocument(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, d)
+	out := make([]Document, len(docs))
+	for i, d := range docs {
+		out[i] = fromVault(d)
 	}
-	return out, rows.Err()
+	slices.SortStableFunc(out, func(a, b Document) int {
+		if c := cmp.Compare(boolInt(a.SupersededAt != nil), boolInt(b.SupersededAt != nil)); c != 0 {
+			return c
+		}
+		if c := b.CreatedAt.Compare(a.CreatedAt); c != 0 {
+			return c
+		}
+		return bytes.Compare(a.ID[:], b.ID[:])
+	})
+	return out, nil
+}
+
+func boolInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }
 
 // Save writes a document in one transaction: the employee created or locked,
@@ -171,45 +157,29 @@ func (r *PostgresRepository) Save(ctx context.Context, rec SaveRecord) error {
 		}
 
 		if s := rec.NewSubject; s != nil {
-			if _, err := tx.Exec(ctx, `INSERT INTO personnel.subjects (employee_id, personal_index, created_at, updated_at, updated_by_user_id)
-				VALUES ($1, $2, $3, $3, $4)`, s.EmployeeID, s.PersonalIndex, now, actor); err != nil {
-				return err
-			}
-			if _, err := tx.Exec(ctx, `INSERT INTO personnel.subject_keys (employee_id, sealed_key, key_id, created_at)
-				VALUES ($1, $2, $3, $4)`, s.EmployeeID, s.SealedKey, s.KeyID, now); err != nil {
+			if err := identity.InsertPerson(ctx, tx, identity.Person{EmployeeID: s.EmployeeID, CreatedAt: now, UpdatedAt: now,
+				UpdatedByUserID: actor}, identity.Key{Sealed: s.SealedKey, KeyID: s.KeyID}, s.PersonalIndex); err != nil {
 				return err
 			}
 		} else {
-			tag, err := tx.Exec(ctx, `UPDATE personnel.subjects
-				SET personal_index = coalesce(personal_index, $2), updated_at = $3, updated_by_user_id = $4
-				WHERE employee_id = $1`, rec.EmployeeID, rec.PersonalIndex, now, actor)
-			if err != nil {
+			if err := identity.TouchPerson(ctx, tx, rec.EmployeeID, now, actor); err != nil {
 				return err
 			}
-			if tag.RowsAffected() == 0 {
-				return ErrNotFound
+			if rec.PersonalIndex != nil {
+				if err := identity.AddPersonalCode(ctx, tx, rec.EmployeeID, rec.PersonalIndex, now); err != nil {
+					return err
+				}
 			}
 		}
 
 		// The person's live documents of this kind, which this one supersedes.
-		rows, err := tx.Query(ctx, `SELECT `+documentColumns+` FROM personnel.identity_documents d
-			WHERE d.employee_id = $1 AND d.kind = $2 AND d.deleted_at IS NULL AND d.superseded_at IS NULL
-			ORDER BY d.created_at FOR UPDATE`, doc.EmployeeID, doc.Kind)
+		current, err := identity.Documents(ctx, tx, doc.EmployeeID, string(doc.Kind), true, true)
 		if err != nil {
 			return err
 		}
 		var superseded []Document
-		for rows.Next() {
-			d, err := scanDocument(rows)
-			if err != nil {
-				rows.Close()
-				return err
-			}
-			superseded = append(superseded, d)
-		}
-		rows.Close()
-		if err := rows.Err(); err != nil {
-			return err
+		for _, d := range current {
+			superseded = append(superseded, fromVault(d))
 		}
 
 		next, events, err := rec.Mutate(cur, superseded)
@@ -229,25 +199,22 @@ func (r *PostgresRepository) Save(ctx context.Context, rec SaveRecord) error {
 			}
 		}
 		for _, old := range superseded {
-			if _, err := tx.Exec(ctx, `UPDATE personnel.identity_documents SET superseded_at = $2, updated_at = $2, updated_by_user_id = $3
-				WHERE id = $1`, old.ID, now, actor); err != nil {
+			if err := identity.Supersede(ctx, tx, old.ID, now, actor); err != nil {
 				return err
 			}
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO personnel.identity_documents
-			(id, employee_id, kind, issuing_state, issued_on, expires_on, on_employee_record, sealed, number_index,
-			 created_at, created_by_user_id, updated_at, updated_by_user_id)
-			VALUES ($1, $2, $3, $4, $5::text::date, $6::text::date, $7, $8, $9, $10, $11, $10, $11)`,
-			doc.ID, doc.EmployeeID, doc.Kind, doc.IssuingState, doc.IssuedOn, doc.ExpiresOn, doc.OnEmployeeRecord,
-			rec.Sealed, rec.NumberIndex, now, actor); err != nil {
-			return err
+		v := identity.Document{
+			ID: doc.ID, EmployeeID: doc.EmployeeID, Kind: string(doc.Kind), IssuingState: doc.IssuingState,
+			IssuedOn: doc.IssuedOn, ExpiresOn: doc.ExpiresOn, OnEmployeeRecord: doc.OnEmployeeRecord,
+			FieldsSealed: rec.Sealed, NumberIndex: rec.NumberIndex, CreatedAt: now, CreatedByUserID: actor,
 		}
 		for _, c := range rec.Copies {
-			if _, err := tx.Exec(ctx, `INSERT INTO personnel.document_copies
-				(id, document_id, side, object_key, sha256, bytes, created_at, created_by_user_id)
-				VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`, c.ID, doc.ID, c.Side, c.ObjectKey, c.SHA256, c.Bytes, now, actor); err != nil {
-				return err
-			}
+			v.Copies = append(v.Copies, identity.Copy{ID: c.ID, Side: string(c.Side), ObjectKey: c.ObjectKey, SHA256: c.SHA256, Bytes: c.Bytes})
+		}
+		// The employee's link is named as the vault names one: as they are
+		// called once this Save has written them.
+		if err := identity.InsertDocument(ctx, tx, v, next.FirstName+" "+next.LastName); err != nil {
+			return err
 		}
 		if rec.ScanID != uuid.Nil {
 			tag, err := tx.Exec(ctx, `UPDATE personnel.scans SET state = 'saved', document_id = $2, employee_id = $3
@@ -264,21 +231,29 @@ func (r *PostgresRepository) Save(ctx context.Context, rec SaveRecord) error {
 	}))
 }
 
+// personRow is vault.people's primary key: a person's first document saved twice at once.
+const personRow = "people_pkey"
+
 // translate maps storage errors to the package's: a duplicate number or
-// personal code (a save that raced another), an employee code in use, a
-// missing actor.
+// personal code (a save that raced another; vault/identity names them), an
+// employee code in use, a missing actor, a person with no row.
 func translate(err error) error {
+	switch {
+	case errors.Is(err, identity.ErrNumberTaken):
+		return &DuplicateError{What: duplicateDocument}
+	case errors.Is(err, identity.ErrPersonalCodeTaken):
+		return &DuplicateError{What: duplicateOtherEmployee}
+	case errors.Is(err, identity.ErrNotFound):
+		return ErrNotFound
+	}
 	var pgErr *pgconn.PgError
 	if !errors.As(err, &pgErr) {
 		return err
 	}
 	switch pgErr.Code {
 	case "23505": // unique_violation
-		switch pgErr.ConstraintName {
-		case numberLiveIndex:
-			return &DuplicateError{What: duplicateDocument}
-		case personalIndexUnique:
-			return &DuplicateError{What: duplicateOtherEmployee}
+		if pgErr.ConstraintName == personRow {
+			return errPersonRaced
 		}
 		return ErrEmployeeCodeTaken
 	case "23503": // foreign_key_violation: an actor column names no user

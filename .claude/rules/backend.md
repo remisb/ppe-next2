@@ -104,7 +104,10 @@ twice; `asset_numbers` keeps every inventory number ever used (`ppe_app` may not
 App Launcher's tiles are never deleted (Retired instead), and `TRUNCATE users CASCADE` empties
 them through their actor key, so Postgres tests and e2e get the defaults back
 (`launcher.EnsureDefaults`, which the API also runs at start-up);
-`asset_signed_copies` is append-only (trigger and grants): uploading again adds a row. The
+`asset_signed_copies` is append-only (trigger and grants): uploading again adds a row.
+Identity documents live in the vault's tables (ADR 0010, 0085/0086) with a key per person: only the
+owner's `vault.shred_person` deletes a person's rows (refused while held through the day) and only
+`vault.rewrap_person_key` changes a person's key; `vault.shred_document` refuses them. The
 files themselves are in the Spaces bucket, not in the database or its backups
 (`docs/backups.md`, "Uploaded files").
 An item's size group is its **picture's** (migration 0036, `catalogue_pictures`: one fixed

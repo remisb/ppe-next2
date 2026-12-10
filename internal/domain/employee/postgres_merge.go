@@ -106,7 +106,7 @@ func readPair(ctx context.Context, q querier, keepID, removeID uuid.UUID, lock b
 // contentsOf reads what moves from removeID to keepID (its orders, deleted
 // ones too, its assignments, open and returned, and its live photos, each
 // oldest first), how many of the assignments are open, and whether either
-// record has identity documents (personnel.subjects), its live employments,
+// record has identity documents (a person in the vault, vault.people, ADR 0010), its live employments,
 // and whether both are employed now.
 func contentsOf(ctx context.Context, q querier, keepID, removeID uuid.UUID) (MergeContents, error) {
 	c := MergeContents{}
@@ -143,8 +143,8 @@ func contentsOf(ctx context.Context, q querier, keepID, removeID uuid.UUID) (Mer
 	}
 	err = q.QueryRow(ctx, `SELECT
 			(SELECT count(*) FROM asset_assignments WHERE employee_id = $2 AND returned_date IS NULL),
-			EXISTS (SELECT FROM personnel.subjects WHERE employee_id = $1),
-			EXISTS (SELECT FROM personnel.subjects WHERE employee_id = $2),
+			EXISTS (SELECT FROM vault.people WHERE employee_id = $1),
+			EXISTS (SELECT FROM vault.people WHERE employee_id = $2),
 			EXISTS (SELECT FROM employments WHERE employee_id = $1 AND ended_on IS NULL AND deleted_at IS NULL)
 				AND EXISTS (SELECT FROM employments WHERE employee_id = $2 AND ended_on IS NULL AND deleted_at IS NULL)`, keepID, removeID).
 		Scan(&c.OpenAssignments, &c.KeepHasDocuments, &c.RemoveHasDocuments, &c.BothEmployed)

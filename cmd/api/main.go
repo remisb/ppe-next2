@@ -608,7 +608,7 @@ func rewrapKeys(ctx context.Context, cfg config, pool *pgxpool.Pool, assets *ass
 	switch cfg.Rewrap {
 	case "personnel":
 		tables = []table{
-			{"personnel.subject_keys", document.NewPostgresRepository(pool).SubjectKeys(), document.SubjectKeyContext},
+			{"vault.person_keys", document.NewPostgresRepository(pool).SubjectKeys(), document.SubjectKeyContext},
 			{"personnel.scans", scan.NewPostgresRepository(pool).ScanKeys(), scan.KeyContext},
 		}
 	case "vault":

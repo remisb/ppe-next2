@@ -137,7 +137,7 @@ Outside this policy, with their own settings (CLAUDE.md, the specs):
 
 | Records | Period | Where set |
 | --- | --- | --- |
-| Identity documents (Personnel files) | 36 months after employment ends, then shredded (VAD 2.2 fits) | `API_PERSONNEL_RETENTION_MONTHS` |
+| Identity documents (Personnel files; in the Document Vault as `identity.passport`, `identity.id_card`, `identity.residence_permit` since A16-3) | 36 months after employment ends, on the exact day, per person with the person's Legal Hold, then shredded (VAD 2.2 fits) | `API_PERSONNEL_RETENTION_MONTHS` |
 | Kept scans (Import Documents) | 3 days | `API_PERSONNEL_SCAN_DAYS` |
 | Audit trail | 10 years, purged by sealed day | `API_AUDIT_RETENTION` |
 | Security log (sign-ins) | 180 days | `API_AUTH_EVENTS_RETENTION` |

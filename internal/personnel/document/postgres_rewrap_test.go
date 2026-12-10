@@ -31,7 +31,7 @@ func TestPostgresRewrapSubjectKeys(t *testing.T) {
 	}
 	var sealed []byte
 	var keyID int16
-	if err := owner.QueryRow(ctx, `SELECT sealed_key, key_id FROM personnel.subject_keys WHERE employee_id = $1`, doc.EmployeeID).Scan(&sealed, &keyID); err != nil {
+	if err := owner.QueryRow(ctx, `SELECT sealed_key, key_id FROM vault.person_keys WHERE employee_id = $1`, doc.EmployeeID).Scan(&sealed, &keyID); err != nil {
 		t.Fatal(err)
 	}
 	onlyNew, _ := sealbox.NewKeyring(2, map[int16][]byte{2: fresh})
@@ -42,7 +42,7 @@ func TestPostgresRewrapSubjectKeys(t *testing.T) {
 		t.Errorf("second run = %+v, %v", again, err)
 	}
 	var wrote bool
-	if err := app.QueryRow(ctx, `SELECT personnel.rewrap_subject_key($1, $2, $3, $4)`, doc.EmployeeID, sealed, int16(2), []byte("not what is stored")).Scan(&wrote); err != nil || wrote {
+	if err := app.QueryRow(ctx, `SELECT vault.rewrap_person_key($1, $2, $3, $4)`, doc.EmployeeID, sealed, int16(2), []byte("not what is stored")).Scan(&wrote); err != nil || wrote {
 		t.Errorf("a stale old value wrote %v, %v", wrote, err)
 	}
 }

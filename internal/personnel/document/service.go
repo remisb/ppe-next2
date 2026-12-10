@@ -149,8 +149,18 @@ func (s *Service) Check(ctx context.Context, p CheckParams) (CheckResult, error)
 
 // Save keeps a reviewed document (FR-10): the objects first, sealed, then one
 // transaction for the employee, the subject, the document, its copies and the
-// events. A failed transaction deletes the objects it wrote.
+// events. A failed transaction deletes the objects it wrote. A first document
+// of a person whose first other document was saved meanwhile is saved again,
+// once, under the key that one gave them.
 func (s *Service) Save(ctx context.Context, p SaveParams, actor uuid.UUID) (Document, error) {
+	doc, err := s.save(ctx, p, actor)
+	if errors.Is(err, errPersonRaced) {
+		doc, err = s.save(ctx, p, actor)
+	}
+	return doc, err
+}
+
+func (s *Service) save(ctx context.Context, p SaveParams, actor uuid.UUID) (Document, error) {
 	if actor == uuid.Nil {
 		return Document{}, fieldError("actor", "is required")
 	}

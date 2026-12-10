@@ -101,7 +101,11 @@ issue dates. The Document Vault shows them above its list; the holder opens `/em
 **Identity documents into the vault** (ADR 0010, A16): A16-2 (migration 0085) added the vault's person scope, empty and hidden:
 `vault.people`, `vault.person_keys`, `vault.identity_details`, `vault.blind_indexes`, `vault.documents.person_id`, copy sides as
 `vault.files` roles, `vault.shred_person` and `vault.rewrap_person_key`; the types `identity.*` (`vault.PersonKey`, `NoText`,
-`AfterPersonEnds`) whose label `personnel` is not registered until A16-4; storage in `internal/vault/identity`.
+`AfterPersonEnds`) whose label `personnel` is not registered until A16-4; storage in `internal/vault/identity`. A16-3 (migration
+0086) moved Personnel files' rows there and emptied `personnel.subjects`, `subject_keys`, `identity_documents` and
+`document_copies` (read-only to `ppe_app` until A16-6 drops them); `internal/personnel/document`'s repository writes the vault's
+tables, `personnel.scans.document_id` points at `vault.documents`, the employee merge's guard reads `vault.people`, and
+`api -rewrap personnel` re-seals `vault.person_keys`.
 Phase 8 (migration 0067): **DOCX templates**: Administration's ⋯ → Upload DOCX Template… makes a Word document the draft
 (`internal/vault/docx`: placeholders joined across Word's runs, checked, filled; `template.Service.UploadDocx`, stored as
 `vault-templates/<template>/<sha>.docx`; Publish also needs `{{document.hash}}`). Generating from one is asynchronous: the API fills the

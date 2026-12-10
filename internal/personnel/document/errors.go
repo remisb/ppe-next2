@@ -36,6 +36,12 @@ var (
 	// ErrUnopenable is a sealed value that does not open: another key, a
 	// changed byte. Never names the value.
 	ErrUnopenable = errors.New("a sealed document does not open")
+	// errHeld is Shred finding a Legal Hold that keeps the person on the day,
+	// set since retention listed them: ShredDue leaves them, as not due.
+	errHeld = errors.New("the personnel file is held")
+	// errPersonRaced is a Save of a person's first document losing to another
+	// one's (vault.people's key): Save tries once more, as their next document.
+	errPersonRaced = errors.New("the person's first document was saved meanwhile")
 )
 
 // fieldError is ErrInvalid, naming the field and what is wrong with it.
