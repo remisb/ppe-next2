@@ -115,11 +115,12 @@ func NewService(repo Repository, subjects Subjects, opts ...Option) *Service {
 	return s
 }
 
-// Types are the types reader may see, each saying whether they may add one.
+// Types are the types reader may see, each saying whether they may add one;
+// a type the vault does not list (vault.Type.Listed) is no one's.
 func (s *Service) Types(ctx context.Context, reader Reader) []vault.Type {
 	out := make([]vault.Type, 0)
 	for _, t := range vault.Types() {
-		if s.holds(ctx, reader, t.Read) {
+		if t.Listed() && s.holds(ctx, reader, t.Read) {
 			out = append(out, t)
 		}
 	}
@@ -134,7 +135,7 @@ func (s *Service) event(actor uuid.UUID, name string, id uuid.UUID, at time.Time
 // typeFor is key's type when reader may change its documents.
 func (s *Service) typeFor(ctx context.Context, key string, reader Reader) (vault.Type, error) {
 	t, ok := vault.TypeOf(key)
-	if !ok || !s.holds(ctx, reader, t.Read) {
+	if !ok || !t.Listed() || !s.holds(ctx, reader, t.Read) {
 		return vault.Type{}, fieldError("type", "is not a document type")
 	}
 	if !s.holds(ctx, reader, t.Manage) {

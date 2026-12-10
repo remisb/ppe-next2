@@ -98,6 +98,10 @@ Phase 7 (no migration): **ID documents are listed, metadata only**: the `Identit
 adapter `vaultIdentity` over Personnel files' `Documents`) adds `identity` to a search about an employee (filtered by them, or words
 naming a linked employee; at most 10; first page): kind, issuing state, expiry, and with `personnel.document.read` superseded ones and
 issue dates. The Document Vault shows them above its list; the holder opens `/employees/<id>/page#identity`. By-subject lists none.
+**Identity documents into the vault** (ADR 0010, A16): A16-2 (migration 0085) added the vault's person scope, empty and hidden:
+`vault.people`, `vault.person_keys`, `vault.identity_details`, `vault.blind_indexes`, `vault.documents.person_id`, copy sides as
+`vault.files` roles, `vault.shred_person` and `vault.rewrap_person_key`; the types `identity.*` (`vault.PersonKey`, `NoText`,
+`AfterPersonEnds`) whose label `personnel` is not registered until A16-4; storage in `internal/vault/identity`.
 Phase 8 (migration 0067): **DOCX templates**: Administration's ⋯ → Upload DOCX Template… makes a Word document the draft
 (`internal/vault/docx`: placeholders joined across Word's runs, checked, filled; `template.Service.UploadDocx`, stored as
 `vault-templates/<template>/<sha>.docx`; Publish also needs `{{document.hash}}`). Generating from one is asynchronous: the API fills the

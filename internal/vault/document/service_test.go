@@ -641,8 +641,18 @@ func TestTypesAreTheReadersOnly(t *testing.T) {
 	if got := svc.Types(context.Background(), reader); len(got) != 8 || slices.ContainsFunc(got, func(ty vault.Type) bool { return ty.Sealed }) {
 		t.Errorf("with vault.read: %d types", len(got))
 	}
-	if got := svc.Types(context.Background(), readerOf(uuid.Nil, vault.PermRead, vault.PermEmploymentRead)); len(got) != len(vault.Types()) {
+	if got := svc.Types(context.Background(), readerOf(uuid.Nil, vault.PermRead, vault.PermEmploymentRead)); len(got) != len(vault.Types())-3 {
 		t.Errorf("with both: %d types", len(got))
+	}
+	// The identity types (ADR 0010) are no one's until their label is
+	// registered (A16-4): not offered even to Personnel files' readers, and
+	// not a type to add.
+	all := readerOf(uuid.Nil, vault.PermRead, vault.PermManage, vault.PermEmploymentRead, vault.PermPersonnelRead)
+	if got := svc.Types(context.Background(), all); slices.ContainsFunc(got, func(ty vault.Type) bool { return ty.KeyScope == vault.PersonKey }) {
+		t.Errorf("identity types offered: %v", got)
+	}
+	if _, err := svc.typeFor(context.Background(), vault.PassportType, all); !errors.Is(err, ErrInvalid) {
+		t.Errorf("typeFor(identity.passport) = %v, want not a document type", err)
 	}
 }
 

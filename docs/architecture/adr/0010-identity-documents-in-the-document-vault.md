@@ -1,7 +1,8 @@
 # ADR 0010: Identity documents in the Document Vault
 
 - **Status:** accepted (decisions made 2026-12-10); being built as A16, in six steps: A16-1 (this
-  record and the tests that pin today's behaviour) in review
+  record and the tests that pin today's behaviour) built; A16-2 (the vault's identity schema,
+  empty and hidden) in review
 - **Date:** 2026-12-10
 - **Scope:** backend (Go API, Postgres schemas `personnel` and `vault`, the files store), frontend
   (the staff app's Document Vault; Import Documents, Scan Documents and the employee page keep

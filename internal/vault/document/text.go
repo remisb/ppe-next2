@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/remisb/ppe-next2/internal/outbox"
+	"github.com/remisb/ppe-next2/internal/vault"
 	"github.com/remisb/ppe-next2/internal/vault/extract"
 )
 
@@ -93,6 +94,9 @@ func (s *Service) ReadText(ctx context.Context, version uuid.UUID, last bool) er
 	i := slices.IndexFunc(d.Versions, func(v Version) bool { return v.ID == version })
 	if i < 0 {
 		return nil
+	}
+	if t, ok := vault.TypeOf(d.Type); ok && t.NoText {
+		return s.repo.SetText(ctx, version, TextUpdate{State: TextSkipped, Sealed: d.Sealed, At: s.now()})
 	}
 	f := d.Versions[i].File
 	fail := func(code string, cause error, permanent bool) error {

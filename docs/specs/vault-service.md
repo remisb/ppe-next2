@@ -42,9 +42,9 @@ Templates' use cases are. Administrators edit templates, never types. A type has
 | Part | Meaning |
 | --- | --- |
 | `key` | stable name, stored on the document (`employment.contract`) |
-| `group` | how screens group types: Employee, Employment, Company Assets, Workwear, Finance, Other |
-| `sealed` | files and data sealed with a data key per document (phase 2) |
-| `retention` | `Keep` (until removed), `Forever`, `AfterDocDate(months)`, `AfterEmploymentEnd(months)`, `AfterSourceEnds(months)` (after the source's record ended: an assignment's return, an order's items' service period) |
+| `group` | how screens group types: Employee, Employment, Company Assets, Workwear, Finance, Identity (ADR 0010), Other |
+| `sealed` | files and data sealed with a data key per document (phase 2), or the person's (`KeyScope` `PersonKey`, identity documents) |
+| `retention` | `Keep` (until removed), `Forever`, `AfterDocDate(months)`, `AfterEmploymentEnd(months)`, `AfterSourceEnds(months)` (after the source's record ended: an assignment's return, an order's items' service period), `AfterPersonEnds(months)` (identity documents: after the person's employment ended, on the exact day; Personnel files runs it) |
 | `links` | the subject kinds it may be linked to, and which it must be (at least one employee, say) |
 | `read`, `manage` | the permissions that let someone see it and change it |
 | `origins` | `uploaded`, `generated`, `archived`: how a document of the type comes to be |
@@ -66,6 +66,7 @@ Templates' use cases are. Administrators edit templates, never types. A type has
 | `asset.signed_form` | Company Assets | no | `AfterSourceEnds(120)`: the asset's return (VAD 11.6) | asset, employee | `vault.document.read` and the asset kind's read / none here: added by Company Assets' Upload Signed Form alone, with its permissions (`asset.sim.write`, `asset.equipment.write`) | uploaded (source `asset_signed_form`) | 5 |
 | `asset.assignment_form` | Company Assets | no | `AfterSourceEnds(120)`: the asset's return (VAD 11.6) | asset, employee | `vault.document.read` and the asset kind's read / none (archived only) | archived | 6 |
 | `order.record` | Workwear | no | `AfterSourceEnds(12)`: the end of the order's longest service period (VAD 2.30) | order, employee | `vault.document.read` (orders are every signed-in user's) / none (archived only) | archived | 6 |
+| `identity.passport`, `identity.id_card`, `identity.residence_permit` | Identity | yes, with the person's key | `AfterPersonEnds(36)`: Personnel files' rule, on the exact day (not Timed: Personnel files shreds them, ADR 0010) | employee | `personnel.document.read` / none here: added, changed and opened only through Personnel files | uploaded (JPEG copies, 5 MB) | A16-2, not listed until A16-4 |
 
 The periods are Lithuania's minimum retention periods, from the national index for internal records
 (*Vidaus administravimo dokumentų saugojimo terminų rodyklė*, "VAD", in force from 2024-10-01; it
@@ -312,6 +313,33 @@ Built (migration 0062, `internal/vault/document/sealed.go`).
 
 ## Identity documents (phase 7)
 
+**Stored in the vault's tables (ADR 0010).** A16-2 (migration 0085) added the schema, empty: A16-3
+moves Personnel files' rows into it and A16-4 lists them. Until then nothing writes it and the
+vault offers none of it.
+
+- `vault.people` (a person with identity documents: Personnel files' end of their employment and
+  the Legal Hold on all their documents), `vault.person_keys` (their data key, sealed under
+  `API_PERSONNEL_KEY`), `vault.identity_details` (issuing state, Add to Employee Record, the
+  fields sealed under the person's key, superseded) and `vault.blind_indexes` (HMACs under
+  `API_PERSONNEL_INDEX_KEY`: a document's number, taken while the document is not removed, and a
+  person's personal code, one each).
+- An identity document is a `vault.documents` row with `person_id`, of type `identity.<kind>`:
+  sealed per person (no `vault.document_keys` row), no number or title, valid until its expiry,
+  no hold or `retain_until` of its own, the label `personnel` alone (checks
+  `vault_documents_person`, `vault_documents_person_type`). Its one version's id is the
+  document's; each copy is a file in the role of its side (`page`, `front`, `back`,
+  `portrait`), a sealed JPEG named `<side>.jpg`, one per side; its text is `skipped`; its
+  `document_hash` is the SHA-256 of its copies' `side:sha256` lines (`identity.Hash`, the same as
+  `identity.HashSQL`). Its link to the employee is locked.
+- `vault.shred_document` refuses one. `vault.shred_person(person, day)` (the owner's) deletes a
+  person and every row of theirs, removed documents and the kept scans saved as them included,
+  unless held through `day`, and returns the object keys; `vault.rewrap_person_key` re-seals a
+  person's key. ppe_app may not delete these rows or change a key, a digest or the fields.
+- `internal/vault/identity` stores them (rows only: Personnel files seals and computes the HMACs).
+- Hidden: the label `personnel` is not registered (`vault.Labels()`), so `Types` leaves the
+  identity types out (`Type.Listed`), Search and Get find none of them, and the retention, Hold,
+  sealed opening and text reading never touch one (`Retained` skips rows with a person).
+
 Personnel files keeps passports, ID cards and residence permits sealed per person (ADR 0007); the
 vault lists them beside an employee's documents, **metadata only** (ADR 0008 decision 5).
 Nothing of them is stored, opened or downloaded in the vault.
@@ -499,6 +527,10 @@ Worker settings are in [outbox-service.md](outbox-service.md).
   as its source, Verify matches, the record drawn again is the archived bytes, and the sweep and
   the backfill find what was never queued, once (`TestPostgresArchiveHTTP`,
   `TestPostgresArchiveSweep`).
+- Identity documents' rows (ADR 0010, A16-2): `internal/vault/identity`'s Postgres tests (the
+  round trip, a number taken until removed, the races on a number and on a personal code, the
+  hash in Go and SQL, `shred_person`, the checks, what references `vault.documents`, the key's
+  rewrap); `TestPostgresIdentityRowsAreNotTheVaults`, `TestIdentityDocumentsAreNotTheVaults`.
 - `internal/vault/imports_test.go`; `TestRoutePolicy`, `TestSeededRolesKeepPolicy`,
   `TestEveryDomainEventIsKnown`, `TestLoadConfigDefaults`.
 - e2e: upload a certificate and find it by its unaccented name; the existing signed-copy steps

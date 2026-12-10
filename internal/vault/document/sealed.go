@@ -17,6 +17,7 @@ import (
 	"github.com/remisb/ppe-next2/internal/audit"
 	"github.com/remisb/ppe-next2/internal/files"
 	"github.com/remisb/ppe-next2/internal/sealbox"
+	"github.com/remisb/ppe-next2/internal/vault"
 )
 
 // Sealed types (phase 2, docs/specs/vault-service.md "Sealed types"): each
@@ -161,6 +162,9 @@ func (s *Service) OpenSealed(ctx context.Context, reader Reader, id uuid.UUID, n
 	}
 	if !d.Sealed {
 		return File{}, nil, fieldError("document", "is not sealed: download it")
+	}
+	if t, ok := vault.TypeOf(d.Type); ok && t.KeyScope == vault.PersonKey {
+		return File{}, nil, fieldError("document", "is an identity document: open it on the employee page")
 	}
 	if err := s.unseal(&d); err != nil {
 		return File{}, nil, err

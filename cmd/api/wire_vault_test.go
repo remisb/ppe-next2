@@ -45,6 +45,13 @@ func TestVaultPermissionsAreTheCatalogues(t *testing.T) {
 	if len(vault.Labels()) != 4 {
 		t.Errorf("%d labels, the test knows 4", len(vault.Labels()))
 	}
+	// Every type's label is registered but the identity documents' (ADR
+	// 0010), which A16-4 registers when the vault lists them.
+	for _, ty := range vault.Types() {
+		if _, ok := vault.LabelAction(ty.Label()); ok == (ty.Label() == vault.LabelPersonnel) {
+			t.Errorf("type %s: label %s registered = %v", ty.Key, ty.Label(), ok)
+		}
+	}
 	// The Authorizer answers each label by the vault's own table.
 	if got := vaultdoc.LabelActions(); len(got) != len(vault.Labels()) {
 		t.Errorf("the Authorizer has %d labels", len(got))

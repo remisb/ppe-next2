@@ -161,6 +161,9 @@ func (s *Service) holdable(ctx context.Context, reader Reader, id uuid.UUID) err
 	if !ok {
 		return ErrNotFound
 	}
+	if t.KeyScope == vault.PersonKey {
+		return fmt.Errorf("%w: hold: an identity document is held with its person, in Personnel files", ErrInvalid)
+	}
 	perm := t.Manage
 	if perm == "" {
 		perm = vault.PermManage
