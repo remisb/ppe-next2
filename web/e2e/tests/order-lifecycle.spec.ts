@@ -2025,10 +2025,17 @@ test('Employees: a row opens the employee at its own address, with the items giv
   await herChanges.getByRole('button', { name: 'About Changes' }).click()
   await expect(page.locator('[data-slot=popover-content]').filter({ hasText: 'Who changed this record and when, newest first.' })).toBeVisible()
   await page.keyboard.press('Escape')
-  // The page holds her actions: Delete, as in the table, is under ⋯.
-  await page.getByRole('button', { name: 'More actions for Ona Kazlauskienė' }).click()
-  await expect(page.getByRole('menuitem', { name: 'Delete employee…' })).toBeVisible()
+  // The page holds her actions under Actions ▾, by area, with a search box (WARE-66): Delete is under Record.
+  await page.getByRole('button', { name: 'Actions', exact: true }).click()
+  const actionList = page.getByRole('listbox', { name: 'Actions' })
+  await expect(page.getByRole('combobox', { name: 'Search actions' })).toBeFocused()
+  await expect(actionList.getByRole('group', { name: 'Record' }).getByRole('option', { name: 'Delete employee…' })).toBeVisible()
+  await expect(actionList.getByRole('group', { name: 'Workwear' }).getByRole('option', { name: 'Edit Sizes' })).toBeVisible()
+  // Typing narrows it, as ⌘K does; Escape closes it and gives the focus back.
+  await page.keyboard.type('merge')
+  await expect(actionList.getByRole('option')).toHaveText(['Merge with…'])
   await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'Actions', exact: true })).toBeFocused()
   // Sizes has its own Edit, which turns the values into their fields in place; Escape or Save gives focus back to it.
   const sizesCard = page.getByRole('region', { name: 'Sizes' })
   const editSizes = sizesCard.getByRole('button', { name: 'Edit Sizes', exact: true })
@@ -2655,9 +2662,9 @@ test('Company Assets on the employee page, in ⌘K and on the Dashboard; a holde
   await expect(page.getByText('SIM given to Ona Kazlauskienė.')).toBeVisible()
   await expect(givenSim).toContainText('Not returned yet')
   // Leaving never returns a card: while she holds one she is not deleted, and the app says which (§2).
-  await page.getByRole('button', { name: 'More actions for Ona Kazlauskienė' }).click()
+  await page.getByRole('button', { name: 'Actions', exact: true }).click()
   page.once('dialog', (d) => void d.accept())
-  await page.getByRole('menuitem', { name: 'Delete employee…' }).click()
+  await page.getByRole('option', { name: 'Delete employee…' }).click()
   await expect(page.getByText(/This employee still holds SIM-000001/)).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Ona Kazlauskienė' })).toBeVisible()
 
@@ -3380,7 +3387,10 @@ test("the employee's page: the list opens her beside it, every other link her pa
   // turned a quarter right and saved, the header shows it, 800 × 680 from the 680 × 800 card.
   // (Both photos are removed again after: later steps know her without one.)
   const header = page.locator('[data-slot=record-header]')
-  await expect(header.getByRole('button', { name: 'Add Photo' })).toBeVisible()
+  // The photo is in the title's row; Add Photo is also a tool in the action bar below it (WARE-66).
+  const photoSlot = header.locator('[data-slot=record-row]')
+  await expect(photoSlot.getByRole('button', { name: 'Add Photo' })).toBeVisible()
+  await expect(header.locator('[data-slot=action-bar]').getByRole('button', { name: 'Add Photo' })).toBeVisible()
   await header.locator('input[type=file]').setInputFiles(join(repoRoot, 'web/e2e/fixtures/sim-cards/card-1-front.png'))
   const newPhoto = page.getByRole('dialog', { name: `New Photo: ${who}` })
   await expect(newPhoto.getByRole('button', { name: 'Save as it is' })).toBeVisible()
@@ -3415,7 +3425,7 @@ test("the employee's page: the list opens her beside it, every other link her pa
     await page.getByRole('button', { name: 'Remove', exact: true }).first().click()
     await expect(page.getByRole('heading', { name: new RegExp(`^Photos\\s*${1 - i}$`) })).toBeVisible()
   }
-  await expect(header.getByRole('button', { name: 'Add Photo' })).toBeVisible()
+  await expect(photoSlot.getByRole('button', { name: 'Add Photo' })).toBeVisible()
   await page.goBack()
   await page.goBack()
   await page.goBack()

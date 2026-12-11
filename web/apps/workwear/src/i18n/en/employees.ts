@@ -201,6 +201,17 @@ export const employees = {
     cannotOpen: 'The photo could not be opened for editing.',
   },
   // The employee's page (WARE-65): its tabs and Overview.
+  // Actions ▾ on the employee's record (WARE-66).
+  recordActions: {
+    menu: 'Actions',
+    search: 'Search actions',
+    noMatch: (typed: string) => `No action matches “${typed}”.`,
+    record: 'Record',
+    copyLink: 'Copy Link',
+    linkCopied: (name: string) => `Link to ${name} copied.`,
+    open: (what: string) => `Open ${what}`,
+    returnOne: (what: string) => `Return ${what}`,
+  },
   page: {
     tabsLabel: 'Parts of the record',
     tabs: {

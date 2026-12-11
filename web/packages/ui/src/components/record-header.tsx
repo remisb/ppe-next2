@@ -6,6 +6,7 @@ import { uiText } from '../text.ts'
 import { useStuck } from '../lib/use-stuck.ts'
 import type { RecordAction } from '../lib/record-actions.ts'
 import { ActionBar } from './action-bar.tsx'
+import type { ActionsMenuWords } from './actions-menu.tsx'
 import { Button } from './button.tsx'
 import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip.tsx'
 
@@ -39,6 +40,7 @@ export function RecordHeader({
   title,
   actions = [],
   moreLabel,
+  grouped,
   beside = true,
   nav,
   className,
@@ -50,6 +52,8 @@ export function RecordHeader({
   actions?: readonly RecordAction[]
   /** ⋯'s name: "More actions for WE-000010". */
   moreLabel?: string | undefined
+  /** Actions ▾ in place of ⋯, its actions grouped by area (ActionBar's grouped; the employee). */
+  grouped?: ActionsMenuWords | undefined
   /** In a pane beside a list (from lg), whose own scroll the row sticks in; false on a record's page. */
   beside?: boolean
   nav?: RecordNav | undefined
@@ -117,7 +121,7 @@ export function RecordHeader({
             </Button>
           ) : null}
         </div>
-        {actions.length > 0 ? <ActionBar actions={actions} moreLabel={moreLabel ?? uiText().moreActions('')} className="pb-2" /> : null}
+        {actions.length > 0 ? <ActionBar actions={actions} moreLabel={moreLabel ?? uiText().moreActions('')} grouped={grouped} className="pb-2" /> : null}
       </div>
       {children ? <div className={cn('mb-4 [.gap-4>*>&]:-mt-3', className)}>{children}</div> : null}
     </header>

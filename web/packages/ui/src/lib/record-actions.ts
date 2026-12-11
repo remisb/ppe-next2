@@ -6,6 +6,7 @@
 import {
   Copy,
   FileText,
+  ImagePlus,
   KeyRound,
   Link2,
   type LucideIcon,
@@ -59,6 +60,8 @@ export const actionIcons = {
   simNotReturned: { icon: SimNotReturned },
   /** Open the record as a page, the width of the screen (the employee's page from the pane). */
   page: { icon: Maximize2 },
+  /** Add Photo: a picture with a plus (the employee's photos, WARE-66). */
+  photo: { icon: ImagePlus },
   /** Delete: only ever in ⋯, never a tool. */
   delete: { icon: Trash2 },
 } as const satisfies Record<string, { icon: LucideIcon; className?: string }>
@@ -77,6 +80,11 @@ export interface RecordAction {
   icon?: ActionIcon | undefined
   /** Where it starts: the one main action, a tool in the bar, or ⋯ only. */
   place: 'main' | 'tool' | 'menu'
+  /**
+   * Its area in Actions ▾ ("Workwear"), for a record whose bar groups its
+   * actions there instead of ⋯ (ActionBar's grouped; the employee, WARE-66).
+   */
+  group?: string | undefined
   /** Red in ⋯. */
   destructive?: boolean | undefined
   /** Asks first, or opens a window to fill in: last in ⋯, after a separator. */

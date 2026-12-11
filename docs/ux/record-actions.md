@@ -505,3 +505,39 @@ Decided or left, against §5 and §8:
   have models.
 - The main action is filled on every record (F5), View Order and an item's Edit included.
 
+## As built (WARE-66): the employee's Actions ▾
+
+The employee's record (its page and the pane beside Employees) takes the action model of the
+WARE-57 mockups: one list of actions per person, from their status, the viewer's permissions
+and what they hold (`employeeRecordActions`, `ww/lib/employee-actions.ts`, unit tested).
+
+- **The main action follows the status** (`mainAction`):
+  - Employ… for a candidate, to whoever may employ (`employee.profile.write`); anyone else gets New order.
+  - New order for an employee.
+  - Return for a former employee who holds something the viewer may take back (one held: its Return
+    sheet; several: Company assets). Else Employ… again, else none.
+- **Tools:** Edit details, Add Photo (`actionIcons.photo`), Copy Link, and beside the list Open page
+  (before Copy Link, so the pane's three tools keep it).
+- **Actions ▾ replaces ⋯ on this record only:** `ActionBar`'s `grouped` (`@ppe/ui`'s `actions-menu.tsx`);
+  other records keep ⋯.
+  - It lists every action but the main one, tools included, under its `group`:
+    - Employment: Employ…, Move…, End….
+    - Workwear: New order, Reorder, Edit Sizes, and Open WE-… for each order waiting.
+    - Company assets: Give SIM, Give Asset, Return …, and Open … for each held.
+    - Person: Edit details, Add Photo, Edit Photo, Import Document.
+    - Record: Copy Link, Open page, Merge with…, Delete employee….
+  - A search box on top matches as ⌘K does (lower case, contained, in the action's name or its area's).
+  - It is a combobox over a listbox (`aria-activedescendant`): arrows, Home, End, Enter. Escape gives the
+    focus back to Actions ▾.
+  - Its width is measured as the main action's is, for `layoutActions`.
+- **A menu item does what its name says.** Actions done on another record's page (an asset's Mark as
+  Not Returned, Prepare Blocking Email, Upload Signed Form; an order's link) appear as that record's
+  **Open …**. Set Legal Hold stays in Identity.
+- **The sheets are the record's:**
+  - `useEmploymentSheets` and `useAssetSheets` are held by `EmployeeDetail`, so the sections' buttons
+    and Actions ▾ open the same sheets on any tab.
+  - The held assets are read once (`heldAll`), for the Overview, Company assets and the actions, and
+    again after a give or return.
+  - What a sheet did shows under the header.
+- The Employees list's row ⋯ keeps `employeeActions` (what a row can run).
+

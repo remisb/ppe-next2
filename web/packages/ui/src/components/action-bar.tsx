@@ -3,6 +3,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, ty
 
 import { type BarLayout, type RecordAction, layoutActions, menuGroups, sortActions } from '../lib/record-actions.ts'
 import { ActionIcon, ActionMenuItems } from './action-menu.tsx'
+import { ActionsMenu, type ActionsMenuWords, groupActions } from './actions-menu.tsx'
 import { cn } from '../lib/utils.ts'
 import { Button, buttonVariants } from './button.tsx'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from './dropdown-menu.tsx'
@@ -115,7 +116,21 @@ function ToolButton({ action }: { action: RecordAction }) {
  * in the language in use, not from breakpoints. On a touch screen ⋯ names
  * every tool too, so no name is reachable by hover alone.
  */
-export function ActionBar({ actions, moreLabel, className }: { actions: readonly RecordAction[]; moreLabel: string; className?: string | undefined }) {
+export function ActionBar({
+  actions,
+  moreLabel,
+  grouped,
+  className,
+}: {
+  actions: readonly RecordAction[]
+  moreLabel: string
+  /**
+   * Actions ▾ in place of ⋯ (WARE-66): every action but the main one, the
+   * tools too, under its group's name, with a search box. Without it, ⋯.
+   */
+  grouped?: ActionsMenuWords | undefined
+  className?: string | undefined
+}) {
   const sorted = sortActions(actions)
   const main = sorted.find((a) => a.place === 'main')
   const tools = sorted.filter((a) => a.place === 'tool')
@@ -130,6 +145,23 @@ export function ActionBar({ actions, moreLabel, className }: { actions: readonly
   const short = useRef<HTMLSpanElement>(null)
   const [room, setRoom] = useState<number | null>(null)
   const [words, setWords] = useState<{ full: number; short?: number } | null>(null)
+  // Actions ▾ has words, so its width is measured too, as the main action's are.
+  const menuButton = useRef<HTMLSpanElement>(null)
+  const [menuWidth, setMenuWidth] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    if (!grouped) return
+    const measure = () => setMenuWidth(menuButton.current?.offsetWidth ?? null)
+    measure()
+    if (typeof document === 'undefined' || !document.fonts) return
+    let live = true
+    void document.fonts.ready.then(() => live && measure())
+    return () => {
+      live = false
+    }
+    // Measured again only when its words change (another language).
+  }, [grouped?.label])
+  // In the model's own order, area by area, as the record lists them (not the bar's tools first).
+  const groups = grouped ? groupActions(actions.filter((a) => a.place !== 'main')) : []
 
   // The room, as the bar's width changes (the pane resized, the window turned).
   useLayoutEffect(() => {
@@ -160,18 +192,22 @@ export function ActionBar({ actions, moreLabel, className }: { actions: readonly
 
   const layout: BarLayout =
     room === null || (main && !words)
-      ? { step: 'full', tools: Math.min(tools.length, maxTools), more: hasMenu || tools.length > maxTools || (coarse && tools.length > 0) }
+      ? {
+          step: 'full',
+          tools: Math.min(tools.length, maxTools),
+          more: grouped ? groups.length > 0 : hasMenu || tools.length > maxTools || (coarse && tools.length > 0),
+        }
       : layoutActions({
           room,
           main: main && words ? { full: words.full, short: words.short, icon: main.icon ? ICON : undefined } : null,
           tools: tools.length,
           maxTools,
-          menu: hasMenu || (coarse && tools.length > 0),
+          menu: grouped ? groups.length > 0 : hasMenu || (coarse && tools.length > 0),
           toolWidth: ICON,
-          moreWidth: ICON,
+          moreWidth: grouped ? (menuWidth ?? ICON) : ICON,
           gap: GAP,
         })
-  const groups = menuGroups(sorted, layout.tools, coarse)
+  const menuItems = menuGroups(sorted, layout.tools, coarse)
 
   // The main action's button as drawn, for measuring: an icon, its words, a disclosure's chevron.
   const measureButton = (text: string, ref: RefObject<HTMLSpanElement | null>) => (
@@ -184,23 +220,30 @@ export function ActionBar({ actions, moreLabel, className }: { actions: readonly
 
   return (
     <div ref={bar} data-slot="action-bar" className={cn('relative flex min-w-0 items-center gap-2 print:hidden', className)}>
-      {main ? (
+      {main || grouped ? (
         <span aria-hidden inert className="pointer-events-none invisible absolute top-0 left-0 flex gap-2 whitespace-nowrap">
-          {measureButton(main.label, full)}
-          {main.short ? measureButton(main.short, short) : null}
+          {main ? measureButton(main.label, full) : null}
+          {main?.short ? measureButton(main.short, short) : null}
+          {grouped ? (
+            <span ref={menuButton} className={buttonVariants({ variant: 'outline', className: 'w-max' })}>
+              {grouped.label}
+              <ChevronDown aria-hidden />
+            </span>
+          ) : null}
         </span>
       ) : null}
       {main ? <MainButton action={main} step={layout.step} /> : null}
       {tools.slice(0, layout.tools).map((a) => (
         <ToolButton key={a.id} action={a} />
       ))}
-      {layout.more && groups.length > 0 ? (
+      {grouped && layout.more ? <ActionsMenu groups={groups} words={grouped} className="ml-auto" /> : null}
+      {!grouped && layout.more && menuItems.length > 0 ? (
         <DropdownMenu>
           <DropdownMenuTrigger render={<Button size="icon" variant="ghost" className="ml-auto shrink-0" />} aria-label={moreLabel}>
             <Ellipsis aria-hidden />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <ActionMenuItems groups={groups} />
+            <ActionMenuItems groups={menuItems} />
           </DropdownMenuContent>
         </DropdownMenu>
       ) : null}
