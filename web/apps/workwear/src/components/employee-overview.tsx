@@ -27,21 +27,19 @@ import { formatDate } from './dashboard'
  * their own tabs read again when opened.
  */
 /**
- * What the Overview reads besides what the page reads already: the assets
- * held (of the kinds the viewer sees) and the ID documents' validity, which
- * their own tabs read again when opened. Only on the page (active); the pane
- * beside the list has no Overview.
+ * What the Overview reads besides what the page reads already: the ID
+ * documents' validity (only on the page; the pane beside the list has no
+ * Overview). The assets held are the record's (read once, for the Overview,
+ * Company assets and Actions ▾), passed in.
  */
-export function useOverviewData(employeeId: string, active: boolean) {
+export function useOverviewData(employeeId: string, active: boolean, heldAll: readonly HeldAsset[] | undefined) {
   const { client } = useApi()
   const session = useSession()
   const sim = session.can('asset.sim.read')
   const equipment = session.can('asset.equipment.read')
-  // Read once with the employee, not again when she loads: giving or returning an asset never changes her updated_at.
-  const held = useLoad(() => (active && (sim || equipment) ? client.assets.byEmployee(employeeId) : Promise.resolve<HeldAsset[]>([])), [employeeId, active])
   const validity = useLoad(() => (active ? client.personnel.validity(employeeId) : Promise.resolve<DocumentValidity[]>([])), [employeeId, active])
-  const shownHeld = held.data?.filter((h) => (h.asset.kind === 'SIM' ? sim : equipment))
-  return { held: shownHeld, validity: validity.data, readsIdentity: session.can('personnel.document.read') }
+  const held = heldAll?.filter((h) => (h.asset.kind === 'SIM' ? sim : equipment))
+  return { held, validity: validity.data, readsIdentity: session.can('personnel.document.read') }
 }
 
 export type OverviewData = ReturnType<typeof useOverviewData>

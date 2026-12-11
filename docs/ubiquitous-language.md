@@ -359,6 +359,14 @@ Rules for using it:
 - **UI:** the **Photos** section on the employee page: **Add Photo**, **Default**,
   **Make Default**, **Used for**, **Remove**.
 
+### Actions (an employee's)
+- **Brief:** the employee's actions in one list under **Actions ▾**, by area (Employment, Workwear,
+  Company assets, Person, **Record**), with a search box (**Search actions**), beside the main action
+  that follows their status (Employ…, New order, Return).
+- **Detail:** **Copy Link** copies the address of the employee's page. Other records keep ⋯
+  ("More actions for …"). WARE-66.
+- **Code:** `employeeRecordActions` (`ww/lib/employee-actions.ts`), `@ppe/ui` `actions-menu.tsx`.
+
 ### Edit Photo
 - **Brief:** turn, straighten, crop and fix the light of an employee's photo, in the browser.
 - **Detail:** saving keeps the edit as a new photo and the **Original** as it was. The edit takes
@@ -1659,6 +1667,7 @@ confirmation page, hand-over mode and the Items Given Record stay English / Russ
 | Save as Employee Default | Išsaugoti kaip numatytąjį | Сохранить как размер сотрудника |
 | Preferred language | Pageidaujama kalba | Предпочитаемый язык |
 | Photos / Add Photo / Remove | Nuotraukos / Pridėti nuotrauką / Pašalinti | Фото / Добавить фото / Удалить |
+| Actions / Search actions / Record / Copy Link | Veiksmai / Ieškoti veiksmų / Įrašas / Kopijuoti nuorodą | Действия / Искать действия / Запись / Копировать ссылку |
 | Edit Photo / Adjust / Crop / Original | Redaguoti nuotrauką / Koreguoti / Apkarpyti / Originalas | Редактировать фото / Настроить / Обрезать / Оригинал |
 | Rotate left / Rotate right / Straighten / Auto-fix / Brightness / Contrast / Reset | Pasukti į kairę / Pasukti į dešinę / Ištiesinti / Automatiškai pataisyti / Šviesumas / Kontrastas / Atstatyti | Повернуть влево / Повернуть вправо / Выровнять / Автокоррекция / Яркость / Контраст / Сбросить |
 | Free / Square / 3:4 (ID badge) / Save as it is | Laisvai / Kvadratas / 3:4 (pažymėjimui) / Išsaugoti kaip yra | Свободно / Квадрат / 3:4 (пропуск) / Сохранить как есть |

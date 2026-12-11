@@ -198,6 +198,16 @@ export const employees: EmployeesText = {
     edited: (name: string) => `Pataisyta ${name} nuotrauka išsaugota.`,
     cannotOpen: 'Nuotraukos nepavyko atidaryti redagavimui.',
   },
+  recordActions: {
+    menu: 'Veiksmai',
+    search: 'Ieškoti veiksmų',
+    noMatch: (typed: string) => `Joks veiksmas neatitinka „${typed}“.`,
+    record: 'Įrašas',
+    copyLink: 'Kopijuoti nuorodą',
+    linkCopied: (name: string) => `Nuoroda į ${name} nukopijuota.`,
+    open: (what: string) => `Atidaryti ${what}`,
+    returnOne: (what: string) => `Grąžinti ${what}`,
+  },
   page: {
     tabsLabel: 'Įrašo dalys',
     tabs: {

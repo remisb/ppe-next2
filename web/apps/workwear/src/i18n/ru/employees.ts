@@ -203,6 +203,16 @@ export const employees: EmployeesText = {
     edited: (name: string) => `Исправленное фото сохранено: ${name}.`,
     cannotOpen: 'Не удалось открыть фото для редактирования.',
   },
+  recordActions: {
+    menu: 'Действия',
+    search: 'Искать действия',
+    noMatch: (typed: string) => `Нет действий для «${typed}».`,
+    record: 'Запись',
+    copyLink: 'Копировать ссылку',
+    linkCopied: (name: string) => `Ссылка на ${name} скопирована.`,
+    open: (what: string) => `Открыть ${what}`,
+    returnOne: (what: string) => `Вернуть ${what}`,
+  },
   page: {
     tabsLabel: 'Разделы записи',
     tabs: {

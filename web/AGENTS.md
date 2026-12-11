@@ -333,6 +333,11 @@ The workwear app is the reference.
   [docs/ux/ui-ux-guidelines.md](../docs/ux/ui-ux-guidelines.md). Pass `rememberAs={useOpenKey('<page>.<section>')}`
   (`lib/open-sections.ts`) so it stays as the user left it on this device, per kind of
   section, not per record (`workwear.open.<user>.<page>.<section>`, `lib/remembered-open.ts`).
+- **Actions ▾** (WARE-66): a record with many actions (so far the employee) passes `grouped`
+  words to `RecordHeader`/`ActionBar`, and a `group` on each action. Every action but the main one is
+  then listed under Actions ▾ by area, with a search box, in place of ⋯. Other records keep ⋯.
+  An action listed there must do what its name says; one done on another record's page is that
+  record's **Open …**.
 - **Tabs on a record's page** are `@ppe/ui`'s `Tabs`, `TabList`, `Tab`, `TabPanel` (Base UI: a
   tablist, arrows, Home and End; only the open panel mounted), so far only on the employee's
   page (WARE-65). The tab is in the address and each choice a history entry; `TabList sticky`

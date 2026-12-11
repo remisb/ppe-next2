@@ -24,7 +24,27 @@ export function StatusBadge({ status, className }: { status: Employee['status'];
   )
 }
 
-type Sheet = { kind: 'employ' } | { kind: 'move' } | { kind: 'end'; job: Employment } | { kind: 'edit'; job: Employment }
+export type EmploymentSheet = { kind: 'employ' } | { kind: 'move' } | { kind: 'end'; job: Employment } | { kind: 'edit'; job: Employment }
+
+/**
+ * Employ…, Move to Another Company…, End Employment… and a period's Edit, held
+ * by the employee's record (WARE-66), so the section's buttons and Actions ▾
+ * open the same sheets, on whichever tab is open. onSaved has the message.
+ */
+export function useEmploymentSheets(employee: Employee | undefined, timeZone: string | undefined, onSaved: (message: string) => void) {
+  const [sheet, setSheet] = useState<EmploymentSheet | null>(null)
+  const saved = (message: string) => {
+    setSheet(null)
+    onSaved(message)
+  }
+  const element = employee ? (
+    <>
+      <PeriodSheet sheet={sheet?.kind === 'end' ? null : sheet} employee={employee} timeZone={timeZone} onClose={() => setSheet(null)} onSaved={saved} />
+      <EndSheet job={sheet?.kind === 'end' ? sheet.job : null} employee={employee} timeZone={timeZone} onClose={() => setSheet(null)} onSaved={saved} />
+    </>
+  ) : null
+  return { open: setSheet, element }
+}
 
 /**
  * The person's employment: the company they are employed by now and from
@@ -33,13 +53,23 @@ type Sheet = { kind: 'employ' } | { kind: 'move' } | { kind: 'end'; job: Employm
  * Remove (for one entered by mistake). Every change answers with the employee,
  * handed to onChanged.
  */
-export function EmploymentSection({ employee, timeZone, onChanged }: { employee: Employee; timeZone?: string | undefined; onChanged: () => void }) {
+export function EmploymentSection({
+  employee,
+  onOpen,
+  onChanged,
+}: {
+  employee: Employee
+  /** Opens a sheet (useEmploymentSheets, held by the record). */
+  onOpen: (sheet: EmploymentSheet) => void
+  /** A period removed: the record reloads. */
+  onChanged: () => void
+}) {
   const { client } = useApi()
   const manages = useSession().can('employee.profile.write')
   const jobs = employee.employments ?? []
   const open = openEmployment(jobs)
   const earlier = jobs.filter((m) => m !== open)
-  const [sheet, setSheet] = useState<Sheet | null>(null)
+  const setSheet = onOpen
   const [done, setDone] = useState('')
   const action = useAction()
 
@@ -126,28 +156,6 @@ export function EmploymentSection({ employee, timeZone, onChanged }: { employee:
           {errorText(action.error)}
         </p>
       ) : null}
-      <PeriodSheet
-        sheet={sheet?.kind === 'end' ? null : sheet}
-        employee={employee}
-        timeZone={timeZone}
-        onClose={() => setSheet(null)}
-        onSaved={(message) => {
-          setSheet(null)
-          setDone(message)
-          onChanged()
-        }}
-      />
-      <EndSheet
-        job={sheet?.kind === 'end' ? sheet.job : null}
-        employee={employee}
-        timeZone={timeZone}
-        onClose={() => setSheet(null)}
-        onSaved={(message) => {
-          setSheet(null)
-          setDone(message)
-          onChanged()
-        }}
-      />
     </section>
   )
 }
@@ -160,7 +168,7 @@ function PeriodSheet({
   onClose,
   onSaved,
 }: {
-  sheet: Exclude<Sheet, { kind: 'end' }> | null
+  sheet: Exclude<EmploymentSheet, { kind: 'end' }> | null
   employee: Employee
   timeZone: string | undefined
   onClose: () => void

@@ -6,7 +6,7 @@ import { RuleList } from '@ppe/ui/components/rule-list'
 import { Loaded } from '@ppe/ui/components/states'
 import { useRememberedOpen } from '@ppe/ui/lib/remembered-open'
 import { SimGive } from '@ppe/ui/lib/sim-icons'
-import { errorText, useLoad } from '@ppe/ui/lib/use-load'
+import { type Loaded as Load, errorText } from '@ppe/ui/lib/use-load'
 import { cn } from '@ppe/ui/lib/utils'
 import { linkVariants } from '@ppe/ui/components/link'
 import { Plus } from 'lucide-react'
@@ -23,53 +23,83 @@ import { type Route, linkTo } from '@/lib/router'
 const link = linkVariants({ weight: 'medium', className: 'font-mono' })
 
 /**
+ * Give SIM, Give Asset and Return, held by the employee's record (WARE-66),
+ * so the Given SIM and Equipment sections and Actions ▾ open the same sheets
+ * on whichever tab is open. onDone has the message, for the record to show
+ * and to read the assets held again.
+ */
+export function useAssetSheets(
+  employee: PickedEmployee | undefined,
+  timeZone: string | undefined,
+  providers: readonly SimProvider[] | undefined,
+  onDone: (message: string) => void,
+) {
+  const { client } = useApi()
+  const [sheet, setSheet] = useState<AssetSheet>(null)
+  // Return (S13: leaving the company means returning each asset): the sheet needs the card as its page has it.
+  const [fetching, setFetching] = useState<string>()
+  const startReturn = async (h: Pick<HeldAsset, 'asset'>) => {
+    setFetching(h.asset.id)
+    try {
+      setSheet({ kind: 'return', asset: await client.assets.get(h.asset.id) })
+    } catch (err) {
+      onDone(errorText(err))
+    } finally {
+      setFetching(undefined)
+    }
+  }
+  const element = (
+    <AssetSheets
+      sheet={sheet}
+      today={todayIn(timeZone)}
+      providers={providers}
+      onChange={setSheet}
+      onDone={(m) => {
+        setSheet(null)
+        onDone(m)
+      }}
+    />
+  )
+  return {
+    giveTo: (assetKind: AssetKind) => employee && setSheet({ kind: 'giveTo', employee, assetKind }),
+    startReturn: (h: Pick<HeldAsset, 'asset'>) => void startReturn(h),
+    fetching,
+    element,
+  }
+}
+
+export type AssetSheetsState = ReturnType<typeof useAssetSheets>
+
+/**
  * Given SIM and Equipment on an employee's page (assets brief §1, §18): the
  * assets of one kind they hold, then those they held, each linking to its
- * page; and Give SIM or Give Asset with them already chosen (§6).
- * Workwear stays in Items given: the categories are kept apart on one page,
- * not in separate systems.
+ * page; and Give SIM or Give Asset with them already chosen (§6). The assets
+ * are read once for the record (held) and the sheets are the record's
+ * (useAssetSheets). Workwear stays in Items given: the categories are kept
+ * apart on one page, not in separate systems.
  */
 export function HeldAssets({
   kind,
   employee,
-  timeZone,
-  providers,
+  held,
+  sheets,
   navigate,
-  onChanged,
 }: {
   kind: AssetKind
   employee: PickedEmployee
-  timeZone: string | undefined
-  /** The SIM providers on Settings: Give SIM fills in the card's provider's plan for a card without one. */
-  providers?: readonly SimProvider[] | undefined
+  /** The employee's assignments, both kinds, read once for the record. */
+  held: Load<HeldAsset[]>
+  sheets: AssetSheetsState
   navigate: (to: Route) => void
-  /** A card was given: the page's Changes may want reloading. */
-  onChanged?: () => void
 }) {
-  const { client } = useApi()
   const canManage = useSession().can(managePermission(kind))
-  const held = useLoad(() => client.assets.byEmployee(employee.id), [employee.id])
-  const [sheet, setSheet] = useState<AssetSheet>(null)
   const sim = kind === 'SIM'
-  const [message, setMessage] = useState('')
   // Closed at first, as the page's other sections, then as the user left it. Give opens
   // it, so the new card shows, without changing what is remembered.
   const [remembered, remember] = useRememberedOpen(useOpenKey(sim ? 'employee.sim' : 'employee.equipment'), false)
   const [opened, setOpened] = useState(false)
   const open = remembered || opened
   const rows = (held.data ?? []).filter((h) => h.asset.kind === kind)
-  // Return from here (S13: leaving the company means returning each asset): the sheet needs the card as its page has it.
-  const [fetching, setFetching] = useState<string>()
-  const startReturn = async (h: HeldAsset) => {
-    setFetching(h.asset.id)
-    try {
-      setSheet({ kind: 'return', asset: await client.assets.get(h.asset.id) })
-    } catch (err) {
-      setMessage(errorText(err))
-    } finally {
-      setFetching(undefined)
-    }
-  }
   const heading = `held-${kind.toLowerCase()}`
 
   return (
@@ -90,7 +120,7 @@ export function HeldAssets({
             variant="outline"
             onClick={() => {
               setOpened(true)
-              setSheet({ kind: 'giveTo', employee, assetKind: kind })
+              sheets.giveTo(kind)
             }}
           >
             {/* Given SIM's Give SIM draws the card with an arrow out, as a SIM card's own action bar does. */}
@@ -99,29 +129,15 @@ export function HeldAssets({
         ) : null
       }
     >
-      <p role="status" className="mb-2 text-sm text-muted-foreground empty:hidden">
-        {message}
-      </p>
       <Loaded load={held} empty={rows.length === 0} emptyState={sim ? t.assets.noGivenSim(employee.full_name) : t.assets.noEquipmentGiven(employee.full_name)}>
         {() => (
           <RuleList>
             {rows.map((h) => (
-              <HeldRow key={h.id} held={h} navigate={navigate} onReturn={canManage ? () => void startReturn(h) : undefined} busy={fetching === h.asset.id} />
+              <HeldRow key={h.id} held={h} navigate={navigate} onReturn={canManage ? () => sheets.startReturn(h) : undefined} busy={sheets.fetching === h.asset.id} />
             ))}
           </RuleList>
         )}
       </Loaded>
-      <AssetSheets
-        sheet={sheet}
-        today={todayIn(timeZone)}
-        providers={providers}
-        onChange={setSheet}
-        onDone={(m) => {
-          setMessage(m)
-          held.reload()
-          onChanged?.()
-        }}
-      />
     </DisclosureSection>
   )
 }

@@ -1,4 +1,5 @@
-import { ApiError, type Employee } from '@ppe/api-client'
+import { ApiError, type Employee, type HeldAsset } from '@ppe/api-client'
+import { basePath, launcherHref } from '@ppe/routing'
 import { useApi, useSession } from '@ppe/app-shell'
 import { RecordChanges } from '@ppe/audit'
 import { Badge } from '@ppe/ui/components/badge'
@@ -23,12 +24,13 @@ import { EmployeePhotos, useEmployeePhotos } from '@/components/employee-photos'
 import { HeaderPhoto } from '@/components/employee-photo'
 import { IdentitySection } from '@/components/identity-section'
 import { DocumentsSection } from '@/components/documents-section'
-import { EmploymentSection, StatusBadge } from '@/components/employment-section'
+import { EmploymentSection, StatusBadge, useEmploymentSheets } from '@/components/employment-section'
 import { useFileDrop } from '@/lib/photo-drop'
-import { employeeActions } from '@/lib/employee-actions'
+import { employeeRecordActions } from '@/lib/employee-actions'
+import { openEmployment } from '@/lib/employment'
 import { EmployeeForm } from '@/components/employee-form'
 import { MergeEmployeesSheet } from '@/components/merge-employees-sheet'
-import { HeldAssets } from '@/components/held-assets'
+import { HeldAssets, useAssetSheets } from '@/components/held-assets'
 import { RecordPreview } from '@/components/record-preview'
 import { EmployeeOverview, attentionFor, useOverviewData } from '@/components/employee-overview'
 import { RelativeDate } from '@ppe/ui/components/relative-date'
@@ -46,7 +48,7 @@ import { missingSizes } from '@/lib/missing-sizes'
 import { type EmployeeTab, openTab, tabAttention, visibleTabs } from '@/lib/employee-page'
 import { useOpenKey } from '@/lib/open-sections'
 import { todayIn } from '@/lib/assets'
-import { type Route, linkTo } from '@/lib/router'
+import { type Route, linkTo, pathOf } from '@/lib/router'
 import { sizeRank } from '@/lib/sort'
 import { clothingBands, clothingSizeLabel, formatMonths, formatSize } from '@/lib/utils'
 
@@ -104,6 +106,11 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
   const orders = useLoad(() => loadAllOrders(client, { employee_id: id }), [id])
   const settings = useLoad(() => client.settings())
   const sizes = useLoad(() => client.sizes())
+  // The assets held, read once for the record: the Overview, Company assets and Actions ▾ (WARE-66).
+  const seesAssets = session.can('asset.sim.read') || session.can('asset.equipment.read')
+  const heldAll = useLoad(() => (seesAssets ? client.assets.byEmployee(id) : Promise.resolve<HeldAsset[]>([])), [id, seesAssets])
+  // What the record's sheets last did (Employ…, Give SIM, Return, a copied link), whichever tab is open.
+  const [notice, setNotice] = useState('')
   const [editing, setEditing] = useState(false)
   const [merging, setMerging] = useState(false)
   const merges = session.can('employee.employee.merge')
@@ -193,7 +200,7 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
   // The page's tabs: those the viewer sees, the one asked for if among them, and Needs attention's dots.
   const tabs = visibleTabs((p) => session.can(p))
   const tab = place.page ? openTab(place.tab, tabs) : 'overview'
-  const overview = useOverviewData(id, place.page)
+  const overview = useOverviewData(id, place.page, heldAll.data)
   const attention = e
     ? attentionFor(e, { due, ordered: items.ordered, missing: seesSizes ? missing : null, today: todayIn(tz) }, overview)
     : []
@@ -225,6 +232,81 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
           const held = err instanceof ApiError && err.isConflict ? /holds company assets: (.+)$/.exec(err.message) : null
           return held?.[1] ? new Error(t.assets.holdsAssets(held[1])) : err
         },
+      },
+    )
+
+  // The record's sheets, held here so its sections and Actions ▾ open the same ones, on any tab (WARE-66).
+  const employmentSheets = useEmploymentSheets(e, tz, (m) => {
+    setNotice(m)
+    employee.reload()
+    onChanged()
+  })
+  const holder = e ? { id: e.id, full_name: e.full_name, code: e.code } : undefined
+  const assetSheets = useAssetSheets(holder, tz, settings.data?.sim_providers, (m) => {
+    setNotice(m)
+    heldAll.reload()
+  })
+  // Add Photo, a tool of the record: one picture opens Edit Photo, several are saved as they are.
+  const photoInput = useRef<HTMLInputElement>(null)
+  const startReorder = (emp: Employee, lines: readonly Due[]) =>
+    navigate({
+      name: 'createOrder',
+      prefill: { employeeId: emp.id, items: lines.map((d) => ({ id: d.item.catalogueItemId, quantity: d.item.quantity })) },
+    })
+  // The record's actions (WARE-66): the main one by status, the tools, and Actions ▾ by area.
+  const recordActions = (emp: Employee) =>
+    employeeRecordActions(
+      {
+        status: emp.status,
+        held: (overview.held ?? []).filter((h) => h.returned_date === null && h.not_returned_at === null),
+        waiting: [...new Map(items.ordered.map((l) => [l.orderId, { id: l.orderId, record: l.recordNumber }])).values()],
+        replace: reorder.length,
+        hasPhoto: defaultPhoto !== undefined,
+      },
+      {
+        employ: managesProfile,
+        editDetails: managesProfile,
+        photos: managesProfile,
+        sizes: managesSizes && seesSizes,
+        importDocument: session.can('personnel.document.write'),
+        merge: merges,
+        remove: session.can('employee.employee.delete'),
+        sim: session.can('asset.sim.write'),
+        equipment: session.can('asset.equipment.write'),
+      },
+      {
+        newOrder: () => navigate({ name: 'createOrder', prefill: { employeeId: emp.id, items: [] } }),
+        reorder: () => startReorder(emp, reorder),
+        editSizes: () => {
+          if (place.page) place.onTab('workwear')
+          openSizes(firstMissing)
+        },
+        employ: () => employmentSheets.open({ kind: 'employ' }),
+        move: () => employmentSheets.open({ kind: 'move' }),
+        end: () => {
+          const job = openEmployment(emp.employments ?? [])
+          if (job) employmentSheets.open({ kind: 'end', job })
+        },
+        giveSim: () => assetSheets.giveTo('SIM'),
+        giveAsset: () => assetSheets.giveTo('EQUIPMENT'),
+        returnAsset: (h) => assetSheets.startReturn(h),
+        // Several held: where they are listed, Company assets on the page, its sections beside the list.
+        returnAll: () => (place.page ? place.onTab('assets') : document.getElementById('held-sim')?.scrollIntoView({ block: 'start' })),
+        openAsset: (h) => navigate({ name: 'asset', id: h.asset.id }),
+        openOrder: (orderId) => navigate({ name: 'history', order: orderId }),
+        editDetails: () => setEditing(true),
+        addPhoto: () => photoInput.current?.click(),
+        editPhoto: () => defaultPhoto && photos.edit(defaultPhoto),
+        importDocument: () => window.location.assign(launcherHref('/docs-import/')),
+        copyLink: () =>
+          void navigator.clipboard.writeText(new URL(basePath + pathOf({ name: 'employeePage', id: emp.id }), window.location.origin).href).then(
+            () => setNotice(t.employees.recordActions.linkCopied(emp.full_name)),
+            () => {},
+          ),
+        // Beside the list only: the same record the width of the screen, its way back to the list.
+        openPage: place.page ? undefined : () => navigate({ name: 'employeePage', id: emp.id, from: t.employees.title }),
+        merge: () => setMerging(true),
+        remove: () => void remove(emp),
       },
     )
 
@@ -367,15 +449,10 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
     const ruled = (children: ReactNode, className?: string) => (
       <div className={cn('mb-6 border-y border-border text-sm transition-colors sm:max-w-2xl', inPlace && 'border-ring', className)}>{children}</div>
     )
-    const employmentPart = <EmploymentSection employee={e} timeZone={tz} onChanged={reload} />
+    const employmentPart = <EmploymentSection employee={e} onOpen={employmentSheets.open} onChanged={reload} />
     const photosPart = seesProfile ? <EmployeePhotos employee={e} state={photos} rememberAs={photosKey} /> : null
     const identityPart = <IdentitySection employeeId={e.id} timeZone={tz} />
     const documentsPart = <DocumentsSection kind="employee" id={e.id} label={e.full_name} timeZone={tz} navigate={navigate} employments={e.employments} />
-    const startReorder = (lines: readonly Due[]) =>
-      navigate({
-        name: 'createOrder',
-        prefill: { employeeId: e.id, items: lines.map((d) => ({ id: d.item.catalogueItemId, quantity: d.item.quantity })) },
-      })
     const duePart =
       reorder.length > 0 ? (
         // A ruled callout, not a box: what is due, and Reorder beside it.
@@ -393,14 +470,17 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
               </p>
             </div>
           </div>
-          <Button size="sm" onClick={() => startReorder(reorder)}>
+          <Button size="sm" onClick={() => startReorder(e, reorder)}>
             {reorder.length === 1 ? t.employees.reorderIt : t.employees.reorderAll(reorder.length)}
           </Button>
         </section>
       ) : null
-    // The employee's own actions' errors, and Add Photo's from the header (Photos shows its own too).
+    // What the record's sheets did, and the employee's own actions' errors, and Add Photo's (Photos shows its own too).
     const errorPart = (
       <div className="empty:hidden">
+        <p role="status" className="mt-3 mb-3 text-sm text-muted-foreground empty:hidden">
+          {notice}
+        </p>
         <ActionError error={action.error ?? photos.action.error} />
       </div>
     )
@@ -425,11 +505,11 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
           <ItemsTable items={items.ordered} kind="ordered" tz={tz} navigate={navigate} />
         </DisclosureSection>
       ) : null
-    const holder = { id: e.id, full_name: e.full_name, code: e.code }
+    const who = { id: e.id, full_name: e.full_name, code: e.code }
     const assetsPart = (
       <>
-        {session.can('asset.sim.read') ? <HeldAssets kind="SIM" employee={holder} timeZone={tz} providers={settings.data?.sim_providers} navigate={navigate} /> : null}
-        {session.can('asset.equipment.read') ? <HeldAssets kind="EQUIPMENT" employee={holder} timeZone={tz} navigate={navigate} /> : null}
+        {session.can('asset.sim.read') ? <HeldAssets kind="SIM" employee={who} held={heldAll} sheets={assetSheets} navigate={navigate} /> : null}
+        {session.can('asset.equipment.read') ? <HeldAssets kind="EQUIPMENT" employee={who} held={heldAll} sheets={assetSheets} navigate={navigate} /> : null}
       </>
     )
     const changesPart = <RecordChanges load={() => client.audit.history('employees', id)} deps={[id, e.updated_at]} timeZone={tz} rememberAs={changesKey} className="mb-0" />
@@ -472,7 +552,7 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
           timeZone={tz}
           tabs={tabs}
           onTab={place.onTab}
-          onReorder={startReorder}
+          onReorder={(lines) => startReorder(e, lines)}
           onEditSizes={
             managesSizes
               ? () => {
@@ -571,17 +651,8 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
                   </RecordTitle>
                 </>
               }
-              actions={employeeActions(
-                { editDetails: managesProfile, merge: merges, remove: session.can('employee.employee.delete') },
-                {
-                  newOrder: () => navigate({ name: 'createOrder', prefill: { employeeId: e.id, items: [] } }),
-                  editDetails: () => setEditing(true),
-                  merge: () => setMerging(true),
-                  remove: () => void remove(e),
-                  // Beside the list only: the same record the width of the screen, its way back to the list.
-                  openPage: place.page ? undefined : () => navigate({ name: 'employeePage', id: e.id, from: t.employees.title }),
-                },
-              )}
+              actions={recordActions(e)}
+              grouped={{ label: t.employees.recordActions.menu, search: t.employees.recordActions.search, noMatch: t.employees.recordActions.noMatch }}
               moreLabel={t.common.moreActions(e.full_name)}
             >
               {/* Where the person stands: the company they work for, or a Candidate or Former employee badge. */}
@@ -594,6 +665,20 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
             {renderParts(e)}
 
             {photos.editor}
+            {employmentSheets.element}
+            {assetSheets.element}
+            <input
+              ref={photoInput}
+              type="file"
+              accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+              multiple
+              hidden
+              onChange={(ev) => {
+                const files = [...(ev.target.files ?? [])]
+                ev.target.value = ''
+                if (files.length > 0) void photos.add(files)
+              }}
+            />
             <EmployeeForm
               open={editing}
               employee={e}
