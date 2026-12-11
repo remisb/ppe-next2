@@ -1,6 +1,7 @@
 // Settings shared by the Playwright config and global setup. The suite owns
 // its database: it is emptied before every run, so never point it at dev data.
-import { execFileSync } from 'node:child_process'
+import { type SpawnSyncReturns, execFileSync, spawnSync } from 'node:child_process'
+import { closeSync, mkdtempSync, openSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -169,13 +170,37 @@ export function apiEnv(): Record<string, string> {
   }
 }
 
-/** Publishes a published app's build (pnpm build) as version, pointing channel at it, as `make prod-up` does. */
+/**
+ * Publishes a published app's build (pnpm build) as version, pointing channel
+ * at it, as `make prod-up` does. The build goes to -publish-app's standard
+ * input as a file, not a pipe Node writes to: a process that stops reading
+ * early cannot fail the write (EPIPE) and hide its own error. The API logs
+ * to stdout, so a failure throws with both of its outputs.
+ */
 export function publishBuild(slug: string, version: string, channel = ''): string {
-  const build = execFileSync('tar', ['-C', join(repoRoot, 'web/apps', slug, 'dist'), '-cf', '-', '.'], { maxBuffer: 512 << 20 })
-  return execFileSync('go', ['run', './cmd/api', '-publish-app', slug, '-version', version, '-channel', channel, '-from-commit', 'e2e'], {
-    cwd: repoRoot,
-    env: apiEnv(),
-    input: build,
-    maxBuffer: 16 << 20,
-  }).toString()
+  const dir = mkdtempSync(join(tmpdir(), `ppe-e2e-${slug}-`))
+  try {
+    const build = join(dir, 'build.tar')
+    execFileSync('tar', ['-C', join(repoRoot, 'web/apps', slug, 'dist'), '-cf', build, '.'])
+    const fd = openSync(build, 'r')
+    let r: SpawnSyncReturns<Buffer>
+    try {
+      r = spawnSync('go', ['run', './cmd/api', '-publish-app', slug, '-version', version, '-channel', channel, '-from-commit', 'e2e'], {
+        cwd: repoRoot,
+        env: apiEnv(),
+        stdio: [fd, 'pipe', 'pipe'],
+        maxBuffer: 16 << 20,
+      })
+    } finally {
+      closeSync(fd)
+    }
+    const out = r.stdout?.toString() ?? ''
+    if (r.error || r.status !== 0) {
+      const how = r.error ? String(r.error) : r.signal ? `killed by ${r.signal}` : `exit status ${r.status}`
+      throw new Error(`publishing ${slug} ${version} failed (${how})\n--- stdout\n${out}--- stderr\n${r.stderr?.toString() ?? ''}`)
+    }
+    return out
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 }
