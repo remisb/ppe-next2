@@ -32,15 +32,13 @@ import { formatDate } from './dashboard'
  * their own tabs read again when opened. Only on the page (active); the pane
  * beside the list has no Overview.
  */
-export function useOverviewData(employeeId: string, active: boolean, updatedAt: string | undefined) {
+export function useOverviewData(employeeId: string, active: boolean) {
   const { client } = useApi()
   const session = useSession()
   const sim = session.can('asset.sim.read')
   const equipment = session.can('asset.equipment.read')
-  const held = useLoad(
-    () => (active && (sim || equipment) ? client.assets.byEmployee(employeeId) : Promise.resolve<HeldAsset[]>([])),
-    [employeeId, active, updatedAt],
-  )
+  // Read once with the employee, not again when she loads: giving or returning an asset never changes her updated_at.
+  const held = useLoad(() => (active && (sim || equipment) ? client.assets.byEmployee(employeeId) : Promise.resolve<HeldAsset[]>([])), [employeeId, active])
   const validity = useLoad(() => (active ? client.personnel.validity(employeeId) : Promise.resolve<DocumentValidity[]>([])), [employeeId, active])
   const shownHeld = held.data?.filter((h) => (h.asset.kind === 'SIM' ? sim : equipment))
   return { held: shownHeld, validity: validity.data, readsIdentity: session.can('personnel.document.read') }

@@ -192,7 +192,7 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
   // The page's tabs: those the viewer sees, the one asked for if among them, and Needs attention's dots.
   const tabs = visibleTabs((p) => session.can(p))
   const tab = place.page ? openTab(place.tab, tabs) : 'overview'
-  const overview = useOverviewData(id, place.page, e?.updated_at)
+  const overview = useOverviewData(id, place.page)
   const attention = e
     ? attentionFor(e, { due, ordered: items.ordered, missing: seesSizes ? missing : null, today: todayIn(tz) }, overview)
     : []
