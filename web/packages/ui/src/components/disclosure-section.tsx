@@ -1,5 +1,5 @@
 import { ChevronDown } from 'lucide-react'
-import { type ReactNode, useId } from 'react'
+import { type ReactNode, createContext, useContext, useId } from 'react'
 import { useRememberedOpen } from '../lib/remembered-open.ts'
 import { cn } from '../lib/utils.ts'
 import { InfoTip } from './info-tip.tsx'
@@ -14,6 +14,7 @@ import { InfoTip } from './info-tip.tsx'
  * the title, outside the toggle, before the ⓘ.
  * rememberAs keeps it as it was left, under that storage key (useRememberedOpen).
  * open with onOpenChange makes it controlled, for a page that opens it itself.
+ * Inside OpenSections it is always open and its heading is plain words.
  */
 export function DisclosureSection({
   id,
@@ -42,8 +43,9 @@ export function DisclosureSection({
   className?: string | undefined
   children: ReactNode
 }) {
-  const [openState, setOpenState] = useRememberedOpen(rememberAs, defaultOpen)
-  const open = openProp ?? openState
+  const flat = useContext(Flat)
+  const [openState, setOpenState] = useRememberedOpen(flat ? undefined : rememberAs, defaultOpen)
+  const open = flat || (openProp ?? openState)
   const toggle = () => {
     setOpenState(!open)
     onOpenChange?.(!open)
@@ -51,7 +53,12 @@ export function DisclosureSection({
   const bodyId = useId()
   const descriptionId = useId()
   const beside = action || description
-  const heading = (
+  const heading = flat ? (
+    <h2 id={id} className={cn('flex min-h-11 items-center gap-2 text-lg font-semibold', beside ? 'min-w-0 flex-1' : 'mb-1')}>
+      {title}
+      {count === undefined ? null : <span className="text-sm font-normal text-muted-foreground tabular-nums">{count}</span>}
+    </h2>
+  ) : (
     <h2 id={id} className={cn('text-lg font-semibold', beside ? 'min-w-0 flex-1' : 'mb-1')}>
       <button
         type="button"
@@ -95,4 +102,15 @@ export function DisclosureSection({
       </div>
     </section>
   )
+}
+
+const Flat = createContext(false)
+
+/**
+ * The sections inside are shown open, their headings plain words with no
+ * toggle: one tab of a record (the employee's page) holds few parts, and
+ * closing them is for a long page of them all (the pane beside a list).
+ */
+export function OpenSections({ children }: { children: ReactNode }) {
+  return <Flat value>{children}</Flat>
 }
