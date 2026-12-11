@@ -370,7 +370,8 @@ flowchart TB
 ## Level 3: App Launcher and the foundation
 
 Where PPE-next2 ends and the foundation begins. `github.com/remisb/foundation` is a private
-repository required at a tag (v0.20.1); its two npm packages are installed from it at the same tag.
+repository required at a tag (v0.20.1); its two npm packages are installed from it at a tag too
+(v0.21.0, for App Launcher's square tiles, WARE-64; the Go module stays at v0.20.1 until PPE takes A16).
 App Launcher is the foundation's `launcher` since A15-3c; `github.com/remisb/applauncher`, which it
 replaced, was retired in A15-5 (the status of [ADR 0009](adr/0009-app-launcher-as-a-reusable-module.md)).
 The modules never read PPE's tables: PPE gives them what they need through the ports it implements,

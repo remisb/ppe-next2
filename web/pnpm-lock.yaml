@@ -407,11 +407,11 @@ importers:
         specifier: workspace:*
         version: link:../../packages/ui
       '@remisb/foundation-core':
-        specifier: git+https://github.com/remisb/foundation.git#v0.20.1&path:/web/packages/foundation-core
-        version: git+https://github.com/remisb/foundation.git#c528f25a23e9896907c78ce0553afbb34932c829&path:/web/packages/foundation-core
+        specifier: git+https://github.com/remisb/foundation.git#v0.21.0&path:/web/packages/foundation-core
+        version: git+https://github.com/remisb/foundation.git#68d5255c5b63ad526fc7500434c2b25718cbac0c&path:/web/packages/foundation-core
       '@remisb/foundation-react':
-        specifier: git+https://github.com/remisb/foundation.git#v0.20.1&path:/web/packages/foundation-react
-        version: git+https://github.com/remisb/foundation.git#c528f25a23e9896907c78ce0553afbb34932c829&path:/web/packages/foundation-react(@remisb/foundation-core@git+https://github.com/remisb/foundation.git#c528f25a23e9896907c78ce0553afbb34932c829&path:/web/packages/foundation-core)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+        specifier: git+https://github.com/remisb/foundation.git#v0.21.0&path:/web/packages/foundation-react
+        version: git+https://github.com/remisb/foundation.git#68d5255c5b63ad526fc7500434c2b25718cbac0c&path:/web/packages/foundation-react(@remisb/foundation-core@git+https://github.com/remisb/foundation.git#68d5255c5b63ad526fc7500434c2b25718cbac0c&path:/web/packages/foundation-core)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       lucide-react:
         specifier: ^1.48.0
         version: 1.48.0(react@19.3.0)
@@ -641,8 +641,8 @@ importers:
         specifier: workspace:*
         version: link:../ui
       '@remisb/foundation-core':
-        specifier: git+https://github.com/remisb/foundation.git#v0.20.1&path:/web/packages/foundation-core
-        version: git+https://github.com/remisb/foundation.git#c528f25a23e9896907c78ce0553afbb34932c829&path:/web/packages/foundation-core
+        specifier: git+https://github.com/remisb/foundation.git#v0.21.0&path:/web/packages/foundation-core
+        version: git+https://github.com/remisb/foundation.git#68d5255c5b63ad526fc7500434c2b25718cbac0c&path:/web/packages/foundation-core
       lucide-react:
         specifier: ^1.48.0
         version: 1.48.0(react@19.3.0)
@@ -789,11 +789,11 @@ importers:
         specifier: workspace:*
         version: link:../ui
       '@remisb/foundation-core':
-        specifier: git+https://github.com/remisb/foundation.git#v0.20.1&path:/web/packages/foundation-core
-        version: git+https://github.com/remisb/foundation.git#c528f25a23e9896907c78ce0553afbb34932c829&path:/web/packages/foundation-core
+        specifier: git+https://github.com/remisb/foundation.git#v0.21.0&path:/web/packages/foundation-core
+        version: git+https://github.com/remisb/foundation.git#68d5255c5b63ad526fc7500434c2b25718cbac0c&path:/web/packages/foundation-core
       '@remisb/foundation-react':
-        specifier: git+https://github.com/remisb/foundation.git#v0.20.1&path:/web/packages/foundation-react
-        version: git+https://github.com/remisb/foundation.git#c528f25a23e9896907c78ce0553afbb34932c829&path:/web/packages/foundation-react(@remisb/foundation-core@git+https://github.com/remisb/foundation.git#c528f25a23e9896907c78ce0553afbb34932c829&path:/web/packages/foundation-core)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+        specifier: git+https://github.com/remisb/foundation.git#v0.21.0&path:/web/packages/foundation-react
+        version: git+https://github.com/remisb/foundation.git#68d5255c5b63ad526fc7500434c2b25718cbac0c&path:/web/packages/foundation-react(@remisb/foundation-core@git+https://github.com/remisb/foundation.git#68d5255c5b63ad526fc7500434c2b25718cbac0c&path:/web/packages/foundation-core)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       lucide-react:
         specifier: ^1.48.0
         version: 1.48.0(react@19.3.0)
@@ -1437,13 +1437,13 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
-  '@remisb/foundation-core@git+https://github.com/remisb/foundation.git#c528f25a23e9896907c78ce0553afbb34932c829&path:/web/packages/foundation-core':
-    resolution: {commit: c528f25a23e9896907c78ce0553afbb34932c829, path: /web/packages/foundation-core, repo: https://github.com/remisb/foundation.git, type: git}
+  '@remisb/foundation-core@git+https://github.com/remisb/foundation.git#68d5255c5b63ad526fc7500434c2b25718cbac0c&path:/web/packages/foundation-core':
+    resolution: {commit: 68d5255c5b63ad526fc7500434c2b25718cbac0c, path: /web/packages/foundation-core, repo: https://github.com/remisb/foundation.git, type: git}
     version: 0.12.1
 
-  '@remisb/foundation-react@git+https://github.com/remisb/foundation.git#c528f25a23e9896907c78ce0553afbb34932c829&path:/web/packages/foundation-react':
-    resolution: {commit: c528f25a23e9896907c78ce0553afbb34932c829, path: /web/packages/foundation-react, repo: https://github.com/remisb/foundation.git, type: git}
-    version: 0.12.1
+  '@remisb/foundation-react@git+https://github.com/remisb/foundation.git#68d5255c5b63ad526fc7500434c2b25718cbac0c&path:/web/packages/foundation-react':
+    resolution: {commit: 68d5255c5b63ad526fc7500434c2b25718cbac0c, path: /web/packages/foundation-react, repo: https://github.com/remisb/foundation.git, type: git}
+    version: 0.13.0
     peerDependencies:
       '@remisb/foundation-core': '>=0.12.1'
       react: '>=19.0.0'
@@ -3934,11 +3934,11 @@ snapshots:
     dependencies:
       playwright: 1.63.0
 
-  '@remisb/foundation-core@git+https://github.com/remisb/foundation.git#c528f25a23e9896907c78ce0553afbb34932c829&path:/web/packages/foundation-core': {}
+  '@remisb/foundation-core@git+https://github.com/remisb/foundation.git#68d5255c5b63ad526fc7500434c2b25718cbac0c&path:/web/packages/foundation-core': {}
 
-  '@remisb/foundation-react@git+https://github.com/remisb/foundation.git#c528f25a23e9896907c78ce0553afbb34932c829&path:/web/packages/foundation-react(@remisb/foundation-core@git+https://github.com/remisb/foundation.git#c528f25a23e9896907c78ce0553afbb34932c829&path:/web/packages/foundation-core)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
+  '@remisb/foundation-react@git+https://github.com/remisb/foundation.git#68d5255c5b63ad526fc7500434c2b25718cbac0c&path:/web/packages/foundation-react(@remisb/foundation-core@git+https://github.com/remisb/foundation.git#68d5255c5b63ad526fc7500434c2b25718cbac0c&path:/web/packages/foundation-core)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     dependencies:
-      '@remisb/foundation-core': git+https://github.com/remisb/foundation.git#c528f25a23e9896907c78ce0553afbb34932c829&path:/web/packages/foundation-core
+      '@remisb/foundation-core': git+https://github.com/remisb/foundation.git#68d5255c5b63ad526fc7500434c2b25718cbac0c&path:/web/packages/foundation-core
       react: 19.3.0
       react-dom: 19.3.0(react@19.3.0)
 

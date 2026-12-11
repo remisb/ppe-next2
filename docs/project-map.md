@@ -386,7 +386,7 @@ schema `links` (migration 0082, the foundation's `linkspg`; `ppeidentity.AppCode
 builds are served on the apps origin): `@ppe/routing` reads the apps origin's `app-*` meta tags beside `ppe-*` (`appApi`; a version's
 `app-channel` "" reads `@<version>`), and from there links to the staff apps on the API's origin (`staffOrigin`);
 `@ppe/app-shell`'s `ApiProvider` then becomes `TokenApiProvider`: the foundation's `createAppClient`
-(`@remisb/foundation-core` from `github.com/remisb/foundation` at v0.20.1) hands over, and PPE's client runs on its
+(`@remisb/foundation-core` from `github.com/remisb/foundation` at v0.21.0) hands over, and PPE's client runs on its
 `fetch` (`csrfHeader: false`); the session is `/apps/me` (`sessionFromApp`); no sign-in form, Confirm your password or
 other tabs; Sign out ends the token and goes to App Launcher. It exposes its app client (`appClient`) to the frame.
 `appsCORS` lets the apps origin read `Content-Disposition` (a download's name) and `X-Request-ID`.
