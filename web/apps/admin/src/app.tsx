@@ -86,6 +86,8 @@ export function App() {
   // The user's App Launcher tiles, for the Apps entry and the names the Audit log, System and Usage give apps.
   const launcher = useLauncher()
   const severalApps = hasSeveralApps(launcher.mine?.tiles ?? [])
+  // The logo goes to App Launcher, for the users its Apps entry is for.
+  const launcherLink = severalApps ? { href: launcherHref('/'), label: launcherText().launcherName } : undefined
   useEffect(() => setAppNames(appNames(launcher.mine?.tiles ?? [])), [launcher.mine])
   const { route: asked, navigate } = useRouter()
   const [moreOpen, setMoreOpen] = useState(false)
@@ -127,13 +129,13 @@ export function App() {
 
       <header className="sticky top-0 z-30 border-b border-border bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur supports-[backdrop-filter]:bg-background/80 md:hidden">
         <div className="flex h-14 items-center px-4">
-          <Brand name={t.common.appName} />
+          <Brand name={t.common.appName} to={launcherLink} />
         </div>
       </header>
 
       <aside className="md:sticky md:top-0 md:flex md:h-dvh md:flex-col md:border-r md:border-border md:bg-sidebar">
         <div className="hidden h-16 shrink-0 items-center justify-center px-3 md:flex xl:justify-start xl:px-5">
-          <Brand name={t.common.appName} />
+          <Brand name={t.common.appName} to={launcherLink} />
         </div>
         {/* A phone's More panel dims the page, a screen's stuck header (z-40) too; a tap outside closes it. */}
         {moreOpen ? <div aria-hidden className="fixed inset-0 z-[41] bg-black/30 md:hidden" onClick={() => setMoreOpen(false)} /> : null}

@@ -165,7 +165,7 @@ export function AppFrame({
       <header data-slot="app-frame-bar" className="border-b border-border bg-background pt-[env(safe-area-inset-top)]">
         {ctx ? <ChannelStripe channel={ctx.channel || ''} version={ctx.version} locale={currentLang()} context={ctx} view={view} /> : null}
         <div className="mx-auto flex h-14 max-w-5xl items-center gap-2 px-4 md:px-6">
-          <Brand name={name} />
+          <Brand name={name} to={severalApps ? { href: launcherHref('/'), label: t.launcherName } : undefined} />
           {back ? (
             <a href={back.href} className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'ml-auto')}>
               <ArrowLeft aria-hidden className="size-4" />

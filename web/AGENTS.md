@@ -95,7 +95,9 @@ certificate. App Launcher is a fourth, at `/apps/` (`launcherHref`; port 5186,
 from `@ppe/launcher`, over `useLauncher().mine`: the user's launcher, loaded once per user and
 page; a published app's frame by its view's `several`; `@ppe/launcher` binds `@remisb/foundation-core` and `-react`, A15-3c), an **Apps** entry (`Grip` icon, `launcherText().apps`, `launcherHref('/')`) sits in the
 app's own menu: the More panel on a phone and the rail's or sidebar's foot elsewhere, or an
-icon in the header of an app with no menu. A new tile is registered on Administration's
+icon in the header of an app with no menu. For the same users the top-left logo (`Brand`'s `to`,
+`launcherText().launcherName`) links there too, named by the app's name and a visually hidden ", App Launcher"
+(never just "Apps", which the Apps entry is called); for anyone else it is a plain mark. A new tile is registered on Administration's
 **Manage apps** (or, for every installation, added to `cmd/api/launcher.go`'s `launcherSpecs`).
 Each app's `ApiProvider` sends its own slug as `app` (the `X-PPE-App` header), and an app
 that shows records' sources calls `setAppNames(appNames(list.apps))` (`@ppe/audit`).
