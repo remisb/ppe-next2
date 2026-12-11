@@ -21,6 +21,13 @@ func publishApp(ctx context.Context, svc services, cfg config, in io.Reader, out
 	if err != nil {
 		return fmt.Errorf("publish %s %s: %w", cfg.PublishApp, cfg.PublishVersion, err)
 	}
+	// The tar reader stops at the end-of-archive marker, before the padding
+	// tar adds to fill its last record (up to 10 KiB). Read it, so the writer
+	// (make's tar, e2e's Node) never writes to a closed stdin: on Linux that
+	// is an EPIPE, or a SIGPIPE that pipefail turns into a failed publish.
+	if _, err := io.Copy(io.Discard, in); err != nil {
+		return fmt.Errorf("publish %s %s: reading the rest of the build: %w", cfg.PublishApp, cfg.PublishVersion, err)
+	}
 	where := cfg.AppsURL + "/" + cfg.PublishApp + "/"
 	if cfg.PublishChannel != "" && cfg.PublishChannel != launcher.ChannelStable {
 		where = cfg.AppsURL + "/" + cfg.PublishApp + "/~" + cfg.PublishChannel + "/"
