@@ -1,5 +1,5 @@
 import { Tabs as TabsPrimitive } from '@base-ui/react/tabs'
-import type { ReactNode } from 'react'
+import { type ReactNode, type RefObject, useLayoutEffect, useRef, useState } from 'react'
 
 import { cn } from '../lib/utils.ts'
 
@@ -30,24 +30,52 @@ export function Tabs<V extends string>({
 }
 
 /**
- * The row of tabs, ruled below. sticky keeps it under the top of the screen
- * as the panel scrolls (below md under the phone's 3.5rem app bar). A row
- * wider than the screen scrolls sideways inside itself, never the page.
+ * The row of tabs, ruled below. sticky keeps it at the top of the screen as
+ * the panel scrolls, under the record's header row where one sticks above it
+ * (RecordHeader: its height is measured, as its action bar may wrap or not
+ * be there). A row wider than the screen scrolls sideways inside itself,
+ * never the page.
  */
 export function TabList({ label, sticky = false, className, children }: { label: string; sticky?: boolean; className?: string | undefined; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const top = useHeaderHeight(ref, sticky)
   return (
     <TabsPrimitive.List
+      ref={ref}
       data-slot="tab-list"
       aria-label={label}
+      style={sticky ? { top: `calc(env(safe-area-inset-top) + ${top}px)` } : undefined}
       className={cn(
         'flex min-w-0 gap-1 overflow-x-auto border-b border-border [scrollbar-width:none] print:hidden',
-        sticky && 'sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 bg-background md:top-0',
+        sticky && 'sticky z-20 bg-background [@media(height<30rem)]:static',
         className,
       )}
     >
       {children}
     </TabsPrimitive.List>
   )
+}
+
+/** The height of the sticky record header above el (the nearest ancestor holding one), 0 when none sticks. */
+function useHeaderHeight(el: RefObject<HTMLElement | null>, active: boolean): number {
+  const [height, setHeight] = useState(0)
+  useLayoutEffect(() => {
+    if (!active || !el.current) return
+    let header: HTMLElement | null = null
+    for (let p = el.current.parentElement; p && !header; p = p.parentElement) header = p.querySelector<HTMLElement>('[data-slot="record-header"]')
+    if (!header) return
+    const h = header
+    const measure = () => setHeight(getComputedStyle(h).position === 'sticky' ? h.getBoundingClientRect().height : 0)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(h)
+    window.addEventListener('resize', measure)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', measure)
+    }
+  }, [el, active])
+  return height
 }
 
 /**

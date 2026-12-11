@@ -188,14 +188,17 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
   const attention = e
     ? attentionFor(e, { due, ordered: items.ordered, missing: seesSizes ? missing : null, today: todayIn(tz) }, overview)
     : []
-  // Add sizes: Sizes in their fields once she is loaded, once.
+  // Edit Sizes from Overview or Add sizes opens the fields at the size that is missing.
+  const firstMissing: SizeField = missing.clothing ? 'clothing' : missing.shoes ? 'shoe' : 'height'
+  // Add sizes (the Employee Dashboard): Sizes in their fields once she is loaded, once.
   const startSizes = place.page && place.editSizes === true && managesSizes
   const startedSizes = useRef(false)
   useEffect(() => {
     if (startSizes && e && !startedSizes.current) {
       startedSizes.current = true
-      setInPlace('sizes')
+      openSizes(firstMissing)
     }
+    // openSizes and firstMissing are read once, when she has loaded.
   }, [startSizes, e])
 
   // Delete is here and under ⋯ in the table, never on a list row a phone scrolls past.
@@ -464,7 +467,7 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
             managesSizes
               ? () => {
                   place.onTab('workwear')
-                  openSizes('height')
+                  openSizes(firstMissing)
                 }
               : undefined
           }
@@ -473,7 +476,8 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
       ),
       person: (
         <>
-          {seesProfile ? ruled(profilePart(false)) : null}
+          {/* Under the tab row's own rule, the first block needs none above it. */}
+          {seesProfile ? ruled(profilePart(false), 'border-t-0') : null}
           {identityPart}
           {photosPart}
         </>
@@ -481,7 +485,7 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
       employment: employmentPart,
       workwear: (
         <>
-          {seesSizes ? ruled(sizesPart) : null}
+          {seesSizes ? ruled(sizesPart, 'border-t-0') : null}
           {duePart}
           {givenPart}
           {orderedPart}

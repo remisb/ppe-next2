@@ -144,6 +144,8 @@ export function EmployeeOverview({
           figure={
             data.validity ? (current ? t.employees.page.identityValid : shownId ? t.employees.page.identityExpired : t.employees.page.identityNone) : '…'
           }
+          // Identity is on Person: the link names the tab it opens.
+          openLabel={t.employees.page.tabs.person}
           onOpen={has('person') ? () => onTab('person') : undefined}
         >
           {shownId
@@ -157,7 +159,7 @@ export function EmployeeOverview({
           <h2 id="latest-changes" className="text-lg font-semibold">
             {t.employees.page.latestChanges}
           </h2>
-          <Button variant="link" size="sm" className="px-0" onClick={() => onTab('changes')}>
+          <Button variant="link" size="sm" className="px-0 pointer-coarse:px-0" onClick={() => onTab('changes')}>
             {t.employees.page.openArea(t.employees.page.tabs.changes)} <ArrowRight aria-hidden />
           </Button>
         </div>
@@ -281,12 +283,14 @@ function AreaCard({
   icon,
   title,
   figure,
+  openLabel = title,
   onOpen,
   children,
 }: {
   icon: ReactNode
   title: string
   figure: string
+  openLabel?: string
   onOpen: (() => void) | undefined
   children: ReactNode
 }) {
@@ -299,8 +303,8 @@ function AreaCard({
       <p className="text-xl font-semibold tabular-nums">{figure}</p>
       <p className="text-muted-foreground empty:hidden">{children}</p>
       {onOpen ? (
-        <Button variant="link" size="sm" className="mt-auto self-start px-0" onClick={onOpen}>
-          {t.employees.page.openArea(title)} <ArrowRight aria-hidden />
+        <Button variant="link" size="sm" className="mt-auto self-start px-0 pointer-coarse:px-0" onClick={onOpen}>
+          {t.employees.page.openArea(openLabel)} <ArrowRight aria-hidden />
         </Button>
       ) : null}
     </li>
