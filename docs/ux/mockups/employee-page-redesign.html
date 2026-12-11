@@ -820,7 +820,9 @@ function notes() {
   <tr><td>Effort from today's code</td><td>S–M</td><td>M</td><td>L (checklist rules per stage)</td></tr>
   </tbody></table></div></section>
 
-  <section class="rec-box"><h2>Recommendation: A now, with C's checklist inside it later</h2>
+  <section class="rec-box"><h2>Decision: B (11 Dec 2026)</h2><p>Dormantas approved <b>B · Overview &amp; tabs</b> over the recommendation below. It is built in WARE-65 on the employee's page only. The pane beside the Employees list keeps its one column of closed sections, so Ctrl+F and seeing everything at once stay there. The action model is a follow-up. See "As built (WARE-65)" in <code>docs/ux/employee-page.md</code>.</p></section>
+
+  <section class="rec-box"><h2>Recommended at the time: A now, with C's checklist inside it later</h2>
   <ol><li><b>Build A.</b> Regroup today's sections by area, add the section index (beside the record from about 860px, chips below it) and <b>Needs attention</b> above the sections. Each section keeps its own actions in its header, and the record's Actions menu lists them all, grouped by area. This is mostly regrouping what <code>EmployeeDetail</code> already draws, and the pane beside the list gets it too.</li>
   <li><b>Make sections a registry.</b> Each module (Workwear, Company assets, Personnel, Document Vault, Competence, Projects &amp; time) declares its sections, their counts, their attention items and their actions, each gated by permission. This is the frontend half of ADR 0001's module manifests. Future data then lands without a redesign.</li>
   <li><b>Take C's checklist as one section later</b> ("Onboarding" or "Offboarding"), shown only while there are open steps, once HR agrees on the steps and the glossary has the terms. Its rows reuse the same attention items and actions.</li>
