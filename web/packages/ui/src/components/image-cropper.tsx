@@ -20,7 +20,7 @@ export { cropImage } from '@ui-sdk/react/image'
 
 const corner = 'size-6 -translate-1/2 rounded-full border-2 border-white bg-primary shadow outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
-export function ImageCropper({ label, src, alt, aspectRatio, crop, defaultCrop, onCropChange, onCropCommit, className }: {
+export function ImageCropper({ label, src, alt, aspectRatio, crop, defaultCrop, onCropChange, onCropCommit, className, viewportClassName }: {
   /** The cropper's name ("Portrait"). */
   label: string
   src: string
@@ -32,6 +32,8 @@ export function ImageCropper({ label, src, alt, aspectRatio, crop, defaultCrop, 
   /** Once a drag, key or wheel has ended: for saving. */
   onCropCommit?: (crop: Required<ImageCrop>) => void
   className?: string
+  /** The picture's box: its height where 60% of the screen is too much (Edit Photo's sheet). */
+  viewportClassName?: string
 }) {
   return (
     <Root
@@ -44,7 +46,7 @@ export function ImageCropper({ label, src, alt, aspectRatio, crop, defaultCrop, 
       {...(onCropCommit ? { onCropCommit: (c: Required<ImageCrop>) => onCropCommit(c) } : {})}
       className={cn('flex flex-col gap-2', className)}
     >
-      <ImageCropperViewport className="aspect-(--image-cropper-aspect-ratio) max-h-[60dvh] w-full touch-none rounded-lg bg-black">
+      <ImageCropperViewport className={cn('aspect-(--image-cropper-aspect-ratio) max-h-[60dvh] w-full touch-none rounded-lg bg-black', viewportClassName)}>
         <ImageCropperImage alt={alt} className="select-none" />
         <ImageCropperSelection className="outline-2 outline-white shadow-[0_0_0_9999px_rgb(0_0_0/0.55)] focus-visible:outline-primary" />
         <ImageCropperHandle position="nw" className={corner} />

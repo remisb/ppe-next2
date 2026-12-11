@@ -12,7 +12,8 @@ import { useRef, useState } from 'react'
 
 import { PhotoImage } from '@/components/employee-photo'
 import { t } from '@/i18n'
-import { addPhotos, photoRefusal, useFileDrop } from '@/lib/photo-drop'
+import { addPhotos, photoProblem, photoRefusal, useFileDrop } from '@/lib/photo-drop'
+import { type EditTarget, PhotoEditor } from '@/components/photo-editor'
 
 /** The Photos section's state, held by the employee page so a file dropped anywhere on it lands here too. */
 export type EmployeePhotosState = ReturnType<typeof useEmployeePhotos>
@@ -38,9 +39,36 @@ export function useEmployeePhotos(employee: Pick<Employee, 'id' | 'full_name'>, 
       { confirm, mapError: photoRefusal },
     )
 
-  /** Add Photo and a drop: the files as new photos. */
-  const add = (files: File[]) => run(() => addPhotos(client, employee, files))
-  return { photos, action, message, run, add }
+  // Edit Photo (WARE-67): one of the photos, or one picture dropped or chosen, before it is saved.
+  const [editing, setEditing] = useState<EditTarget | null>(null)
+  /**
+   * Add Photo and a drop: one picture opens Edit Photo first (Save, or Save as
+   * it is); several are saved as they are.
+   */
+  const add = (files: File[]) => {
+    const [one] = files
+    if (files.length === 1 && one && photoProblem(one) === null) {
+      setMessage(undefined)
+      setEditing({ kind: 'file', file: one })
+      return Promise.resolve(true)
+    }
+    return run(() => addPhotos(client, employee, files))
+  }
+  /** Edit Photo's sheet, wherever the employee is shown (the page, the pane, any tab). */
+  const editor = (
+    <PhotoEditor
+      employee={employee}
+      target={editing}
+      onClose={() => setEditing(null)}
+      onSaved={(said) => {
+        setEditing(null)
+        setMessage(said)
+        photos.reload()
+        onChanged()
+      }}
+    />
+  )
+  return { photos, action, message, run, add, edit: (photo: EmployeePhoto) => setEditing({ kind: 'photo', photo }), editor }
 }
 
 /**
@@ -50,7 +78,9 @@ export function useEmployeePhotos(employee: Pick<Employee, 'id' | 'full_name'>, 
  */
 export function EmployeePhotos({ employee, state, rememberAs }: { employee: Employee; state: EmployeePhotosState; rememberAs: string }) {
   const { client } = useApi()
-  const { photos, action, message, run, add } = state
+  const { photos, action, message, run, add, edit } = state
+  // A photo an edit was saved from is the Original, kept as it was.
+  const originals = new Set((photos.data ?? []).map((p) => p.edited_from).filter((id): id is string => id !== null))
   const input = useRef<HTMLInputElement>(null)
   // Adding, choosing uses, the default and removing take Manage employee profiles.
   const canManage = useSession().can('employee.profile.write')
@@ -112,6 +142,11 @@ export function EmployeePhotos({ employee, state, rememberAs }: { employee: Empl
                   />
                   <div className="flex flex-wrap items-center gap-2">
                     {p.is_default ? <Badge variant="secondary">{tx.default}</Badge> : null}
+                    {originals.has(p.id) ? (
+                      <Badge variant="outline" title={tx.originalHint}>
+                        {tx.original}
+                      </Badge>
+                    ) : null}
                     {/* An AI-coloured photo says so wherever it is shown (PR-7). */}
                     {p.ai_generated ? (
                       <Badge variant="outline" title={tx.aiHint(p.consent?.by ?? 'verbal')}>
@@ -142,6 +177,9 @@ export function EmployeePhotos({ employee, state, rememberAs }: { employee: Empl
                   </fieldset>
                   {canManage ? (
                     <div className="flex flex-wrap gap-2">
+                      <Button variant="outline" size="sm" disabled={action.pending} onClick={() => edit(p)}>
+                        {tx.edit}
+                      </Button>
                       {p.is_default ? null : (
                         <Button variant="outline" size="sm" disabled={action.pending} onClick={() => void run(() => client.employeePhotos.setDefault(employee.id, p.id))}>
                           {tx.makeDefault}
