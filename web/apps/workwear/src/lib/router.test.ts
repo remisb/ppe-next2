@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { parsePath, pathOf, startRoute } from './router'
+import { employeePageTab, parsePath, pathOf, startRoute } from './router'
 
 describe('router', () => {
   it('round-trips every route', () => {
@@ -55,6 +55,11 @@ describe('router', () => {
     expect(parsePath('/employees/e1/page', '?tab=assets')).toEqual({ name: 'employeePage', id: 'e1', tab: 'assets' })
     expect(parsePath('/employees/e1/page', '?tab=overview')).toEqual({ name: 'employeePage', id: 'e1' })
     expect(parsePath('/employees/e1/page', '?tab=nope')).toEqual({ name: 'employeePage', id: 'e1' })
+    // A route naming Identity or Sizes opens their tab, as its address says.
+    expect(employeePageTab({ name: 'employeePage', id: 'e1', section: 'identity' })).toBe('person')
+    expect(employeePageTab({ name: 'employeePage', id: 'e1', edit: 'sizes' })).toBe('workwear')
+    expect(employeePageTab({ name: 'employeePage', id: 'e1', tab: 'assets', section: 'identity' })).toBe('assets')
+    expect(employeePageTab({ name: 'employeePage', id: 'e1' })).toBeUndefined()
     // Add sizes: Workwear, Sizes in their fields.
     expect(pathOf({ name: 'employeePage', id: 'e1', edit: 'sizes' })).toBe('/employees/e1/page?tab=workwear&edit=sizes')
     expect(parsePath('/employees/e1/page', '?tab=workwear&edit=sizes')).toEqual({ name: 'employeePage', id: 'e1', tab: 'workwear', edit: 'sizes' })

@@ -234,7 +234,7 @@ export function pathOf(route: Route): string {
     case 'employee':
       return `/employees/${encodeURIComponent(route.id)}`
     case 'employeePage': {
-      const tab = route.tab ?? (route.section === 'identity' ? 'person' : route.edit === 'sizes' ? 'workwear' : undefined)
+      const tab = employeePageTab(route)
       const q = new URLSearchParams()
       if (tab && tab !== 'overview') q.set('tab', tab)
       if (route.edit) q.set('edit', route.edit)
@@ -277,6 +277,11 @@ export function pathOf(route: Route): string {
     default:
       return fixed[route.name]
   }
+}
+
+/** The tab an employeePage route opens: its own, else the one its section or edit is on (Identity on Person, Sizes on Workwear). */
+export function employeePageTab(route: Extract<Route, { name: 'employeePage' }>): EmployeeTab | undefined {
+  return route.tab ?? (route.section === 'identity' ? 'person' : route.edit === 'sizes' ? 'workwear' : undefined)
 }
 
 export type { NavigateOptions } from '@ppe/app-shell'

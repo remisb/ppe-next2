@@ -3353,25 +3353,44 @@ test("the employee's page: the list opens her beside it, every other link her pa
   await page.setViewportSize({ width: 1440, height: 900 })
   const employeesLink = page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Employees', exact: true })
 
-  // From an order: the employee's name opens her page, named by the order, in the Employees section.
+  // From an order: the employee's name opens her page on Workwear, named by the order, in the Employees section.
   await page.goto('/orders')
   let order = await openOrder(recordNumber)
-  const name = order.locator('a[href$="/page"]')
+  const name = order.locator('a[href*="/page"]')
+  await expect(name).toHaveAttribute('href', /\/page\?tab=workwear$/)
   const who = (await name.textContent())!.trim()
   await name.click()
-  await expect(page).toHaveURL(/\/employees\/[0-9a-f-]{36}\/page$/)
-  const pageURL = page.url()
+  await expect(page).toHaveURL(/\/employees\/[0-9a-f-]{36}\/page\?tab=workwear$/)
+  const pageURL = page.url().replace(/\?.*$/, '')
   await expect(page.getByRole('heading', { level: 1, name: who })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Employees', exact: true })).toHaveCount(0)
   await expect(employeesLink).toHaveAttribute('aria-current', /page|true/)
   // No pane: no Close, no Open page.
   await expect(page.getByRole('button', { name: 'Close employee' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Open page' })).toHaveCount(0)
-  // Two columns where it has the room: the person (Sizes) beside what was given.
-  const given = (await page.getByRole('button', { name: /^Items given/ }).boundingBox())!
-  const sizes = (await page.getByRole('heading', { name: 'Sizes', exact: true }).boundingBox())!
-  expect(sizes.x, 'Sizes beside Items given').toBeGreaterThan(given.x + given.width)
-  // Its way back says the order and returns to it.
+  // Tabs (WARE-65): Overview first, then each area the Administrator may see; Workwear open, its parts shown open.
+  const tabs = page.getByRole('tablist', { name: 'Parts of the record' })
+  await expect(tabs.getByRole('tab')).toHaveText([/^Overview/, /^Person/, /^Employment/, /^Workwear/, /^Company assets/, /^Documents/, /^Changes/])
+  await expect(tabs.getByRole('tab', { name: /^Workwear/ })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('heading', { name: 'Sizes', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /^Items given/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Items given/ })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: `Receipt ${recordNumber}` }).first()).toBeVisible()
+  // Each tab is in the address; Back returns to the one before.
+  await tabs.getByRole('tab', { name: /^Person/ }).click()
+  await expect(page).toHaveURL(/\/page\?tab=person$/)
+  await expect(page.getByRole('heading', { name: 'Sizes', exact: true })).toHaveCount(0)
+  await tabs.getByRole('tab', { name: /^Overview/ }).click()
+  await expect(page).toHaveURL(pageURL)
+  await expect(page.getByRole('heading', { name: 'Needs attention' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Latest changes' })).toBeVisible()
+  await page.goBack()
+  await expect(page).toHaveURL(/\/page\?tab=person$/)
+  await expect(tabs.getByRole('tab', { name: /^Person/ })).toHaveAttribute('aria-selected', 'true')
+  // A reload keeps the tab.
+  await page.reload()
+  await expect(page.getByRole('tablist', { name: 'Parts of the record' }).getByRole('tab', { name: /^Person/ })).toHaveAttribute('aria-selected', 'true')
+  // Its way back says the order and returns to it at once, over the tabs chosen on the page.
   await page.getByRole('button', { name: recordNumber, exact: true }).click()
   await expect(page).toHaveURL(/\/orders\/[0-9a-f-]{36}$/)
   order = page.getByRole('complementary', { name: 'Order' })
@@ -3388,6 +3407,7 @@ test("the employee's page: the list opens her beside it, every other link her pa
   // Open page, a tool of the pane: the page, its way back Employees, to the list with her open.
   await pane.getByRole('button', { name: 'Open page' }).click()
   await expect(page).toHaveURL(pageURL)
+  // The pane has no tabs: its parts are one column, closed at first.
   await page.getByRole('button', { name: 'Employees', exact: true }).click()
   await expect(page).toHaveURL(/\/employees\/[0-9a-f-]{36}$/)
   await expect(pane.getByRole('heading', { level: 2, name: who })).toBeVisible()
@@ -3402,8 +3422,11 @@ test("the employee's page: the list opens her beside it, every other link her pa
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto('/orders')
   order = await openOrder(recordNumber)
-  await order.locator('a[href$="/page"]').click()
-  await expect(page).toHaveURL(pageURL)
+  await order.locator('a[href*="/page"]').click()
+  await expect(page).toHaveURL(`${pageURL}?tab=workwear`)
+  // The tabs scroll sideways inside their row, never the page.
+  await page.getByRole('tab', { name: /^Changes/ }).click()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'the employee page scrolls sideways at 375px').toBe(true)
   await page.getByRole('button', { name: `Back to ${recordNumber}` }).click()
   await expect(page).toHaveURL(/\/orders\/[0-9a-f-]{36}$/)
   await page.setViewportSize(before)
@@ -5025,9 +5048,10 @@ test('Document Vault: Personnel Documents alone lists the ID documents, never th
     await expect(tab.locator('body')).not.toContainText(passport.documentNumber)
     // Upload Document… is not offered: no one adds an ID document here.
     await expect(tab.getByRole('button', { name: /^Upload Document/ })).toHaveCount(0)
-    // It opens on the holder's page, at the Identity section.
+    // It opens on the holder's page, on Person, at the Identity section.
     await row.getByRole('link', { name: 'Passport' }).click()
-    await expect(tab).toHaveURL(/\/employees\/[0-9a-f-]{36}\/page#identity$/)
+    await expect(tab).toHaveURL(/\/employees\/[0-9a-f-]{36}\/page\?tab=person#identity$/)
+    await expect(tab.getByRole('tab', { name: /^Person/ })).toHaveAttribute('aria-selected', 'true')
     await expect(tab.locator('#identity')).toBeVisible()
   } finally {
     await context.close()

@@ -18,7 +18,7 @@ import { CommandPalette, type PaletteApp, type PaletteSection } from '@/componen
 import { t } from '@/i18n'
 import { useOpenKey } from '@/lib/open-sections'
 import { type EmployeeTab } from '@/lib/employee-page'
-import { type Route, cameFrom, canGoBack, kept, linkTo, startRoute, useRouter } from '@/lib/router'
+import { type Route, cameFrom, canGoBack, employeePageTab, kept, linkTo, startRoute, useRouter } from '@/lib/router'
 import { type GoTarget, shortcutList, useShortcuts } from '@/lib/shortcuts'
 import { seesVault } from '@/lib/vault'
 import { draftLineCount } from '@/lib/working-order'
@@ -320,10 +320,10 @@ export function App() {
         ? { label: from, onBack: () => window.history.go(-(steps + 1)) }
         : { label: t.employees.title, onBack: () => navigate({ name: 'employees' }) }
     const onTab = (tab: EmployeeTab) => {
-      if (tab === (r.tab ?? 'overview')) return
+      if (tab === (employeePageTab(r) ?? 'overview')) return
       navigate({ name: 'employeePage', id: r.id, ...(from ? { from } : {}), ...(tab === 'overview' ? {} : { tab }) }, { scroll: false, keep: { tabSteps: steps + 1 } })
     }
-    return { page: true as const, back, tab: r.tab, onTab, editSizes: r.edit === 'sizes' }
+    return { page: true as const, back, tab: employeePageTab(r), onTab, editSizes: r.edit === 'sizes' }
   }
 
   // No grid in print: the navigation is hidden there, and the page would fall into its narrow column.
