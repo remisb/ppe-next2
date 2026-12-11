@@ -3387,7 +3387,10 @@ test("the employee's page: the list opens her beside it, every other link her pa
   // turned a quarter right and saved, the header shows it, 800 × 680 from the 680 × 800 card.
   // (Both photos are removed again after: later steps know her without one.)
   const header = page.locator('[data-slot=record-header]')
-  await expect(header.getByRole('button', { name: 'Add Photo' })).toBeVisible()
+  // The photo is in the title's row; Add Photo is also a tool in the action bar below it (WARE-66).
+  const photoSlot = header.locator('[data-slot=record-row]')
+  await expect(photoSlot.getByRole('button', { name: 'Add Photo' })).toBeVisible()
+  await expect(header.locator('[data-slot=action-bar]').getByRole('button', { name: 'Add Photo' })).toBeVisible()
   await header.locator('input[type=file]').setInputFiles(join(repoRoot, 'web/e2e/fixtures/sim-cards/card-1-front.png'))
   const newPhoto = page.getByRole('dialog', { name: `New Photo: ${who}` })
   await expect(newPhoto.getByRole('button', { name: 'Save as it is' })).toBeVisible()
@@ -3422,7 +3425,7 @@ test("the employee's page: the list opens her beside it, every other link her pa
     await page.getByRole('button', { name: 'Remove', exact: true }).first().click()
     await expect(page.getByRole('heading', { name: new RegExp(`^Photos\\s*${1 - i}$`) })).toBeVisible()
   }
-  await expect(header.getByRole('button', { name: 'Add Photo' })).toBeVisible()
+  await expect(photoSlot.getByRole('button', { name: 'Add Photo' })).toBeVisible()
   await page.goBack()
   await page.goBack()
   await page.goBack()
