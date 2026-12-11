@@ -21,12 +21,14 @@ import (
 
 // Audit event names. They are written on the employee, so they show in the
 // employee's Changes: added (with the file's facts, and an AI-coloured one's
-// consent), its uses changed, the default moved, removed.
+// consent), its uses changed, the default moved, removed, and edited (the
+// new photo's facts and the one it was edited from).
 const (
 	EventAdded          = "employee.photo_added"
 	EventUsesChanged    = "employee.photo_uses_changed"
 	EventDefaultChanged = "employee.photo_default_changed"
 	EventRemoved        = "employee.photo_removed"
+	EventEdited         = "employee.photo_edited"
 	auditEntity         = "employee"
 )
 
@@ -106,19 +108,9 @@ func (s *Service) Add(ctx context.Context, employeeID uuid.UUID, u Upload, usesI
 	if u.AIGenerated && slices.Contains(uses, UseIDBadge) {
 		return Photo{}, fieldError("uses", "cannot make an AI-coloured photo the ID badge's")
 	}
-	if len(u.Data) == 0 {
-		return Photo{}, fieldError("file", "is empty")
-	}
-	if len(u.Data) > MaxBytes {
-		return Photo{}, ErrFileTooLarge
-	}
-	contentType := files.Sniff(u.Data)
-	if contentType != files.JPEG && contentType != files.PNG {
-		return Photo{}, ErrFileType
-	}
-	data, err := files.Clean(contentType, u.Data)
+	data, contentType, err := picture(u.Data)
 	if err != nil {
-		return Photo{}, fieldError("file", "is damaged")
+		return Photo{}, err
 	}
 	// The employee first, so no file is stored for one that is not there.
 	if _, err := s.repo.List(ctx, employeeID); err != nil {
@@ -157,6 +149,99 @@ func (s *Service) Add(ctx context.Context, employeeID uuid.UUID, u Upload, usesI
 		return Photo{}, err
 	}
 	return p, nil
+}
+
+// picture checks an uploaded photo's bytes, at most 10 MB of a JPEG or PNG,
+// and answers them with their metadata removed but for which way up it is.
+func picture(in []byte) (data []byte, contentType string, err error) {
+	if len(in) == 0 {
+		return nil, "", fieldError("file", "is empty")
+	}
+	if len(in) > MaxBytes {
+		return nil, "", ErrFileTooLarge
+	}
+	contentType = files.Sniff(in)
+	if contentType != files.JPEG && contentType != files.PNG {
+		return nil, "", ErrFileType
+	}
+	if data, err = files.Clean(contentType, in); err != nil {
+		return nil, "", fieldError("file", "is damaged")
+	}
+	return data, contentType, nil
+}
+
+// Edit keeps an edited picture of one of the employee's photos (Edit Photo:
+// cropped, turned, straightened, its tone changed in the browser) as a new
+// photo, edited_from it. The original stays; the edit takes over its uses and,
+// were it the default, the default, and keeps an AI-coloured original's label
+// and consent. The file is checked as Add checks one, and stored before its row.
+func (s *Service) Edit(ctx context.Context, employeeID, photoID uuid.UUID, u Upload, actor uuid.UUID) (Photo, error) {
+	if actor == uuid.Nil {
+		return Photo{}, fieldError("actor", "is required")
+	}
+	if s.files == nil {
+		return Photo{}, ErrNoStorage
+	}
+	data, contentType, err := picture(u.Data)
+	if err != nil {
+		return Photo{}, err
+	}
+	// The original first, so no file is stored for one that is not there.
+	src, err := s.repo.Photo(ctx, employeeID, photoID)
+	if err != nil {
+		return Photo{}, err
+	}
+	sum := sha256.Sum256(data)
+	p := Photo{
+		ID: s.newID(), EmployeeID: employeeID, FileName: photoName(editedName(src.FileName), contentType), ContentType: contentType,
+		SizeBytes: int64(len(data)), SHA256: hex.EncodeToString(sum[:]), UploadedAt: s.now(), UploadedByUserID: actor,
+		EditedFrom: &src.ID,
+	}
+	p.ObjectKey = "employee-photos/" + employeeID.String() + "/" + p.ID.String() + files.Ext(contentType)
+	if err := s.files.Put(ctx, p.ObjectKey, bytes.NewReader(data), p.SizeBytes, contentType); err != nil {
+		return Photo{}, fmt.Errorf("employeephoto: storing photo: %w", err)
+	}
+	err = s.repo.Apply(ctx, employeeID, func(cur []Photo) ([]Photo, []audit.Event, error) {
+		i := indexOf(cur, photoID)
+		if i < 0 {
+			return nil, nil, ErrNotFound
+		}
+		orig := cur[i]
+		// As it is now, under the employee's lock: its uses and default pass to the edit.
+		p.Uses, p.IsDefault = orig.Uses, orig.IsDefault
+		p.AIGenerated, p.Consent = orig.AIGenerated, orig.Consent
+		orig.Uses, orig.IsDefault = []string{}, false
+		facts := photoFacts(p)
+		facts["edited_from"] = orig.ID
+		evs := make([]audit.Event, 0, 2)
+		ev, err := s.event(actor, EventEdited, employeeID, p.UploadedAt, facts)
+		if err != nil {
+			return nil, nil, err
+		}
+		evs = append(evs, ev)
+		if p.IsDefault {
+			if ev, err = s.event(actor, EventDefaultChanged, employeeID, p.UploadedAt, map[string]any{"photo_id": p.ID}); err != nil {
+				return nil, nil, err
+			}
+			evs = append(evs, ev)
+		}
+		return []Photo{orig, p}, evs, nil
+	})
+	if err != nil {
+		return Photo{}, err
+	}
+	return p, nil
+}
+
+// editedName is the name an edit of a photo named name is listed under,
+// before photoName gives it its extension: "jonas edited" from "jonas.png",
+// and again from "jonas edited.png".
+func editedName(name string) string {
+	base := strings.TrimSuffix(name, path.Ext(name))
+	if strings.HasSuffix(base, " edited") {
+		return base
+	}
+	return base + " edited"
 }
 
 // SetUses replaces the uses a photo serves; none clears them. An AI-coloured

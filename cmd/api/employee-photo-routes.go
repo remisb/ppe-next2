@@ -30,6 +30,8 @@ func registerEmployeePhotoRoutes(rt *router, photos *employeephoto.Service) {
 	rt.restricted("PUT /api/v1/employee-photos/{id}/{photoID}", h.update, role.EmployeeProfilesManage)
 	rt.restricted("PUT /api/v1/employee-photos/{id}/{photoID}/default", h.setDefault, role.EmployeeProfilesManage)
 	rt.restricted("DELETE /api/v1/employee-photos/{id}/{photoID}", h.remove, role.EmployeeProfilesManage)
+	// Edit Photo (WARE-67): the profile's managers only; Personnel Documents adds a portrait but edits none.
+	rt.restricted("POST /api/v1/employee-photos/{id}/{photoID}/edits", h.edit, role.EmployeeProfilesManage)
 }
 
 // list answers the employee's photos, the default first.
@@ -73,6 +75,35 @@ func (h *employeePhotoHandler) upload(w http.ResponseWriter, r *http.Request) {
 	// An AI-coloured photo (Import Documents' Make Colour Photo) says so, with how the person consented.
 	upload := employeephoto.Upload{FileName: fileName, Data: data, AIGenerated: r.FormValue("ai_generated") == "true", ConsentBy: r.FormValue("consent")}
 	p, err := h.photos.Add(r.Context(), id, upload, r.MultipartForm.Value["uses"], actor)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, p)
+}
+
+// edit takes a multipart form with one "file", the edited picture of the
+// photo, and answers the new photo (201): edited_from the original, which keeps.
+func (h *employeePhotoHandler) edit(w http.ResponseWriter, r *http.Request) {
+	id, photoID, ok := h.ids(w, r)
+	if !ok {
+		return
+	}
+	const shape = "send the edited photo as multipart/form-data, in a field named file"
+	if !parseMultipart(w, r, employeephoto.MaxBytes+64<<10, employeephoto.ErrFileTooLarge, shape) {
+		return
+	}
+	defer r.MultipartForm.RemoveAll()
+	data, fileName, ok := formFile(w, r, "file", employeephoto.MaxBytes, shape)
+	if !ok {
+		return
+	}
+	actor, err := actorID(r)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	p, err := h.photos.Edit(r.Context(), id, photoID, employeephoto.Upload{FileName: fileName, Data: data}, actor)
 	if err != nil {
 		writeError(w, r, err)
 		return

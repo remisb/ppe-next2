@@ -159,3 +159,104 @@ func TestPostgresAIColouredPhoto(t *testing.T) {
 		t.Errorf("made the ID badge's later: %v, want ErrInvalid", err)
 	}
 }
+
+// Edit Photo (WARE-67): an edit is a new photo edited_from the original,
+// which stays; the edit takes over the original's uses and default.
+func TestPostgresEditPhoto(t *testing.T) {
+	svc, pool, emp, actor := setup(t)
+	ctx := context.Background()
+	orig, err := svc.Add(ctx, emp, Upload{FileName: "jonas.png", Data: pngBytes(t, 40)}, []string{UseProfile, UseIDBadge}, actor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := svc.Add(ctx, emp, Upload{FileName: "other.png", Data: pngBytes(t, 41)}, []string{UseSizing}, actor)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	edit, err := svc.Edit(ctx, emp, orig.ID, Upload{FileName: "blob", Data: pngBytes(t, 42)}, actor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if edit.EditedFrom == nil || *edit.EditedFrom != orig.ID || !edit.IsDefault || len(edit.Uses) != 2 || edit.FileName != "jonas edited.png" {
+		t.Errorf("edit = %+v, want default, uses [profile id_badge], edited from the original, named jonas edited.png", edit)
+	}
+	ps, err := svc.List(ctx, emp)
+	if err != nil || len(ps) != 3 || ps[0].ID != edit.ID {
+		t.Fatalf("listed = %+v, %v; want three, the edit first as the default", ps, err)
+	}
+	for _, p := range ps {
+		switch p.ID {
+		case orig.ID:
+			if p.IsDefault || len(p.Uses) != 0 || p.EditedFrom != nil {
+				t.Errorf("original after the edit = %+v, want kept, not default, no uses", p)
+			}
+		case other.ID:
+			if p.IsDefault || len(p.Uses) != 1 {
+				t.Errorf("other photo = %+v, want left as it was", p)
+			}
+		}
+	}
+	// An edit of the edit is named once, and from a photo that is not the default leaves the default alone.
+	again, err := svc.Edit(ctx, emp, other.ID, Upload{Data: pngBytes(t, 43)}, actor)
+	if err != nil || again.IsDefault || len(again.Uses) != 1 || again.Uses[0] != UseSizing {
+		t.Errorf("edit of a non-default photo = %+v, %v", again, err)
+	}
+	if twice, err := svc.Edit(ctx, emp, edit.ID, Upload{Data: pngBytes(t, 44)}, actor); err != nil || twice.FileName != "jonas edited.png" || !twice.IsDefault {
+		t.Errorf("edit of the edit = %+v, %v", twice, err)
+	}
+
+	if _, err := svc.Edit(ctx, emp, orig.ID, Upload{Data: []byte("%PDF-1.4 x")}, actor); !errors.Is(err, ErrFileType) {
+		t.Errorf("pdf: %v, want ErrFileType", err)
+	}
+	if _, err := svc.Edit(ctx, emp, orig.ID, Upload{}, actor); !errors.Is(err, ErrInvalid) {
+		t.Errorf("empty: %v, want ErrInvalid", err)
+	}
+	if _, err := svc.Edit(ctx, emp, uuid.New(), Upload{Data: pngBytes(t, 45)}, actor); !errors.Is(err, ErrNotFound) {
+		t.Errorf("unknown photo: %v, want ErrNotFound", err)
+	}
+	if err := svc.Remove(ctx, emp, other.ID, actor); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Edit(ctx, emp, other.ID, Upload{Data: pngBytes(t, 46)}, actor); !errors.Is(err, ErrNotFound) {
+		t.Errorf("removed photo: %v, want ErrNotFound", err)
+	}
+	// Another employee's photo is not this employee's to edit.
+	emp2 := uuid.New()
+	if _, err := pool.Exec(ctx, `INSERT INTO employees (id, first_name, last_name, notes, created_at, updated_at,
+		created_by_user_id, updated_by_user_id) VALUES ($1, 'Ona', 'Kazlauskienė', '', now(), now(), $2, $2)`, emp2, actor); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Edit(ctx, emp2, orig.ID, Upload{Data: pngBytes(t, 47)}, actor); !errors.Is(err, ErrNotFound) {
+		t.Errorf("another employee's photo: %v, want ErrNotFound", err)
+	}
+
+	var editedFrom string
+	if err := pool.QueryRow(ctx, `SELECT after->>'edited_from' FROM audit_events WHERE entity_id = $1 AND event = $2 ORDER BY occurred_at LIMIT 1`,
+		emp, EventEdited).Scan(&editedFrom); err != nil || editedFrom != orig.ID.String() {
+		t.Errorf("photo_edited's edited_from = %q, %v; want the original", editedFrom, err)
+	}
+	for ev, want := range map[string]int{EventEdited: 3, EventDefaultChanged: 3} {
+		var n int
+		if err := pool.QueryRow(ctx, `SELECT count(*) FROM audit_events WHERE entity_id = $1 AND event = $2`, emp, ev).Scan(&n); err != nil || n != want {
+			t.Errorf("%s events = %d (%v), want %d", ev, n, err, want)
+		}
+	}
+}
+
+// An edit of an AI-coloured photo stays labelled, with the person's consent.
+func TestPostgresEditAIColouredPhoto(t *testing.T) {
+	svc, _, emp, actor := setup(t)
+	ctx := context.Background()
+	p, err := svc.Add(ctx, emp, Upload{FileName: "ai.png", Data: pngBytes(t, 50), AIGenerated: true, ConsentBy: "verbal"}, []string{UseProfile}, actor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	edit, err := svc.Edit(ctx, emp, p.ID, Upload{Data: pngBytes(t, 51)}, actor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !edit.AIGenerated || edit.Consent == nil || edit.Consent.By != "verbal" {
+		t.Errorf("edit = %+v, want AI-coloured with verbal consent", edit)
+	}
+}
