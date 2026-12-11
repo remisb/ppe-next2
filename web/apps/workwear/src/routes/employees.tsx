@@ -438,10 +438,13 @@ export function Employees({
         employee={editing === 'new' || editing === null ? undefined : editing}
         sizes={sizes.data}
         onClose={() => setEditing(null)}
-        onSaved={() => {
+        onSaved={(saved) => {
           setEditing(null)
           employees.reload()
           pairs.reload()
+          // The employee just added or changed opens, so the user sees them (WARE-56).
+          open(saved.id)
+          setPaneVersion((v) => v + 1)
         }}
         // Add New Employee's Use This Employee: the employee already here opens instead.
         onUseExisting={(e) => {
@@ -468,8 +471,14 @@ export function Employees({
         sizes={sizes.data}
         onClose={() => setSizing(null)}
         onSaved={() => {
+          const saved = sizing
           setSizing(null)
           employees.reload()
+          // Edit Sizes from the list is a correction too: the employee opens (WARE-56).
+          if (saved) {
+            open(saved.id)
+            setPaneVersion((v) => v + 1)
+          }
         }}
       />
     </ListDetail>

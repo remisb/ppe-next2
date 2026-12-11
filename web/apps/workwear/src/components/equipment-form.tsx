@@ -5,7 +5,7 @@ import { Field, Input, Select, Textarea, controlProps } from '@ppe/ui/components
 import { FormSheet, FormSheetActions } from '@ppe/ui/components/form-sheet'
 import { errorText } from '@ppe/ui/lib/use-load'
 import { linkVariants } from '@ppe/ui/components/link'
-import { type FormEvent, useEffect, useRef, useState } from 'react'
+import { type FormEvent, useEffect, useId, useRef, useState } from 'react'
 
 import { t } from '@/i18n'
 import {
@@ -36,6 +36,8 @@ export function EquipmentForm({
   onSaved: (saved: Asset, added: boolean) => void
   onOpenExisting: (id: string) => void
 }) {
+  // Its own id: the list and the record open beside it each hold one of these forms (WARE-56).
+  const formId = useId()
   const { client } = useApi()
   const existing = item !== 'new' && item !== null ? item : undefined
   const [draft, setDraft] = useState<EquipmentDraft>(emptyEquipmentDraft)
@@ -98,9 +100,9 @@ export function EquipmentForm({
       onClose={onClose}
       title={existing ? t.assets.editAsset : t.assets.addAsset}
       description={t.assets.equipmentFormDescription}
-footer={<FormSheetActions form="equipment-form" onCancel={onClose} busy={saving} />}
+footer={<FormSheetActions form={formId} onCancel={onClose} busy={saving} />}
     >
-      <form id="equipment-form" onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2">
+      <form id={formId} onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <Field label={t.assets.name} required error={errors.name}>
             {(p) => <Input {...controlProps(p)} autoComplete="off" value={draft.name} onChange={(e) => set('name', e.target.value)} />}
