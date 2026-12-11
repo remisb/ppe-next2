@@ -3,7 +3,8 @@ import { useApi, useSession } from '@ppe/app-shell'
 import { RecordChanges } from '@ppe/audit'
 import { Badge } from '@ppe/ui/components/badge'
 import { Button } from '@ppe/ui/components/button'
-import { DisclosureSection } from '@ppe/ui/components/disclosure-section'
+import { DisclosureSection, OpenSections } from '@ppe/ui/components/disclosure-section'
+import { Tab, TabList, TabPanel, Tabs } from '@ppe/ui/components/tabs'
 import { ExportSheet } from '@ppe/ui/components/export-sheet'
 import { Field, Select, controlProps } from '@ppe/ui/components/field'
 import { SortMenu, SortableHead } from '@ppe/ui/components/sortable'
@@ -14,7 +15,7 @@ import { type SortColumn, type SortState, sortRows } from '@ppe/ui/lib/sort'
 import { errorText, useLoad } from '@ppe/ui/lib/use-load'
 import { cn } from '@ppe/ui/lib/utils'
 import { Download, FileText, Pencil, RotateCcw } from 'lucide-react'
-import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react'
+import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 
 import { OrderStatusBadge } from '@/components/order-status'
 import { formatDate } from '@/components/dashboard'
@@ -28,6 +29,7 @@ import { EmployeeForm } from '@/components/employee-form'
 import { MergeEmployeesSheet } from '@/components/merge-employees-sheet'
 import { HeldAssets } from '@/components/held-assets'
 import { RecordPreview } from '@/components/record-preview'
+import { EmployeeOverview, attentionFor, useOverviewData } from '@/components/employee-overview'
 import { RelativeDate } from '@ppe/ui/components/relative-date'
 import { linkVariants } from '@ppe/ui/components/link'
 import { Fact, FactGrid } from '@ppe/ui/components/facts'
@@ -40,7 +42,9 @@ import { type Due, type EmployeeItem, employeeItems, loadAllOrders, replacements
 import { formatUsage } from '@/lib/history'
 import { itemsGivenExportColumns } from '@/lib/items-given-export'
 import { missingSizes } from '@/lib/missing-sizes'
+import { type EmployeeTab, openTab, tabAttention, visibleTabs } from '@/lib/employee-page'
 import { useOpenKey } from '@/lib/open-sections'
+import { todayIn } from '@/lib/assets'
 import { type Route, linkTo } from '@/lib/router'
 import { sizeRank } from '@/lib/sort'
 import { clothingBands, clothingSizeLabel, formatMonths, formatSize } from '@/lib/utils'
@@ -62,7 +66,15 @@ export type EmployeePlace =
       /** Her name, code or sizes changed, or she was deleted: the list shows them too. */
       onChanged: () => void
     }
-  | { page: true; back: { label: string; onBack: () => void } }
+  | {
+      page: true
+      back: { label: string; onBack: () => void }
+      /** The tab asked for (the address's ?tab=); Overview when none or one the viewer does not see. */
+      tab: EmployeeTab | undefined
+      onTab: (tab: EmployeeTab) => void
+      /** Open Sizes in their fields once loaded (the Employee Dashboard's Add sizes). */
+      editSizes?: boolean | undefined
+    }
 
 /**
  * One employee: details and size defaults, the items given to them with a
@@ -70,9 +82,9 @@ export type EmployeePlace =
  * ordered but not yet given. Items come from order snapshots, so they show
  * what was actually issued. New order and Reorder start Create Order for
  * them; Edit details is a tool, Merge and Delete are under ⋯. Changes lists
- * who changed their details and sizes, and when. The same record beside the
- * list and on its page; the page lays it out in two columns where it has the
- * room (its own container, @4xl).
+ * who changed their details and sizes, and when. The same parts beside the
+ * list, in one column of sections closed at first, and on its page, in tabs
+ * after an Overview (WARE-65, docs/ux/employee-page.md).
  */
 export function EmployeeDetail({ id, place, navigate }: { id: string; place: EmployeePlace; navigate: (to: Route) => void }) {
   const onChanged = place.page ? () => {} : place.onChanged
@@ -169,6 +181,22 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
   const tz = settings.data?.timezone
   const e = employee.data
   const missing = e && seesSizes ? missingSizes(e) : { clothing: false, shoes: false }
+  // The page's tabs: those the viewer sees, the one asked for if among them, and Needs attention's dots.
+  const tabs = visibleTabs((p) => session.can(p))
+  const tab = place.page ? openTab(place.tab, tabs) : 'overview'
+  const overview = useOverviewData(id, place.page, e?.updated_at)
+  const attention = e
+    ? attentionFor(e, { due, ordered: items.ordered, missing: seesSizes ? missing : null, today: todayIn(tz) }, overview)
+    : []
+  // Add sizes: Sizes in their fields once she is loaded, once.
+  const startSizes = place.page && place.editSizes === true && managesSizes
+  const startedSizes = useRef(false)
+  useEffect(() => {
+    if (startSizes && e && !startedSizes.current) {
+      startedSizes.current = true
+      setInPlace('sizes')
+    }
+  }, [startSizes, e])
 
   // Delete is here and under ⋯ in the table, never on a list row a phone scrolls past.
   const remove = (emp: Employee) =>
@@ -187,6 +215,301 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
         },
       },
     )
+
+  // The parts, drawn once each and laid out below: in one column beside the list, in tabs on the page.
+  const renderParts = (e: Employee) => {
+    const reload = () => {
+      employee.reload()
+      onChanged()
+    }
+    // Sizes are what Create Order resolves from, so they are edited here, in place: the values become their fields.
+    const sizesPart = seesSizes ? (
+      <section aria-labelledby="sizes-heading">
+        <div className="flex min-h-12 items-center justify-between gap-3 pt-2">
+          <h2 id="sizes-heading" className="font-semibold">
+            {t.employees.sizes}
+          </h2>
+          {sizing ? (
+            <p className="text-muted-foreground">{t.employees.futureOnly}</p>
+          ) : managesSizes ? (
+            <Button ref={editSizesButton} size="sm" variant="outline" aria-label={t.employees.editSizes} onClick={() => openSizes('height')}>
+              <Pencil aria-hidden /> {t.common.edit}
+            </Button>
+          ) : null}
+        </div>
+        {sizing ? (
+          <form
+            aria-label={t.employees.editSizesTitle(e.full_name)}
+            onSubmit={draft.submit}
+            onKeyDown={(ev) => {
+              if (ev.key === 'Escape') {
+                ev.preventDefault()
+                closeInPlace()
+              }
+            }}
+            className="grid gap-3 pt-2 pb-4 sm:grid-cols-3 sm:gap-4"
+          >
+            <SizeFields draft={draft} sizes={sizes.data} autoFocus={focusField} />
+            {draft.error ? (
+              <p role="alert" className="col-span-full text-destructive">
+                {draft.error}
+              </p>
+            ) : null}
+            <div className="col-span-full flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={closeInPlace}>
+                {t.common.cancel}
+              </Button>
+              <Button type="submit" disabled={draft.busy}>
+                {draft.busy ? t.common.saving : t.common.save}
+              </Button>
+            </div>
+          </form>
+        ) : (
+          <FactGrid ruled={false} className="grid-cols-3 pt-2 pb-4">
+            {/* As in the list: grey when a saved clothing size makes the height unnecessary. A missing size opens its field. */}
+            <Fact label={t.employees.height}>
+              {e.height_cm ? (
+                t.employees.heightCm(e.height_cm)
+              ) : (
+                <SetMissing label={t.employees.height} optional={!missing.clothing} onClick={managesSizes ? () => openSizes('height') : undefined} />
+              )}
+            </Fact>
+            <Fact label={t.employees.clothing}>
+              {missing.clothing ? (
+                <SetMissing label={t.employees.clothing} onClick={managesSizes ? () => openSizes('clothing') : undefined} />
+              ) : (
+                clothingSizeLabel(clothingBands(sizes.data?.clothing ?? []), e.clothing_size)
+              )}
+            </Fact>
+            <Fact label={t.employees.shoes}>
+              {missing.shoes ? <SetMissing label={t.employees.shoes} onClick={managesSizes ? () => openSizes('shoe') : undefined} /> : formatSize(e.shoe_size)}
+            </Fact>
+          </FactGrid>
+        )}
+      </section>
+    ) : null
+    // The preferred language, edited in place as the sizes are, and the notes. ruledAbove: below the sizes in one box.
+    const profilePart = (ruledAbove: boolean) =>
+      seesProfile ? (
+        <div className={cn('grid gap-4 py-4', ruledAbove && 'border-t border-border')}>
+          {inPlace === 'language' ? (
+            <form
+              aria-label={t.employees.editLanguage}
+              onSubmit={(ev) => void saveLanguage(ev, e)}
+              onKeyDown={(ev) => {
+                if (ev.key === 'Escape') {
+                  ev.preventDefault()
+                  closeInPlace()
+                }
+              }}
+              className="grid gap-4 sm:grid-cols-3 sm:items-end"
+            >
+              <Field label={t.employees.preferredLanguage}>
+                {(p) => (
+                  // Each language named in itself, as on Account.
+                  <Select {...controlProps(p)} autoFocus value={language} onChange={(ev) => setLanguage(ev.target.value)}>
+                    <option value="">{t.employees.notSet}</option>
+                    {languages.map((l) => (
+                      <option key={l.value} value={l.value} lang={l.value}>
+                        {l.label}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+              <div className="flex justify-end gap-2 sm:col-span-2">
+                <Button type="button" variant="outline" onClick={closeInPlace}>
+                  {t.common.cancel}
+                </Button>
+                <Button type="submit">{t.common.save}</Button>
+              </div>
+              {languageError ? (
+                <p role="alert" className="col-span-full text-destructive">
+                  {languageError}
+                </p>
+              ) : null}
+            </form>
+          ) : (
+            <div className="flex items-start justify-between gap-3">
+              <dl>
+                <Fact label={t.employees.preferredLanguage}>
+                  <span lang={e.preferred_language ?? undefined}>{languages.find((l) => l.value === e.preferred_language)?.label ?? '–'}</span>
+                </Fact>
+              </dl>
+              {managesProfile ? (
+                <Button ref={editLanguageButton} size="sm" variant="outline" aria-label={t.employees.editLanguage} onClick={() => openLanguage(e)}>
+                  <Pencil aria-hidden /> {t.common.edit}
+                </Button>
+              ) : null}
+            </div>
+          )}
+          {e.notes ? (
+            <dl>
+              <dt className="text-muted-foreground">{t.employees.notes}</dt>
+              <dd className="mt-0.5 whitespace-pre-line">{e.notes}</dd>
+            </dl>
+          ) : null}
+        </div>
+      ) : null
+    // Flat, between two rules, as a pane's facts; while a part is edited in place, its rules are the focus colour.
+    const ruled = (children: ReactNode, className?: string) => (
+      <div className={cn('mb-6 border-y border-border text-sm transition-colors sm:max-w-2xl', inPlace && 'border-ring', className)}>{children}</div>
+    )
+    const employmentPart = <EmploymentSection employee={e} timeZone={tz} onChanged={reload} />
+    const photosPart = seesProfile ? <EmployeePhotos employee={e} state={photos} rememberAs={photosKey} /> : null
+    const identityPart = <IdentitySection employeeId={e.id} timeZone={tz} />
+    const documentsPart = <DocumentsSection kind="employee" id={e.id} label={e.full_name} timeZone={tz} navigate={navigate} employments={e.employments} />
+    const startReorder = (lines: readonly Due[]) =>
+      navigate({
+        name: 'createOrder',
+        prefill: { employeeId: e.id, items: lines.map((d) => ({ id: d.item.catalogueItemId, quantity: d.item.quantity })) },
+      })
+    const duePart =
+      reorder.length > 0 ? (
+        // A ruled callout, not a box: what is due, and Reorder beside it.
+        <section aria-labelledby="due-heading" className="mb-6 flex flex-wrap items-center justify-between gap-3 border-y border-border py-3 text-sm sm:max-w-2xl">
+          <div className="flex min-w-0 items-start gap-3">
+            <RotateCcw aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
+            <div className="min-w-0">
+              <h2 id="due-heading" className="font-medium">
+                {t.employees.dueForReplacement(reorder.length)}
+              </h2>
+              <p className="text-muted-foreground">
+                {reorder
+                  .map((d) => (d.overdue ? t.employees.dueItemOverdue(d.item.itemName) : t.employees.dueItemOn(d.item.itemName, formatDate(d.dueAt.toISOString(), tz ?? 'UTC'))))
+                  .join(', ')}
+              </p>
+            </div>
+          </div>
+          <Button size="sm" onClick={() => startReorder(reorder)}>
+            {reorder.length === 1 ? t.employees.reorderIt : t.employees.reorderAll(reorder.length)}
+          </Button>
+        </section>
+      ) : null
+    const errorPart = (
+      <div className="empty:hidden">
+        <ActionError error={action.error} />
+      </div>
+    )
+    const givenPart = (
+      <DisclosureSection
+        id="items-given"
+        title={t.employees.itemsGiven}
+        count={orders.data ? items.given.length : undefined}
+        description={`${t.employees.itemsGivenHint}${tz ? ` ${t.employees.datesIn(tz)}` : ''}`}
+        rememberAs={givenKey}
+      >
+        <Loaded load={orders} empty={items.given.length === 0} emptyState={t.employees.noItemsGiven(e.first_name)}>
+          {() => (
+            <ItemsTable items={items.given} kind="given" tz={tz} due={dueByLine} navigate={navigate} exportAs={session.can('workwear.data.export') ? t.employees.itemsExport.file(e.full_name) : undefined} />
+          )}
+        </Loaded>
+      </DisclosureSection>
+    )
+    const orderedPart =
+      items.ordered.length > 0 ? (
+        <DisclosureSection id="items-ordered" title={t.employees.orderedNotGiven} count={items.ordered.length} description={t.employees.waitingForReceipt} rememberAs={orderedKey}>
+          <ItemsTable items={items.ordered} kind="ordered" tz={tz} navigate={navigate} />
+        </DisclosureSection>
+      ) : null
+    const holder = { id: e.id, full_name: e.full_name, code: e.code }
+    const assetsPart = (
+      <>
+        {session.can('asset.sim.read') ? <HeldAssets kind="SIM" employee={holder} timeZone={tz} providers={settings.data?.sim_providers} navigate={navigate} /> : null}
+        {session.can('asset.equipment.read') ? <HeldAssets kind="EQUIPMENT" employee={holder} timeZone={tz} navigate={navigate} /> : null}
+      </>
+    )
+    const changesPart = <RecordChanges load={() => client.audit.history('employees', id)} deps={[id, e.updated_at]} timeZone={tz} rememberAs={changesKey} className="mb-0" />
+
+    if (!place.page) {
+      // Beside the list: one column of the parts, closed at first, in the order a manager looks.
+      return (
+        <>
+          {seesSizes || seesProfile ? ruled(
+            <>
+              {sizesPart}
+              {profilePart(seesSizes)}
+            </>,
+          ) : null}
+          {employmentPart}
+          {duePart}
+          {errorPart}
+          {photosPart}
+          {givenPart}
+          {orderedPart}
+          {assetsPart}
+          {identityPart}
+          {documentsPart}
+          {changesPart}
+        </>
+      )
+    }
+
+    // The page: Overview, then a tab per area the viewer sees (docs/ux/employee-page.md, "As built (WARE-65)").
+    const panels: Record<EmployeeTab, ReactNode> = {
+      overview: (
+        <EmployeeOverview
+          employee={e}
+          data={overview}
+          rows={attention}
+          given={orders.data ? items.given : undefined}
+          ordered={items.ordered}
+          due={due}
+          missing={seesSizes ? missing : null}
+          timeZone={tz}
+          tabs={tabs}
+          onTab={place.onTab}
+          onReorder={startReorder}
+          onEditSizes={
+            managesSizes
+              ? () => {
+                  place.onTab('workwear')
+                  openSizes('height')
+                }
+              : undefined
+          }
+          navigate={navigate}
+        />
+      ),
+      person: (
+        <>
+          {seesProfile ? ruled(profilePart(false)) : null}
+          {identityPart}
+          {photosPart}
+        </>
+      ),
+      employment: employmentPart,
+      workwear: (
+        <>
+          {seesSizes ? ruled(sizesPart) : null}
+          {duePart}
+          {givenPart}
+          {orderedPart}
+        </>
+      ),
+      assets: assetsPart,
+      documents: documentsPart,
+      changes: changesPart,
+    }
+    return (
+      <Tabs value={tab} onValueChange={place.onTab}>
+        <TabList label={t.employees.page.tabsLabel} sticky className="-mx-4 px-4 md:mx-0 md:px-0">
+          {tabs.map((v) => (
+            <Tab key={v} value={v} attention={tabAttention(attention, v)} attentionLabel={t.employees.page.attentionDot}>
+              {t.employees.page.tabs[v]}
+            </Tab>
+          ))}
+        </TabList>
+        {errorPart}
+        {tabs.map((v) => (
+          <TabPanel key={v} value={v}>
+            {/* A tab holds few parts: each is shown open, its heading plain words. */}
+            <OpenSections>{panels[v]}</OpenSections>
+          </TabPanel>
+        ))}
+      </Tabs>
+    )
+  }
 
   return (
     <div {...drop.props} className="relative @container">
@@ -208,7 +531,7 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
         {(e) => (
           <>
             <RecordHeader
-              className="mb-5"
+              className={place.page ? 'mb-3' : 'mb-5'}
               beside={!place.page}
               nav={
                 place.page
@@ -240,253 +563,7 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
                 {e.code ? <span>{t.employees.codeIs(e.code)}</span> : null}
               </p>
             </RecordHeader>
-            {/*
-              One column in this order where the record is narrow (beside the list, a tablet's page): the two groups'
-              boxes step aside (contents) and each part takes its place by order-*. Where the page has the room (@4xl),
-              two columns: what was given and held, the reason people come, then the person beside it (record-actions'
-              page layout, employee-page.md §5).
-            */}
-            <div className="flex flex-col @4xl:grid @4xl:grid-cols-[minmax(0,1fr)_20rem] @4xl:items-start @4xl:gap-x-10">
-            <div className="contents @4xl:col-start-2 @4xl:row-start-1 @4xl:block">
-            {/* Sizes are what Create Order resolves from, so they are edited here, in place: the values become their fields. */}
-            {/* Flat, between two rules, as a pane's facts; while one part is edited in place, its rules are the focus colour. */}
-            {seesSizes || seesProfile ? (
-              <div className={cn('order-1 mb-6 border-y border-border text-sm transition-colors sm:max-w-2xl', inPlace && 'border-ring')}>
-                {seesSizes ? (
-                  <section aria-labelledby="sizes-heading">
-                    <div className="flex min-h-12 items-center justify-between gap-3 pt-2">
-                      <h2 id="sizes-heading" className="font-semibold">
-                        {t.employees.sizes}
-                      </h2>
-                      {sizing ? (
-                        <p className="text-muted-foreground">{t.employees.futureOnly}</p>
-                      ) : managesSizes ? (
-                        <Button ref={editSizesButton} size="sm" variant="outline" aria-label={t.employees.editSizes} onClick={() => openSizes('height')}>
-                          <Pencil aria-hidden /> {t.common.edit}
-                        </Button>
-                      ) : null}
-                    </div>
-                    {sizing ? (
-                      <form
-                        aria-label={t.employees.editSizesTitle(e.full_name)}
-                        onSubmit={draft.submit}
-                        onKeyDown={(ev) => {
-                          if (ev.key === 'Escape') {
-                            ev.preventDefault()
-                            closeInPlace()
-                          }
-                        }}
-                        className="grid gap-3 pt-2 pb-4 sm:grid-cols-3 sm:gap-4"
-                      >
-                        <SizeFields draft={draft} sizes={sizes.data} autoFocus={focusField} />
-                        {draft.error ? (
-                          <p role="alert" className="col-span-full text-destructive">
-                            {draft.error}
-                          </p>
-                        ) : null}
-                        <div className="col-span-full flex justify-end gap-2">
-                          <Button type="button" variant="outline" onClick={closeInPlace}>
-                            {t.common.cancel}
-                          </Button>
-                          <Button type="submit" disabled={draft.busy}>
-                            {draft.busy ? t.common.saving : t.common.save}
-                          </Button>
-                        </div>
-                      </form>
-                    ) : (
-                      <FactGrid ruled={false} className="grid-cols-3 pt-2 pb-4">
-                        {/* As in the list: grey when a saved clothing size makes the height unnecessary. A missing size opens its field. */}
-                        <Fact label={t.employees.height}>
-                          {e.height_cm ? (
-                            t.employees.heightCm(e.height_cm)
-                          ) : (
-                            <SetMissing label={t.employees.height} optional={!missing.clothing} onClick={managesSizes ? () => openSizes('height') : undefined} />
-                          )}
-                        </Fact>
-                        <Fact label={t.employees.clothing}>
-                          {missing.clothing ? (
-                            <SetMissing label={t.employees.clothing} onClick={managesSizes ? () => openSizes('clothing') : undefined} />
-                          ) : (
-                            clothingSizeLabel(clothingBands(sizes.data?.clothing ?? []), e.clothing_size)
-                          )}
-                        </Fact>
-                        <Fact label={t.employees.shoes}>
-                          {missing.shoes ? (
-                            <SetMissing label={t.employees.shoes} onClick={managesSizes ? () => openSizes('shoe') : undefined} />
-                          ) : (
-                            formatSize(e.shoe_size)
-                          )}
-                        </Fact>
-                      </FactGrid>
-                    )}
-                  </section>
-                ) : null}
-                {seesProfile ? (
-                  <div className={cn('grid gap-4 py-4', seesSizes && 'border-t border-border')}>
-                    {inPlace === 'language' ? (
-                      <form
-                        aria-label={t.employees.editLanguage}
-                        onSubmit={(ev) => void saveLanguage(ev, e)}
-                        onKeyDown={(ev) => {
-                          if (ev.key === 'Escape') {
-                            ev.preventDefault()
-                            closeInPlace()
-                          }
-                        }}
-                        className="grid gap-4 sm:grid-cols-3 sm:items-end"
-                      >
-                        <Field label={t.employees.preferredLanguage}>
-                          {(p) => (
-                            // Each language named in itself, as on Account.
-                            <Select {...controlProps(p)} autoFocus value={language} onChange={(ev) => setLanguage(ev.target.value)}>
-                              <option value="">{t.employees.notSet}</option>
-                              {languages.map((l) => (
-                                <option key={l.value} value={l.value} lang={l.value}>
-                                  {l.label}
-                                </option>
-                              ))}
-                            </Select>
-                          )}
-                        </Field>
-                        <div className="flex justify-end gap-2 sm:col-span-2">
-                          <Button type="button" variant="outline" onClick={closeInPlace}>
-                            {t.common.cancel}
-                          </Button>
-                          <Button type="submit">{t.common.save}</Button>
-                        </div>
-                        {languageError ? (
-                          <p role="alert" className="col-span-full text-destructive">
-                            {languageError}
-                          </p>
-                        ) : null}
-                      </form>
-                    ) : (
-                      <div className="flex items-start justify-between gap-3">
-                        <dl>
-                          <Fact label={t.employees.preferredLanguage}>
-                            <span lang={e.preferred_language ?? undefined}>{languages.find((l) => l.value === e.preferred_language)?.label ?? '–'}</span>
-                          </Fact>
-                        </dl>
-                        {managesProfile ? (
-                          <Button ref={editLanguageButton} size="sm" variant="outline" aria-label={t.employees.editLanguage} onClick={() => openLanguage(e)}>
-                            <Pencil aria-hidden /> {t.common.edit}
-                          </Button>
-                        ) : null}
-                      </div>
-                    )}
-                    {e.notes ? (
-                      <dl>
-                        <dt className="text-muted-foreground">{t.employees.notes}</dt>
-                        <dd className="mt-0.5 whitespace-pre-line">{e.notes}</dd>
-                      </dl>
-                    ) : null}
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
-
-            <div className="order-1">
-              <EmploymentSection
-                employee={e}
-                timeZone={tz}
-                onChanged={() => {
-                  employee.reload()
-                  onChanged()
-                }}
-              />
-            </div>
-            {seesProfile ? (
-              <div className="order-3">
-                <EmployeePhotos employee={e} state={photos} rememberAs={photosKey} />
-              </div>
-            ) : null}
-            <div className="order-8">
-              <IdentitySection employeeId={e.id} timeZone={tz} />
-            </div>
-            <div className="order-8">
-              <DocumentsSection kind="employee" id={e.id} label={e.full_name} timeZone={tz} navigate={navigate} employments={e.employments} />
-            </div>
-            </div>
-
-            <div className="contents @4xl:col-start-1 @4xl:row-start-1 @4xl:block @4xl:min-w-0">
-            {reorder.length > 0 ? (
-              // A ruled callout, not a box: what is due, and Reorder beside it.
-              <section aria-labelledby="due-heading" className="order-2 mb-6 flex flex-wrap items-center justify-between gap-3 border-y border-border py-3 text-sm sm:max-w-2xl">
-                <div className="flex min-w-0 items-start gap-3">
-                  <RotateCcw aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
-                  <div className="min-w-0">
-                    <h2 id="due-heading" className="font-medium">
-                      {t.employees.dueForReplacement(reorder.length)}
-                    </h2>
-                    <p className="text-muted-foreground">
-                      {reorder
-                        .map((d) =>
-                          d.overdue ? t.employees.dueItemOverdue(d.item.itemName) : t.employees.dueItemOn(d.item.itemName, formatDate(d.dueAt.toISOString(), tz ?? 'UTC')),
-                        )
-                        .join(', ')}
-                    </p>
-                  </div>
-                </div>
-                <Button
-                  size="sm"
-                  onClick={() =>
-                    navigate({
-                      name: 'createOrder',
-                      prefill: { employeeId: e.id, items: reorder.map((d) => ({ id: d.item.catalogueItemId, quantity: d.item.quantity })) },
-                    })
-                  }
-                >
-                  {reorder.length === 1 ? t.employees.reorderIt : t.employees.reorderAll(reorder.length)}
-                </Button>
-              </section>
-            ) : null}
-            <div className="order-2 empty:hidden">
-              <ActionError error={action.error} />
-            </div>
-
-            {/* Closed at first, as Changes are; the counts say what each holds, the title's tooltip what it is. */}
-            <div className="order-4">
-            <DisclosureSection
-              id="items-given"
-              title={t.employees.itemsGiven}
-              count={orders.data ? items.given.length : undefined}
-              description={`${t.employees.itemsGivenHint}${tz ? ` ${t.employees.datesIn(tz)}` : ''}`}
-              rememberAs={givenKey}
-            >
-              <Loaded load={orders} empty={items.given.length === 0} emptyState={t.employees.noItemsGiven(e.first_name)}>
-                {() => (
-                  <ItemsTable items={items.given} kind="given" tz={tz} due={dueByLine} navigate={navigate} exportAs={session.can('workwear.data.export') ? t.employees.itemsExport.file(e.full_name) : undefined} />
-                )}
-              </Loaded>
-            </DisclosureSection>
-            </div>
-
-            {items.ordered.length > 0 ? (
-              <div className="order-5">
-                <DisclosureSection id="items-ordered" title={t.employees.orderedNotGiven} count={items.ordered.length} description={t.employees.waitingForReceipt} rememberAs={orderedKey}>
-                  <ItemsTable items={items.ordered} kind="ordered" tz={tz} navigate={navigate} />
-                </DisclosureSection>
-              </div>
-            ) : null}
-
-            <div className="order-6 empty:hidden">
-            {session.can('asset.sim.read') ? (
-              <HeldAssets
-                kind="SIM"
-                employee={{ id: e.id, full_name: e.full_name, code: e.code }}
-                timeZone={tz}
-                providers={settings.data?.sim_providers}
-                navigate={navigate}
-              />
-            ) : null}
-            {session.can('asset.equipment.read') ? (
-              <HeldAssets kind="EQUIPMENT" employee={{ id: e.id, full_name: e.full_name, code: e.code }} timeZone={tz} navigate={navigate} />
-            ) : null}
-            </div>
-            </div>
-            </div>
-
-            <RecordChanges load={() => client.audit.history('employees', id)} deps={[id, e.updated_at]} timeZone={tz} rememberAs={changesKey} className="mb-0" />
+            {renderParts(e)}
 
             <EmployeeForm
               open={editing}
