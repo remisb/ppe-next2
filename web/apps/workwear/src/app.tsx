@@ -210,6 +210,8 @@ export function App() {
   // App Launcher's link, and the other apps in ⌘K, for users with more than one app (ADR 0006).
   const apps = launcher.mine?.tiles ?? []
   const severalApps = hasSeveralApps(apps)
+  // The logo goes to App Launcher too, for the same users.
+  const launcherLink = severalApps ? { href: launcherHref('/'), label: launcherText().launcherName } : undefined
   const otherApps: PaletteApp[] = severalApps
     ? [
         { key: 'launcher', label: launcherText().launcherName, href: launcherHref('/') },
@@ -324,13 +326,13 @@ export function App() {
 
       <header className="sticky top-0 z-30 border-b border-border bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur supports-[backdrop-filter]:bg-background/80 md:hidden print:hidden">
         <div className="flex h-14 items-center px-4">
-          <Brand name={t.common.appName} />
+          <Brand name={t.common.appName} to={launcherLink} />
         </div>
       </header>
 
       <aside className="print:hidden md:sticky md:top-0 md:flex md:h-dvh md:flex-col md:border-r md:border-border md:bg-sidebar">
         <div className="hidden h-16 shrink-0 items-center justify-center px-3 md:flex xl:justify-start xl:px-5">
-          <Brand name={t.common.appName} />
+          <Brand name={t.common.appName} to={launcherLink} />
         </div>
         {/* The palette's way in for the mouse: an icon in the rail, a search field look in the sidebar. */}
         <div className="hidden px-2 pb-1 md:block xl:px-3">

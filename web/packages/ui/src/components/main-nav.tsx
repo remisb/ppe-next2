@@ -68,12 +68,27 @@ export const navSubItem = cn(
   'md:max-xl:justify-center md:max-xl:px-1 md:max-xl:py-1.5 md:max-xl:text-center md:max-xl:text-[0.6875rem] md:max-xl:leading-tight md:max-xl:hyphens-auto md:max-xl:[overflow-wrap:anywhere]',
 )
 
-/** The app mark, Gavort's emblem; the app's name shows where there is room for it (phone bar, desktop sidebar). */
-export function Brand({ name }: { name: string }) {
-  return (
-    <span className="flex items-center gap-2 font-semibold">
+/**
+ * The app mark, Gavort's emblem; the app's name shows where there is room for it (phone bar, desktop sidebar).
+ * Given `to`, it is a link there (App Launcher, for a user with more than one app), named by the app's
+ * name and, visually hidden, where it goes, so it is not mistaken for a link to the app itself.
+ */
+export function Brand({ name, to }: { name: string; to?: { href: string; label: string } | undefined }) {
+  const mark = (
+    <>
       <GavortEmblem className="size-8 shrink-0 text-brand-mark" />
       <span className="leading-tight md:sr-only xl:not-sr-only">{name}</span>
-    </span>
+    </>
+  )
+  if (!to) return <span className="flex items-center gap-2 font-semibold">{mark}</span>
+  return (
+    <a
+      href={to.href}
+      title={to.label}
+      className="-m-1 flex items-center gap-2 rounded-lg p-1 font-semibold outline-none pointer-coarse:min-h-11 focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      {mark}
+      <span className="sr-only">, {to.label}</span>
+    </a>
   )
 }
