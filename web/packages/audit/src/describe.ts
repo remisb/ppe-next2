@@ -237,6 +237,7 @@ const hidden = new Set([
   'confirmation_id',
   'assignment_id',
   'photo_id',
+  'edited_from',
   'document_id',
   'currency',
   'prices',

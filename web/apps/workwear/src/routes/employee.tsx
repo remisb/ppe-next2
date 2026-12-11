@@ -124,6 +124,7 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
     onChanged()
   })
   const drop = useFileDrop((files) => void photos.add(files), employee.data !== undefined && managesProfile)
+  const defaultPhoto = photos.photos.data?.find((p) => p.is_default)
   // The card's Edit buttons turn its sizes, or the preferred language, into their fields in
   // place, one at a time. Closing gives focus back to the Edit the form hid.
   const [inPlace, setInPlace] = useState<'sizes' | 'language' | null>(null)
@@ -558,7 +559,10 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
                     employee={e}
                     shown={seesProfile}
                     size={place.page ? 'page' : 'pane'}
-                    onOpen={place.page && tabs.includes('person') ? () => place.onTab('person') : undefined}
+                    // Whoever manages profiles edits the photo from here (WARE-67); anyone else, on the page, goes to Person's Photos.
+                    {...(managesProfile && defaultPhoto
+                      ? { onOpen: () => photos.edit(defaultPhoto), openLabel: t.employees.photos.edit }
+                      : { onOpen: place.page && tabs.includes('person') ? () => place.onTab('person') : undefined })}
                     onAdd={managesProfile ? (files) => void photos.add(files) : undefined}
                     adding={photos.action.pending}
                   />
@@ -589,6 +593,7 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
             </RecordHeader>
             {renderParts(e)}
 
+            {photos.editor}
             <EmployeeForm
               open={editing}
               employee={e}

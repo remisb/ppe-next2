@@ -51,7 +51,8 @@ too, so a test that adds employees adds a company first (e2e's Companies step do
 **The employee's page** (WARE-47, WARE-65; `docs/ux/employee-page.md`): the Employees list opens an employee beside it
 (`/employees/<id>`, one column of closed sections); every other link opens `/employees/<id>/page`, the same `EmployeeDetail`
 (`ww/routes/employee.tsx`) as an Overview and tabs (`?tab=`; `@ppe/ui`'s `tabs.tsx`). Which tabs a viewer sees and Needs
-attention's rows are `ww/lib/employee-page.ts`; the Overview is `ww/components/employee-overview.tsx`.
+attention's rows are `ww/lib/employee-page.ts`; the Overview is `ww/components/employee-overview.tsx`. Edit Photo (WARE-67, migration
+0088 `edited_from`, `POST /api/v1/employee-photos/{id}/{photo}/edits`): `ww/components/photo-editor.tsx` over `ww/lib/photo-edit.ts`.
 **Document Vault**, phase 1 (ADR 0008, migration 0061, spec `docs/specs/vault-service.md`): `internal/vault` (types fixed in code,
 `vault.Types()`) and `internal/vault/document` (upload, versions, links, search), schema `vault` with `unaccent`, `pg_trgm` and the
 search configuration `vault.ppe`; routes `cmd/api/vault-routes.go`, adapters `cmd/api/wire_vault.go` (the vault imports no domain:

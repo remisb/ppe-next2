@@ -233,6 +233,8 @@ export interface EmployeePhoto {
   /** Coloured by AI from a document's portrait (ADR 0007): labelled AI-coloured everywhere, never the ID badge's. */
   ai_generated: boolean
   consent?: { by: 'verbal' | 'written'; recorded_by_user_id: string; at: string }
+  /** The photo this one was edited from (Edit Photo, WARE-67), which stays; null for one added as it was. */
+  edited_from: string | null
 }
 
 /** Body of POST /employees and PUT /employees/{id} (full replace). */

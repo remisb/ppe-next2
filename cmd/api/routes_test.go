@@ -1051,6 +1051,7 @@ var policy = map[string]rule{
 	"PUT /api/v1/employee-photos/{id}/{photoID}":         {role.EmployeeProfilesManage, "staff"},
 	"PUT /api/v1/employee-photos/{id}/{photoID}/default": {role.EmployeeProfilesManage, "staff"},
 	"DELETE /api/v1/employee-photos/{id}/{photoID}":      {role.EmployeeProfilesManage, "staff"},
+	"POST /api/v1/employee-photos/{id}/{photoID}/edits":  {role.EmployeeProfilesManage, "staff"},
 	// Personnel files (ADR 0007): Personnel Documents alone; the validity line, anyone.
 	"POST /api/v1/personnel/documents/check":                    {role.PersonnelDocumentsManage, "personnel"},
 	"POST /api/v1/personnel/documents/match":                    {role.PersonnelDocumentsManage, "personnel"},

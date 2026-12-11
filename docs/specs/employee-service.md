@@ -240,16 +240,32 @@ kept in the files store (`API_FILES_TARGET`) under `employee-photos/<employee>/<
   clash with `/employees/by-name/{q}`): `GET` lists (default first); `POST` multipart `file`,
   any number of `uses` and, for an AI-coloured photo, `ai_generated=true` and `consent`;
   `GET …/{photo}` the picture (`private, max-age=3600`, `nosniff`); `PUT …/{photo}`
-  `{"uses": [...]}`; `PUT …/{photo}/default`; `DELETE …/{photo}`. 404 for a deleted employee or a
-  photo not theirs, 413 too large, 415 not JPEG/PNG (by its bytes), 503 no storage.
+  `{"uses": [...]}`; `PUT …/{photo}/default`; `DELETE …/{photo}`; `POST …/{photo}/edits` multipart
+  `file`, an edited picture of the photo (Edit Photo, below; `employee.profile.write` only). 404 for a
+  deleted employee or a photo not theirs, 413 too large, 415 not JPEG/PNG (by its bytes), 503 no storage.
+- **Edit Photo** (WARE-67; migration 0088, `edited_from`):
+  - The picture is edited in the browser, nothing sent until Save: a quarter turn, then Straighten
+    (up to 15° either way, enlarged so no corner is empty), then its tone (Auto-fix's levels, measured once on
+    the photo; Brightness and Contrast, -50 to 50), then the crop (free, square, or 3:4 for an ID badge). The
+    order and arithmetic are `ww/lib/photo-edit.ts`.
+  - It is kept at most 2048 pixels on its longer side, in the original's type.
+  - Saving keeps it as a new photo, `edited_from` the original, checked as an upload is. In one transaction,
+    the edit takes over the original's uses and default, and an AI-coloured original's label and consent.
+    The original stays, shown as **Original**, until someone removes it. Its name is the original's with
+    " edited" ("jonas edited.jpg").
+  - Opened from each photo's Edit Photo, from the photo at the top of the employee (for whoever manages
+    profiles), and from one picture dropped or chosen. A new picture's sheet offers **Save** (edited) and
+    **Save as it is**; several pictures are saved as they are.
 - **Audit** (on the employee): `employee.photo_added` and `photo_removed` (the file's name, type,
   size, SHA-256 and uses; an AI-coloured one's `ai_generated` and consent), `photo_uses_changed`
-  (before and after), `photo_default_changed` (also when the first photo or a removed default's
-  successor becomes the default).
+  (before and after), `photo_default_changed` (also when the first photo, a removed default's
+  successor or the edit of the default becomes the default), `photo_edited` (the edit's facts, as
+  `photo_added` has them, and `edited_from`).
 - **Adding by drag and drop** (web, `lib/photo-drop.ts`): JPEG or PNG files dropped on an
   employee's row in the Employees list, anywhere on the open employee, or on the Photos section
   are added as that employee's photos (several at once, one after another; a file that is not a
-  photo refuses the whole drop before anything is sent). Add Photo also takes several files.
+  photo refuses the whole drop before anything is sent). Add Photo also takes several files. One
+  picture, dropped or chosen, opens Edit Photo first (WARE-67).
 - The web shows photos in an employee's Photos section and the default as the avatar in the
   Employees list; the pictures are fetched in the session cookie's sign-in and shown from object URLs, so
   the production CSP allows `img-src blob:`.

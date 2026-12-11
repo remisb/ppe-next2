@@ -41,6 +41,7 @@ export const AUDIT_EVENTS = [
   'employee.photo_uses_changed',
   'employee.photo_default_changed',
   'employee.photo_removed',
+  'employee.photo_edited',
   'personnel.document_recorded',
   'personnel.document_superseded',
   'personnel.document_updated',

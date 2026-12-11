@@ -44,8 +44,10 @@ type Photo struct {
 	UploadedByUserID uuid.UUID `json:"uploaded_by_user_id"`
 	// AIGenerated marks a photo an AI coloured (ADR 0007, PR-7): labelled so
 	// everywhere, never the ID badge's, and kept with the person's Consent.
-	AIGenerated     bool       `json:"ai_generated"`
-	Consent         *Consent   `json:"consent,omitempty"`
+	AIGenerated bool     `json:"ai_generated"`
+	Consent     *Consent `json:"consent,omitempty"`
+	// EditedFrom is the photo this one was edited from (Edit Photo, WARE-67), which stays.
+	EditedFrom      *uuid.UUID `json:"edited_from"`
 	DeletedAt       *time.Time `json:"-"`
 	DeletedByUserID *uuid.UUID `json:"-"`
 }

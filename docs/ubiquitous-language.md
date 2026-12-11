@@ -359,6 +359,17 @@ Rules for using it:
 - **UI:** the **Photos** section on the employee page: **Add Photo**, **Default**,
   **Make Default**, **Used for**, **Remove**.
 
+### Edit Photo
+- **Brief:** turn, straighten, crop and fix the light of an employee's photo, in the browser.
+- **Detail:** saving keeps the edit as a new photo and the **Original** as it was. The edit takes
+  over the original's uses and, if it was the default, the default. One picture dropped or chosen
+  opens Edit Photo before it is saved: **Save** keeps it edited, **Save as it is** untouched. The
+  tools: **Adjust** (**Rotate left**, **Rotate right**, **Straighten**, **Auto-fix**, **Brightness**,
+  **Contrast**, **Reset**) and **Crop** (**Free**, **Square**, **3:4 (ID badge)**). No AI: the
+  background is not removed.
+- **Code:** `POST /api/v1/employee-photos/{id}/{photo}/edits`, `edited_from` (migration 0088),
+  `employee.photo_edited`; `ww/components/photo-editor.tsx`, `ww/lib/photo-edit.ts`.
+
 ### The employee's page: Overview and tabs
 - **Brief:** the employee's page opens on **Overview**, then one tab per area: **Person**,
   **Employment**, **Workwear**, **Company assets**, **Documents**, **Changes** (WARE-65).
@@ -1648,6 +1659,9 @@ confirmation page, hand-over mode and the Items Given Record stay English / Russ
 | Save as Employee Default | Išsaugoti kaip numatytąjį | Сохранить как размер сотрудника |
 | Preferred language | Pageidaujama kalba | Предпочитаемый язык |
 | Photos / Add Photo / Remove | Nuotraukos / Pridėti nuotrauką / Pašalinti | Фото / Добавить фото / Удалить |
+| Edit Photo / Adjust / Crop / Original | Redaguoti nuotrauką / Koreguoti / Apkarpyti / Originalas | Редактировать фото / Настроить / Обрезать / Оригинал |
+| Rotate left / Rotate right / Straighten / Auto-fix / Brightness / Contrast / Reset | Pasukti į kairę / Pasukti į dešinę / Ištiesinti / Automatiškai pataisyti / Šviesumas / Kontrastas / Atstatyti | Повернуть влево / Повернуть вправо / Выровнять / Автокоррекция / Яркость / Контраст / Сбросить |
+| Free / Square / 3:4 (ID badge) / Save as it is | Laisvai / Kvadratas / 3:4 (pažymėjimui) / Išsaugoti kaip yra | Свободно / Квадрат / 3:4 (пропуск) / Сохранить как есть |
 | Default (photo) / Make Default | Pagrindinė / Padaryti pagrindine | Основное / Сделать основным |
 | Used for: Profile, ID badge, Sizing, Receipt | Naudojama: Profilis, Pažymėjimas, Dydžių matavimas, Gavimo patvirtinimas | Используется для: Профиль, Пропуск, Подбор размера, Получение |
 | Size group | Dydžių grupė | Группа размеров |

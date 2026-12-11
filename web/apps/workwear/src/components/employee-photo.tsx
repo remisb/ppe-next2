@@ -62,7 +62,8 @@ export function EmployeeAvatar({ employee, className }: { employee: Pick<Employe
 /**
  * The employee's photo at the top of their record (WARE-65): the default
  * photo, else the initials, round; smaller once the record row sticks to the
- * top. onOpen makes it a button (the page: to Person, where Photos are).
+ * top. onOpen makes it a button: Edit Photo for whoever manages profiles,
+ * else on the page to Person, where Photos are.
  * Without a photo, onAdd (Manage employee profiles) puts Add Photo in its
  * place, choosing files; a drop anywhere on the employee adds them too.
  */
@@ -71,6 +72,7 @@ export function HeaderPhoto({
   shown,
   size = 'page',
   onOpen,
+  openLabel,
   onAdd,
   adding = false,
 }: {
@@ -79,6 +81,8 @@ export function HeaderPhoto({
   shown: boolean
   size?: 'page' | 'pane'
   onOpen?: (() => void) | undefined
+  /** What onOpen does ("Edit Photo"); else the photos it opens. */
+  openLabel?: string | undefined
   onAdd?: ((files: File[]) => void) | undefined
   adding?: boolean
 }) {
@@ -130,7 +134,7 @@ export function HeaderPhoto({
   const avatar = <EmployeeAvatar employee={who} className={cn(box, !onOpen && 'mr-2')} />
   if (!onOpen || !shown) return avatar
   return (
-    <button type="button" aria-label={`${t.employees.photos.title}: ${employee.full_name}`} onClick={onOpen} className={cn(ring, 'shrink-0 cursor-pointer hover:opacity-90')}>
+    <button type="button" aria-label={`${openLabel ?? t.employees.photos.title}: ${employee.full_name}`} onClick={onOpen} className={cn(ring, 'shrink-0 cursor-pointer hover:opacity-90')}>
       {avatar}
     </button>
   )

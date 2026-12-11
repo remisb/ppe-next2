@@ -561,6 +561,12 @@ export function createClient(options: ClientOptions) {
         request<EmployeePhoto>('PUT', `/api/v1/employee-photos/${seg(employeeId)}/${seg(photoId)}/default`),
       remove: (employeeId: string, photoId: string) =>
         request<void>('DELETE', `/api/v1/employee-photos/${seg(employeeId)}/${seg(photoId)}`),
+      /** Keeps an edited picture of the photo as a new photo, edited_from it: it takes over the original's uses and default; the original stays. */
+      edit: (employeeId: string, photoId: string, file: File) => {
+        const body = new FormData()
+        body.append('file', file)
+        return request<EmployeePhoto>('POST', `/api/v1/employee-photos/${seg(employeeId)}/${seg(photoId)}/edits`, body)
+      },
     },
 
     /** Personnel files: identity documents (ADR 0007). */
