@@ -359,6 +359,18 @@ Rules for using it:
 - **UI:** the **Photos** section on the employee page: **Add Photo**, **Default**,
   **Make Default**, **Used for**, **Remove**.
 
+### The employee's page: Overview and tabs
+- **Brief:** the employee's page opens on **Overview**, then one tab per area: **Person**,
+  **Employment**, **Workwear**, **Company assets**, **Documents**, **Changes** (WARE-65).
+- **Detail:** Overview lists **Needs attention** (what is wrong now, worst first, each with what
+  puts it right), a card per area and the **Latest changes**. A tab shows only to someone who
+  may see something in it, and a dot when something in it needs attention. The pane beside
+  the Employees list has no tabs. Not Administration's Overview, which is about the system.
+  Person holds the profile (language, notes), Identity and Photos; it is not "Profile" in
+  English, which is the permission's word (See employee profiles).
+- **Code:** `ww/lib/employee-page.ts` (`employeeTabs`, `needsAttention`),
+  `ww/components/employee-overview.tsx`; `?tab=` in the address.
+
 ---
 
 ## 3. Catalogue and item sets
@@ -1674,6 +1686,8 @@ confirmation page, hand-over mode and the Items Given Record stay English / Russ
 | Published app signed in / Published app signed out | Publikuota programėlė prisijungė / Publikuota programėlė atsijungė | Опубликованное приложение вошло / Опубликованное приложение вышло |
 | Security | Sauga | Безопасность |
 | Overview / Needs attention | Apžvalga / Reikia dėmesio | Обзор / Требует внимания |
+| Overview / Person / Employment / Workwear / Company assets / Documents / Changes (the employee page's tabs) | Apžvalga / Asmuo / Įdarbinimas / Darbo drabužiai / Įmonės turtas / Dokumentai / Pakeitimai | Обзор / Профиль / Трудоустройство / Спецодежда / Имущество компании / Документы / Изменения |
+| Latest changes / Open <area> (the employee's Overview) | Naujausi pakeitimai / Atidaryti: <sritis> | Последние изменения / Открыть: <раздел> |
 | Seals / Verify / Export | Antspaudai / Patikrinti / Eksportuoti | Печати / Проверить / Выгрузить |
 | Usage / Active people | Naudojimas / Aktyvūs asmenys | Использование / Активные люди |
 | System / Errors / Status | Sistema / Klaidos / Būsena | Система / Ошибки / Состояние |

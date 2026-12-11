@@ -48,6 +48,10 @@ Employ…, Move to Another Company…, End Employment… on the employee's page 
 `employee.profile.write`. The names stay `employee*` (the sealed audit trail's events included): People is ADR 0001's
 later step. Merge moves the periods and refuses two records employed now. `TRUNCATE users CASCADE` empties `companies`
 too, so a test that adds employees adds a company first (e2e's Companies step does).
+**The employee's page** (WARE-47, WARE-65; `docs/ux/employee-page.md`): the Employees list opens an employee beside it
+(`/employees/<id>`, one column of closed sections); every other link opens `/employees/<id>/page`, the same `EmployeeDetail`
+(`ww/routes/employee.tsx`) as an Overview and tabs (`?tab=`; `@ppe/ui`'s `tabs.tsx`). Which tabs a viewer sees and Needs
+attention's rows are `ww/lib/employee-page.ts`; the Overview is `ww/components/employee-overview.tsx`.
 **Document Vault**, phase 1 (ADR 0008, migration 0061, spec `docs/specs/vault-service.md`): `internal/vault` (types fixed in code,
 `vault.Types()`) and `internal/vault/document` (upload, versions, links, search), schema `vault` with `unaccent`, `pg_trgm` and the
 search configuration `vault.ppe`; routes `cmd/api/vault-routes.go`, adapters `cmd/api/wire_vault.go` (the vault imports no domain:
@@ -97,7 +101,7 @@ The decisions and sources: `docs/privacy/document-retention-policy.md`.
 Phase 7 (no migration): **ID documents beside a search**: a vault reader without `personnel.document.write` gets `identity` with a
 search about an employee (filtered by them, or words naming a linked employee; at most 10; first page): their current ID documents'
 kind, issuing state and expiry that the hits do not list, read from the vault's tables (`vault/document/identity.go`, `PostgresRepository.IdentityDocuments`).
-The Document Vault shows them above its list; the holder opens `/employees/<id>/page#identity`. By-subject lists none.
+The Document Vault shows them above its list; the holder opens `/employees/<id>/page?tab=person#identity`. By-subject lists none.
 **Identity documents into the vault** (ADR 0010, A16): A16-2 (migration 0085) added the vault's person scope, empty and hidden:
 `vault.people`, `vault.person_keys`, `vault.identity_details`, `vault.blind_indexes`, `vault.documents.person_id`, copy sides as
 `vault.files` roles, `vault.shred_person` and `vault.rewrap_person_key`; the types `identity.*` (`vault.PersonKey`, `NoText`,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { parsePath, pathOf, startRoute } from './router'
+import { employeePageTab, parsePath, pathOf, startRoute } from './router'
 
 describe('router', () => {
   it('round-trips every route', () => {
@@ -46,8 +46,23 @@ describe('router', () => {
     expect(pathOf({ name: 'employeePage', id: 'e1', from: 'WE-000010' })).toBe('/employees/e1/page')
     expect(parsePath('/employees/e1/page')).toEqual({ name: 'employeePage', id: 'e1' })
     expect(parsePath(pathOf({ name: 'employeePage', id: 'a/b' }))).toEqual({ name: 'employeePage', id: 'a/b' })
-    // An ID document from the Document Vault opens the page at its Identity section.
-    expect(pathOf({ name: 'employeePage', id: 'e1', section: 'identity' })).toBe('/employees/e1/page#identity')
+    // An ID document from the Document Vault opens the page on Person, at its Identity section.
+    expect(pathOf({ name: 'employeePage', id: 'e1', section: 'identity' })).toBe('/employees/e1/page?tab=person#identity')
+    expect(parsePath('/employees/e1/page', '?tab=person')).toEqual({ name: 'employeePage', id: 'e1', tab: 'person' })
+    // A tab is in the address, Overview by none; one it does not know opens Overview.
+    expect(pathOf({ name: 'employeePage', id: 'e1', tab: 'workwear', from: 'WE-000010' })).toBe('/employees/e1/page?tab=workwear')
+    expect(pathOf({ name: 'employeePage', id: 'e1', tab: 'overview' })).toBe('/employees/e1/page')
+    expect(parsePath('/employees/e1/page', '?tab=assets')).toEqual({ name: 'employeePage', id: 'e1', tab: 'assets' })
+    expect(parsePath('/employees/e1/page', '?tab=overview')).toEqual({ name: 'employeePage', id: 'e1' })
+    expect(parsePath('/employees/e1/page', '?tab=nope')).toEqual({ name: 'employeePage', id: 'e1' })
+    // A route naming Identity or Sizes opens their tab, as its address says.
+    expect(employeePageTab({ name: 'employeePage', id: 'e1', section: 'identity' })).toBe('person')
+    expect(employeePageTab({ name: 'employeePage', id: 'e1', edit: 'sizes' })).toBe('workwear')
+    expect(employeePageTab({ name: 'employeePage', id: 'e1', tab: 'assets', section: 'identity' })).toBe('assets')
+    expect(employeePageTab({ name: 'employeePage', id: 'e1' })).toBeUndefined()
+    // Add sizes: Workwear, Sizes in their fields.
+    expect(pathOf({ name: 'employeePage', id: 'e1', edit: 'sizes' })).toBe('/employees/e1/page?tab=workwear&edit=sizes')
+    expect(parsePath('/employees/e1/page', '?tab=workwear&edit=sizes')).toEqual({ name: 'employeePage', id: 'e1', tab: 'workwear', edit: 'sizes' })
     // An item open beside the Item Catalogue, at the address its own page had.
     expect(pathOf({ name: 'catalogue', item: 'x/y' })).toBe('/catalogue/x%2Fy')
     expect(parsePath(pathOf({ name: 'catalogue', item: 'x/y' }))).toEqual({ name: 'catalogue', item: 'x/y' })

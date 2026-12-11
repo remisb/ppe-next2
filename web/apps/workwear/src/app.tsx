@@ -17,7 +17,8 @@ import { Fragment, Suspense, lazy, useEffect, useId, useRef, useState } from 're
 import { CommandPalette, type PaletteApp, type PaletteSection } from '@/components/command-palette'
 import { t } from '@/i18n'
 import { useOpenKey } from '@/lib/open-sections'
-import { type Route, cameFrom, canGoBack, linkTo, startRoute, useRouter } from '@/lib/router'
+import { type EmployeeTab } from '@/lib/employee-page'
+import { type Route, cameFrom, canGoBack, employeePageTab, kept, linkTo, startRoute, useRouter } from '@/lib/router'
 import { type GoTarget, shortcutList, useShortcuts } from '@/lib/shortcuts'
 import { seesVault } from '@/lib/vault'
 import { draftLineCount } from '@/lib/working-order'
@@ -309,9 +310,20 @@ export function App() {
   const back = (fallback: Route) => () => (canGoBack() ? window.history.back() : navigate(fallback))
   // The employee's page goes back where its link was (an order: "WE-000010"), named by it; opened
   // directly or from ⌘K, which names no place, to Employees. Its words and where it goes always agree.
-  const employeePageBack = () => {
+  // Each tab chosen on it is a history entry (Back returns to the tab before), counted in tabSteps,
+  // so its own way back steps over them all at once.
+  const employeePage = (r: Extract<Route, { name: 'employeePage' }>) => {
     const from = cameFrom()
-    return from && canGoBack() ? { label: from, onBack: () => window.history.back() } : { label: t.employees.title, onBack: () => navigate({ name: 'employees' }) }
+    const steps = Number(kept('tabSteps') ?? 0)
+    const back =
+      from && canGoBack()
+        ? { label: from, onBack: () => window.history.go(-(steps + 1)) }
+        : { label: t.employees.title, onBack: () => navigate({ name: 'employees' }) }
+    const onTab = (tab: EmployeeTab) => {
+      if (tab === (employeePageTab(r) ?? 'overview')) return
+      navigate({ name: 'employeePage', id: r.id, ...(from ? { from } : {}), ...(tab === 'overview' ? {} : { tab }) }, { scroll: false, keep: { tabSteps: steps + 1 } })
+    }
+    return { page: true as const, back, tab: employeePageTab(r), onTab, editSizes: r.edit === 'sizes' }
   }
 
   // No grid in print: the navigation is hidden there, and the page would fall into its narrow column.
@@ -533,7 +545,7 @@ export function App() {
         {route.name === 'employees' || route.name === 'employee' ? (
           <Employees missing={route.name === 'employees' && (route.missing ?? false)} selected={route.name === 'employee' ? route.id : undefined} navigate={navigate} />
         ) : null}
-        {route.name === 'employeePage' ? <EmployeeDetail key={route.id} id={route.id} place={{ page: true, back: employeePageBack() }} navigate={navigate} /> : null}
+        {route.name === 'employeePage' ? <EmployeeDetail key={route.id} id={route.id} place={employeePage(route)} navigate={navigate} /> : null}
         {route.name === 'simCards' || route.name === 'equipment' ? (
           // startRoute has already sent anyone from a register they may not see (equipment.read, sim_cards.read).
           <Assets

@@ -48,10 +48,11 @@ app token (`TokenApiProvider`), its staff links absolute, its frame's channel ru
   `@ppe/mrz` (passports' and ID cards' MRZ, for docs-import; its Go twin is `internal/personnel/mrz`, both tested on `testdata/mrz/vectors.json`), `@ppe/id-docs` (reading a document as rules: photo slots, the draft, Save's input, the page and portrait geometry; docs-import's, shared with docs-scan). `@ppe/ui` also wraps ui-sdk (`drawer.tsx` with the action sheet, `toast.tsx`, `gallery.tsx`, `image-cropper.tsx`); `@ppe/scan-kit`'s `live-camera` is the reading apps' camera hook. A screen shows controls by `session.can(...)`, never by role.
   A package with components of its own is named with `@source` in each app's `index.css`:
   Tailwind scans only the app's files and `@ppe/ui`, so its classes would be missing.
-- **The employee's page** (WARE-47, `docs/ux/employee-page.md`): the Employees list opens an employee
-  beside it (`/employees/<id>`); every other link (an order, SIM cards and Equipment, an item's Orders,
-  Replacements due, the Employee Dashboard, ⌘K) opens `/employees/<id>/page` (route `employeePage`), the
-  same `EmployeeDetail` (`routes/employee.tsx`, `place`) in two columns from its container's `@4xl`. A
+- **The employee's page** (WARE-47, WARE-65, `docs/ux/employee-page.md`): the Employees list opens an employee
+  beside it (`/employees/<id>`, one column of closed sections); every other link (an order, SIM cards and Equipment,
+  an item's Orders, Replacements due, the Employee Dashboard, ⌘K) opens `/employees/<id>/page` (route `employeePage`),
+  the same `EmployeeDetail` (`routes/employee.tsx`, `place`) as an Overview and tabs (`?tab=`, `lib/employee-page.ts`,
+  `components/employee-overview.tsx`); a link names the tab it is about. A
   link's `from` label is kept with its history entry (`@ppe/app-shell`'s `fromOf`, `cameFrom`), and the
   page's way back names and returns there, else Employees; the pane has **Open page**.
 - A record's header is its identity row, then its **action bar** (WARE-46,

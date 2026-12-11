@@ -333,6 +333,12 @@ The workwear app is the reference.
   [docs/ux/ui-ux-guidelines.md](../docs/ux/ui-ux-guidelines.md). Pass `rememberAs={useOpenKey('<page>.<section>')}`
   (`lib/open-sections.ts`) so it stays as the user left it on this device, per kind of
   section, not per record (`workwear.open.<user>.<page>.<section>`, `lib/remembered-open.ts`).
+- **Tabs on a record's page** are `@ppe/ui`'s `Tabs`, `TabList`, `Tab`, `TabPanel` (Base UI: a
+  tablist, arrows, Home and End; only the open panel mounted), so far only on the employee's
+  page (WARE-65). The tab is in the address and each choice a history entry; `TabList sticky`
+  sticks under the record header. Inside a tab, wrap the parts in `OpenSections`: its
+  `DisclosureSection`s show open, their headings plain words. A list's status filter is
+  `Segmented`, not tabs. Show a tab only when the viewer may see something in it (`session.can`).
 - **Dates in lists** are relative (`RelativeDate`: "Today 14:03", "3 days ago", "in 5
   days", then the date), in the organisation timezone, with the exact time in the
   `title`. Records, receipts and the order pane keep absolute dates.

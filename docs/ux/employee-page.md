@@ -173,6 +173,13 @@ Not a way in but a way through: the page split into tabs. It can go with A, B or
   line, so the employee's nine parts fit one screen of a desktop page. Revisit if the page
   grows parts that are long even when closed.
 
+**Decided later (WARE-65):** the page takes tabs after all, as Proposal B of the WARE-57
+mockups (`docs/ux/mockups/employee-page-redesign.html`), approved by Dormantas on 11 Dec 2026.
+The planned modules (certificates, projects and crews, timesheets) each add a part, and an
+Overview with Needs attention answers "what needs doing" before any part is opened. The pane
+beside the list keeps the closed sections, so Ctrl+F and seeing everything at once stay
+there; see "As built (WARE-65)".
+
 ### Comparison
 
 | | A Open page | **B Page from elsewhere + A** | C Page only | D Tabs |
@@ -317,4 +324,72 @@ Option B with A, as §4, with the open questions decided as recommended:
 - Items given still stacks in the main column below its table's 60rem (`stackBelow="lg"`),
   which the main column reaches only in a window about 1610px wide; at 1280px it is about
   40rem. Two cards a row there, or a lower threshold for this table, is a follow-up.
+
+## As built (WARE-65)
+
+Proposal B of the WARE-57 mockups, on the page only. The issue's six open decisions went
+the proposed way.
+
+- **The pane** beside the Employees list is unchanged: one column of `DisclosureSection`s,
+  closed at first. **Open page** is the bridge. Both are still one `EmployeeDetail`: each part
+  is drawn once (`renderParts` in `ww/routes/employee.tsx`) and laid out either as the
+  pane's column or as the page's tabs. The page's two-column grid of WARE-47 is gone.
+- **Tabs** (`@ppe/ui`'s `tabs.tsx` on Base UI: a tablist, arrow keys, Home and End, only the
+  open panel mounted) under the record header:
+  - Overview
+  - Person: the preferred language and notes, Identity, Photos
+  - Employment
+  - Workwear: Sizes, Replacements due, Items given, Ordered, not given
+  - Company assets: Given SIM, Equipment
+  - Documents
+  - Changes
+
+  The row sticks under the record header (whose height it measures) and scrolls sideways
+  inside itself on a phone. Inside a tab the parts are shown open, their headings plain words
+  (`OpenSections` around them).
+- **Who sees which tab** (`ww/lib/employee-page.ts`, `visibleTabs`). Permissions, not roles:
+  - Employment, Workwear and Changes show to anyone who may open the employee.
+  - Person needs `employee.profile.read` or `personnel.document.read`.
+  - Company assets needs either register.
+  - Documents needs the vault's readers.
+  - The ID validity line that anyone may read shows on Overview's Identity card.
+  - A tab asked for that the viewer does not see opens Overview.
+- **The address**:
+  - `/employees/<id>/page?tab=<tab>`, with no `?tab` for Overview.
+  - `#identity` (Document Vault) opens Person; `?edit=sizes` (the Employee Dashboard's Add
+    sizes) opens Workwear with Sizes in their fields.
+  - Each tab chosen is a history entry, so Back returns to the tab before. `navigate`'s new
+    `keep` stores `tabSteps` with it (`kept()` reads it back), and the page's own way back
+    (`← WE-000010`) does `history.go(-(tabSteps + 1))`, so it leaves the page in one step.
+- **Links land on their tab**:
+  - Workwear: an order's employee, an item's Orders, Replacements due, the Employee
+    Dashboard.
+  - Company assets: an asset's Held by, the registers' holder.
+  - Person: Document Vault.
+  - Overview: ⌘K, a bare address, a merge.
+- **Overview** (`ww/components/employee-overview.tsx`):
+  - Needs attention.
+  - Cards for Employment, Workwear, Company assets and Identity, each with Open <tab> →.
+  - The latest three changes.
+- **Needs attention** (`needsAttention`, from data the app has today), worst first:
+  - Items overdue or due within 30 days and not reordered (Reorder).
+  - Missing sizes (Edit Sizes).
+  - Orders waiting to be given.
+  - A held asset whose signed copy is missing.
+  - An asset still held after employment ended.
+  - An expired ID document (only with `personnel.document.read`).
+
+  A former employee's sizes and replacements are left out. A tab shows a dot for a warning
+  or danger row it puts right. The retention-date row is not built.
+- **The photo at the top** (added 11 Dec 2026, `HeaderPhoto` in `ww/components/employee-photo.tsx`):
+  - The default photo, else the initials, sits round beside the name in the record row, on the page and in the pane (smaller).
+  - It shrinks to the row's height once the row sticks.
+  - Without See employee profiles, only the initials show.
+  - On the page it is a button to Person, where Photos are.
+  - With Manage employee profiles, a person with no photo gets **Add Photo** in its place.
+  - A drop anywhere on the employee, header included, adds photos as before.
+  - Edit Photo (crop, rotate, straighten, auto-fix), and saving an edit as a new photo, is WARE-67.
+- **Not done**: the action model (a main button by status and a grouped Actions menu) is a
+  follow-up issue; today's action bar stays. Ctrl+F and print miss closed tabs; the pane
+  shows everything.
 

@@ -175,6 +175,41 @@ export const employees = {
     aiNoBadge: 'An AI-coloured photo is never used for an ID badge.',
     uses: { profile: 'Profile', id_badge: 'ID badge', sizing: 'Sizing', receipt: 'Receipt' },
   },
+  // The employee's page (WARE-65): its tabs and Overview.
+  page: {
+    tabsLabel: 'Parts of the record',
+    tabs: {
+      overview: 'Overview',
+      person: 'Person',
+      employment: 'Employment',
+      workwear: 'Workwear',
+      assets: 'Company assets',
+      documents: 'Documents',
+      changes: 'Changes',
+    },
+    attentionDot: 'needs attention',
+    needsAttention: 'Needs attention',
+    nothingNeedsAttention: 'Nothing needs attention.',
+    latestChanges: 'Latest changes',
+    openArea: (area: string) => `Open ${area}`,
+    ordered: (orders: number, items: number) =>
+      `${plural(orders, { one: '# order waits to be given', other: '# orders wait to be given' })} (${plural(items, { one: '# item', other: '# items' })})`,
+    sizesMissing: { clothing: 'Clothing size missing', shoes: 'Shoe size missing', both: 'Clothing and shoe sizes missing' },
+    sizesHint: 'Create Order will ask for them.',
+    signedCopyMissing: (inventoryNo: string) => `${inventoryNo}: signed copy missing`,
+    heldAfterLeaving: (inventoryNo: string) => `Still holds ${inventoryNo} after employment ended`,
+    given: (n: number) => plural(n, { one: '# item given', other: '# items given' }),
+    onOrder: (n: number) => `${n} on order`,
+    dueCount: (n: number) => `${n} due for replacement`,
+    sizesComplete: 'Sizes complete',
+    sizesIncomplete: 'Sizes missing',
+    held: (n: number) => `${n} held`,
+    nothingHeld: 'Nothing held',
+    identityValid: 'Valid',
+    identityExpired: 'Expired',
+    identityNone: 'None',
+    noDocument: 'No current ID document',
+  },
 }
 
 export type EmployeesText = typeof employees

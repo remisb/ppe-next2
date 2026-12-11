@@ -1,8 +1,11 @@
 import type { Employee } from '@ppe/api-client'
 import { useApi } from '@ppe/app-shell'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@ppe/ui/components/tooltip'
 import { cn } from '@ppe/ui/lib/utils'
-import { useEffect, useState } from 'react'
+import { ImagePlus } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 
+import { t } from '@/i18n'
 import { initials } from '@/lib/records'
 
 // A picture is fetched once per photo and kept for the page's life: lists show
@@ -53,5 +56,82 @@ export function EmployeeAvatar({ employee, className }: { employee: Pick<Employe
     <span aria-hidden className={size}>
       {initials(employee)}
     </span>
+  )
+}
+
+/**
+ * The employee's photo at the top of their record (WARE-65): the default
+ * photo, else the initials, round; smaller once the record row sticks to the
+ * top. onOpen makes it a button (the page: to Person, where Photos are).
+ * Without a photo, onAdd (Manage employee profiles) puts Add Photo in its
+ * place, choosing files; a drop anywhere on the employee adds them too.
+ */
+export function HeaderPhoto({
+  employee,
+  shown,
+  size = 'page',
+  onOpen,
+  onAdd,
+  adding = false,
+}: {
+  employee: Pick<Employee, 'id' | 'first_name' | 'last_name' | 'full_name' | 'default_photo_id'>
+  /** See employee profiles: without it, the initials only. */
+  shown: boolean
+  size?: 'page' | 'pane'
+  onOpen?: (() => void) | undefined
+  onAdd?: ((files: File[]) => void) | undefined
+  adding?: boolean
+}) {
+  const input = useRef<HTMLInputElement>(null)
+  const box = size === 'page' ? 'size-14 text-base in-data-stuck:size-9 in-data-stuck:text-xs' : 'size-10 text-sm in-data-stuck:size-8 in-data-stuck:text-xs'
+  const ring = 'mr-2 rounded-full outline-none transition-[width,height] focus-visible:ring-3 focus-visible:ring-ring/50 motion-reduce:transition-none print:hidden'
+  const who = shown ? employee : { ...employee, default_photo_id: null }
+  if (shown && onAdd && !employee.default_photo_id) {
+    const tx = t.employees.photos
+    return (
+      <>
+        <input
+          ref={input}
+          type="file"
+          accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+          className="hidden"
+          multiple
+          tabIndex={-1}
+          aria-hidden
+          onChange={(e) => {
+            const files = [...(e.target.files ?? [])]
+            e.target.value = ''
+            if (files.length > 0) onAdd(files)
+          }}
+        />
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <button
+                type="button"
+                aria-label={tx.add}
+                disabled={adding}
+                onClick={() => input.current?.click()}
+                className={cn(
+                  ring,
+                  box,
+                  'flex shrink-0 cursor-pointer items-center justify-center border-2 border-dashed border-border text-muted-foreground hover:border-ring hover:text-foreground disabled:opacity-60',
+                )}
+              >
+                <ImagePlus aria-hidden className="size-1/2" />
+              </button>
+            }
+          />
+          <TooltipContent aria-hidden>{`${tx.add} · ${tx.dropHint}`}</TooltipContent>
+        </Tooltip>
+      </>
+    )
+  }
+  const avatar = <EmployeeAvatar employee={who} className={cn(box, !onOpen && 'mr-2')} />
+  if (!onOpen || !shown) return avatar
+  return (
+    <button type="button" aria-label={`${t.employees.photos.title}: ${employee.full_name}`} onClick={onOpen} className={cn(ring, 'shrink-0 cursor-pointer hover:opacity-90')}>
+      {avatar}
+    </button>
   )
 }

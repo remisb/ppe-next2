@@ -565,7 +565,7 @@ export function Assets({
                           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                             {a.location === 'WITH_EMPLOYEE' && open ? (
                               <a
-                                {...linkTo({ name: 'employeePage', id: open.employee_id, from: sim ? t.assets.simCards : t.assets.equipment }, navigate)}
+                                {...linkTo({ name: 'employeePage', id: open.employee_id, from: sim ? t.assets.simCards : t.assets.equipment, tab: 'assets' }, navigate)}
                                 className={linkVariants()}
                               >
                                 {open.employee_name}

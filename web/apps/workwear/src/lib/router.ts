@@ -2,6 +2,7 @@ import type { OrderStatus, Permission } from '@ppe/api-client'
 import { type Router, linkWith, useAddressRouter } from '@ppe/app-shell'
 import { adminHref, basePath } from '@ppe/routing'
 import type { MouseEvent } from 'react'
+import { type EmployeeTab, isEmployeeTab } from './employee-page'
 import type { ItemStatus } from './records'
 import { seesVault } from './vault'
 
@@ -29,9 +30,11 @@ export type Route =
    * The employee's page: the same record the width of the screen, opened from
    * anywhere but the Employees list. from names where the link was (an order's
    * record number), which its way back says; kept with the history entry, not
-   * in the address (cameFrom).
+   * in the address (cameFrom). tab opens it on a tab (WARE-65), Overview when
+   * none; section 'identity' on Person at Identity (#identity); edit 'sizes'
+   * on Workwear with Sizes in their fields (the Employee Dashboard's Add sizes).
    */
-  | { name: 'employeePage'; id: string; from?: string; section?: 'identity' }
+  | { name: 'employeePage'; id: string; from?: string; tab?: EmployeeTab; section?: 'identity'; edit?: 'sizes' }
   /**
    * Company Assets' two screens: the SIM card register and the Equipment
    * one; tile opens it on a tile (a dashboard's Company Assets card). asset
@@ -149,7 +152,15 @@ export function parsePath(pathname: string, search = ''): Route {
   const employee = /^\/employees\/([^/]+)$/.exec(path)
   if (employee?.[1]) return { name: 'employee', id: decodeURIComponent(employee[1]) }
   const employeePage = /^\/employees\/([^/]+)\/page$/.exec(path)
-  if (employeePage?.[1]) return { name: 'employeePage', id: decodeURIComponent(employeePage[1]) }
+  if (employeePage?.[1]) {
+    const tab = query.get('tab')
+    return {
+      name: 'employeePage',
+      id: decodeURIComponent(employeePage[1]),
+      ...(isEmployeeTab(tab) && tab !== 'overview' ? { tab } : {}),
+      ...(query.get('edit') === 'sizes' ? { edit: 'sizes' as const } : {}),
+    }
+  }
   const document = /^\/vault\/([^/]+)$/.exec(path)
   if (document?.[1]) return { name: 'vault', document: decodeURIComponent(document[1]) }
   const item = /^\/catalogue\/([^/]+)$/.exec(path)
@@ -222,8 +233,14 @@ export function pathOf(route: Route): string {
       return route.missing ? `${fixed.employees}?missing=1` : fixed.employees
     case 'employee':
       return `/employees/${encodeURIComponent(route.id)}`
-    case 'employeePage':
-      return `/employees/${encodeURIComponent(route.id)}/page${route.section ? `#${route.section}` : ''}`
+    case 'employeePage': {
+      const tab = employeePageTab(route)
+      const q = new URLSearchParams()
+      if (tab && tab !== 'overview') q.set('tab', tab)
+      if (route.edit) q.set('edit', route.edit)
+      const search = q.toString() ? `?${q}` : ''
+      return `/employees/${encodeURIComponent(route.id)}/page${search}${route.section ? `#${route.section}` : ''}`
+    }
     case 'catalogue':
       if (route.item) return `${fixed.catalogue}/${encodeURIComponent(route.item)}`
       return route.status ? `${fixed.catalogue}?status=${route.status}` : fixed.catalogue
@@ -262,8 +279,13 @@ export function pathOf(route: Route): string {
   }
 }
 
+/** The tab an employeePage route opens: its own, else the one its section or edit is on (Identity on Person, Sizes on Workwear). */
+export function employeePageTab(route: Extract<Route, { name: 'employeePage' }>): EmployeeTab | undefined {
+  return route.tab ?? (route.section === 'identity' ? 'person' : route.edit === 'sizes' ? 'workwear' : undefined)
+}
+
 export type { NavigateOptions } from '@ppe/app-shell'
-export { cameFrom, canGoBack } from '@ppe/app-shell'
+export { cameFrom, canGoBack, kept } from '@ppe/app-shell'
 
 /** Where a link was followed from, kept with its history entry: the employee's page names its way back by it. */
 const fromOf = (route: Route) => (route.name === 'employeePage' ? route.from : undefined)
