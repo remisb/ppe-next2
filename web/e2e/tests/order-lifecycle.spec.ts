@@ -548,6 +548,9 @@ test('Item Catalogue: items with and without a price', async () => {
   await addCatalogueItem({ name: 'Safety helmet', details: 'EN 397', group: 'No size', rank: '5' })
   await expect(page.getByRole('row', { name: /Safety helmet/ })).toContainText('Incomplete')
   await expect(page.getByRole('row', { name: /Safety shoes/ })).toContainText('€49.99')
+  // The last one added is open beside the list; closed, the list has its columns and row actions back.
+  await page.getByRole('button', { name: 'Close item' }).click()
+  await expect(page).toHaveURL(/\/catalogue$/)
   // A new item's picture follows its name: a welding helmet and an insulated jacket have their own.
   await page.getByRole('button', { name: 'Add Item' }).click()
   const form = page.getByRole('dialog')
@@ -2347,6 +2350,11 @@ test('Company Assets: Add SIM, Change Status saved at once, a duplicate names th
   await form.getByLabel('Plan').fill('Verslo planas: neriboti pokalbiai ir SMS, 50 GB duomenų, tarptinklinis ryšys ES')
   await form.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByText('SIM-000001 added.')).toBeVisible()
+  // The card just added opens beside the register (WARE-56); Escape closes it, and the register has its columns back.
+  await expect(page).toHaveURL(/\/assets\/sim-cards\/[0-9a-f-]{36}$/)
+  await expect(page.getByRole('complementary', { name: 'SIM', exact: true })).toContainText('SIM-000001')
+  await page.keyboard.press('Escape')
+  await expect(page).toHaveURL(/\/assets\/sim-cards$/)
   const card = page.getByRole('row', { name: /SIM-000001/ })
   await expect(card).toContainText('0089370011')
   // Prepare Activation Email: the template edited on Mail Templates, to the provider's e-mail on Settings.
@@ -2843,6 +2851,10 @@ test('Equipment & Furniture: one record per item, numbered by category; a comput
     if (value) await form.getByLabel('Non-return Value').fill(value)
     await form.getByRole('button', { name: 'Save', exact: true }).click()
     await expect(page.getByText(`${number} added.`)).toBeVisible()
+    // The item just added opens beside the register (WARE-56); Escape closes it.
+    await expect(page.getByRole('complementary', { name: 'Item', exact: true }).getByRole('heading', { name: number })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page).toHaveURL(/\/assets\/equipment$/)
   }
   await addAsset('Laptop', 'Computer', 'PC-000001', '900.00')
   await addAsset('Desk', 'Furniture', 'FUR-000001')
