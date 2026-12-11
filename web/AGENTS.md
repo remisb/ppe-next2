@@ -282,7 +282,9 @@ The workwear app is the reference.
   `PaneBar`, `useListKeys` and `useCloseFilteredOut` (`@ppe/ui`: a filter, search or tab that
   leaves the open record out of the list closes it; ui-ux-guidelines.md §2 "When the list
   changes"), and `useMarkedRow` for the row's mark, which stays on a record just closed
-  ("Closing a record"), and give the record's `RecordHeader` its `nav`
+  ("Closing a record"). A record's Add or Edit form saved from the list opens the saved record with
+  the list's own open helper, and remounts or refreshes the pane when it was open already (WARE-56,
+  "The list and its open record"). Give the record's `RecordHeader` its `nav`
   (back to the list, Close): its first row sticks in the pane and on a phone, and holds the
   way out once the record is loaded (`PaneBar` then hides; `styles.css`). The record's
   parts are siblings in its `<article>`, so the row sticks the length of the record: never

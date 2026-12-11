@@ -709,7 +709,8 @@ one.
 A list screen whose records have more to show opens a record **beside** the list from `lg`
 and **in its place** below, at the record's own address; the list keeps its filters and page
 behind it, its open row marked: one mark, the open record's, with no separate cursor, and only
-the user opens a record (ui-ux-guidelines.md §2, "The list and its open record"). J / K step
+the user opens a record (ui-ux-guidelines.md §2, "The list and its open record"); saving a
+record's Add or Edit form from the list opens it (WARE-56). J / K step
 through the list as shown and Esc closes the
 record beside it (what is on top of it first). Closed, the list is where it was left, its row
 still marked (ui-ux-guidelines.md §2, "Closing a record"). A filter, search or tab that leaves the

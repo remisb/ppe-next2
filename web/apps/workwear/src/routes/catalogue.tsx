@@ -23,7 +23,7 @@ import { RowCheckbox, SelectAllCheckbox, selectCellClass, selectRowClass } from 
 import { selectRowProps, useSelection } from '@ppe/ui/lib/use-selection'
 import { euroInput } from '@ppe/i18n'
 import { ChevronRight, Download, GripVertical, Plus } from 'lucide-react'
-import { type FormEvent, Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { type FormEvent, Fragment, useEffect, useId, useMemo, useRef, useState } from 'react'
 
 import { InactiveItemBadge, IncompleteBadge } from '@/components/status-badges'
 import { ItemIcon, ItemTile, iconChoices } from '@/components/item-icon'
@@ -117,6 +117,8 @@ export function Catalogue({
   const items = useLoad(() => client.catalogue.list())
   const [editing, setEditing] = useState<CatalogueItem | 'new' | null>(null)
   const [picturesOpen, setPicturesOpen] = useState(false)
+  // Saving an item's form opens it; the version reloads it when it was already open (WARE-56).
+  const [paneVersion, setPaneVersion] = useState(0)
   const action = useAction()
   // null is the catalogue's display order, the order Add Item lists items in.
   const [sort, setSort] = useState<SortState<CatalogueSort> | null>(null)
@@ -232,7 +234,7 @@ export function Catalogue({
         pane={
           selected ? (
             <DetailPane label={t.catalogue.item} next={t.catalogue.nextOrPreviousItem}>
-              <CatalogueItemDetail key={selected} id={selected} navigate={navigate} onClose={close} onChanged={items.reload} />
+              <CatalogueItemDetail key={`${selected}.${paneVersion}`} id={selected} navigate={navigate} onClose={close} onChanged={items.reload} />
             </DetailPane>
           ) : null
         }
@@ -414,9 +416,12 @@ export function Catalogue({
       <ItemForm
         item={editing}
         onClose={() => setEditing(null)}
-        onSaved={() => {
+        onSaved={(saved) => {
           setEditing(null)
           items.reload()
+          // The item just added or changed opens, so the user sees it (WARE-56).
+          openItem(saved.id)
+          setPaneVersion((v) => v + 1)
         }}
       />
       <PicturesSheet
@@ -432,7 +437,9 @@ export function Catalogue({
 }
 
 /** Add Item and Edit Item; also used in the item's pane. */
-export function ItemForm({ item, onClose, onSaved }: { item: CatalogueItem | 'new' | null; onClose: () => void; onSaved: () => void }) {
+export function ItemForm({ item, onClose, onSaved }: { item: CatalogueItem | 'new' | null; onClose: () => void; onSaved: (saved: CatalogueItem) => void }) {
+  // Its own id: the list and the record open beside it each hold one of these forms (WARE-56).
+  const formId = useId()
   const { client } = useApi()
   // Prices take Change Item prices: without it they are shown, not changed, and a new item has none.
   const canPrice = useSession().can('catalogue.item_price.write')
@@ -496,9 +503,7 @@ export function ItemForm({ item, onClose, onSaved }: { item: CatalogueItem | 'ne
     }
     setBusy(true)
     try {
-      if (existing) await client.catalogue.update(existing.id, input)
-      else await client.catalogue.create(input)
-      onSaved()
+      onSaved(existing ? await client.catalogue.update(existing.id, input) : await client.catalogue.create(input))
     } catch (err) {
       setError(err instanceof ApiError && err.isConflict ? t.catalogue.itemNameTaken : errorText(err))
     } finally {
@@ -512,9 +517,9 @@ export function ItemForm({ item, onClose, onSaved }: { item: CatalogueItem | 'ne
       onClose={onClose}
       title={existing ? t.catalogue.editItem : t.catalogue.addItem}
       description={t.catalogue.formDescription}
-footer={<FormSheetActions form="item-form" onCancel={onClose} busy={busy} disabled={!name.trim()} />}
+footer={<FormSheetActions form={formId} onCancel={onClose} busy={busy} disabled={!name.trim()} />}
     >
-      <form id="item-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+      <form id={formId} onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
         <Field label={t.catalogue.itemName} required>
           {(p) => (
             <Input

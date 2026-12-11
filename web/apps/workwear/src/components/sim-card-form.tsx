@@ -54,6 +54,8 @@ export function SimCardForm({
   /** Show the card that already has the number. */
   onOpenExisting: (id: string) => void
 }) {
+  // Its own id: the list and the record open beside it each hold one of these forms (WARE-56).
+  const formId = useId()
   const { client } = useApi()
   const existing = card !== 'new' && card !== null ? card : undefined
   const [draft, setDraft] = useState<SimDraft>(() => emptySimDraft(today))
@@ -152,9 +154,9 @@ export function SimCardForm({
       onClose={onClose}
       title={existing ? t.assets.editSimCard : t.assets.addSimCard}
       description={t.assets.formDescription}
-footer={<FormSheetActions form="sim-card-form" onCancel={onClose} busy={saving} />}
+footer={<FormSheetActions form={formId} onCancel={onClose} busy={saving} />}
     >
-      <form id="sim-card-form" onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2">
+      <form id={formId} onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
           <Field label={t.assets.simNo} required hint={t.assets.simNoHint} error={errors.simNo}>
             {(p) => (

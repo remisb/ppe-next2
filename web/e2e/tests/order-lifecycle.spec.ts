@@ -137,6 +137,10 @@ async function addCatalogueItem(item: { name: string; details: string; group: 'C
   await dialog.getByLabel('Display order').fill(item.rank)
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('row', { name: new RegExp(item.name) })).toBeVisible()
+  // The item just added opens beside the list, its row marked (WARE-56).
+  await expect(page).toHaveURL(/\/catalogue\/[^/]+$/)
+  await expect(page.getByRole('complementary', { name: 'Item' })).toContainText(item.name)
+  await expect(page.getByRole('row', { name: new RegExp(item.name) })).toHaveAttribute('aria-current', 'true')
 }
 
 test('sign in', async () => {
@@ -1868,6 +1872,9 @@ test('Employees: less frequent and destructive actions are under ⋯', async () 
   await language.selectOption('ru')
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('dialog')).toBeHidden()
+  // Saved from the list, she opens beside it, so the change shows (WARE-56).
+  await expect(page).toHaveURL(/\/employees\/[^/]+$/)
+  await expect(page.getByRole('complementary', { name: 'Employee' })).toContainText('Ona Kazlauskienė')
   const note = row.getByText('Prefers Russian. Collects on Fridays.').filter({ visible: true })
   await expect(note).toBeVisible()
   await expect(note).toHaveAttribute('title', 'Prefers Russian. Collects on Fridays.')

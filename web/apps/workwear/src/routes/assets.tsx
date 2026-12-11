@@ -724,6 +724,8 @@ export function Assets({
             setEditing(null)
             setMessage(added ? t.assets.added(saved.inventory_no) : t.assets.saved(saved.inventory_no))
             reload()
+            // The SIM or item just added or changed opens, so the user sees it (WARE-56); reload refreshes an open one.
+            openAsset(saved.id)
           }}
           onOpenExisting={(id) => void openExisting(id)}
         />
@@ -735,6 +737,8 @@ export function Assets({
             setEditing(null)
             setMessage(added ? t.assets.added(saved.inventory_no) : t.assets.saved(saved.inventory_no))
             reload()
+            // The SIM or item just added or changed opens, so the user sees it (WARE-56); reload refreshes an open one.
+            openAsset(saved.id)
           }}
           onOpenExisting={(id) => navigate({ name: 'asset', id })}
         />

@@ -93,6 +93,14 @@ pane never show different records (WARE-52, decided 2026-11-24).
 
 - **The user opens a record**: a click or tap on its row, Enter on its link, J / K for the next or
   previous one in the list as shown (the pane follows at once), a link from elsewhere or ⌘K.
+- **Saving a record's form opens it** (WARE-56). A record the user has just added or corrected from
+  the list opens beside it (below `lg`, in its place), its row marked, so the user sees what was
+  saved: Add New Employee, Edit details and Edit Sizes in Employees; Add SIM and Add Asset, and Edit,
+  in SIM Cards and Equipment; Add Item and Edit in the Item Catalogue; Upload Document… in the
+  Document Vault. If it was open already, it shows the saved values. It opens even when the list's
+  filters, search or page do not show it, as a record from a link does. The row's other actions
+  (Give SIM, Return, Mark as Not Returned, the emails, Change Status ▾, Merge, Delete) leave the
+  list as it is.
 - **Nothing opens a record on its own.** No list change opens one: not loading, not a filter, not
   the record before it going away. When the open record leaves the list, the pane closes and no
   row is marked (below, "When the list changes"); the user picks the next one.
