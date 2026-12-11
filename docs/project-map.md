@@ -300,7 +300,7 @@ module, which left `go.mod` and, in A15-5, the build). This site's part is
 `cmd/api/launcher.go` (`launcherConfig`, the tiles as `kit.AppSpec`s in `launcherSpecs`, `newLauncher`,
 the routes mounted under `/api/v1` by their policies) and `cmd/api/apps-origin.go`: a fourth app at
 `/apps/` (`web/apps/launcher`, the foundation's `LauncherScreen` from `@remisb/foundation-react`) showing
-every app and shortcut a user sees as big tiles in groups, with pins (the user's, by the API) and recent
+every app and shortcut a user sees as big coloured squares in groups (`look="squares"`, WARE-64), with pins (the user's, by the API) and recent
 apps (per device). `EnsureDefaults` brings the code's tiles in at start-up (also after a test empties the
 database); administrators manage them on Administration's **Manage apps** (`launcher.app.admin`:
 register, edit, move, retire, feedback, versions and channels, Changes; events `launcher.*`, entity

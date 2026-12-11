@@ -175,7 +175,10 @@ from the user's launcher list (`setAppNames`), else its slug.
 - The foundation's `LauncherScreen` (A15-3c), with this site's groups, pictures, words, mark,
   account link, dates and errors: one page at every width, the header (the mark, **Apps**,
   the account and Sign out), the search, then the tiles; groups are headings on the page.
-  Each tile has a ☆ to pin it (*Pin: <name>*).
+  Tiles are drawn as a till's buttons (`look="squares"`, foundation-react 0.13.0, WARE-64; rows
+  between A15-3c and it): each a square in its colour with its picture, name and badges (the
+  stage, a chosen channel), a linked site's mark, ⋯ in the corner; three a row on a phone, four
+  on a tablet, six to eight on a desktop. Recent is a line of chips. A tile is pinned from ⋯.
 - **⋯**, or a right-click on a tile, opens a dialog: where it runs (*On this site, with your
   sign-in*, *Another site, with its own sign-in* or *An address of its own, with your
   sign-in*), its stage, its address, **Open** and **Pin** / **Unpin**, for an app
