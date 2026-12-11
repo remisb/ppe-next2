@@ -135,11 +135,18 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
     setFocusField(field)
     setInPlace('sizes')
   }
+  // Focus goes back once the fields are gone and the Edit is drawn again: after React's commit, not a frame
+  // later, which a Save (closing after an await) can reach before React has drawn it.
+  const focusAfterClose = useRef<typeof editSizesButton | null>(null)
   const closeInPlace = () => {
-    const button = inPlace === 'language' ? editLanguageButton : editSizesButton
+    focusAfterClose.current = inPlace === 'language' ? editLanguageButton : editSizesButton
     setInPlace(null)
-    requestAnimationFrame(() => button.current?.focus())
   }
+  useEffect(() => {
+    if (inPlace !== null || !focusAfterClose.current) return
+    focusAfterClose.current.current?.focus()
+    focusAfterClose.current = null
+  }, [inPlace])
   const draft = useSizesDraft(sizing ? (employee.data ?? null) : null, () => {
     closeInPlace()
     employee.reload()
