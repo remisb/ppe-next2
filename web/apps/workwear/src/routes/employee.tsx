@@ -20,6 +20,7 @@ import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } 
 import { OrderStatusBadge } from '@/components/order-status'
 import { formatDate } from '@/components/dashboard'
 import { EmployeePhotos, useEmployeePhotos } from '@/components/employee-photos'
+import { HeaderPhoto } from '@/components/employee-photo'
 import { IdentitySection } from '@/components/identity-section'
 import { DocumentsSection } from '@/components/documents-section'
 import { EmploymentSection, StatusBadge } from '@/components/employment-section'
@@ -389,9 +390,10 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
           </Button>
         </section>
       ) : null
+    // The employee's own actions' errors, and Add Photo's from the header (Photos shows its own too).
     const errorPart = (
       <div className="empty:hidden">
-        <ActionError error={action.error} />
+        <ActionError error={action.error ?? photos.action.error} />
       </div>
     )
     const givenPart = (
@@ -543,9 +545,20 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
                   : { backLabel: t.employees.title, onBack: place.onClose, closeLabel: t.employees.closeEmployee }
               }
               title={
-                <RecordTitle as={place.page ? 'h1' : 'h2'} className={cn(place.page && 'md:text-2xl')}>
-                  {e.full_name}
-                </RecordTitle>
+                <>
+                  {/* The photo at the top (WARE-65): beside the name, the drop on the employee adding to it. */}
+                  <HeaderPhoto
+                    employee={e}
+                    shown={seesProfile}
+                    size={place.page ? 'page' : 'pane'}
+                    onOpen={place.page && tabs.includes('person') ? () => place.onTab('person') : undefined}
+                    onAdd={managesProfile ? (files) => void photos.add(files) : undefined}
+                    adding={photos.action.pending}
+                  />
+                  <RecordTitle as={place.page ? 'h1' : 'h2'} className={cn(place.page && 'md:text-2xl')}>
+                    {e.full_name}
+                  </RecordTitle>
+                </>
               }
               actions={employeeActions(
                 { editDetails: managesProfile, merge: merges, remove: session.can('employee.employee.delete') },

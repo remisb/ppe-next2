@@ -381,6 +381,14 @@ the proposed way.
 
   A former employee's sizes and replacements are left out. A tab shows a dot for a warning
   or danger row it puts right. The retention-date row is not built.
+- **The photo at the top** (added 11 Dec 2026, `HeaderPhoto` in `ww/components/employee-photo.tsx`):
+  - The default photo, else the initials, sits round beside the name in the record row, on the page and in the pane (smaller).
+  - It shrinks to the row's height once the row sticks.
+  - Without See employee profiles, only the initials show.
+  - On the page it is a button to Person, where Photos are.
+  - With Manage employee profiles, a person with no photo gets **Add Photo** in its place.
+  - A drop anywhere on the employee, header included, adds photos as before.
+  - Edit Photo (crop, rotate, straighten, auto-fix), and saving an edit as a new photo, is WARE-67.
 - **Not done**: the action model (a main button by status and a grouped Actions menu) is a
   follow-up issue; today's action bar stays. Ctrl+F and print miss closed tabs; the pane
   shows everything.
