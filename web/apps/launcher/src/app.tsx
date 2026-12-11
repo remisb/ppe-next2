@@ -11,7 +11,8 @@ import { useEffect, useMemo } from 'react'
 
 /**
  * App Launcher (ADR 0006): the apps and shortcuts the user's roles open, as
- * big tiles in groups (the foundation's LauncherScreen, A15-3c), a published
+ * big coloured squares in groups (the foundation's LauncherScreen, A15-3c, its
+ * look "squares" since WARE-64), a published
  * app's opening on the apps origin. It shares the staff app's sign-in, so
  * signing in or out here does so there too.
  */
@@ -61,6 +62,8 @@ function Launcher({ session }: { session: Session }) {
       onSignOut={() => void signOut()}
       formatDate={(iso) => formatDate(iso, undefined)}
       errorText={errorText}
+      // A till's buttons, as before A15-3c (WARE-64): each tile a square in its colour.
+      look="squares"
     />
   )
 }

@@ -300,7 +300,7 @@ module, which left `go.mod` and, in A15-5, the build). This site's part is
 `cmd/api/launcher.go` (`launcherConfig`, the tiles as `kit.AppSpec`s in `launcherSpecs`, `newLauncher`,
 the routes mounted under `/api/v1` by their policies) and `cmd/api/apps-origin.go`: a fourth app at
 `/apps/` (`web/apps/launcher`, the foundation's `LauncherScreen` from `@remisb/foundation-react`) showing
-every app and shortcut a user sees as big tiles in groups, with pins (the user's, by the API) and recent
+every app and shortcut a user sees as big coloured squares in groups (`look="squares"`, WARE-64), with pins (the user's, by the API) and recent
 apps (per device). `EnsureDefaults` brings the code's tiles in at start-up (also after a test empties the
 database); administrators manage them on Administration's **Manage apps** (`launcher.app.admin`:
 register, edit, move, retire, feedback, versions and channels, Changes; events `launcher.*`, entity
@@ -386,7 +386,7 @@ schema `links` (migration 0082, the foundation's `linkspg`; `ppeidentity.AppCode
 builds are served on the apps origin): `@ppe/routing` reads the apps origin's `app-*` meta tags beside `ppe-*` (`appApi`; a version's
 `app-channel` "" reads `@<version>`), and from there links to the staff apps on the API's origin (`staffOrigin`);
 `@ppe/app-shell`'s `ApiProvider` then becomes `TokenApiProvider`: the foundation's `createAppClient`
-(`@remisb/foundation-core` from `github.com/remisb/foundation` at v0.20.1) hands over, and PPE's client runs on its
+(`@remisb/foundation-core` from `github.com/remisb/foundation` at v0.21.0) hands over, and PPE's client runs on its
 `fetch` (`csrfHeader: false`); the session is `/apps/me` (`sessionFromApp`); no sign-in form, Confirm your password or
 other tabs; Sign out ends the token and goes to App Launcher. It exposes its app client (`appClient`) to the frame.
 `appsCORS` lets the apps origin read `Content-Disposition` (a download's name) and `X-Request-ID`.
