@@ -47,6 +47,8 @@ export const catalogue: CatalogueText = {
   manufacturerModel: 'Производитель / модель',
   supplier: 'Поставщик',
   noSupplier: 'Поставщик не указан',
+  supplierCode: 'Код поставщика',
+  supplierNamed: (name: string) => `Поставщик: ${name}`,
   supplierHint: 'Компания, у которой закупается предмет. Поставщики добавляются в разделе администрирования «Поставщики».',
   sizeGroupHint: 'Для одежды и обуви берётся размер сотрудника; у предметов без размера (перчатки, каски) его нет.',
   purchasePriceEuro: 'Закупочная цена (€)',

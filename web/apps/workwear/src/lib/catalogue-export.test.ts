@@ -17,6 +17,7 @@ const gloves: CatalogueItem = {
   icon: 'gloves',
   supplier_id: 's1',
   supplier_name: 'Safety UAB',
+  supplier_code: 'SAF',
   created_at: '2026-03-01T22:30:00Z',
   updated_at: '2026-03-01T22:30:00Z',
 }
@@ -24,7 +25,7 @@ const gloves: CatalogueItem = {
 describe('catalogueExportColumns', () => {
   it('offers every field, the list’s own columns ticked', () => {
     const cols = catalogueExportColumns()
-    expect(cols.map((c) => c.key)).toEqual(['name', 'details', 'size_group', 'supplier', 'purchase_price', 'price', 'service_period', 'status', 'display_order', 'added'])
+    expect(cols.map((c) => c.key)).toEqual(['name', 'details', 'size_group', 'supplier', 'supplier_code', 'purchase_price', 'price', 'service_period', 'status', 'display_order', 'added'])
     expect(cols.filter((c) => c.shown).map((c) => c.key)).toEqual(['name', 'details', 'size_group', 'price', 'service_period', 'status'])
   })
 
@@ -34,6 +35,7 @@ describe('catalogueExportColumns', () => {
       details: null,
       size_group: 'No size',
       supplier: 'Safety UAB',
+      supplier_code: 'SAF',
       purchase_price: 2.5,
       price: 3.95,
       service_period: 3,

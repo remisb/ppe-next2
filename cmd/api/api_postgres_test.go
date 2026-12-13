@@ -1827,6 +1827,7 @@ func TestPostgresSuppliersHTTP(t *testing.T) {
 		ID           string  `json:"id"`
 		SupplierID   *string `json:"supplier_id"`
 		SupplierName *string `json:"supplier_name"`
+		SupplierCode *string `json:"supplier_code"`
 	}
 
 	body := map[string]string{"code": "SUP-1", "name": "Darbo rūbai, UAB", "country": "lt", "email": "orders@example.lt"}
@@ -1852,7 +1853,8 @@ func TestPostgresSuppliersHTTP(t *testing.T) {
 	}
 	rec = api.do(t, "POST", "/api/v1/catalogue", manager, map[string]any{"name": "Boots", "active": true, "supplier_id": sup.ID})
 	item := decode[itemJSON](t, rec.Body.Bytes())
-	if rec.Code != http.StatusCreated || item.SupplierName == nil || *item.SupplierName != "Darbo rūbai, UAB" {
+	if rec.Code != http.StatusCreated || item.SupplierName == nil || *item.SupplierName != "Darbo rūbai, UAB" ||
+		item.SupplierCode == nil || *item.SupplierCode != "SUP-1" {
 		t.Fatalf("item with supplier = %d %s", rec.Code, rec.Body)
 	}
 	rec = api.do(t, "GET", "/api/v1/suppliers", staff, nil)
@@ -1860,11 +1862,12 @@ func TestPostgresSuppliersHTTP(t *testing.T) {
 		t.Fatalf("staff list = %d %s", rec.Code, rec.Body)
 	}
 
-	// Renamed, the item reads the new name; then deleted, it reads none.
-	if rec := api.do(t, "PUT", "/api/v1/suppliers/"+sup.ID, adminTok, map[string]string{"code": "SUP-1", "name": "Darbo rūbai"}); rec.Code != http.StatusOK {
+	// Renamed and given another code, the item reads the new ones; then deleted, it reads none.
+	if rec := api.do(t, "PUT", "/api/v1/suppliers/"+sup.ID, adminTok, map[string]string{"code": "DR", "name": "Darbo rūbai"}); rec.Code != http.StatusOK {
 		t.Fatalf("admin PUT = %d %s", rec.Code, rec.Body)
 	}
-	if got := decode[itemJSON](t, api.do(t, "GET", "/api/v1/catalogue/"+item.ID, staff, nil).Body.Bytes()); got.SupplierName == nil || *got.SupplierName != "Darbo rūbai" {
+	if got := decode[itemJSON](t, api.do(t, "GET", "/api/v1/catalogue/"+item.ID, staff, nil).Body.Bytes()); got.SupplierName == nil || *got.SupplierName != "Darbo rūbai" ||
+		got.SupplierCode == nil || *got.SupplierCode != "DR" {
 		t.Fatalf("item after rename = %+v", got)
 	}
 	if rec := api.do(t, "DELETE", "/api/v1/suppliers/"+sup.ID, manager, nil); rec.Code != http.StatusForbidden {
@@ -1873,7 +1876,7 @@ func TestPostgresSuppliersHTTP(t *testing.T) {
 	if rec := api.do(t, "DELETE", "/api/v1/suppliers/"+sup.ID, adminTok, nil); rec.Code != http.StatusNoContent {
 		t.Fatalf("admin DELETE = %d %s", rec.Code, rec.Body)
 	}
-	if got := decode[itemJSON](t, api.do(t, "GET", "/api/v1/catalogue/"+item.ID, staff, nil).Body.Bytes()); got.SupplierID != nil || got.SupplierName != nil {
+	if got := decode[itemJSON](t, api.do(t, "GET", "/api/v1/catalogue/"+item.ID, staff, nil).Body.Bytes()); got.SupplierID != nil || got.SupplierName != nil || got.SupplierCode != nil {
 		t.Fatalf("item after delete = %+v", got)
 	}
 	if rec := api.do(t, "GET", "/api/v1/suppliers/"+sup.ID, staff, nil); rec.Code != http.StatusNotFound {

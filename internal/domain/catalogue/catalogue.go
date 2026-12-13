@@ -109,10 +109,12 @@ type Item struct {
 	Active               bool       `json:"active"`
 	DisplayRank          int        `json:"display_rank"`
 	Icon                 Icon       `json:"icon"`
-	// SupplierID is the item's supplier, optional; SupplierName its name, read
-	// with the item. A supplier deleted since reads as none: both nil.
+	// SupplierID is the item's supplier, optional; SupplierName its name and
+	// SupplierCode its internal code, read with the item. A supplier deleted
+	// since reads as none: all three nil.
 	SupplierID      *uuid.UUID `json:"supplier_id"`
 	SupplierName    *string    `json:"supplier_name"`
+	SupplierCode    *string    `json:"supplier_code"`
 	CreatedAt       time.Time  `json:"created_at"`
 	UpdatedAt       time.Time  `json:"updated_at"`
 	DeletedAt       *time.Time `json:"deleted_at,omitempty"`

@@ -36,7 +36,8 @@ the same row holds the SIM providers Add SIM offers, the default one and the def
 catalogue items are bought from (internal code unique among live suppliers, name, company and VAT codes, address,
 contact, IBAN, notes), managed on Administration's **Suppliers** (`catalogue.supplier.write`, Administrator), read by everyone;
 an item names one optionally (`catalogue_items.supplier_id`, chosen on Edit Item, checked through `catalogue.Suppliers`),
-and a deleted supplier reads as none (the catalogue's reads join live suppliers only).
+and a deleted supplier reads as none (the catalogue's reads join live suppliers only). An item reads its supplier's
+name and internal code with it; the staff app shows the code as a tag beside the item's name (`SupplierCode`, WARE-68).
 **Companies and employment** (migrations 0057, 0058; specs `docs/specs/company-service.md` and "Employment" in
 `employee-service.md`): the organisation's companies (`internal/domain/company`, Administration's **Companies**,
 `workwear.company.write`, Administrator; name required, optional internal code, legal details), one the **default company**

@@ -535,7 +535,7 @@ Lithuanian or Russian label wraps rather than overflow.
   - `secondary`: a state in progress or neutral (Ordered, Active, Due soon, Succeeded, a
     role);
   - `outline`: out of use, or a marker about the row (Inactive, You, This device, Built-in,
-    No price).
+    No price, an item's supplier's code).
 - **Code:** `Badge`; a connection status's variant is `statusVariant` in
   `components/asset-controls.tsx`. A **count pill** is the count on a filter tab.
 

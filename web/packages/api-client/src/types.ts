@@ -335,6 +335,8 @@ export interface CatalogueItem {
   supplier_id: string | null
   /** Its supplier's name, read with the item. */
   supplier_name: string | null
+  /** Its supplier's internal code, read with the item: the tag beside the item's name. */
+  supplier_code: string | null
   created_at: string
   updated_at: string
 }

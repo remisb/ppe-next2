@@ -40,11 +40,11 @@ const (
 )
 
 // Suppliers is what the catalogue needs from the suppliers
-// (internal/domain/supplier): a live supplier's name.
+// (internal/domain/supplier): a live supplier's name and internal code.
 type Suppliers interface {
-	// SupplierName is the live supplier's name; ok is false when there is no
-	// live supplier with id.
-	SupplierName(ctx context.Context, id uuid.UUID) (name string, ok bool, err error)
+	// Supplier is the live supplier's name and internal code; ok is false
+	// when there is no live supplier with id.
+	Supplier(ctx context.Context, id uuid.UUID) (sup SupplierRef, ok bool, err error)
 }
 
 // Service holds the Item Catalogue's use cases.
@@ -62,6 +62,12 @@ type Option func(*Service)
 
 // WithClock replaces the clock (UTC, microseconds, as Postgres stores them).
 func WithClock(now func() time.Time) Option { return func(s *Service) { s.now = now } }
+
+// SupplierRef is what an item shows of its supplier: its name and internal code.
+type SupplierRef struct {
+	Name string
+	Code string
+}
 
 // WithSuppliers checks an item's supplier against the suppliers and names it
 // in the item's events. Without it the database's foreign key alone refuses
@@ -153,7 +159,7 @@ func (s *Service) Create(ctx context.Context, p Params, who kit.Principal, actor
 	if err := s.checkPrices(ctx, who, Item{}, Item{PurchasePriceCents: p.PurchasePriceCents, AccountingPriceCents: p.AccountingPriceCents}); err != nil {
 		return Item{}, err
 	}
-	supplierName, err := s.supplierName(ctx, p.SupplierID)
+	sup, err := s.supplier(ctx, p.SupplierID)
 	if err != nil {
 		return Item{}, err
 	}
@@ -163,7 +169,7 @@ func (s *Service) Create(ctx context.Context, p Params, who kit.Principal, actor
 		PurchasePriceCents: p.PurchasePriceCents, AccountingPriceCents: p.AccountingPriceCents,
 		Currency: CurrencyEUR, ServicePeriodMonths: p.ServicePeriodMonths,
 		Active: p.Active, DisplayRank: *p.DisplayRank, Icon: p.Icon,
-		SupplierID: p.SupplierID, SupplierName: supplierName,
+		SupplierID: p.SupplierID, SupplierName: sup.name(), SupplierCode: sup.code(),
 		CreatedAt: now, UpdatedAt: now, CreatedByUserID: actor, UpdatedByUserID: actor,
 	}
 	ev, err := s.event(actor, EventCreated, i.ID, now, nil, priceOf(i))
@@ -200,7 +206,7 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, p Params, who kit.Pr
 	if err != nil {
 		return Item{}, err
 	}
-	supplierName, err := s.supplierName(ctx, p.SupplierID)
+	sup, err := s.supplier(ctx, p.SupplierID)
 	if err != nil {
 		return Item{}, err
 	}
@@ -208,7 +214,7 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, p Params, who kit.Pr
 		next := cur
 		next.Name, next.Details = p.Name, p.Details
 		if !eqPtr(cur.SupplierID, p.SupplierID) {
-			next.SupplierID, next.SupplierName = p.SupplierID, supplierName
+			next.SupplierID, next.SupplierName, next.SupplierCode = p.SupplierID, sup.name(), sup.code()
 		}
 		if p.Icon != cur.Icon {
 			next.SizeGroup = groups[p.Icon]
@@ -236,21 +242,37 @@ func (s *Service) SetActive(ctx context.Context, id uuid.UUID, active bool, acto
 	})
 }
 
-// supplierName is the name of the live supplier id, nil for no id;
-// ErrInvalid when id names no live supplier. Without Suppliers it is nil, and
-// the database refuses an unknown id.
-func (s *Service) supplierName(ctx context.Context, id *uuid.UUID) (*string, error) {
+// supplier is the live supplier id, nil for no id; ErrInvalid when id names
+// no live supplier. Without Suppliers it is nil, and the database refuses an
+// unknown id.
+func (s *Service) supplier(ctx context.Context, id *uuid.UUID) (*SupplierRef, error) {
 	if id == nil || s.suppliers == nil {
 		return nil, nil
 	}
-	name, ok, err := s.suppliers.SupplierName(ctx, *id)
+	sup, ok, err := s.suppliers.Supplier(ctx, *id)
 	if err != nil {
 		return nil, err
 	}
 	if !ok {
 		return nil, fieldError("supplier_id", "is not a supplier")
 	}
-	return &name, nil
+	return &sup, nil
+}
+
+// name is the supplier's name, nil for none.
+func (r *SupplierRef) name() *string {
+	if r == nil {
+		return nil
+	}
+	return &r.Name
+}
+
+// code is the supplier's internal code, nil for none.
+func (r *SupplierRef) code() *string {
+	if r == nil {
+		return nil
+	}
+	return &r.Code
 }
 
 // sizeGroups maps each picture to its size group.

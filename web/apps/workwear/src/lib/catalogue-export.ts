@@ -26,6 +26,7 @@ export function catalogueExportColumns(timeZone?: string): ExportColumn<Catalogu
     { key: 'details', label: t.catalogue.colDetails, value: (i) => i.details || null, shown: true },
     { key: 'size_group', label: t.catalogue.sizeGroup, value: (i) => sizeGroupName(i.size_group), shown: true },
     { key: 'supplier', label: t.catalogue.supplier, value: (i) => i.supplier_name },
+    { key: 'supplier_code', label: t.catalogue.supplierCode, value: (i) => i.supplier_code },
     { key: 'purchase_price', label: t.catalogue.purchasePriceEuro, value: (i) => exportEuros(i.purchase_price_cents) },
     { key: 'price', label: t.catalogue.accountingPriceEuro, value: (i) => exportEuros(i.accounting_price_cents), shown: true },
     { key: 'service_period', label: t.catalogue.servicePeriodMonths, value: (i) => i.service_period_months, shown: true },

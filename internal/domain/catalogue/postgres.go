@@ -29,7 +29,7 @@ func NewPostgresRepository(pool *pgxpool.Pool) *PostgresRepository {
 // columns are an item's, read from items (i) joined to their pictures (p).
 const columns = `i.id, i.name, i.details, p.size_group, i.purchase_price_cents, i.accounting_price_cents, i.currency,
 	i.service_period_months, i.active, i.display_rank, i.icon, i.created_at, i.updated_at, i.deleted_at,
-	i.created_by_user_id, i.updated_by_user_id, i.deleted_by_user_id, s.id, s.name`
+	i.created_by_user_id, i.updated_by_user_id, i.deleted_by_user_id, s.id, s.name, s.code`
 
 // from joins each item to its picture, which gives its size group, and to its
 // supplier while that is live: a deleted supplier reads as none.
@@ -44,7 +44,7 @@ func scan(row pgx.Row) (Item, error) {
 	var i Item
 	err := row.Scan(&i.ID, &i.Name, &i.Details, &i.SizeGroup, &i.PurchasePriceCents, &i.AccountingPriceCents, &i.Currency, &i.ServicePeriodMonths,
 		&i.Active, &i.DisplayRank, &i.Icon, &i.CreatedAt, &i.UpdatedAt, &i.DeletedAt, &i.CreatedByUserID, &i.UpdatedByUserID, &i.DeletedByUserID,
-		&i.SupplierID, &i.SupplierName)
+		&i.SupplierID, &i.SupplierName, &i.SupplierCode)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Item{}, ErrNotFound
 	}

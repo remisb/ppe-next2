@@ -52,6 +52,9 @@ export const catalogue = {
   manufacturerModel: 'Manufacturer / model',
   supplier: 'Supplier',
   noSupplier: 'No supplier',
+  /** The tag beside an item's name: its supplier's internal code, read out with these words; pointing at it names the supplier. */
+  supplierCode: "Supplier's code",
+  supplierNamed: (name: string) => `Supplier: ${name}`,
   supplierHint: 'The company the item is bought from. Suppliers are added on Administration’s Suppliers.',
   sizeGroupHint: "Clothing and shoe items take the employee's size; no-size items (gloves, helmets) have none.",
   purchasePriceEuro: 'Purchase price (€)',

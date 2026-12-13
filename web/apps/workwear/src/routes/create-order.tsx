@@ -1,4 +1,4 @@
-import type { CatalogueIcon, CatalogueItem, ConfirmationLink, Employee, ItemSet, ListedOrder, Order, ResolvedEmployee, Sizes, SupplierChat } from '@ppe/api-client'
+import type { CatalogueItem, ConfirmationLink, Employee, ItemSet, ListedOrder, Order, ResolvedEmployee, Sizes, SupplierChat } from '@ppe/api-client'
 import { ApiError } from '@ppe/api-client'
 import { useApi, useSession } from '@ppe/app-shell'
 import { Alert, AlertDescription, AlertTitle } from '@ppe/ui/components/alert'
@@ -25,6 +25,7 @@ import { EmployeeForm } from '@/components/employee-form'
 import { EmployeePicker } from '@/components/employee-picker'
 import { HandOver } from '@/components/hand-over'
 import { ItemTile } from '@/components/item-icon'
+import { SupplierCode } from '@/components/supplier-code'
 import { ItemPicker } from '@/components/item-picker'
 import { OrderLinesTable } from '@/components/order-lines'
 import { QuantityStepper } from '@/components/quantity-stepper'
@@ -393,7 +394,7 @@ export function CreateOrder({
               <li key={item.id} className="flex items-center gap-3">
                 <ItemTile icon={item.icon} className="size-8" />
                 <span className="min-w-0 flex-1 text-sm">
-                  <span className="font-medium">{item.name}</span> × {due.item.quantity}
+                  <span className="font-medium">{item.name}</span> × {due.item.quantity} <SupplierCode item={item} className="ml-1 align-middle" />
                   <span className={cn('block text-xs', due.overdue ? 'text-destructive' : 'text-muted-foreground')}>
                     {(due.overdue ? t.order.overdueSinceLastGiven : t.order.dueLastGiven)(formatDate(due.dueAt.toISOString(), tz), formatDate(due.item.at, tz))}
                   </span>
@@ -466,7 +467,7 @@ export function CreateOrder({
         <LinesTable
           order={order}
           sizes={sizes.data}
-          icons={new Map(catalogue.data?.map((i) => [i.id, i.icon]))}
+          items={new Map(catalogue.data?.map((i) => [i.id, i]))}
           problems={v.lineProblems}
           onSize={chooseSize}
           onChange={setOrder}
@@ -876,15 +877,15 @@ function validQty(q: number): number {
 function LinesTable({
   order,
   sizes,
-  icons,
+  items,
   problems,
   onSize,
   onChange,
 }: {
   order: WorkingOrder
   sizes: Sizes | undefined
-  /** Pictograms by catalogue item, from the active catalogue. */
-  icons: Map<string, CatalogueIcon>
+  /** The active catalogue by item: each line's pictogram and supplier's code. */
+  items: Map<string, CatalogueItem>
   problems: Map<string, string[]>
   onSize: (l: WorkingLine, size: string | null) => void
   onChange: (f: (o: WorkingOrder) => WorkingOrder) => void
@@ -915,6 +916,7 @@ function LinesTable({
       <TableBody className="stacked:gap-2">
         {order.lines.map((l) => {
           const lineProblems = problems.get(l.catalogueItemId)
+          const item = items.get(l.catalogueItemId)
           return (
             <TableRow
               key={l.catalogueItemId}
@@ -926,9 +928,12 @@ function LinesTable({
             >
               <TableCell className="align-top whitespace-normal stacked:order-1 stacked:w-auto stacked:min-w-0 stacked:flex-1">
                 <div className="flex items-start gap-3">
-                  <ItemTile icon={icons.get(l.catalogueItemId)} className="max-sm:hidden" />
+                  <ItemTile icon={item?.icon} className="max-sm:hidden" />
                   <div className="min-w-0">
-                    <div className="font-medium">{l.itemName || t.order.unknownItem}</div>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      <span className="font-medium">{l.itemName || t.order.unknownItem}</span>
+                      {item ? <SupplierCode item={item} /> : null}
+                    </div>
                     {l.itemDetails ? <div className="text-xs text-muted-foreground stacked:hidden">{l.itemDetails}</div> : null}
                     {/* The unit price and service period columns are hidden in a row: shown here instead. */}
                     <div className="hidden text-xs text-muted-foreground tabular-nums stacked:block">

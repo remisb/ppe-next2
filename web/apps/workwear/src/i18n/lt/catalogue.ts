@@ -47,6 +47,8 @@ export const catalogue: CatalogueText = {
   manufacturerModel: 'Gamintojas / modelis',
   supplier: 'Tiekėjas',
   noSupplier: 'Tiekėjas nenurodytas',
+  supplierCode: 'Tiekėjo kodas',
+  supplierNamed: (name: string) => `Tiekėjas: ${name}`,
   supplierHint: 'Įmonė, iš kurios perkama prekė. Tiekėjai pridedami administravimo skiltyje „Tiekėjai“.',
   sizeGroupHint: 'Drabužiams ir avalynei taikomas darbuotojo dydis; prekės be dydžio (pirštinės, šalmai) jo neturi.',
   purchasePriceEuro: 'Pirkimo kaina (€)',

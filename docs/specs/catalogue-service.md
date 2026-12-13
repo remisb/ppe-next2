@@ -40,6 +40,7 @@ the Audit log.
 | `icon` | The item's picture (see Pictures), which sets its size group. Optional in request bodies, omitted is `other`; the database refuses any other value (a foreign key to `catalogue_pictures`). Migration `0008` guessed it for existing items from their names; the item form guesses a new item's from its name (`guessIcon`) until someone picks one. Live data only: order snapshots copy the size group, not the picture |
 | `supplier_id` | The item's supplier, optional: a live supplier ([supplier-service.md](supplier-service.md)), else 400. `null` or left out in request bodies is none. A supplier deleted since reads as none |
 | `supplier_name` | The supplier's name, read with the item; response only |
+| `supplier_code` | The supplier's internal code, read with the item (the tag beside the item's name, WARE-68); response only. Not recorded in events |
 | `created_at`, `updated_at`, `created_by_user_id`, `updated_by_user_id`, `deleted_at`, `deleted_by_user_id` | Set by the service; response only |
 
 An item missing an accounting price or service period is valid in the catalogue but not *orderable*

@@ -17,6 +17,7 @@ const item = (id: string, name: string, cents: number | null): CatalogueItem => 
   icon: 'other',
   supplier_id: null,
   supplier_name: null,
+  supplier_code: null,
   created_at: '2026-01-01T00:00:00Z',
   updated_at: '2026-01-01T00:00:00Z',
 })

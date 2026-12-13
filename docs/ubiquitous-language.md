@@ -686,8 +686,13 @@ Rules for using it:
 ### Internal code (supplier)
 - **Brief:** the organisation's own short code for a supplier, unique among suppliers whatever
   the case.
-- **Detail:** not the company code (the registry's number) nor the VAT code.
-- **Code:** `suppliers.code`. **UI:** Internal code.
+- **Detail:** not the company code (the registry's number) nor the VAT code. An item shows
+  its supplier's code as a tag beside its name (WARE-68): in Add Item's list, which also finds
+  items by it, the Item Catalogue, the item's Supplier fact, and Create Order's lines and due
+  items; the Item Catalogue's Export offers it as a column. Orders and records do not keep it.
+- **Code:** `suppliers.code`, read with an item as `supplier_code`; the tag is `SupplierCode`
+  (`components/supplier-code.tsx`). **UI:** Internal code; the tag and the export column:
+  Supplier's code (pointing at the tag names the supplier).
 
 ### Copy for WhatsApp
 - **Brief:** copies the supplier message for an order, then offers to open the supplier's group.
@@ -1663,6 +1668,7 @@ confirmation page, hand-over mode and the Items Given Record stay English / Russ
 | Suppliers / Add Supplier / Delete supplier… | Tiekėjai / Pridėti tiekėją / Ištrinti tiekėją… | Поставщики / Добавить поставщика / Удалить поставщика… |
 | Supplier / No supplier | Tiekėjas / Tiekėjas nenurodytas | Поставщик / Поставщик не указан |
 | Internal code / Company code / VAT code | Vidinis kodas / Įmonės kodas / PVM mokėtojo kodas | Внутренний код / Код предприятия / Код плательщика НДС |
+| Supplier's code (an item's tag) | Tiekėjo kodas | Код поставщика |
 | Edit Sizes | Keisti dydžius | Изменить размеры |
 | Save as Employee Default | Išsaugoti kaip numatytąjį | Сохранить как размер сотрудника |
 | Preferred language | Pageidaujama kalba | Предпочитаемый язык |

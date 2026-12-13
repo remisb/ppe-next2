@@ -854,6 +854,10 @@ test('Suppliers: an administrator adds and edits a supplier, Edit Item names it 
   await itemForm.getByRole('button', { name: 'Save' }).click()
   await expect(itemForm).toHaveCount(0)
   await expect(details).toContainText('Darbo rūbai, UAB')
+  // Its internal code is the tag beside the supplier, and beside the item's name in the list (WARE-68).
+  await expect(details).toContainText("Supplier's code: SUP-1")
+  const helmetRow = page.getByRole('row').filter({ has: page.getByRole('link', { name: 'Safety helmet' }) })
+  await expect(helmetRow).toContainText("Supplier's code: SUP-1")
   const changes = page.getByRole('region', { name: 'Changes' })
   const changesToggle = changes.getByRole('button', { name: 'Changes', exact: true })
   await changesToggle.click()
@@ -878,6 +882,7 @@ test('Suppliers: an administrator adds and edits a supplier, Edit Item names it 
   expect(asked).toBe('Delete Darbo rūbai, UAB? One catalogue item names it and will have no supplier.')
   await expect(page.getByText('No suppliers yet.')).toBeVisible()
   await openTab('Item Catalogue')
+  await expect(helmetRow).not.toContainText('SUP-1')
   await page.getByRole('link', { name: 'Safety helmet' }).click()
   await expect(details).toContainText('No supplier')
   await page.getByRole('button', { name: 'Close item' }).click()
