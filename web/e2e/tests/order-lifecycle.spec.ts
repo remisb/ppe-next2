@@ -2262,6 +2262,8 @@ test('Employees: a candidate is employed, moved to another company and their emp
   const migrisHelp = page.locator('[data-slot=popover-content]').filter({ hasText: 'Permit until 2028' })
   await expect(migrisHelp).toContainText('Approved')
   await expect(migrisHelp).toContainText('Submitted to Migris')
+  await page.keyboard.press('Escape')
+  await tabs.getByRole('button', { name: /^Employees/ }).click()
 })
 
 test('a reorder link starts the order with the item at the quantity given; the stepper changes it', async () => {

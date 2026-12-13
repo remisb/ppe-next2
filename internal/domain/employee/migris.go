@@ -3,6 +3,7 @@ package employee
 import (
 	"context"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/remisb/foundation/kit"
@@ -64,7 +65,8 @@ func (p *MigrisParams) Validate() error {
 	switch {
 	case !p.Status.Valid():
 		return fieldError("status", "must be waiting, approved or rejected")
-	case len(p.Notes) > maxNotesLen:
+	// Characters, as the form's maxLength and the CHECK count them: a Russian note is two bytes a letter.
+	case utf8.RuneCountInString(p.Notes) > maxNotesLen:
 		return fieldError("notes", "is too long")
 	}
 	return checkDate("responded_on", p.RespondedOn)

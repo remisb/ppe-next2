@@ -53,6 +53,9 @@ func TestMigris(t *testing.T) {
 	if _, err := svc.UpdateMigris(ctx, e.ID, MigrisParams{Status: MigrisApproved, Notes: strings.Repeat("x", 2001)}, everything, testActor); !errors.Is(err, ErrInvalid) {
 		t.Errorf("long notes: %v, want ErrInvalid", err)
 	}
+	if _, err := svc.UpdateMigris(ctx, e.ID, MigrisParams{Status: MigrisWaiting, Notes: strings.Repeat("ж", 2000)}, everything, testActor); err != nil {
+		t.Errorf("2,000 Cyrillic letters: %v, want them taken", err)
+	}
 	n := len(repo.events)
 	got, err = svc.UpdateMigris(ctx, e.ID, MigrisParams{Status: MigrisApproved, RespondedOn: sp2("2026-12-10"), Notes: " Permit until 2028 "}, everything, testActor)
 	if err != nil || got.Migris.Status != MigrisApproved || *got.Migris.RespondedOn != "2026-12-10" ||
