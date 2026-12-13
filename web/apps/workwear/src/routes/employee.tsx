@@ -25,6 +25,7 @@ import { HeaderPhoto } from '@/components/employee-photo'
 import { IdentitySection } from '@/components/identity-section'
 import { DocumentsSection } from '@/components/documents-section'
 import { EmploymentSection, StatusBadge, useEmploymentSheets } from '@/components/employment-section'
+import { MigrisTag, useMigrisSheets } from '@/components/migris'
 import { useFileDrop } from '@/lib/photo-drop'
 import { employeeRecordActions } from '@/lib/employee-actions'
 import { openEmployment } from '@/lib/employment'
@@ -241,6 +242,11 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
     employee.reload()
     onChanged()
   })
+  // Submit for Migris… and Update Migris… (WARE-70), opened from Actions ▾.
+  const migrisSheets = useMigrisSheets(e, tz, (m) => {
+    setNotice(m)
+    employee.reload()
+  })
   const holder = e ? { id: e.id, full_name: e.full_name, code: e.code } : undefined
   const assetSheets = useAssetSheets(holder, tz, settings.data?.sim_providers, (m) => {
     setNotice(m)
@@ -262,6 +268,7 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
         waiting: [...new Map(items.ordered.map((l) => [l.orderId, { id: l.orderId, record: l.recordNumber }])).values()],
         replace: reorder.length,
         hasPhoto: defaultPhoto !== undefined,
+        migrisSubmitted: emp.migris !== null,
       },
       {
         employ: managesProfile,
@@ -269,6 +276,7 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
         photos: managesProfile,
         sizes: managesSizes && seesSizes,
         importDocument: session.can('personnel.document.write'),
+        migris: managesProfile && seesProfile,
         merge: merges,
         remove: session.can('employee.employee.delete'),
         sim: session.can('asset.sim.write'),
@@ -298,6 +306,8 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
         addPhoto: () => photoInput.current?.click(),
         editPhoto: () => defaultPhoto && photos.edit(defaultPhoto),
         importDocument: () => window.location.assign(launcherHref('/docs-import/')),
+        submitMigris: () => migrisSheets.open('submit'),
+        updateMigris: () => migrisSheets.open('update'),
         copyLink: () =>
           void navigator.clipboard.writeText(new URL(basePath + pathOf({ name: 'employeePage', id: emp.id }), window.location.origin).href).then(
             () => setNotice(t.employees.recordActions.linkCopied(emp.full_name)),
@@ -655,17 +665,19 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
               grouped={{ label: t.employees.recordActions.menu, search: t.employees.recordActions.search, noMatch: t.employees.recordActions.noMatch }}
               moreLabel={t.common.moreActions(e.full_name)}
             >
-              {/* Where the person stands: the company they work for, or a Candidate or Former employee badge. */}
-              <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+              {/* Where the person stands: the company they work for, or a Candidate or Former employee badge; their Migris tag (WARE-70). */}
+              <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                 <StatusBadge status={e.status} />
                 {e.company ? <span>{e.company.name}</span> : null}
                 {e.code ? <span>{t.employees.codeIs(e.code)}</span> : null}
-              </p>
+                {seesProfile ? <MigrisTag migris={e.migris} /> : null}
+              </div>
             </RecordHeader>
             {renderParts(e)}
 
             {photos.editor}
             {employmentSheets.element}
+            {migrisSheets.element}
             {assetSheets.element}
             <input
               ref={photoInput}

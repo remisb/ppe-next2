@@ -34,6 +34,9 @@ var (
 	// ErrBothEmployed refuses merging two records that are both employed
 	// now: end one employment first.
 	ErrBothEmployed = apperr.New(apperr.Conflict, "employee.both_employed", "both employees are employed now")
+	// ErrMigrisNotSubmitted refuses Update Migris for a person not submitted
+	// for Migris: Submit for Migris first.
+	ErrMigrisNotSubmitted = apperr.New(apperr.Conflict, "employee.migris_not_submitted", "employee is not submitted for Migris")
 	// ErrNotPermitted refuses adding or editing an employee without Manage
 	// employee profiles (employee_profiles.manage).
 	ErrNotPermitted = apperr.New(apperr.Forbidden, "employee.not_permitted", "adding and editing employees needs Manage employee profiles")

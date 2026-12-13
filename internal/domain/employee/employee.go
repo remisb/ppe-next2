@@ -51,6 +51,9 @@ type Employee struct {
 	BirthDate   *string `json:"birth_date"`
 	Nationality *string `json:"nationality"`
 	Sex         *string `json:"sex"`
+	// Migris is the person's application to Migris (migris.go), nil before
+	// Submit for Migris; only SubmitMigris and UpdateMigris change it.
+	Migris *Migris `json:"migris"`
 	// Status is derived from the employments; reads fill it.
 	Status Status `json:"status"`
 	// Company is the open employment's company; nil for a candidate or a

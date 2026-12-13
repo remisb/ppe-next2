@@ -176,6 +176,7 @@ var errorStatusCases = []struct {
 	{"employee.ErrEmployed", employee.ErrEmployed, http.StatusConflict},
 	{"employee.ErrEnded", employee.ErrEnded, http.StatusConflict},
 	{"employee.ErrOverlap", employee.ErrOverlap, http.StatusConflict},
+	{"employee.ErrMigrisNotSubmitted", employee.ErrMigrisNotSubmitted, http.StatusConflict},
 	{"asset.ErrInventoryNoTaken", asset.ErrInventoryNoTaken, http.StatusConflict},
 	{"asset.ErrSIMNoTaken", asset.ErrSIMNoTaken, http.StatusConflict},
 	{"asset.ErrAlreadyGiven", asset.ErrAlreadyGiven, http.StatusConflict},

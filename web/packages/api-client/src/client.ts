@@ -60,6 +60,7 @@ import type {
   EmployeeStatus,
   EmployInput,
   EmploymentInput,
+  MigrisInput,
   NewEmployeeInput,
   CataloguePictureInput,
   ClientErrorReport,
@@ -517,6 +518,11 @@ export function createClient(options: ClientOptions) {
       /** Removes a period entered by mistake. */
       removeEmployment: (id: string, employmentId: string) =>
         request<Employee>('DELETE', `/api/v1/employees/${seg(id)}/employments/${seg(employmentId)}`),
+      /** Submit for Migris: the day the documents went in; the status becomes waiting and an earlier answer is cleared. */
+      submitMigris: (id: string, submittedOn: string) =>
+        request<Employee>('POST', `/api/v1/employees/${seg(id)}/migris`, { submitted_on: submittedOn }),
+      /** Update Migris: its answer (409 before Submit for Migris). */
+      updateMigris: (id: string, input: MigrisInput) => request<Employee>('PUT', `/api/v1/employees/${seg(id)}/migris`, input),
       /** Add New Employee's check: live employees whose names are alike (employee_profiles.manage). */
       similar: (firstName: string, lastName: string, exceptId?: string) =>
         request<EmployeeMatch[]>('POST', '/api/v1/employees/similar', {

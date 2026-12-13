@@ -26,6 +26,7 @@ them to People is ADR 0001's later step.
 | `status` | Derived from the employments, response only: `employee`, `candidate` or `former` (Employment, below) |
 | `company` | The open employment's company `{id, name}`, or `null`; response only |
 | `employments` | The periods, open first, then newest; response only, on `GET /employees/{id}` and the employment routes (lists leave it out) |
+| `migris` | `{submitted_on, status, responded_on, notes}` or `null` before Submit for Migris; response only, changed by the Migris routes (Migris, below) |
 
 There is no glove size: gloves and similar PPE are no-size items.
 
@@ -42,8 +43,8 @@ written before 0012 likewise keep `clothing_size` as a letter string.
 An employee's **name** is every signed-in user's: Create Order, Orders, search and the
 dashboards need it. The rest has two pairs of permissions (migration 0050):
 
-- **Profile**: the code, notes, preferred language, photos, and the birth date, nationality
-  and sex from an identity document. Seen with `employee.profile.read` (**See employee
+- **Profile**: the code, notes, preferred language, photos, Migris, and the birth date,
+  nationality and sex from an identity document. Seen with `employee.profile.read` (**See employee
   profiles**); Add New Employee, Edit (name, code, notes, language) and the photos' changes
   take `employee.profile.write` (**Manage employee profiles**, which needs it).
 - **Sizes**: height, clothing and shoe size. Seen with `employee.size.read` (**See employee
@@ -54,7 +55,8 @@ Without a read permission its fields are blank (`null`, notes `""`) in every emp
 answers, as if never recorded (`employee.Show` and `employee.Changes` with the Authorizer's field mask for `employee`: groups `profile` and `size`, A11-2), and
 the employee's Changes leave them out: no `employee.sizes_changed` and no sizes on
 `employee.created` without Sizes; without Profile no code, language or notes in
-`employee.updated` (an event left with nothing is left out) and no `employee.photo_*`.
+`employee.updated` (an event left with nothing is left out), no `employee.photo_*` and no
+`employee.migris_*`.
 Personnel files' own events (`personnel.*`) are theirs to decide. Create Order still resolves
 lines from the size defaults on the server; the lines' sizes are the order's. Without
 `employee.size.write`, Add New Employee starts with no sizes and Edit keeps the sizes as they
@@ -76,6 +78,8 @@ every role but the add-on roles Equipment Assignments, Testers and Personnel Doc
 | `PUT /api/v1/employees/{id}/employments/{eid}` | `employee.profile.write` | Edit Employment: `{company_id, started_on, ended_on}`, all replaced; 409 for an overlap or a second open period |
 | `POST /api/v1/employees/{id}/employments/{eid}/end` | `employee.profile.write` | End Employment: `{ended_on}`, the day they left; 409 when it has ended |
 | `DELETE /api/v1/employees/{id}/employments/{eid}` | `employee.profile.write` | removes a period entered by mistake (soft); answers with the employee |
+| `POST /api/v1/employees/{id}/migris` | `employee.profile.write` | Submit for Migris: `{submitted_on}`, required; the status becomes `waiting` and an earlier answer, its day and notes are cleared; answers with the employee |
+| `PUT /api/v1/employees/{id}/migris` | `employee.profile.write` | Update Migris: `{status, responded_on, notes}`, all replaced; 409 (`employee.migris_not_submitted`) before a submission, 400 for an answer before the submission; answers with the employee |
 | `DELETE /api/v1/employees/{id}` | `employee.employee.delete` | soft delete; 409 (`employee.ErrHoldsAssets`, naming them) while they hold company assets, checked under the employee's row lock, which giving an asset share-locks |
 | `POST /api/v1/employees/similar` | `employee.profile.write` | Add New Employee's check (and Merge with…'s, which passes the employee being merged as `except_id`), body `{first_name, last_name, except_id?}` (names in the body, out of the address and logs): `[{employee, kind}]`, at most 5, `same_name` first |
 | `GET /api/v1/employees/possible-duplicates` | `employee.employee.merge` | `[{a, b, kind}]`, the older record as `a`; pairs marked Not the Same Person left out |
@@ -95,7 +99,8 @@ their text), `employee.sizes_changed` (before/after sizes, only when a size defa
 changes, from either PUT), `employee.deleted`; `employee.merged`, `employee.merged_away`,
 `employee.marked_distinct` and, on orders, `order.employee_merged` (Duplicates and merging);
 `employee.employed`, `employee.employment_changed`, `employee.employment_ended` and
-`employee.employment_removed` (Employment). One PUT that changes both details and sizes
+`employee.employment_removed` (Employment); `employee.migris_submitted` and
+`employee.migris_updated` (Migris). One PUT that changes both details and sizes
 records both events. Each is written in the same transaction as the change, from the row read
 under `FOR UPDATE`. They read on the Audit log and the employee's Changes
 ([audit-service.md](audit-service.md)).
@@ -153,6 +158,39 @@ there is more than one company, and Status and Company in Export
 (`web/apps/workwear/src/routes/employees.tsx`, `lib/employee-export.ts`); the employee's page has
 the **Employment** section (`components/employment-section.tsx`, rules `lib/employment.ts`) and a
 Candidate or Former employee badge under the name.
+
+## Migris
+
+Migris is Lithuania's migration information system, where a foreign person's documents are
+submitted, for a temporary residence permit say. The staff record when they submitted a
+person's documents and Migris's answer (WARE-70, migration 0089: the `employees.migris_*`
+columns, part of the profile).
+
+| Column | Notes |
+| --- | --- |
+| `migris_submitted_on` | The day the documents were submitted; `NULL` before Submit for Migris |
+| `migris_status` | `waiting` (on submitting), `approved` or `rejected`; set exactly when the day is (a CHECK) |
+| `migris_responded_on` | The day Migris answered, optional; never before the submission (a CHECK) |
+| `migris_notes` | Up to 2,000 characters; `''` before a submission (a CHECK) |
+
+- **Submit for Migris…** takes the day (required, today by default) and records
+  `employee.migris_submitted` (after the day and `waiting`; before the submission it replaced, if
+  any). Submitting again starts over: the status is `waiting` again and the answer, its day and the
+  notes are cleared.
+- **Update Migris…** takes the status, the answer's day and notes, refused before a submission;
+  `employee.migris_updated` records the status and day that changed and `notes_changed: true`,
+  never the notes' text; nothing changed records nothing.
+- Both take `employee.profile.write`, under the employee's row lock; the employee's other writes
+  (Edit, sizes, Delete) keep Migris as it is. A merge keeps the record kept's submission; when only
+  the removed record has one it moves with it (`migris_submitted_on` in `employee.merged`).
+- The staff app's record header shows a **Migris** tag to a reader of the profile: an outline,
+  grey "Migris" until submitted, orange with the submission day after; pointing at it, a tap, a
+  click or Enter shows the submission day, the status, the answer's day and the notes
+  (`components/migris.tsx`). Actions ▾ has Submit for Migris… under Person, and Update Migris…
+  once submitted.
+- Not built: an undo for a submission entered by mistake (submit again with the right day), other
+  colours for an approved or rejected answer, and the temporary residence permit (LLG), a document
+  of the person's to be added later.
 
 ## Duplicates and merging
 

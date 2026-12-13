@@ -1037,6 +1037,8 @@ var policy = map[string]rule{
 	"PUT /api/v1/employees/{id}/employments/{eid}":      {role.EmployeeProfilesManage, "staff"},
 	"POST /api/v1/employees/{id}/employments/{eid}/end": {role.EmployeeProfilesManage, "staff"},
 	"DELETE /api/v1/employees/{id}/employments/{eid}":   {role.EmployeeProfilesManage, "staff"},
+	"POST /api/v1/employees/{id}/migris":                {role.EmployeeProfilesManage, "staff"},
+	"PUT /api/v1/employees/{id}/migris":                 {role.EmployeeProfilesManage, "staff"},
 	"PUT /api/v1/employees/{id}/sizes":                  {role.EmployeeSizesManage, "staff"},
 	"DELETE /api/v1/employees/{id}":                     {role.EmployeesDelete, "managers"},
 	"POST /api/v1/employees/similar":                    {role.EmployeeProfilesManage, "staff"},

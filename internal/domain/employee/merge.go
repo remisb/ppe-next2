@@ -216,7 +216,8 @@ func (s *Service) MergePreview(ctx context.Context, keepID, removeID uuid.UUID) 
 // photos and employments move to it, and it is removed, pointing at the one
 // kept; two records employed now are refused (ErrBothEmployed). Orders'
 // and signed forms' snapshots keep the name they were made with. A removed
-// record with identity documents is refused (ErrMergePersonnel). The route's
+// record with identity documents is refused (ErrMergePersonnel). A Migris
+// submission only the removed record has is kept with it. The route's
 // employees.merge needs employee_profiles.manage and employee_sizes.manage
 // (role catalogue), so may is normally both; should may.Sizes be false, the
 // record kept keeps its own sizes.
@@ -247,6 +248,11 @@ func (s *Service) Merge(ctx context.Context, keepID, removeID uuid.UUID, p Param
 		if may.Sizes {
 			next.HeightCm, next.ClothingSize, next.ShoeSize = p.HeightCm, p.ClothingSize, p.ShoeSize
 		}
+		// A Migris submission only the record removed has is kept (WARE-70).
+		if next.Migris == nil && remove.Migris != nil {
+			m := *remove.Migris
+			next.Migris = &m
+		}
 		now := s.now()
 		next.UpdatedAt, next.UpdatedByUserID = now, actor
 		evs, err := s.mergeEvents(keep, next, remove, c, actor, now)
@@ -269,6 +275,9 @@ func (s *Service) mergeEvents(keep, next, remove Employee, c MergeContents, acto
 	after["orders"], after["assignments"], after["photos"] = c.Orders, c.Assignments, c.Photos
 	if len(c.Employments) > 0 {
 		after["employments"] = c.Employments
+	}
+	if keep.Migris == nil && next.Migris != nil {
+		before["migris_submitted_on"], after["migris_submitted_on"] = nil, next.Migris.SubmittedOn
 	}
 	var evs []audit.Event
 	add := func(name, entity string, id uuid.UUID, before, after any) error {

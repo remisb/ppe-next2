@@ -7,9 +7,9 @@ import { type EmployeeCan, type EmployeeRun, type EmployeeState, employeeRecordA
 const sim = { id: 'as1', asset: { id: 'a1', kind: 'SIM', inventory_no: 'SIM-000051' } } as EmployeeState['held'][number]
 const laptop = { id: 'as2', asset: { id: 'a2', kind: 'EQUIPMENT', inventory_no: 'PC-000001' } } as EmployeeState['held'][number]
 
-const all: EmployeeCan = { employ: true, editDetails: true, photos: true, sizes: true, importDocument: true, merge: true, remove: true, sim: true, equipment: true }
-const none: EmployeeCan = { employ: false, editDetails: false, photos: false, sizes: false, importDocument: false, merge: false, remove: false, sim: false, equipment: false }
-const state = (status: EmployeeStatus, more: Partial<EmployeeState> = {}): EmployeeState => ({ status, held: [], waiting: [], replace: 0, hasPhoto: false, ...more })
+const all: EmployeeCan = { employ: true, editDetails: true, photos: true, sizes: true, importDocument: true, migris: true, merge: true, remove: true, sim: true, equipment: true }
+const none: EmployeeCan = { employ: false, editDetails: false, photos: false, sizes: false, importDocument: false, migris: false, merge: false, remove: false, sim: false, equipment: false }
+const state = (status: EmployeeStatus, more: Partial<EmployeeState> = {}): EmployeeState => ({ status, held: [], waiting: [], replace: 0, hasPhoto: false, migrisSubmitted: false, ...more })
 
 const ran: string[] = []
 const run: EmployeeRun = new Proxy({} as EmployeeRun, {
@@ -69,6 +69,7 @@ describe('employeeRecordActions', () => {
       'addPhoto',
       'editPhoto',
       'importDocument',
+      'submitMigris',
       'copyLink',
       'merge',
       'delete',
@@ -77,6 +78,13 @@ describe('employeeRecordActions', () => {
     expect(actions.find((a) => a.id === 'order-o1')?.label).toBe('Open WE-000245')
     expect(actions.find((a) => a.id === 'delete')).toMatchObject({ destructive: true, group: 'Record' })
     expect(new Set(actions.map((a) => a.group))).toEqual(new Set(['Employment', 'Workwear', 'Company assets', 'Person', 'Record']))
+  })
+
+  it('Migris: Submit for Migris… in Person, Update Migris… once submitted, both to whoever may', () => {
+    const person = (s: EmployeeState, can: EmployeeCan) => employeeRecordActions(s, can, run).filter((a) => a.id.endsWith('Migris'))
+    expect(person(state('candidate'), all).map((a) => [a.id, a.label, a.group, a.place])).toEqual([['submitMigris', 'Submit for Migris…', 'Person', 'menu']])
+    expect(person(state('employee', { migrisSubmitted: true }), all).map((a) => a.id)).toEqual(['submitMigris', 'updateMigris'])
+    expect(person(state('employee', { migrisSubmitted: true }), none)).toEqual([])
   })
 
   it('a candidate for whoever may employ: Employ… the main action, New Order beside it in Workwear', () => {

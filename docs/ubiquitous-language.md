@@ -260,6 +260,20 @@ Rules for using it:
 - **Code:** `employee.Employment`, table `employments` (migration 0058). **UI:** the
   **Employment** section, **Employed from**, **Employed until**, **Employed by**.
 
+### Migris
+- **Brief:** Lithuania's migration information system, where a foreign person's documents are
+  submitted (for a temporary residence permit, say); the staff record when they submitted a
+  person's documents there and Migris's answer (WARE-70).
+- **Detail:** **Submit for Migris…** records the day the documents went in (the status becomes
+  **Waiting**; submitting again starts over); **Update Migris…** records the answer: **Waiting**,
+  **Approved** or **Rejected**, the day Migris answered and notes. The record's header shows a
+  **Migris** tag: grey until submitted, orange with the submission day after; pointing at it, or a
+  tap, tells the rest. Part of the profile. The temporary residence permit (Leidimas laikinai
+  gyventi, LLG) is a document of the person's, to be added later; not this.
+- **Code:** `employee.Migris`, the `employees.migris_*` columns (migration 0089). **UI:** **Migris**,
+  **Submit for Migris…**, **Update Migris…**, **Submitted to Migris**, **Migris answered**,
+  **Waiting**, **Approved**, **Rejected**, **Not submitted to Migris**.
+
 ### Candidate
 - **Brief:** a person kept who is not employed yet and may be employed later.
 - **Detail:** an employee record without any employment; added with Add New Employee's
@@ -1625,6 +1639,9 @@ confirmation page, hand-over mode and the Items Given Record stay English / Russ
 | Candidate / Former employee | Kandidatas / Buvęs darbuotojas | Кандидат / Бывший сотрудник |
 | Employment / Employed by / Employed from / Employed until | Įdarbinimas / Dirba / Dirba nuo / Dirbo iki | Трудоустройство / Работает в / Работает с / Работал до |
 | Employ… / Move to Another Company… / End Employment… | Įdarbinti… / Perkelti į kitą įmonę… / Baigti darbą… | Принять на работу… / Перевести в другую компанию… / Завершить работу… |
+| Migris / Submit for Migris… / Update Migris… | Migris / Pateikti į Migris… / Atnaujinti Migris… | Migris / Подать в Migris… / Обновить Migris… |
+| Submitted to Migris / Migris answered / Not submitted to Migris | Pateikta į Migris / Migris atsakė / Nepateikta į Migris | Подано в Migris / Ответ Migris / Не подано в Migris |
+| Waiting / Approved / Rejected (Migris) | Laukiama / Patvirtinta / Atmesta | Ожидается / Одобрено / Отклонено |
 | Item Catalogue | Prekių katalogas | Каталог предметов |
 | Item Set / Item Sets | Prekių rinkinys / Prekių rinkiniai | Набор предметов / Наборы предметов |
 | Add Item Set | Pridėti rinkinį | Добавить набор |

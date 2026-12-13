@@ -2231,6 +2231,37 @@ test('Employees: a candidate is employed, moved to another company and their emp
   await expect(row).toBeVisible()
   await tabs.getByRole('button', { name: /^Employees/ }).click()
   await expect(row).toHaveCount(0)
+
+  // Migris (WARE-70): a grey tag until submitted; Submit for Migris… from Actions ▾ makes it orange with the day.
+  await tabs.getByRole('button', { name: /^Former/ }).click()
+  await row.getByRole('link', { name: 'Lukas Kandidatas' }).click()
+  const tag = pane.getByRole('button', { name: /^Migris/ })
+  await expect(tag).toHaveText('Migris')
+  await tag.click()
+  await expect(page.locator('[data-slot=popover-content]').filter({ hasText: 'Not submitted to Migris.' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await pane.getByRole('button', { name: 'Actions', exact: true }).click()
+  await expect(page.getByRole('option', { name: 'Update Migris…' })).toHaveCount(0)
+  await page.getByRole('option', { name: 'Submit for Migris…' }).click()
+  const submitMigris = page.getByRole('dialog', { name: 'Submit for Migris: Lukas Kandidatas' })
+  await submitMigris.getByRole('button', { name: 'Submit', exact: true }).click()
+  await expect(submitMigris).toBeHidden()
+  await expect(tag).toHaveText(/^Migris \S/)
+  await expect(tag).toHaveClass(/text-warning/)
+
+  // Update Migris…: the answer and notes, which the tag tells when pointed at.
+  await pane.getByRole('button', { name: 'Actions', exact: true }).click()
+  await page.getByRole('option', { name: 'Update Migris…' }).click()
+  const updateMigris = page.getByRole('dialog', { name: 'Update Migris: Lukas Kandidatas' })
+  await expect(updateMigris.getByLabel('Status')).toHaveValue('waiting')
+  await updateMigris.getByLabel('Status').selectOption({ label: 'Approved' })
+  await updateMigris.getByLabel('Notes').fill('Permit until 2028')
+  await updateMigris.getByRole('button', { name: 'Save' }).click()
+  await expect(updateMigris).toBeHidden()
+  await tag.hover()
+  const migrisHelp = page.locator('[data-slot=popover-content]').filter({ hasText: 'Permit until 2028' })
+  await expect(migrisHelp).toContainText('Approved')
+  await expect(migrisHelp).toContainText('Submitted to Migris')
 })
 
 test('a reorder link starts the order with the item at the quantity given; the stepper changes it', async () => {

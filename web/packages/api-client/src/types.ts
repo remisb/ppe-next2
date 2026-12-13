@@ -174,6 +174,8 @@ export interface Employee {
   /** An ICAO code, as on the document (LTU). */
   nationality: string | null
   sex: 'M' | 'F' | 'X' | null
+  /** The person's application to Migris (WARE-70); null before Submit for Migris, and for a reader without the profile. */
+  migris: Migris | null
   /** Derived from the employments: one open is an employee, only ended ones a former employee, none a candidate. */
   status: EmployeeStatus
   /** The open employment's company; null for a candidate or a former employee. */
@@ -182,6 +184,29 @@ export interface Employee {
   employments?: Employment[]
   created_at: string
   updated_at: string
+}
+
+/**
+ * A person's application to Migris, Lithuania's migration information system,
+ * as the staff record it (WARE-70). Dates are YYYY-MM-DD.
+ */
+export interface Migris {
+  /** The day the documents were submitted. */
+  submitted_on: string
+  /** Migris's answer: waiting until one is recorded. */
+  status: MigrisStatus
+  /** The day Migris answered, if recorded; never before submitted_on. */
+  responded_on: string | null
+  notes: string
+}
+
+export type MigrisStatus = 'waiting' | 'approved' | 'rejected'
+
+/** Body of PUT /employees/{id}/migris (Update Migris): every field is replaced. */
+export interface MigrisInput {
+  status: MigrisStatus
+  responded_on: string | null
+  notes: string
 }
 
 /** Where a person stands, derived from their employments. */

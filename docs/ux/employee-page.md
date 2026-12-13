@@ -391,6 +391,12 @@ the proposed way.
   - Edit Photo (WARE-67, `ww/components/photo-editor.tsx`): for whoever manages profiles, the photo at the top
     opens it on the default photo (anyone else, on the page, goes to Person), as does each photo's Edit Photo
     and one picture dropped or chosen. The spec's Photos section has the rules.
+- **The Migris tag** (added 13 Dec 2026, WARE-70, `MigrisTag` in `ww/components/migris.tsx`): in the
+  row under the name, after the status, company and code, for a reader of the profile only. An outline
+  tag with a tag icon: grey "Migris" until the documents are submitted, orange "Migris" and the day
+  after. Pointing at it, a tap, a click or Enter shows the submission day, the status, the answer's day
+  and the notes. Actions ▾ has **Submit for Migris…** under Person, and **Update Migris…** once
+  submitted. The spec's Migris section has the rules.
 - **Not done**: the action model (a main button by status and a grouped Actions menu) is a
   follow-up issue; today's action bar stays. Ctrl+F and print miss closed tabs; the pane
   shows everything.

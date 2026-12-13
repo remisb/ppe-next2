@@ -38,6 +38,10 @@ func registerEmployeeRoutes(rt *router, employees *employee.Service) {
 	rt.restricted("PUT /api/v1/employees/{id}/employments/{eid}", h.updateEmployment, role.EmployeeProfilesManage)
 	rt.restricted("POST /api/v1/employees/{id}/employments/{eid}/end", h.endEmployment, role.EmployeeProfilesManage)
 	rt.restricted("DELETE /api/v1/employees/{id}/employments/{eid}", h.removeEmployment, role.EmployeeProfilesManage)
+	// Migris (WARE-70, docs/specs/employee-service.md): Submit for Migris, then
+	// Update Migris with its answer.
+	rt.restricted("POST /api/v1/employees/{id}/migris", h.submitMigris, role.EmployeeProfilesManage)
+	rt.restricted("PUT /api/v1/employees/{id}/migris", h.updateMigris, role.EmployeeProfilesManage)
 	// Duplicates and merging (docs/specs/employee-service.md): Add New Employee
 	// asks for alike names first; the Employees screen offers the pairs, Not
 	// the Same Person and Merge Employees.
@@ -486,6 +490,59 @@ func (h *employeeHandler) merge(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	e, err := h.employees.Merge(r.Context(), keep, remove, req.params(), principalOf(r), actor)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, toEmployeeJSON(r, e))
+}
+
+// submitMigrisRequest is Submit for Migris: the day the documents went in.
+type submitMigrisRequest struct {
+	SubmittedOn string `json:"submitted_on"`
+}
+
+// submitMigris is Submit for Migris; it answers with the employee, as Update
+// does (without employments).
+func (h *employeeHandler) submitMigris(w http.ResponseWriter, r *http.Request) {
+	id, actor, ok := idAndActor(w, r)
+	if !ok {
+		return
+	}
+	var req submitMigrisRequest
+	if err := decodeJSON(w, r, &req); err != nil {
+		writeError(w, r, err)
+		return
+	}
+	e, err := h.employees.SubmitMigris(r.Context(), id, req.SubmittedOn, principalOf(r), actor)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, toEmployeeJSON(r, e))
+}
+
+// updateMigrisRequest is Update Migris: Migris's answer.
+type updateMigrisRequest struct {
+	Status      employee.MigrisStatus `json:"status"`
+	RespondedOn *string               `json:"responded_on"`
+	Notes       string                `json:"notes"`
+}
+
+// updateMigris is Update Migris; it answers with the employee.
+func (h *employeeHandler) updateMigris(w http.ResponseWriter, r *http.Request) {
+	id, actor, ok := idAndActor(w, r)
+	if !ok {
+		return
+	}
+	var req updateMigrisRequest
+	if err := decodeJSON(w, r, &req); err != nil {
+		writeError(w, r, err)
+		return
+	}
+	e, err := h.employees.UpdateMigris(r.Context(), id, employee.MigrisParams{
+		Status: req.Status, RespondedOn: req.RespondedOn, Notes: req.Notes,
+	}, principalOf(r), actor)
 	if err != nil {
 		writeError(w, r, err)
 		return

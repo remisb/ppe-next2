@@ -163,6 +163,10 @@ const fields: [key: keyof AuditText['fields'], format: Format][] = [
   ['sex_changed', 'changed'],
   ['shown', 'text'],
   ['employment_ended_on', 'text'],
+  // Migris's (employee.migris_submitted …, WARE-70): its days as written, never the notes.
+  ['submitted_on', 'text'],
+  ['responded_on', 'text'],
+  ['migris_submitted_on', 'text'],
   ['hold_until', 'text'],
   ['hold_reason', 'text'],
   ['documents', 'text'],

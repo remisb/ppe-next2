@@ -40,6 +40,7 @@ const employee: Employee = {
   birth_date: null,
   nationality: 'LTU',
   sex: null,
+  migris: null,
   created_at: '',
   updated_at: '',
   status: 'employee',
