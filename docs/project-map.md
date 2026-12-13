@@ -56,7 +56,7 @@ attention's rows are `ww/lib/employee-page.ts`; the Overview is `ww/components/e
 0088 `edited_from`, `POST /api/v1/employee-photos/{id}/{photo}/edits`): `ww/components/photo-editor.tsx` over `ww/lib/photo-edit.ts`.
 **Migris** (WARE-70, migration 0089 `employees.migris_*`, spec `employee-service.md` "Migris"): `internal/domain/employee/migris.go`
 (Submit for Migris, Update Migris; part of the profile), `POST`/`PUT /api/v1/employees/{id}/migris`; the record header's tag and
-the two sheets are `ww/components/migris.tsx`, the actions under Actions ▾'s Person.
+the two sheets are `ww/components/migris.tsx`, the actions under Actions ▾'s Person; the Employees list's rows show the tag too.
 **Document Vault**, phase 1 (ADR 0008, migration 0061, spec `docs/specs/vault-service.md`): `internal/vault` (types fixed in code,
 `vault.Types()`) and `internal/vault/document` (upload, versions, links, search), schema `vault` with `unaccent`, `pg_trgm` and the
 search configuration `vault.ppe`; routes `cmd/api/vault-routes.go`, adapters `cmd/api/wire_vault.go` (the vault imports no domain:

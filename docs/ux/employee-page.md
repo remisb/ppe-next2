@@ -396,7 +396,8 @@ the proposed way.
   tag with a tag icon: grey "Migris" until the documents are submitted, orange "Migris" and the day
   after. Pointing at it, a tap, a click or Enter shows the submission day, the status, the answer's day
   and the notes. Actions ▾ has **Submit for Migris…** under Person, and **Update Migris…** once
-  submitted. The spec's Migris section has the rules.
+  submitted. The spec's Migris section has the rules. The Employees list shows the same tag after
+  each name (a tooltip there, as the row opens the record on a click).
 - **Not done**: the action model (a main button by status and a grouped Actions menu) is a
   follow-up issue; today's action bar stays. Ctrl+F and print miss closed tabs; the pane
   shows everything.

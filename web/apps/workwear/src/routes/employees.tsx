@@ -34,6 +34,7 @@ import { employeeActions } from '@/lib/employee-actions'
 import { employeeExportColumns } from '@/lib/employee-export'
 import { STATUSES, countByStatus } from '@/lib/employment'
 import { StatusBadge } from '@/components/employment-section'
+import { MigrisTag } from '@/components/migris'
 import { employeeFacts, missingLabel } from '@/lib/records'
 import { type NavigateOptions, type Route, linkOpening } from '@/lib/router'
 import { clothingBandValue, clothingBands, clothingSizeLabel, formatSize } from '@/lib/utils'
@@ -356,12 +357,18 @@ export function Employees({
                         {/* In the table the avatar leads the name; stacked, it has a cell of its own on the left. */}
                         <EmployeeAvatar employee={e} className="stacked:hidden" />
                         <div className="min-w-0 stacked:contents">
-                          {/* A click opens her beside the list; a new tab (middle click, copy link) opens her page. */}
-                          <a {...linkOpening({ name: 'employeePage', id: e.id }, () => open(e.id))} className={linkVariants()}>
-                            {e.full_name}
-                          </a>
-                          {/* On Missing a size a candidate says so; each tab is one status otherwise. */}
-                          {onlyMissing ? <StatusBadge status={e.status} className="ml-2 align-middle" /> : null}
+                          {/* The name and its tags; stacked, one group, so the tags stay beside the name and the sizes' flag at the end.
+                              Where there is no room the tags wrap under the name rather than cut it short. */}
+                          <span className="stacked:flex stacked:min-w-0 stacked:flex-wrap stacked:items-center stacked:gap-x-2 stacked:gap-y-1">
+                            {/* A click opens her beside the list; a new tab (middle click, copy link) opens her page. */}
+                            <a {...linkOpening({ name: 'employeePage', id: e.id }, () => open(e.id))} className={cn(linkVariants(), 'stacked:max-w-full stacked:truncate')}>
+                              {e.full_name}
+                            </a>
+                            {/* On Missing a size a candidate says so; each tab is one status otherwise. */}
+                            {onlyMissing ? <StatusBadge status={e.status} className="ml-2 align-middle stacked:ml-0" /> : null}
+                            {/* Migris (WARE-70), as on the record: to a reader of the profile, of which it is part. */}
+                            {seesProfile ? <MigrisTag migris={e.migris} className="ml-2 align-middle stacked:ml-0" /> : null}
+                          </span>
                           {/* The company under the name where its column has no room. */}
                           {e.company && columns.some((c) => c.key === 'company') ? (
                             <p className="truncate text-xs font-normal text-muted-foreground stacked:hidden @6xl/table:hidden">{e.company.name}</p>

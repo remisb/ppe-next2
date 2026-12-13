@@ -246,6 +246,8 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
   const migrisSheets = useMigrisSheets(e, tz, (m) => {
     setNotice(m)
     employee.reload()
+    // The list beside it shows the tag too.
+    onChanged()
   })
   const holder = e ? { id: e.id, full_name: e.full_name, code: e.code } : undefined
   const assetSheets = useAssetSheets(holder, tz, settings.data?.sim_providers, (m) => {
