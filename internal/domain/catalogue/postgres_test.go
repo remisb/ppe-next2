@@ -191,8 +191,9 @@ func TestPostgresSupplier(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if i.SupplierID == nil || *i.SupplierID != sup || i.SupplierName == nil || *i.SupplierName != "Darbo rūbai" {
-		t.Fatalf("created with supplier %v %v", i.SupplierID, i.SupplierName)
+	if i.SupplierID == nil || *i.SupplierID != sup || i.SupplierName == nil || *i.SupplierName != "Darbo rūbai" ||
+		i.SupplierCode == nil || *i.SupplierCode != "SUP-1" {
+		t.Fatalf("created with supplier %v %v %v", i.SupplierID, i.SupplierName, i.SupplierCode)
 	}
 	if _, err := pool.Exec(ctx, `UPDATE suppliers SET deleted_at = now(), deleted_by_user_id = $2 WHERE id = $1`, sup, actor); err != nil {
 		t.Fatal(err)
@@ -201,7 +202,7 @@ func TestPostgresSupplier(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.SupplierID != nil || got.SupplierName != nil {
-		t.Errorf("deleted supplier reads as %v %v", got.SupplierID, got.SupplierName)
+	if got.SupplierID != nil || got.SupplierName != nil || got.SupplierCode != nil {
+		t.Errorf("deleted supplier reads as %v %v %v", got.SupplierID, got.SupplierName, got.SupplierCode)
 	}
 }

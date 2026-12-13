@@ -26,6 +26,7 @@ import { ChevronRight, Download, GripVertical, Plus } from 'lucide-react'
 import { type FormEvent, Fragment, useEffect, useId, useMemo, useRef, useState } from 'react'
 
 import { InactiveItemBadge, IncompleteBadge } from '@/components/status-badges'
+import { SupplierCode } from '@/components/supplier-code'
 import { ItemIcon, ItemTile, iconChoices } from '@/components/item-icon'
 import { t } from '@/i18n'
 import { catalogueExportColumns } from '@/lib/catalogue-export'
@@ -353,9 +354,13 @@ export function Catalogue({
                               </button>
                             ) : null}
                             <ItemTile icon={i.icon} className="size-8 compact:size-7 stacked:hidden" />
-                            <a {...linkTo({ name: 'catalogue', item: i.id }, () => openItem(i.id))} className={linkVariants()}>
-                              {i.name}
-                            </a>
+                            {/* The name, then its supplier's code as a tag (WARE-68), in the table and the stacked row. */}
+                            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+                              <a {...linkTo({ name: 'catalogue', item: i.id }, () => openItem(i.id))} className={linkVariants()}>
+                                {i.name}
+                              </a>
+                              <SupplierCode item={i} />
+                            </span>
                           </span>
                         </TableCell>
                         {/* The stacked row's picture spans both lines; in the table it sits beside the name. */}

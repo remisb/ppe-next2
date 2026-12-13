@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 
 import { guessIcon, matchItems } from './items'
 
-const item = (name: string, details: string) => ({ id: name, name, details }) as CatalogueItem
-const items = [item('Safety shoes', 'S3 SRC, steel toe cap'), item('Work jacket', 'Polyester/cotton'), item('Safety helmet', 'EN 397')]
+const item = (name: string, details: string, supplier_code: string | null = null) => ({ id: name, name, details, supplier_code }) as CatalogueItem
+const items = [item('Safety shoes', 'S3 SRC, steel toe cap', 'AVL'), item('Work jacket', 'Polyester/cotton', 'DR-1'), item('Safety helmet', 'EN 397')]
 
 describe('Add Item search', () => {
   it('lists everything, in catalogue order, for an empty search', () => {
@@ -15,6 +15,10 @@ describe('Add Item search', () => {
     expect(matchItems(items, 'SAFETY 397').map((i) => i.name)).toEqual(['Safety helmet'])
     expect(matchItems(items, 'steel').map((i) => i.name)).toEqual(['Safety shoes'])
     expect(matchItems(items, 'gloves')).toEqual([])
+  })
+  it("matches the supplier's code, the tag beside the name (WARE-68)", () => {
+    expect(matchItems(items, 'dr-1').map((i) => i.name)).toEqual(['Work jacket'])
+    expect(matchItems(items, 'safety avl').map((i) => i.name)).toEqual(['Safety shoes'])
   })
 })
 

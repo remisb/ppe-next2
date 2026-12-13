@@ -602,18 +602,18 @@ func TestMove(t *testing.T) {
 }
 
 // fakeSuppliers are the live suppliers by id.
-type fakeSuppliers map[uuid.UUID]string
+type fakeSuppliers map[uuid.UUID]SupplierRef
 
-func (f fakeSuppliers) SupplierName(_ context.Context, id uuid.UUID) (string, bool, error) {
-	name, ok := f[id]
-	return name, ok, nil
+func (f fakeSuppliers) Supplier(_ context.Context, id uuid.UUID) (SupplierRef, bool, error) {
+	sup, ok := f[id]
+	return sup, ok, nil
 }
 
 func TestSupplier(t *testing.T) {
 	ctx := context.Background()
 	repo := newFakeRepo()
 	a, b, gone := uuid.New(), uuid.New(), uuid.New()
-	svc := NewService(repo, WithSuppliers(fakeSuppliers{a: "Darbo rūbai", b: "Avalynė"}))
+	svc := NewService(repo, WithSuppliers(fakeSuppliers{a: {Name: "Darbo rūbai", Code: "DR"}, b: {Name: "Avalynė", Code: "AV"}}))
 
 	if _, err := svc.Create(ctx, Params{Name: "Boots", Active: true, SupplierID: &gone}, all, testActor); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("unknown supplier: %v", err)
@@ -622,14 +622,17 @@ func TestSupplier(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if *i.SupplierID != a || *i.SupplierName != "Darbo rūbai" {
-		t.Errorf("created with supplier %v %v", i.SupplierID, i.SupplierName)
+	if *i.SupplierID != a || *i.SupplierName != "Darbo rūbai" || *i.SupplierCode != "DR" {
+		t.Errorf("created with supplier %v %v %v", i.SupplierID, i.SupplierName, i.SupplierCode)
 	}
 
-	// Another supplier: catalogue.updated names both.
+	// Another supplier: catalogue.updated names both; the item shows the new code.
 	i, err = svc.Update(ctx, i.ID, Params{Name: "Boots", Active: true, SupplierID: &b}, all, testActor)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if *i.SupplierCode != "AV" {
+		t.Errorf("updated supplier code %v", *i.SupplierCode)
 	}
 	ev := repo.events[len(repo.events)-1]
 	var before, after map[string]any
@@ -646,8 +649,8 @@ func TestSupplier(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if i.SupplierID != nil || i.SupplierName != nil || len(repo.events) != n+1 {
-		t.Errorf("cleared: %v %v, %d events", i.SupplierID, i.SupplierName, len(repo.events)-n)
+	if i.SupplierID != nil || i.SupplierName != nil || i.SupplierCode != nil || len(repo.events) != n+1 {
+		t.Errorf("cleared: %v %v %v, %d events", i.SupplierID, i.SupplierName, i.SupplierCode, len(repo.events)-n)
 	}
 	// Saving it as it is records nothing.
 	if _, err := svc.Update(ctx, i.ID, Params{Name: "Boots", Active: true}, all, testActor); err != nil || len(repo.events) != n+1 {

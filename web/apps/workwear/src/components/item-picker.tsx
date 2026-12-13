@@ -5,13 +5,15 @@ import { Plus } from 'lucide-react'
 import { type KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from 'react'
 
 import { ItemTile } from '@/components/item-icon'
+import { SupplierCode } from '@/components/supplier-code'
 import { t } from '@/i18n'
 import { matchItems } from '@/lib/items'
 import { formatEuro } from '@/lib/utils'
 
 /**
  * Add Item: a search over the active catalogue. Typing narrows the list by
- * name or manufacturer/model; Enter adds the first match, so a known item is
+ * name, manufacturer/model or supplier's code, which each choice shows as a
+ * tag beside its name (WARE-68); Enter adds the first match, so a known item is
  * a few letters and Enter. Each choice shows its price, and an item without a
  * price or service period says so before it is added.
  */
@@ -113,7 +115,10 @@ export function ItemPicker({
                 >
                   <ItemTile icon={i.icon} className="size-8" />
                   <span className="min-w-0 flex-1">
-                    <span className="block font-medium">{i.name}</span>
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      <span className="font-medium">{i.name}</span>
+                      <SupplierCode item={i} />
+                    </span>
                     {i.details ? <span className="block truncate text-xs text-muted-foreground">{i.details}</span> : null}
                   </span>
                   <span className={cn('shrink-0 text-xs tabular-nums', incomplete ? 'text-destructive' : 'text-muted-foreground')}>

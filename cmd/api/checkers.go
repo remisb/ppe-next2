@@ -64,15 +64,15 @@ type catalogueSuppliers struct{ suppliers *supplier.Service }
 
 var _ catalogue.Suppliers = catalogueSuppliers{}
 
-func (c catalogueSuppliers) SupplierName(ctx context.Context, id uuid.UUID) (string, bool, error) {
+func (c catalogueSuppliers) Supplier(ctx context.Context, id uuid.UUID) (catalogue.SupplierRef, bool, error) {
 	s, err := c.suppliers.Get(ctx, id)
 	switch {
 	case errors.Is(err, supplier.ErrNotFound):
-		return "", false, nil
+		return catalogue.SupplierRef{}, false, nil
 	case err != nil:
-		return "", false, err
+		return catalogue.SupplierRef{}, false, err
 	}
-	return s.Name, true, nil
+	return catalogue.SupplierRef{Name: s.Name, Code: s.Code}, true, nil
 }
 
 // orderEmployees answers order.EmployeeReader.
