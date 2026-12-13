@@ -368,6 +368,7 @@ moved row keeps the pointer) and the pure helpers in `lib/list-order.ts`.
 | Inside a clickable row or choice: help becomes a tooltip | `InControl` (set by a `TableRow` with `onClick`) | `@ppe/ui/components/tooltip` |
 | A status badge with issues | `IssueBadge`, `issueLabel` | `@ppe/ui/components/issue-badge` |
 | The catalogue's badges | `IncompleteBadge`, `InactiveItemBadge`, `InactiveSetBadge` | `apps/workwear/src/components/status-badges.tsx` |
+| An item's supplier's code, the tag beside its name (WARE-68) | `SupplierCode` | `apps/workwear/src/components/supplier-code.tsx` |
 | A SIM's status badge | `StatusBadge` | `apps/workwear/src/components/asset-controls.tsx` |
 | A record's Changes | `RecordChanges`, `ChangeList` | `@ppe/audit` |
 | Moving rows by a handle | `useRowDrag`; `moveTo`, `moveBefore`, `placeBefore`, `sameOrder` | `apps/workwear/src/lib/use-row-drag.ts`, `lib/list-order.ts` |

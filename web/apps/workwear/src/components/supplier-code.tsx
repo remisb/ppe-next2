@@ -13,9 +13,10 @@ import { t } from '@/i18n'
 export function SupplierCode({ item, className }: { item: Pick<CatalogueItem, 'supplier_code' | 'supplier_name'>; className?: string }) {
   if (!item.supplier_code) return null
   return (
-    <Badge variant="outline" className={cn('font-normal', className)} title={item.supplier_name ? t.catalogue.supplierNamed(item.supplier_name) : undefined}>
+    <Badge variant="outline" className={cn('max-w-full font-normal', className)} title={item.supplier_name ? t.catalogue.supplierNamed(item.supplier_name) : undefined}>
       <span className="sr-only">{t.catalogue.supplierCode}: </span>
-      {item.supplier_code}
+      {/* A code may be 32 characters: cut short rather than push the row sideways. */}
+      <span className="truncate">{item.supplier_code}</span>
     </Badge>
   )
 }

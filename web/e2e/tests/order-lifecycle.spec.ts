@@ -855,7 +855,7 @@ test('Suppliers: an administrator adds and edits a supplier, Edit Item names it 
   await expect(itemForm).toHaveCount(0)
   await expect(details).toContainText('Darbo rūbai, UAB')
   // Its internal code is the tag beside the supplier, and beside the item's name in the list (WARE-68).
-  await expect(details.getByText('SUP-1', { exact: true })).toBeVisible()
+  await expect(details).toContainText("Supplier's code: SUP-1")
   const helmetRow = page.getByRole('row').filter({ has: page.getByRole('link', { name: 'Safety helmet' }) })
   await expect(helmetRow).toContainText("Supplier's code: SUP-1")
   const changes = page.getByRole('region', { name: 'Changes' })
