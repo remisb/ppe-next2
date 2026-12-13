@@ -268,7 +268,7 @@ Rules for using it:
   **Waiting**; submitting again starts over); **Update Migris…** records the answer: **Waiting**,
   **Approved** or **Rejected**, the day Migris answered and notes. The record's header shows a
   **Migris** tag: grey until submitted, orange with the submission day after; pointing at it, or a
-  tap, tells the rest. Part of the profile. The temporary residence permit (Leidimas laikinai
+  tap, tells the rest. The Employees list shows it after each name too. Part of the profile. The temporary residence permit (Leidimas laikinai
   gyventi, LLG) is a document of the person's, to be added later; not this.
 - **Code:** `employee.Migris`, the `employees.migris_*` columns (migration 0089). **UI:** **Migris**,
   **Submit for Migris…**, **Update Migris…**, **Submitted to Migris**, **Migris answered**,

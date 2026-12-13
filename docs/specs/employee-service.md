@@ -187,7 +187,9 @@ columns, part of the profile).
   grey "Migris" until submitted, orange with the submission day after; pointing at it, a tap, a
   click or Enter shows the submission day, the status, the answer's day and the notes
   (`components/migris.tsx`). Actions ▾ has Submit for Migris… under Person, and Update Migris…
-  once submitted.
+  once submitted. The Employees list shows the same tag after each name, by the same rules; there
+  the row opens the record on a click, so the tag tells the rest on pointing or keyboard focus
+  only (a tooltip, as a row's status badges do), and a tap opens the record.
 - Not built: an undo for a submission entered by mistake (submit again with the right day), other
   colours for an approved or rejected answer, and the temporary residence permit (LLG), a document
   of the person's to be added later.

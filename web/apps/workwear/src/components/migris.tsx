@@ -4,12 +4,12 @@ import { badgeVariants } from '@ppe/ui/components/badge'
 import { DateInput } from '@ppe/ui/components/date-input'
 import { Field, Select, Textarea, controlProps } from '@ppe/ui/components/field'
 import { FormSheet, FormSheetActions } from '@ppe/ui/components/form-sheet'
-import { type HelpItem, HelpPopover } from '@ppe/ui/components/tooltip'
+import { type HelpItem, HelpPopover, HelpTooltip, InControl } from '@ppe/ui/components/tooltip'
 import { formatDay } from '@ppe/ui/lib/dates'
 import { errorText } from '@ppe/ui/lib/use-load'
 import { cn } from '@ppe/ui/lib/utils'
 import { Tag } from 'lucide-react'
-import { type FormEvent, useEffect, useId, useState } from 'react'
+import { type FormEvent, use, useEffect, useId, useState } from 'react'
 
 import { t } from '@/i18n'
 import { todayIn } from '@/lib/assets'
@@ -27,30 +27,48 @@ export function migrisHelp(m: Migris | null): HelpItem[] {
 }
 
 /**
- * The record's Migris tag (WARE-70): an outline tag, grey "Migris" until the
- * documents are submitted, then orange with the submission day. Pointing at
- * it, a tap, a click or Enter tells the rest (HelpPopover, so a touch screen
- * opens it too), which a screen reader hears as its description. Shown only
- * to a reader of the profile, of which Migris is part: without it, Migris
- * reads null and would look not submitted.
+ * The Migris tag (WARE-70), on the record and in the Employees list: an
+ * outline tag, grey "Migris" until the documents are submitted, then orange
+ * with the submission day. Pointing at it tells the rest, which a screen
+ * reader hears as its description. On the record a tap, a click or Enter
+ * opens it too (HelpPopover); in a list row, which opens the record on a
+ * click (InControl), it is a tooltip, as IssueBadge is there, and a tap opens
+ * the record, whose tag tells it. Shown only to a reader of the profile, of
+ * which Migris is part: without it, Migris reads null and would look not
+ * submitted.
  */
 export function MigrisTag({ migris, className }: { migris: Migris | null; className?: string }) {
+  const inControl = use(InControl)
   const label = migris ? `${t.migris.tag} ${formatDay(migris.submitted_on)}` : t.migris.tag
+  const help = { body: migrisHelp(migris) }
+  const look = cn(badgeVariants({ variant: 'outline' }), 'font-normal', migris ? 'border-warning text-warning' : 'text-muted-foreground', className)
+  const face = (
+    <>
+      <Tag aria-hidden />
+      {label}
+    </>
+  )
+  if (inControl) {
+    return (
+      <HelpTooltip title={label} help={help}>
+        <span data-slot="badge" className={look}>
+          {face}
+        </span>
+      </HelpTooltip>
+    )
+  }
   return (
     <HelpPopover
       title={label}
-      help={{ body: migrisHelp(migris) }}
+      help={help}
       className={cn(
-        badgeVariants({ variant: 'outline' }),
-        'relative cursor-pointer font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        look,
+        'relative cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring',
         // A touch target of 44px around the small tag, as for every control.
         'pointer-coarse:after:absolute pointer-coarse:after:-inset-x-1 pointer-coarse:after:-inset-y-3',
-        migris ? 'border-warning text-warning' : 'text-muted-foreground',
-        className,
       )}
     >
-      <Tag aria-hidden />
-      {label}
+      {face}
     </HelpPopover>
   )
 }

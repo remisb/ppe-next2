@@ -2263,7 +2263,16 @@ test('Employees: a candidate is employed, moved to another company and their emp
   await expect(migrisHelp).toContainText('Approved')
   await expect(migrisHelp).toContainText('Submitted to Migris')
   await page.keyboard.press('Escape')
+
+  // The Employees list shows the same tag in the row: orange with the day, and pointing at it tells the rest.
+  const rowTag = row.locator('[data-slot=badge]').filter({ hasText: /^Migris/ })
+  await expect(rowTag).toHaveText(/^Migris \S/)
+  await expect(rowTag).toHaveClass(/text-warning/)
+  await rowTag.hover()
+  await expect(page.locator('[data-slot=tooltip-content]').filter({ hasText: 'Permit until 2028' })).toContainText('Approved')
   await tabs.getByRole('button', { name: /^Employees/ }).click()
+  // Grey for one not submitted.
+  await expect(page.getByRole('row', { name: /Ona Kazlauskienė/ }).locator('[data-slot=badge]').filter({ hasText: /^Migris$/ })).toHaveClass(/text-muted-foreground/)
 })
 
 test('Employees: ticks are kept and counted when a search or tab hides them, so people found one at a time add up (WARE-63)', async () => {
