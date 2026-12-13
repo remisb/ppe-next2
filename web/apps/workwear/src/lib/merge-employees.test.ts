@@ -18,6 +18,7 @@ const employee = (over: Partial<Employee>): Employee => ({
   birth_date: null,
   nationality: null,
   sex: null,
+  migris: null,
   created_at: '2026-01-01T00:00:00Z',
   updated_at: '2026-01-01T00:00:00Z',
   status: 'employee',

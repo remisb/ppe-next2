@@ -219,10 +219,11 @@ func (r *PostgresRepository) Merge(ctx context.Context, keepID, removeID uuid.UU
 		if _, err := tx.Exec(ctx, `
 			UPDATE employees SET first_name = $2, last_name = $3, code = $4, height_cm = $5,
 				clothing_size = $6, shoe_size = $7, notes = $8, preferred_language = $9, updated_at = $10,
-				updated_by_user_id = $11
+				updated_by_user_id = $11,
+				migris_submitted_on = $12::date, migris_status = $13, migris_responded_on = $14::date, migris_notes = $15
 			WHERE id = $1`,
-			keepID, next.FirstName, next.LastName, next.Code, next.HeightCm, next.ClothingSize, next.ShoeSize,
-			next.Notes, next.PreferredLanguage, next.UpdatedAt, next.UpdatedByUserID); err != nil {
+			append([]any{keepID, next.FirstName, next.LastName, next.Code, next.HeightCm, next.ClothingSize, next.ShoeSize,
+				next.Notes, next.PreferredLanguage, next.UpdatedAt, next.UpdatedByUserID}, migrisArgs(next.Migris)...)...); err != nil {
 			return err
 		}
 		if err := moveDocumentLinks(ctx, tx, keepID, removeID, next.FullName()); err != nil {

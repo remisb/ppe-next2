@@ -18,6 +18,7 @@ const ruta: Employee = {
   birth_date: '1990-04-02',
   nationality: 'LTU',
   sex: 'F',
+  migris: null,
   created_at: '2026-03-01T08:00:00Z',
   updated_at: '2026-03-01T08:00:00Z',
   status: 'employee',

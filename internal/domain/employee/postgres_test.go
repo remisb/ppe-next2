@@ -144,3 +144,62 @@ func TestPostgresFailedWriteRecordsNoEvent(t *testing.T) {
 		t.Error("audit row survived a failed write")
 	}
 }
+
+// TestPostgresMigris: Migris's columns (migration 0089) are read and written,
+// kept by the employee's other writes and by a merge, and the CHECKs refuse
+// an answer without a submission (WARE-70).
+func TestPostgresMigris(t *testing.T) {
+	pool, actor := newTestPool(t)
+	svc := NewService(NewPostgresRepository(pool))
+	ctx := context.Background()
+	e, err := svc.Create(ctx, Params{FirstName: "Ravi", LastName: "Kumar"}, everything, actor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := svc.Get(ctx, e.ID); got.Migris != nil {
+		t.Fatalf("new person has Migris %+v", got.Migris)
+	}
+	if _, err := svc.SubmitMigris(ctx, e.ID, "2026-12-01", everything, actor); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.UpdateMigris(ctx, e.ID, MigrisParams{Status: MigrisRejected, RespondedOn: sp2("2026-12-09"), Notes: "Missing contract"}, everything, actor); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Update(ctx, e.ID, Params{FirstName: "Ravi", LastName: "Kumaras", Notes: "x"}, everything, actor); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.UpdateSizes(ctx, e.ID, SizesParams{HeightCm: ip(180)}, actor); err != nil {
+		t.Fatal(err)
+	}
+	got, err := svc.Get(ctx, e.ID)
+	want := Migris{SubmittedOn: "2026-12-01", Status: MigrisRejected, RespondedOn: sp2("2026-12-09"), Notes: "Missing contract"}
+	if err != nil || got.Migris == nil || got.Migris.SubmittedOn != want.SubmittedOn || got.Migris.Status != want.Status ||
+		*got.Migris.RespondedOn != *want.RespondedOn || got.Migris.Notes != want.Notes {
+		t.Fatalf("read back = %+v, %v; want %+v", got.Migris, err, want)
+	}
+	if countEvents(t, pool, e.ID, EventMigrisSubmitted) != 1 || countEvents(t, pool, e.ID, EventMigrisUpdated) != 1 {
+		t.Error("Migris events missing")
+	}
+
+	for _, sql := range []string{
+		`UPDATE employees SET migris_submitted_on = NULL, migris_status = NULL WHERE id = $1`,
+		`UPDATE employees SET migris_status = 'lost' WHERE id = $1`,
+		`UPDATE employees SET migris_responded_on = '2026-11-01' WHERE id = $1`,
+	} {
+		if _, err := pool.Exec(ctx, sql, e.ID); err == nil {
+			t.Errorf("%s: no error", sql)
+		}
+	}
+
+	// A merge keeps the removed record's submission when the kept one has none.
+	keep, err := svc.Create(ctx, Params{FirstName: "Ravi", LastName: "K"}, everything, actor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Merge(ctx, keep.ID, e.ID, Params{FirstName: "Ravi", LastName: "Kumar"}, everything, actor); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := svc.Get(ctx, keep.ID); err != nil || got.Migris == nil || got.Migris.Status != MigrisRejected {
+		t.Errorf("merged = %+v, %v", got.Migris, err)
+	}
+}

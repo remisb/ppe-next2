@@ -12,8 +12,8 @@ import (
 
 // An employee's data is two field groups (ResourceType's, as the Authorizer
 // masks them): the size defaults (FieldSizes, read with employee.size.read)
-// and the profile (FieldProfile: code, notes, preferred language, photos, and
-// the birth date, nationality and sex from an identity document; read with
+// and the profile (FieldProfile: code, notes, preferred language, photos,
+// Migris, and the birth date, nationality and sex from an identity document; read with
 // employee.profile.read). The name is everyone's: Create Order, Orders and
 // search need it. Changing either takes its write action. cmd/api configures
 // the Authorizer's groups and TestDomainActionsAreTheCatalogues keeps these
@@ -46,7 +46,7 @@ func Show(e Employee, m kit.FieldMask) Employee {
 	}
 	if !s.Profile {
 		e.Code, e.Notes, e.PreferredLanguage, e.DefaultPhotoID = nil, "", nil, nil
-		e.BirthDate, e.Nationality, e.Sex = nil, nil, nil
+		e.BirthDate, e.Nationality, e.Sex, e.Migris = nil, nil, nil, nil
 	}
 	return e
 }
@@ -61,7 +61,7 @@ var sizeDetails = []string{"height_cm", "clothing_size", "shoe_size"}
 // Changes is an employee's Changes as the reader may see them: without
 // Sizes, no size changes and no sizes on employee.created; without Profile,
 // no code, language or notes in employee.updated (an event left with nothing
-// is left out), and none of the photos' events. employee.merged keeps only
+// is left out), and none of the photos' or Migris's events. employee.merged keeps only
 // what the reader may see of the fields it changed, and the moved photos' ids
 // only with Profile. Personnel files' events
 // (personnel.*) are theirs to decide (ADR 0007) and pass as they are.
@@ -80,13 +80,13 @@ func Changes(es []audit.Entry, m kit.FieldMask) []audit.Entry {
 				continue
 			}
 			e.Before, e.After = before, after
-		case !s.Profile && strings.HasPrefix(e.Event, "employee.photo_"):
+		case !s.Profile && (strings.HasPrefix(e.Event, "employee.photo_") || strings.HasPrefix(e.Event, "employee.migris_")):
 			continue
 		case e.Event == EventMerged:
 			var hidden []string
 			if !s.Profile {
 				hidden = append(hidden, profileDetails...)
-				hidden = append(hidden, "photos")
+				hidden = append(hidden, "photos", "migris_submitted_on")
 			}
 			if !s.Sizes {
 				hidden = append(hidden, sizeDetails...)
