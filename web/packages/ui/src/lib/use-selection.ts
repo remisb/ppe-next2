@@ -30,8 +30,10 @@ export function tickedRows<T>(kept: ReadonlyMap<string, T>, shown: readonly T[],
  * checkboxes, `end()` hides them and clears the ticks; `mode` names the action.
  *
  * Only rows the screen shows count, so a search narrows the selection with
- * the list; a list loaded page by page (`acrossPages`) keeps the rows ticked
- * on other pages too, as they were when ticked.
+ * the list. With `acrossPages`, rows the screen no longer shows (another
+ * page, a search, a tab, a filter) stay ticked and counted, as they were when
+ * ticked: a paged list, and Employees, where people found one search at a
+ * time add up (WARE-63).
  */
 export function useSelection<T>(shown: readonly T[], idOf: (row: T) => string, options: { acrossPages?: boolean } = {}) {
   const acrossPages = options.acrossPages ?? false
