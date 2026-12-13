@@ -600,7 +600,10 @@ Lithuanian or Russian label wraps rather than overflow.
     link still opens it in a new tab. The row's own buttons are hidden, and a stacked row (a phone)
     shows its checkbox on the left.
   - The header checkbox ticks every row shown. Ticks are kept for rows a search or tab hides, and
-    across pages on a paged list.
+    across pages on a paged list. On Employees, Orders and Equipment (SIM Cards) those hidden ticks
+    are also counted in the bar and exported or shared, so people found one search at a time add up
+    (WARE-63; `useSelection`'s `acrossPages`). On the other lists only the ticked rows shown count, and
+    the hidden ones come back ticked when shown again.
   - **Cancel**, **Escape** or the finished action ends the mode and clears the ticks.
 - **Code:** `useSelection` (`mode`, `start`, `end`), `selectRowProps`, `selectRowClass`, `selectCellClass`,
   `SelectModeBar`, `ExportMode`. Reader word: "tick", "selected"; the builder word is **select mode**.

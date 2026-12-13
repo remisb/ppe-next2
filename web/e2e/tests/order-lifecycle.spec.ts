@@ -2266,6 +2266,43 @@ test('Employees: a candidate is employed, moved to another company and their emp
   await tabs.getByRole('button', { name: /^Employees/ }).click()
 })
 
+test('Employees: ticks are kept and counted when a search or tab hides them, so people found one at a time add up (WARE-63)', async () => {
+  await openTab('Employees')
+  const tabs = page.getByRole('group', { name: 'Show' })
+  const search = page.getByRole('searchbox', { name: 'Search employees' })
+  const bar = page.getByRole('region', { name: 'Export Employees' })
+  const ona = page.getByRole('row', { name: /Ona Kazlauskienė/ })
+  const lukas = page.getByRole('row', { name: /Lukas Kandidatas/ })
+  await page.getByRole('button', { name: 'Export', exact: true }).click()
+  await ona.getByRole('cell').nth(3).click()
+  await expect(bar).toContainText('1 selected')
+  // A search that hides her keeps her ticked and counted.
+  await search.fill('Lukas')
+  await expect(ona).toHaveCount(0)
+  await expect(bar).toContainText('1 selected')
+  // Another tab finds the next one, and the count grows.
+  await tabs.getByRole('button', { name: /^Former/ }).click()
+  await lukas.getByRole('cell').nth(3).click()
+  await expect(bar).toContainText('2 selected')
+  // Back on Employees with no search, she is still ticked; Export takes both.
+  await search.fill('')
+  await tabs.getByRole('button', { name: /^Employees/ }).click()
+  await expect(ona.getByRole('checkbox', { name: 'Select Ona Kazlauskienė' })).toBeChecked()
+  await expect(bar).toContainText('2 selected')
+  await bar.getByRole('button', { name: 'Export 2…' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Export Employees' })
+  await expect(sheet.getByText('2 selected', { exact: true })).toBeVisible()
+  await sheet.getByRole('button', { name: 'Cancel' }).click()
+  await expect(sheet).toBeHidden()
+  // Cancel clears every tick, the hidden ones too.
+  await bar.getByRole('button', { name: 'Cancel' }).click()
+  await expect(bar).toBeHidden()
+  await page.getByRole('button', { name: 'Export', exact: true }).click()
+  await expect(bar).toContainText('0 selected')
+  await page.keyboard.press('Escape')
+  await expect(bar).toBeHidden()
+})
+
 test('a reorder link starts the order with the item at the quantity given; the stepper changes it', async () => {
   // A dashboard's Reorder carries the employee, the item and the quantity given last time in the address.
   await openTab('Employees')

@@ -185,8 +185,9 @@ export function Employees({
   const close = () => navigate({ name: 'employees' }, { scroll: false })
   // J and K: the next or previous employee in the list as shown, while one is open; Escape closes her beside the list.
   const shownIds = useMemo(() => shown.map((e) => e.id), [shown])
-  // The employees ticked for Export: only those the tab and search show count.
-  const selection = useSelection(shown, employeeId)
+  // The employees ticked for Export or Share: a search, tab or company that hides one keeps
+  // them ticked and counted, so people found one search at a time add up (WARE-63).
+  const selection = useSelection(shown, employeeId, { acrossPages: true })
   useListKeys({ ids: shownIds, selected, onOpen: (id) => navigate({ name: 'employee', id }, { scroll: false }), onClose: close })
   // A search, tab or company that leaves the open employee out of the list closes them (WARE-42).
   const filterKey = JSON.stringify([filter.trim().toLowerCase(), tab, companyShown ? company : ''])
