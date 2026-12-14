@@ -672,7 +672,8 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
                 <StatusBadge status={e.status} />
                 {e.company ? <span>{e.company.name}</span> : null}
                 {e.code ? <span>{t.employees.codeIs(e.code)}</span> : null}
-                {seesProfile ? <MigrisTag migris={e.migris} /> : null}
+                {/* Migris is for candidates only (WARE-71): once employed, the details stay but the tag goes. */}
+                {seesProfile && e.status === 'candidate' ? <MigrisTag migris={e.migris} /> : null}
               </div>
             </RecordHeader>
             {renderParts(e)}

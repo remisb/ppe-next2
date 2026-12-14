@@ -254,6 +254,8 @@ employee.ErrOverlap 409 {"error":"employment overlaps another","code":"employee.
 employee.ErrOverlap 409 {"error":"employment overlaps another: x","code":"employee.overlap"}
 employee.ErrMigrisNotSubmitted 409 {"error":"employee is not submitted for Migris","code":"employee.migris_not_submitted"}
 employee.ErrMigrisNotSubmitted 409 {"error":"employee is not submitted for Migris: x","code":"employee.migris_not_submitted"}
+employee.ErrMigrisNotCandidate 409 {"error":"Migris is only for candidates","code":"employee.migris_not_candidate"}
+employee.ErrMigrisNotCandidate 409 {"error":"Migris is only for candidates: x","code":"employee.migris_not_candidate"}
 asset.ErrInventoryNoTaken 409 {"error":"inventory number already used","code":"asset.inventory_no_taken"}
 asset.ErrInventoryNoTaken 409 {"error":"inventory number already used: x","code":"asset.inventory_no_taken"}
 asset.ErrSIMNoTaken 409 {"error":"SIM number already registered","code":"asset.sim_no_taken"}
