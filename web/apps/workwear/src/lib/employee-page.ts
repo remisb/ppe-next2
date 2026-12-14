@@ -1,7 +1,8 @@
-import type { DocumentValidity, EmployeeStatus, HeldAsset, Permission } from '@ppe/api-client'
+import type { DocumentValidity, EmployeeStatus, HeldAsset, Migris, Permission } from '@ppe/api-client'
 
 import type { Due, EmployeeItem } from './employee-items'
 import { expired } from './identity'
+import { migrisView } from './migris'
 import { seesVaultDocuments } from './vault'
 
 /**
@@ -60,6 +61,8 @@ export type Attention =
   | { kind: 'heldAfterLeaving'; tone: Tone; held: HeldAsset }
   /** A current ID document has expired. */
   | { kind: 'idExpired'; tone: Tone; document: DocumentValidity }
+  /** The Migris permit ends within 60 days or has ended, not submitted again since (WARE-73): Submit for Migris…. */
+  | { kind: 'migrisPermit'; tone: Tone; validUntil: string; ended: boolean }
 
 /** Where each row is put right. */
 export const attentionTab: Record<Attention['kind'], EmployeeTab> = {
@@ -69,6 +72,7 @@ export const attentionTab: Record<Attention['kind'], EmployeeTab> = {
   signedCopy: 'assets',
   heldAfterLeaving: 'assets',
   idExpired: 'person',
+  migrisPermit: 'person',
 }
 
 export interface AttentionInput {
@@ -83,6 +87,8 @@ export interface AttentionInput {
   held?: readonly HeldAsset[] | undefined
   /** The current ID documents, only for a viewer with Personnel Documents. */
   validity?: readonly DocumentValidity[] | undefined
+  /** Migris, for a reader of the profile (null otherwise, as the API answers it). */
+  migris?: Migris | null | undefined
   /** YYYY-MM-DD in the organisation's time zone. */
   today: string
 }
@@ -115,6 +121,8 @@ export function needsAttention(i: AttentionInput): Attention[] {
   for (const d of i.validity ?? []) {
     if (expired(d.expires_on, i.today)) out.push({ kind: 'idExpired', tone: 'danger', document: d })
   }
+  const migris = migrisView({ status: i.status, migris: i.migris ?? null }, i.today)
+  if (migris?.kind === 'ending') out.push({ kind: 'migrisPermit', tone: migris.ended ? 'danger' : 'warning', validUntil: migris.validUntil, ended: migris.ended })
   return out.sort((a, b) => rank[a.tone] - rank[b.tone])
 }
 

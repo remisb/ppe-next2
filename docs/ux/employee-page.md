@@ -394,9 +394,11 @@ the proposed way.
 - **The Migris tag** (added 13 Dec 2026, WARE-70, `MigrisTag` in `ww/components/migris.tsx`): in the
   row under the name, after the status, company and code, for a reader of the profile: a candidate's
   always, anyone else's once submitted (WARE-72). An outline
-  tag with a tag icon: grey "Migris" until the documents are submitted, orange "Migris" and the day
-  after. Pointing at it, a tap, a click or Enter shows the submission day, the status, the answer's day
-  and the notes. Actions ▾ has **Submit for Migris…** under Person, and **Update Migris…** once
+  tag with a tag icon: grey "Migris" for a candidate not submitted; while waiting "Migris 2.5 wk",
+  green, yellow or red by the weeks (Dormantas, WARE-73); once answered none, unless the permit ends
+  within 60 days ("Migris: ends …") or has ended. Pointing at it, a tap, a click or Enter shows the
+  submission day, the waiting time, the indicative decision day or how late it is, the status, the
+  answer's day, the valid until day and the notes. A permit ending is also a Needs attention row. Actions ▾ has **Submit for Migris…** under Person, and **Update Migris…** once
   submitted. The spec's Migris section has the rules. The Employees list shows the same tag after
   each name (a tooltip there, as the row opens the record on a click).
 - **Not done**: the action model (a main button by status and a grouped Actions menu) is a

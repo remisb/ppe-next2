@@ -2206,7 +2206,7 @@ test('Employees: a candidate is employed, moved to another company and their emp
   const employment = pane.getByRole('region', { name: 'Employment' })
   await expect(employment).toContainText('Not employed yet: a candidate')
 
-  // Migris (WARE-70): a candidate's grey tag until submitted; Submit for Migris… from Actions ▾ makes it orange with the day.
+  // Migris (WARE-70): a candidate's grey tag until submitted.
   const tag = pane.getByRole('button', { name: /^Migris/ })
   await expect(tag).toHaveText('Migris')
   await tag.click()
@@ -2216,33 +2216,35 @@ test('Employees: a candidate is employed, moved to another company and their emp
   await expect(page.getByRole('option', { name: 'Update Migris…' })).toHaveCount(0)
   await page.getByRole('option', { name: 'Submit for Migris…' }).click()
   const submitMigris = page.getByRole('dialog', { name: 'Submit for Migris: Lukas Kandidatas' })
-  const submittedOn = await submitMigris.getByLabel('Submitted to Migris').inputValue()
+  // Today, in the organisation's time zone, as the field offers it; the days around it.
+  const today = await submitMigris.getByLabel('Submitted to Migris').inputValue()
+  const dayFrom = (days: number) => new Date(Date.parse(`${today}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
   await submitMigris.getByRole('button', { name: 'Submit', exact: true }).click()
   await expect(submitMigris).toBeHidden()
-  await expect(tag).toHaveText(/^Migris \S/)
-  await expect(tag).toHaveClass(/text-warning/)
+  // Waiting (Dormantas, WARE-73): the weeks since submitting, green under 4.
+  await expect(tag).toHaveText('Migris 0 wk')
+  await expect(tag).toHaveClass(/text-success/)
 
-  // Update Migris…: the answer and notes, which the tag tells when pointed at.
+  // Submitted 5 weeks ago (typed): red, and past the indicative decision (+28 days), 1 week late.
   await pane.getByRole('button', { name: 'Actions', exact: true }).click()
-  await page.getByRole('option', { name: 'Update Migris…' }).click()
-  const updateMigris = page.getByRole('dialog', { name: 'Update Migris: Lukas Kandidatas' })
-  await expect(updateMigris.getByLabel('Status')).toHaveValue('waiting')
-  await updateMigris.getByLabel('Status').selectOption({ label: 'Approved' })
-  await updateMigris.getByLabel('Notes').fill('Permit until 2028')
-  await updateMigris.getByRole('button', { name: 'Save' }).click()
-  await expect(updateMigris).toBeHidden()
-  await tag.hover()
-  const migrisHelp = page.locator('[data-slot=popover-content]').filter({ hasText: 'Permit until 2028' })
-  await expect(migrisHelp).toContainText('Approved')
-  await expect(migrisHelp).toContainText('Submitted to Migris')
+  await page.getByRole('option', { name: 'Submit for Migris…' }).click()
+  await submitMigris.getByLabel('Submitted to Migris').fill(dayFrom(-35))
+  await submitMigris.getByRole('button', { name: 'Submit', exact: true }).click()
+  await expect(submitMigris).toBeHidden()
+  await expect(tag).toHaveText('Migris 5 wk')
+  await expect(tag).toHaveClass(/text-destructive/)
+  await tag.click()
+  const waitingHelp = page.locator('[data-slot=popover-content]').filter({ hasText: 'Waiting' })
+  await expect(waitingHelp).toContainText('Late')
+  await expect(waitingHelp).toContainText('1 wk')
   await page.keyboard.press('Escape')
 
-  // The Employees list shows the same tag in the row: orange with the day, and pointing at it tells the rest.
+  // The Employees list shows the same tag in the row, and pointing at it tells the rest.
   const rowTag = row.locator('[data-slot=badge]').filter({ hasText: /^Migris/ })
-  await expect(rowTag).toHaveText(/^Migris \S/)
-  await expect(rowTag).toHaveClass(/text-warning/)
+  await expect(rowTag).toHaveText('Migris 5 wk')
+  await expect(rowTag).toHaveAttribute('data-tone', 'red')
   await rowTag.hover()
-  await expect(page.locator('[data-slot=tooltip-content]').filter({ hasText: 'Permit until 2028' })).toContainText('Approved')
+  await expect(page.locator('[data-slot=tooltip-content]').filter({ hasText: 'Late' })).toContainText('Submitted to Migris')
 
   // Employ at the other company, from today.
   await employment.getByRole('button', { name: 'Employ…' }).click()
@@ -2252,21 +2254,41 @@ test('Employees: a candidate is employed, moved to another company and their emp
   await expect(employ).toBeHidden()
   await expect(employment).toContainText('Employed by')
   await expect(employment).toContainText('UAB Statyba')
-  // Employed, Lukas keeps his tag: anyone once submitted shows it, and anyone may be submitted (WARE-72).
-  await expect(tag).toHaveText(/^Migris \S/)
+  // Employed, Lukas keeps his tag: anyone may be submitted (WARE-72).
+  await expect(tag).toHaveText('Migris 5 wk')
 
-  // The Migris tab lists him, the oldest submission first, while the answer is not in: Approved, but no day yet.
+  // The Migris tab lists him while he waits; Ona, not submitted, is not on it.
   await tabs.getByRole('button', { name: /^Migris/ }).click()
-  await expect(row).toContainText('Migris')
+  await expect(row).toBeVisible()
   await expect(page.getByRole('row', { name: /Ona Kazlauskienė/ })).toHaveCount(0)
-  // Update Migris… with the day Migris answered: the answer is in, and he leaves the tab.
+
+  // Update Migris…: Approved fills the answer's day with today and asks for the permit's last day (WARE-73).
+  // A permit ending within 60 days keeps him on the tab, the tag saying when it ends.
   await pane.getByRole('button', { name: 'Actions', exact: true }).click()
   await page.getByRole('option', { name: 'Update Migris…' }).click()
-  await updateMigris.getByLabel('Migris answered').fill(submittedOn)
+  const updateMigris = page.getByRole('dialog', { name: 'Update Migris: Lukas Kandidatas' })
+  await expect(updateMigris.getByLabel('Status')).toHaveValue('waiting')
+  await expect(updateMigris.getByLabel('Valid until')).toHaveCount(0)
+  await updateMigris.getByLabel('Status').selectOption({ label: 'Approved' })
+  await expect(updateMigris.getByLabel('Migris answered')).toHaveValue(today)
+  await updateMigris.getByLabel('Valid until').fill(dayFrom(30))
+  await updateMigris.getByLabel('Notes').fill('Permit until next month')
   await updateMigris.getByRole('button', { name: 'Save' }).click()
   await expect(updateMigris).toBeHidden()
+  await expect(tag).toHaveText(/^Migris: ends /)
+  await expect(tag).toHaveClass(/text-warning/)
+  await expect(row).toBeVisible()
+
+  // A permit valid beyond 60 days: the tag goes, and he leaves the tab.
+  await pane.getByRole('button', { name: 'Actions', exact: true }).click()
+  await page.getByRole('option', { name: 'Update Migris…' }).click()
+  await expect(updateMigris.getByLabel('Valid until')).toHaveValue(dayFrom(30))
+  await updateMigris.getByLabel('Valid until').fill(dayFrom(400))
+  await updateMigris.getByRole('button', { name: 'Save' }).click()
+  await expect(updateMigris).toBeHidden()
+  await expect(tag).toHaveCount(0)
   await expect(row).toHaveCount(0)
-  await expect(page.getByText('No one is waiting for Migris.')).toBeVisible()
+  await expect(page.getByText('No one is waiting for Migris, and no permit is ending.')).toBeVisible()
   await tabs.getByRole('button', { name: /^Employees/ }).click()
 
   // Move to Another Company: the current employment ends the day the next starts.

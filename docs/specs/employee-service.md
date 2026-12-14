@@ -176,32 +176,50 @@ WARE-71's candidates only of the day before).
 | `migris_status` | `waiting` (on submitting), `approved` or `rejected`; set exactly when the day is (a CHECK) |
 | `migris_responded_on` | The day Migris answered, optional; never before the submission (a CHECK) |
 | `migris_notes` | Up to 2,000 characters; `''` before a submission (a CHECK) |
+| `migris_valid_until` | The permit's last day (WARE-73, migration 0090), typed with an Approved answer; only with a submission (a CHECK). It belongs to the permit, not the submission: a new submission keeps it, and only a new Approved answer replaces it (with none, clears it) |
 
 - **Submit for Migris…** takes the day (required, today by default) and records
   `employee.migris_submitted` (after the day and `waiting`; before the submission it replaced, if
   any). Submitting again starts over: the status is `waiting` again and the answer, its day and the
-  notes are cleared.
-- **Update Migris…** takes the status, the answer's day and notes, refused before a submission;
-  `employee.migris_updated` records the status and day that changed and `notes_changed: true`,
-  never the notes' text; nothing changed records nothing.
+  notes are cleared; the permit's valid until day stays.
+- **Update Migris…** takes the status, the answer's day, notes and, with **Approved** only, the
+  permit's **Valid until** day (400 with another status; not before the submission, nor before the
+  answer's day); Waiting and Rejected keep the stored one. Refused before a submission.
+  `employee.migris_updated` records the status, day and valid until that changed and
+  `notes_changed: true`, never the notes' text; nothing changed records nothing. Choosing an answer
+  in the app fills the answer's day with today when it is empty.
 - A candidate who is employed keeps their submission, which may still be answered.
 - Both take `employee.profile.write`, under the employee's row lock; the employee's other writes
   (Edit, sizes, Delete) keep Migris as it is. A merge keeps the record kept's submission; when only
   the removed record has one it moves with it (`migris_submitted_on` in `employee.merged`).
-- The staff app's record header shows the **Migris** tag to a reader of the profile, a candidate's always and
-  anyone else's once submitted (`lib/migris.ts`' `showsMigrisTag`, so the list is not full of grey tags): an outline,
-  grey "Migris" until submitted, orange with the submission day after; pointing at it, a tap, a
-  click or Enter shows the submission day, the status, the answer's day and the notes
-  (`components/migris.tsx`). Actions ▾ has Submit for Migris… under Person, and
+- The staff app's record header shows the **Migris** tag to a reader of the profile, as `lib/migris.ts`'
+  `migrisView` says, "today" being the organisation's day (its time zone), so the weeks change at its
+  midnight:
+  - a candidate not submitted: grey **Migris** (anyone else not submitted: no tag);
+  - **waiting** (the answer not in): **Migris 2.5 wk**, the weeks since the submission in 0.5 steps,
+    rounded down, with no upper limit (Dormantas, WARE-73); green under 4 weeks shown, yellow at 4 and
+    4.5, red from 5 (tokens `success`, `warning` and `destructive`: the warning token is the app's
+    amber, orange in the light theme). Its details give the **Indicative decision** day, the
+    submission + 28 calendar days, and once that has passed how **Late** it is, in weeks with the
+    same 0.5 steps ("under 0.5 wk" in the first days), rather than a forecast moved on;
+  - **answered**: no tag, unless the permit's valid until day is within 60 days or past, and the
+    person is not a former employee: **Migris: ends 2027-02-12** (yellow) or **Migris: ended …**
+    (red), until they are submitted again (then waiting) or a later valid until is recorded.
+  Pointing at it, a tap, a click or Enter shows the submission day, the waiting time and the decision
+  day or lateness, the status, the answer's day, the valid until day and the notes
+  (`components/migris.tsx`). A permit ending also puts a row in the employee's **Needs attention**
+  (warning, danger once ended; Person), with **Submit for Migris…** for whoever manages profiles. Actions ▾ has Submit for Migris… under Person, and
   Update Migris… once submitted. The Employees list shows the same tag after each name, by the same rules; there
   the row opens the record on a click, so the tag tells the rest on pointing or keyboard focus
   only (a tooltip, as a row's status badges do), and a tap opens the record.
 - The Employees list's **Migris** tab (WARE-72), after **Employees**, to a reader of the profile, lists
-  everyone submitted whose answer is not in: until Update Migris… records **Approved** or
-  **Rejected** *and* the day Migris answered (`onMigrisList`); approved without a day stays. It opens
-  with the oldest submission first (Sort ▾'s first choice says so), and the company filter applies.
-- Not built: Migris's "valid until" day of the permit (the reason to resubmit for an extension),
-  and keeping the notes of an earlier answer when the person is submitted again.
+  everyone waiting, whose answer is not in (until Update Migris… records **Approved** or
+  **Rejected** *and* the day Migris answered; approved without a day stays), and, since WARE-73,
+  everyone whose permit is ending or has ended (`onMigrisList`). It opens with the most urgent first
+  (Sort ▾'s first choice says **Most urgent first**): permits ending, the soonest end first, then those
+  waiting, the oldest submission first. The company filter applies.
+- Not built: taking the valid until day from a scanned residence permit (WARE-74, after this is
+  stable on production), and keeping the notes of an earlier answer when the person is submitted again.
 - Not built: an undo for a submission entered by mistake (submit again with the right day), other
   colours for an approved or rejected answer, and the temporary residence permit (LLG), a document
   of the person's to be added later.

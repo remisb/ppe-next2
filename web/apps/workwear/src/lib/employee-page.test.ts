@@ -130,6 +130,20 @@ describe('needsAttention', () => {
   })
 })
 
+describe('needsAttention: the Migris permit (WARE-73)', () => {
+  const approved = (valid_until: string) => ({ submitted_on: '2025-01-10', status: 'approved' as const, responded_on: '2025-02-01', notes: '', valid_until })
+  it('warns 60 days before the permit ends, danger once ended, on Person; not once submitted again, nor for a former employee', () => {
+    const today = input().today
+    const at = (days: number) => new Date(Date.parse(`${today}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
+    expect(kinds(input({ migris: approved(at(61)) }))).toEqual([])
+    expect(kinds(input({ migris: approved(at(60)) }))).toEqual(['migrisPermit:warning'])
+    expect(kinds(input({ migris: approved(at(-1)) }))).toEqual(['migrisPermit:danger'])
+    expect(kinds(input({ status: 'former', migris: approved(at(-1)) }))).toEqual([])
+    expect(kinds(input({ migris: { ...approved(at(10)), status: 'waiting', responded_on: null, submitted_on: today } }))).toEqual([])
+    expect(tabAttention(needsAttention(input({ migris: approved(at(-1)) })), 'person')).toBe('danger')
+  })
+})
+
 describe('tabAttention', () => {
   it('is the worst row the tab puts right, and none for a note', () => {
     const rows = needsAttention(input({ ordered: [item()], missing: { clothing: true, shoes: false }, held: [held({ paper_form_signed: true })] }))

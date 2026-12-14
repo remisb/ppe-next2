@@ -162,6 +162,12 @@ func TestPostgresMigris(t *testing.T) {
 	if _, err := svc.SubmitMigris(ctx, e.ID, "2026-12-01", everything, actor); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := svc.UpdateMigris(ctx, e.ID, MigrisParams{Status: MigrisApproved, RespondedOn: sp2("2026-12-09"), ValidUntil: sp2("2028-12-08")}, everything, actor); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := svc.Get(ctx, e.ID); got.Migris == nil || got.Migris.ValidUntil == nil || *got.Migris.ValidUntil != "2028-12-08" {
+		t.Fatalf("valid until read back = %+v", got.Migris)
+	}
 	if _, err := svc.UpdateMigris(ctx, e.ID, MigrisParams{Status: MigrisRejected, RespondedOn: sp2("2026-12-09"), Notes: "Missing contract"}, everything, actor); err != nil {
 		t.Fatal(err)
 	}
@@ -177,7 +183,7 @@ func TestPostgresMigris(t *testing.T) {
 		*got.Migris.RespondedOn != *want.RespondedOn || got.Migris.Notes != want.Notes {
 		t.Fatalf("read back = %+v, %v; want %+v", got.Migris, err, want)
 	}
-	if countEvents(t, pool, e.ID, EventMigrisSubmitted) != 1 || countEvents(t, pool, e.ID, EventMigrisUpdated) != 1 {
+	if countEvents(t, pool, e.ID, EventMigrisSubmitted) != 1 || countEvents(t, pool, e.ID, EventMigrisUpdated) != 2 {
 		t.Error("Migris events missing")
 	}
 
@@ -185,6 +191,7 @@ func TestPostgresMigris(t *testing.T) {
 		`UPDATE employees SET migris_submitted_on = NULL, migris_status = NULL WHERE id = $1`,
 		`UPDATE employees SET migris_status = 'lost' WHERE id = $1`,
 		`UPDATE employees SET migris_responded_on = '2026-11-01' WHERE id = $1`,
+		`UPDATE employees SET migris_submitted_on = NULL, migris_status = NULL, migris_responded_on = NULL, migris_notes = '' WHERE id = $1`,
 	} {
 		if _, err := pool.Exec(ctx, sql, e.ID); err == nil {
 			t.Errorf("%s: no error", sql)

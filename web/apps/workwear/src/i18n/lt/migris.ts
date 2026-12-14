@@ -1,3 +1,5 @@
+import { plural } from '@ppe/i18n'
+
 import type { MigrisText } from '../en/migris'
 
 /** Migris: žmogaus prašymas Lietuvos migracijos informacinėje sistemoje. */
@@ -9,11 +11,24 @@ export const migris: MigrisText = {
   status: 'Būsena',
   notes: 'Pastabos',
   tabHelp: {
-    body: 'Žmonės, kurių dokumentai pateikti į Migris ir kurie laukia atsakymo; ilgiausiai laukiantys pirmi.',
-    note: 'Žmogus iš skirtuko dingsta, kai su „Atnaujinti Migris…“ įrašomas atsakymas: Patvirtinta arba Atmesta ir Migris atsakymo diena.',
+    body: 'Laukiantys Migris atsakymo ir tie, kurių leidimas baigiasi per 60 dienų arba jau baigėsi. Skubiausi pirmi: pirmiausia besibaigiantys leidimai, anksčiausiai besibaigiantis pirmas, tada ilgiausiai laukiantys.',
+    note: 'Žmogus iš skirtuko dingsta, kai su „Atnaujinti Migris…“ įrašomas atsakymas (Patvirtinta arba Atmesta ir Migris atsakymo diena) ir kai jis vėl pateikiamas pratęsimui.',
   },
-  noneInTab: 'Niekas nelaukia Migris atsakymo.',
-  oldestFirst: 'Seniausiai pateikti pirmi',
+  noneInTab: 'Niekas nelaukia Migris atsakymo, ir nė vieno leidimo galiojimas nesibaigia.',
+  mostUrgentFirst: 'Skubiausi pirmi',
+  weeks: (n: number) => plural(n, { one: '# sav.', few: '# sav.', many: '# sav.', other: '# sav.' }),
+  waitingFor: 'Laukimo trukmė',
+  decisionOn: 'Orientacinė sprendimo data',
+  late: 'Vėluojama',
+  lateUnderHalf: 'mažiau nei 0,5 sav.',
+  validUntil: 'Galioja iki',
+  validUntilHint: 'Paskutinė leidimo galiojimo diena. Pateikus dar kartą ji išlieka, kol bus naujas patvirtinimas.',
+  validUntilBeforeAnswer: 'Leidimas negali baigtis anksčiau, nei atėjo atsakymas.',
+  ends: (day: string) => `Migris: baigiasi ${day}`,
+  ended: (day: string) => `Migris: baigėsi ${day}`,
+  permitEnds: (day: string) => `Migris leidimas baigiasi ${day}`,
+  permitEnded: (day: string) => `Migris leidimas baigėsi ${day}`,
+  permitHint: 'Pateikite į Migris dar kartą pratęsimui.',
   statuses: { waiting: 'Laukiama', approved: 'Patvirtinta', rejected: 'Atmesta' },
   submit: 'Pateikti į Migris…',
   update: 'Atnaujinti Migris…',

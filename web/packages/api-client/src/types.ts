@@ -198,6 +198,11 @@ export interface Migris {
   /** The day Migris answered, if recorded; never before submitted_on. */
   responded_on: string | null
   notes: string
+  /**
+   * The permit's last day, typed with an Approved answer (WARE-73). It belongs to the
+   * permit: a new submission keeps it until a new Approved answer replaces it.
+   */
+  valid_until: string | null
 }
 
 export type MigrisStatus = 'waiting' | 'approved' | 'rejected'
@@ -207,6 +212,8 @@ export interface MigrisInput {
   status: MigrisStatus
   responded_on: string | null
   notes: string
+  /** With Approved only (else 400): the permit's last day; with Approved, none clears it. Waiting and Rejected keep the stored one. */
+  valid_until?: string | null
 }
 
 /** Where a person stands, derived from their employments. */

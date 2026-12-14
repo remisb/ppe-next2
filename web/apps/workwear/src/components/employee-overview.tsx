@@ -46,11 +46,11 @@ export type OverviewData = ReturnType<typeof useOverviewData>
 
 /** Needs attention for the employee, from the page's data and the Overview's (needsAttention). */
 export function attentionFor(
-  e: Pick<Employee, 'status'>,
+  e: Pick<Employee, 'status' | 'migris'>,
   page: { due: readonly Due[]; ordered: readonly EmployeeItem[]; missing: { clothing: boolean; shoes: boolean } | null; today: string },
   data: OverviewData,
 ): Attention[] {
-  return needsAttention({ status: e.status, ...page, held: data.held, validity: data.readsIdentity ? data.validity : undefined })
+  return needsAttention({ status: e.status, migris: e.migris, ...page, held: data.held, validity: data.readsIdentity ? data.validity : undefined })
 }
 
 export function EmployeeOverview({
@@ -66,6 +66,7 @@ export function EmployeeOverview({
   onTab,
   onReorder,
   onEditSizes,
+  onSubmitMigris,
   navigate,
 }: {
   employee: Employee
@@ -82,6 +83,8 @@ export function EmployeeOverview({
   onTab: (tab: EmployeeTab) => void
   onReorder: (due: readonly Due[]) => void
   onEditSizes: (() => void) | undefined
+  /** Submit for Migris…, for whoever manages profiles (a permit ending). */
+  onSubmitMigris: (() => void) | undefined
   navigate: (to: Route) => void
 }) {
   const { client } = useApi()
@@ -100,7 +103,7 @@ export function EmployeeOverview({
 
   return (
     <div className="grid gap-8">
-      <AttentionList rows={rows} timeZone={timeZone} tabs={tabs} onTab={onTab} onReorder={onReorder} onEditSizes={onEditSizes} navigate={navigate} />
+      <AttentionList rows={rows} timeZone={timeZone} tabs={tabs} onTab={onTab} onReorder={onReorder} onEditSizes={onEditSizes} onSubmitMigris={onSubmitMigris} navigate={navigate} />
 
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-3">
         <AreaCard icon={<Briefcase />} title={t.employees.page.tabs.employment} figure={t.employment.status[e.status]} onOpen={has('employment') ? () => onTab('employment') : undefined}>
@@ -180,6 +183,7 @@ function AttentionList({
   onTab,
   onReorder,
   onEditSizes,
+  onSubmitMigris,
   navigate,
 }: {
   rows: readonly Attention[]
@@ -188,6 +192,7 @@ function AttentionList({
   onTab: (tab: EmployeeTab) => void
   onReorder: (due: readonly Due[]) => void
   onEditSizes: (() => void) | undefined
+  onSubmitMigris: (() => void) | undefined
   navigate: (to: Route) => void
 }) {
   const open = (tab: EmployeeTab) =>
@@ -233,6 +238,16 @@ function AttentionList({
               {r.held.asset.inventory_no}
             </a>
           ),
+        }
+      case 'migrisPermit':
+        return {
+          text: (r.ended ? t.migris.permitEnded : t.migris.permitEnds)(formatDay(r.validUntil)),
+          detail: t.migris.permitHint,
+          action: onSubmitMigris ? (
+            <Button size="sm" variant="outline" onClick={onSubmitMigris}>
+              {t.migris.submit}
+            </Button>
+          ) : null,
         }
       case 'idExpired':
         return {

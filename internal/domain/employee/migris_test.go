@@ -182,3 +182,55 @@ func TestMigrisForAnyone(t *testing.T) {
 		t.Errorf("former employee: %+v, %v; want submitted again", got.Migris, err)
 	}
 }
+
+// The permit's valid until day (WARE-73): typed with Approved only, not before
+// the answer; Waiting and Rejected keep it, and a new submission keeps it
+// until a new Approved answer replaces it.
+func TestMigrisValidUntil(t *testing.T) {
+	svc, repo := newTestService()
+	ctx := context.Background()
+	e, err := svc.Create(ctx, Params{FirstName: "Ravi", LastName: "Kumar"}, everything, testActor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.SubmitMigris(ctx, e.ID, "2026-01-05", everything, testActor); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []MigrisParams{
+		{Status: MigrisWaiting, ValidUntil: sp2("2027-01-31")},
+		{Status: MigrisRejected, ValidUntil: sp2("2027-01-31")},
+		{Status: MigrisApproved, RespondedOn: sp2("2026-02-01"), ValidUntil: sp2("2026-01-31")},
+		{Status: MigrisApproved, ValidUntil: sp2("2025-12-31")},
+		{Status: MigrisApproved, ValidUntil: sp2("2027-02-30")},
+	} {
+		if _, err := svc.UpdateMigris(ctx, e.ID, p, everything, testActor); !errors.Is(err, ErrInvalid) {
+			t.Errorf("%+v: %v, want ErrInvalid", p, err)
+		}
+	}
+	got, err := svc.UpdateMigris(ctx, e.ID, MigrisParams{Status: MigrisApproved, RespondedOn: sp2("2026-02-01"), ValidUntil: sp2("2027-01-31")}, everything, testActor)
+	if err != nil || got.Migris.ValidUntil == nil || *got.Migris.ValidUntil != "2027-01-31" {
+		t.Fatalf("approved = %+v, %v", got.Migris, err)
+	}
+	if ev := repo.events[len(repo.events)-1]; !strings.Contains(string(ev.After), `"valid_until":"2027-01-31"`) {
+		t.Errorf("event = %s", ev.After)
+	}
+
+	// Submitted again for an extension: the permit's day stays; a rejection keeps it.
+	got, err = svc.SubmitMigris(ctx, e.ID, "2026-12-01", everything, testActor)
+	if err != nil || got.Migris.Status != MigrisWaiting || got.Migris.ValidUntil == nil || *got.Migris.ValidUntil != "2027-01-31" {
+		t.Fatalf("resubmitted = %+v, %v; want the valid until day kept", got.Migris, err)
+	}
+	got, err = svc.UpdateMigris(ctx, e.ID, MigrisParams{Status: MigrisRejected, RespondedOn: sp2("2027-02-10")}, everything, testActor)
+	if err != nil || got.Migris.ValidUntil == nil || *got.Migris.ValidUntil != "2027-01-31" {
+		t.Fatalf("rejected = %+v, %v; want the valid until day kept", got.Migris, err)
+	}
+	// A new approval replaces it; approved without one clears it.
+	got, _ = svc.UpdateMigris(ctx, e.ID, MigrisParams{Status: MigrisApproved, RespondedOn: sp2("2027-02-10"), ValidUntil: sp2("2029-02-09")}, everything, testActor)
+	if got.Migris.ValidUntil == nil || *got.Migris.ValidUntil != "2029-02-09" {
+		t.Errorf("replaced = %+v", got.Migris)
+	}
+	got, _ = svc.UpdateMigris(ctx, e.ID, MigrisParams{Status: MigrisApproved, RespondedOn: sp2("2027-02-10")}, everything, testActor)
+	if got.Migris.ValidUntil != nil {
+		t.Errorf("cleared = %+v", got.Migris)
+	}
+}

@@ -267,10 +267,15 @@ Rules for using it:
 - **Detail:** anyone may be submitted, an employee again for an extension (WARE-72). **Submit for Migris…**
   records the day the documents went in (the status becomes
   **Waiting**; submitting again starts over); **Update Migris…** records the answer: **Waiting**,
-  **Approved** or **Rejected**, the day Migris answered and notes. The record's header shows a
-  **Migris** tag: grey until submitted, orange with the submission day after; pointing at it, or a
-  tap, tells the rest; a candidate shows it always, anyone else once submitted. The Employees list
-  shows it after each name too, and its **Migris** tab lists those waiting for the answer. Part of the profile. The temporary residence permit (Leidimas laikinai
+  **Approved** or **Rejected**, the day Migris answered, notes and, with Approved, the permit's
+  **Valid until** day (kept when submitted again for an extension). The record's header shows a
+  **Migris** tag: grey for a candidate not submitted; while waiting, the weeks since submitting in 0.5
+  steps (**Migris 2.5 wk**: green under 4, yellow 4–4.5, red from 5) with the **Indicative decision**
+  day (+28 days) or how **Late** it is; once answered nothing, unless the permit ends within 60 days
+  (**Migris: ends …**) or has ended. Pointing at it, or a tap, tells the rest. The Employees list
+  shows it after each name too, and its **Migris** tab lists those waiting and the permits ending,
+  **Most urgent first**. Dormantas's words: *laukimo trukmė* (waiting time), *orientacinė sprendimo
+  data* (indicative decision day), *vėluojama* (late). Part of the profile. The temporary residence permit (Leidimas laikinai
   gyventi, LLG) is a document of the person's, to be added later; not this.
 - **Code:** `employee.Migris`, the `employees.migris_*` columns (migration 0089). **UI:** **Migris**,
   **Submit for Migris…**, **Update Migris…**, **Submitted to Migris**, **Migris answered**,
@@ -1638,7 +1643,9 @@ confirmation page, hand-over mode and the Items Given Record stay English / Russ
 | Orders | Užsakymai | Заказы |
 | Employees | Darbuotojai | Сотрудники |
 | Employees / Candidates / Former (tabs) | Darbuotojai / Kandidatai / Buvę | Сотрудники / Кандидаты / Бывшие |
-| People (tab: everyone) / Migris (tab) / Oldest submission first | Žmonės / Migris / Seniausiai pateikti pirmi | Люди / Migris / Сначала поданные раньше всех |
+| People (tab: everyone) / Migris (tab) / Most urgent first | Žmonės / Migris / Skubiausi pirmi | Люди / Migris / Сначала самые срочные |
+| Waiting (time) / Indicative decision / Late / wk | Laukimo trukmė / Orientacinė sprendimo data / Vėluojama / sav. | Время ожидания / Ориентировочная дата решения / Опоздание / нед. |
+| Valid until / Migris: ends … / Migris: ended … | Galioja iki / Migris: baigiasi … / Migris: baigėsi … | Действует до / Migris: истекает … / Migris: истекло … |
 | Candidate / Former employee | Kandidatas / Buvęs darbuotojas | Кандидат / Бывший сотрудник |
 | Employment / Employed by / Employed from / Employed until | Įdarbinimas / Dirba / Dirba nuo / Dirbo iki | Трудоустройство / Работает в / Работает с / Работал до |
 | Employ… / Move to Another Company… / End Employment… | Įdarbinti… / Perkelti į kitą įmonę… / Baigti darbą… | Принять на работу… / Перевести в другую компанию… / Завершить работу… |
