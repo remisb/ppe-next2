@@ -26,6 +26,7 @@ import { IdentitySection } from '@/components/identity-section'
 import { DocumentsSection } from '@/components/documents-section'
 import { EmploymentSection, StatusBadge, useEmploymentSheets } from '@/components/employment-section'
 import { MigrisTag, useMigrisSheets } from '@/components/migris'
+import { showsMigrisTag } from '@/lib/migris'
 import { useFileDrop } from '@/lib/photo-drop'
 import { employeeRecordActions } from '@/lib/employee-actions'
 import { openEmployment } from '@/lib/employment'
@@ -672,8 +673,8 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
                 <StatusBadge status={e.status} />
                 {e.company ? <span>{e.company.name}</span> : null}
                 {e.code ? <span>{t.employees.codeIs(e.code)}</span> : null}
-                {/* Migris is for candidates only (WARE-71): once employed, the details stay but the tag goes. */}
-                {seesProfile && e.status === 'candidate' ? <MigrisTag migris={e.migris} /> : null}
+                {/* Migris: a candidate's always, anyone else's once submitted (WARE-72). */}
+                {seesProfile && showsMigrisTag(e) ? <MigrisTag migris={e.migris} /> : null}
               </div>
             </RecordHeader>
             {renderParts(e)}

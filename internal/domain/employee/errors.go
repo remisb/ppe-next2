@@ -37,9 +37,6 @@ var (
 	// ErrMigrisNotSubmitted refuses Update Migris for a person not submitted
 	// for Migris: Submit for Migris first.
 	ErrMigrisNotSubmitted = apperr.New(apperr.Conflict, "employee.migris_not_submitted", "employee is not submitted for Migris")
-	// ErrMigrisNotCandidate refuses Submit for Migris and Update Migris for
-	// anyone but a candidate (WARE-71): Migris is for people not employed yet.
-	ErrMigrisNotCandidate = apperr.New(apperr.Conflict, "employee.migris_not_candidate", "Migris is only for candidates")
 	// ErrNotPermitted refuses adding or editing an employee without Manage
 	// employee profiles (employee_profiles.manage).
 	ErrNotPermitted = apperr.New(apperr.Forbidden, "employee.not_permitted", "adding and editing employees needs Manage employee profiles")

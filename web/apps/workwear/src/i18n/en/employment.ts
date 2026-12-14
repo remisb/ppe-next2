@@ -2,14 +2,15 @@
 export const employment = {
   status: { employee: 'Employee', candidate: 'Candidate', former: 'Former employee' },
   // The Employees screen's status tabs.
-  tabs: { employee: 'Employees', candidate: 'Candidates', former: 'Former' },
+  tabs: { people: 'People', employee: 'Employees', candidate: 'Candidates', former: 'Former' },
   tabHelp: {
+    people: { body: 'Everyone: employees, candidates and former employees.', note: 'Deleted employees are left out; their past orders are kept.' },
     employee: { body: 'People employed by one of the companies now.', note: 'Deleted employees are left out; their past orders are kept.' },
     candidate: { body: 'People not employed yet, who may be employed later.', note: 'Orders and company assets may be given to a candidate too.' },
     former: { body: 'People whose employment has ended.', note: 'Their orders and the assets they held stay on their record.' },
   },
   // Empty tabs.
-  noneInTab: { candidate: 'No candidates. Add one with Add New Employee.', former: 'No former employees.' },
+  noneInTab: { people: 'No one yet. Add someone with Add New Employee.', candidate: 'No candidates. Add one with Add New Employee.', former: 'No former employees.' },
   company: 'Company',
   allCompanies: 'All companies',
   companyFilter: 'Filter by company',

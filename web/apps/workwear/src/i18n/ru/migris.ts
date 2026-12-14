@@ -8,6 +8,12 @@ export const migris: MigrisText = {
   respondedOn: 'Ответ Migris',
   status: 'Статус',
   notes: 'Заметки',
+  tabHelp: {
+    body: 'Люди, чьи документы поданы в Migris и ждут ответа; дольше всех ждущие первыми.',
+    note: 'Человек уходит с вкладки, когда через «Обновить Migris…» записан ответ: Одобрено или Отклонено и день ответа Migris.',
+  },
+  noneInTab: 'Никто не ждёт ответа Migris.',
+  oldestFirst: 'Сначала поданные раньше всех',
   statuses: { waiting: 'Ожидается', approved: 'Одобрено', rejected: 'Отклонено' },
   submit: 'Подать в Migris…',
   update: 'Обновить Migris…',

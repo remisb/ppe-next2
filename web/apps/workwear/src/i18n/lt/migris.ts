@@ -8,6 +8,12 @@ export const migris: MigrisText = {
   respondedOn: 'Migris atsakė',
   status: 'Būsena',
   notes: 'Pastabos',
+  tabHelp: {
+    body: 'Žmonės, kurių dokumentai pateikti į Migris ir kurie laukia atsakymo; ilgiausiai laukiantys pirmi.',
+    note: 'Žmogus iš skirtuko dingsta, kai su „Atnaujinti Migris…“ įrašomas atsakymas: Patvirtinta arba Atmesta ir Migris atsakymo diena.',
+  },
+  noneInTab: 'Niekas nelaukia Migris atsakymo.',
+  oldestFirst: 'Seniausiai pateikti pirmi',
   statuses: { waiting: 'Laukiama', approved: 'Patvirtinta', rejected: 'Atmesta' },
   submit: 'Pateikti į Migris…',
   update: 'Atnaujinti Migris…',

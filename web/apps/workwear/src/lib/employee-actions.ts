@@ -159,10 +159,9 @@ export function employeeRecordActions(state: EmployeeState, can: EmployeeCan, ru
   add({ id: 'addPhoto', label: t.employees.photos.add, group: g.person, icon: 'photo', place: 'tool', run: run.addPhoto }, can.photos)
   add({ id: 'editPhoto', label: t.employees.photos.edit, group: g.person, place: 'menu', asks: true, run: run.editPhoto }, can.photos && state.hasPhoto)
   add({ id: 'importDocument', label: t.identity.importDocument, group: g.person, place: 'menu', run: run.importDocument }, can.importDocument)
-  // Migris (WARE-70), for a candidate only (WARE-71): Submit for Migris… always (again after a rejection, say), Update Migris… once submitted.
-  const migris = can.migris && state.status === 'candidate'
-  add({ id: 'submitMigris', label: t.migris.submit, group: g.person, place: 'menu', asks: true, run: run.submitMigris }, migris)
-  add({ id: 'updateMigris', label: t.migris.update, group: g.person, place: 'menu', asks: true, run: run.updateMigris }, migris && state.migrisSubmitted)
+  // Migris (WARE-70), for anyone (WARE-72): Submit for Migris… always (again after a rejection or for an extension), Update Migris… once submitted.
+  add({ id: 'submitMigris', label: t.migris.submit, group: g.person, place: 'menu', asks: true, run: run.submitMigris }, can.migris)
+  add({ id: 'updateMigris', label: t.migris.update, group: g.person, place: 'menu', asks: true, run: run.updateMigris }, can.migris && state.migrisSubmitted)
   // Record. Beside the list Open page comes before Copy Link, so it stays in the bar's three tools.
   if (run.openPage) add({ id: 'openPage', label: t.employees.openPage, group: g.record, icon: 'page', place: 'tool', run: run.openPage })
   add({ id: 'copyLink', label: t.employees.recordActions.copyLink, group: g.record, icon: 'copy', place: 'tool', run: run.copyLink })

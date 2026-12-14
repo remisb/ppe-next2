@@ -141,9 +141,9 @@ func TestPostgresMergeMovesEmployments(t *testing.T) {
 	}
 }
 
-// TestPostgresMigrisOnlyForCandidates: the status Migris checks is read with
-// the employee's row (WARE-71); employing a submitted candidate keeps it.
-func TestPostgresMigrisOnlyForCandidates(t *testing.T) {
+// TestPostgresMigrisKeptWhenEmployed: a submitted candidate who is employed
+// keeps their submission, which may still be answered (WARE-72).
+func TestPostgresMigrisKeptWhenEmployed(t *testing.T) {
 	pool, actor := newTestPool(t)
 	svc := NewService(NewPostgresRepository(pool), WithCompanies(pgCompanies{pool}))
 	ctx := context.Background()
@@ -158,10 +158,10 @@ func TestPostgresMigrisOnlyForCandidates(t *testing.T) {
 	if _, err := svc.Employ(ctx, cand.ID, EmployParams{CompanyID: a, StartedOn: sp2("2026-12-10")}, everything, actor); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.UpdateMigris(ctx, cand.ID, MigrisParams{Status: MigrisApproved}, everything, actor); !errors.Is(err, ErrMigrisNotCandidate) {
-		t.Errorf("employee: %v, want ErrMigrisNotCandidate", err)
+	if _, err := svc.UpdateMigris(ctx, cand.ID, MigrisParams{Status: MigrisApproved, RespondedOn: sp2("2026-12-11")}, everything, actor); err != nil {
+		t.Fatal(err)
 	}
-	if got, err := svc.Get(ctx, cand.ID); err != nil || got.Migris == nil || got.Migris.Status != MigrisWaiting {
-		t.Errorf("employed: Migris %+v, %v; want it kept", got.Migris, err)
+	if got, err := svc.Get(ctx, cand.ID); err != nil || got.Status != StatusEmployee || got.Migris == nil || got.Migris.Status != MigrisApproved {
+		t.Errorf("employed: %s, Migris %+v, %v", got.Status, got.Migris, err)
 	}
 }

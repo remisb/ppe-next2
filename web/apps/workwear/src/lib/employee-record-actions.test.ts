@@ -69,6 +69,7 @@ describe('employeeRecordActions', () => {
       'addPhoto',
       'editPhoto',
       'importDocument',
+      'submitMigris',
       'copyLink',
       'merge',
       'delete',
@@ -79,13 +80,13 @@ describe('employeeRecordActions', () => {
     expect(new Set(actions.map((a) => a.group))).toEqual(new Set(['Employment', 'Workwear', 'Company assets', 'Person', 'Record']))
   })
 
-  it('Migris: Submit for Migris… in Person, Update Migris… once submitted, both to whoever may, for a candidate only (WARE-71)', () => {
+  it('Migris: Submit for Migris… in Person, Update Migris… once submitted, both to whoever may, for anyone (WARE-72)', () => {
     const person = (s: EmployeeState, can: EmployeeCan) => employeeRecordActions(s, can, run).filter((a) => a.id.endsWith('Migris'))
     expect(person(state('candidate'), all).map((a) => [a.id, a.label, a.group, a.place])).toEqual([['submitMigris', 'Submit for Migris…', 'Person', 'menu']])
     expect(person(state('candidate', { migrisSubmitted: true }), all).map((a) => a.id)).toEqual(['submitMigris', 'updateMigris'])
     expect(person(state('candidate', { migrisSubmitted: true }), none)).toEqual([])
-    expect(person(state('employee', { migrisSubmitted: true }), all)).toEqual([])
-    expect(person(state('former', { migrisSubmitted: true }), all)).toEqual([])
+    expect(person(state('employee', { migrisSubmitted: true }), all).map((a) => a.id)).toEqual(['submitMigris', 'updateMigris'])
+    expect(person(state('former'), all).map((a) => a.id)).toEqual(['submitMigris'])
   })
 
   it('a candidate for whoever may employ: Employ… the main action, New Order beside it in Workwear', () => {

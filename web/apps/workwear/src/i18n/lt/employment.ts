@@ -3,13 +3,14 @@ import type { EmploymentText } from '../en/employment'
 /** Įdarbinimas: įmonės, kuriose žmogus dirba, ir jo būsena. */
 export const employment: EmploymentText = {
   status: { employee: 'Darbuotojas', candidate: 'Kandidatas', former: 'Buvęs darbuotojas' },
-  tabs: { employee: 'Darbuotojai', candidate: 'Kandidatai', former: 'Buvę' },
+  tabs: { people: 'Žmonės', employee: 'Darbuotojai', candidate: 'Kandidatai', former: 'Buvę' },
   tabHelp: {
+    people: { body: 'Visi: darbuotojai, kandidatai ir buvę darbuotojai.', note: 'Ištrinti darbuotojai nerodomi; jų ankstesni užsakymai išlieka.' },
     employee: { body: 'Žmonės, šiuo metu dirbantys vienoje iš įmonių.', note: 'Ištrinti darbuotojai nerodomi; jų ankstesni užsakymai išlieka.' },
     candidate: { body: 'Dar neįdarbinti žmonės, kurie gali būti įdarbinti vėliau.', note: 'Kandidatui taip pat galima užsakyti ir išduoti įmonės turtą.' },
     former: { body: 'Žmonės, kurių darbas baigtas.', note: 'Jų užsakymai ir turėtas turtas lieka jų kortelėje.' },
   },
-  noneInTab: { candidate: 'Kandidatų nėra. Pridėkite su „Pridėti naują darbuotoją“.', former: 'Buvusių darbuotojų nėra.' },
+  noneInTab: { people: 'Dar nieko nėra. Pridėkite su „Pridėti naują darbuotoją“.', candidate: 'Kandidatų nėra. Pridėkite su „Pridėti naują darbuotoją“.', former: 'Buvusių darbuotojų nėra.' },
   company: 'Įmonė',
   allCompanies: 'Visos įmonės',
   companyFilter: 'Filtruoti pagal įmonę',

@@ -14,9 +14,9 @@ import (
 // Migris is a person's application to Migris, Lithuania's migration
 // information system, as the staff record it (WARE-70, migration 0089; the
 // rules are docs/specs/employee-service.md, "Migris"). It is part of the
-// profile (FieldProfile). Dates are ISO (YYYY-MM-DD). Only a candidate, a
-// person not employed yet, is submitted or updated (WARE-71); once they are
-// employed their submission stays, and the app no longer shows it.
+// profile (FieldProfile). Dates are ISO (YYYY-MM-DD). Anyone may be
+// submitted, a candidate, an employee (again, for an extension) or a former
+// employee (WARE-72, which undid WARE-71's candidates only).
 type Migris struct {
 	// SubmittedOn is the day the documents were submitted.
 	SubmittedOn string `json:"submitted_on"`
@@ -90,9 +90,9 @@ func migrisOf(m *Migris) *migrisJSON {
 
 // SubmitMigris records that the person's documents were submitted to Migris
 // on submittedOn: the status becomes waiting, and an earlier answer, its day
-// and notes are cleared (a new submission, after a rejection, say). Anyone
-// but a candidate is ErrMigrisNotCandidate. It records
-// employee.migris_submitted and needs may.Profile.
+// and notes are cleared (a new submission, after a rejection or for an
+// extension, say). It records employee.migris_submitted and needs
+// may.Profile.
 func (s *Service) SubmitMigris(ctx context.Context, id uuid.UUID, submittedOn string, who kit.Principal, actor uuid.UUID) (Employee, error) {
 	if err := guard(s.rightsOf(ctx, who), actor); err != nil {
 		return Employee{}, err
@@ -105,9 +105,6 @@ func (s *Service) SubmitMigris(ctx context.Context, id uuid.UUID, submittedOn st
 		return Employee{}, err
 	}
 	return s.repo.Update(ctx, id, func(cur Employee) (Employee, []audit.Event, error) {
-		if cur.Status != StatusCandidate {
-			return cur, nil, ErrMigrisNotCandidate
-		}
 		now := s.now()
 		next := cur
 		next.Migris = &Migris{SubmittedOn: *day, Status: MigrisWaiting}
@@ -125,8 +122,8 @@ func (s *Service) SubmitMigris(ctx context.Context, id uuid.UUID, submittedOn st
 }
 
 // UpdateMigris records Migris's answer to the submission: its status, the day
-// it came (not before the submission) and notes. Anyone but a candidate is
-// ErrMigrisNotCandidate, a candidate not submitted ErrMigrisNotSubmitted. It records employee.migris_updated with what changed
+// it came (not before the submission) and notes. A person not submitted is
+// ErrMigrisNotSubmitted. It records employee.migris_updated with what changed
 // (nothing changed records nothing) and needs may.Profile.
 func (s *Service) UpdateMigris(ctx context.Context, id uuid.UUID, p MigrisParams, who kit.Principal, actor uuid.UUID) (Employee, error) {
 	if err := guard(s.rightsOf(ctx, who), actor); err != nil {
@@ -136,9 +133,6 @@ func (s *Service) UpdateMigris(ctx context.Context, id uuid.UUID, p MigrisParams
 		return Employee{}, err
 	}
 	return s.repo.Update(ctx, id, func(cur Employee) (Employee, []audit.Event, error) {
-		if cur.Status != StatusCandidate {
-			return cur, nil, ErrMigrisNotCandidate
-		}
 		if cur.Migris == nil {
 			return cur, nil, ErrMigrisNotSubmitted
 		}

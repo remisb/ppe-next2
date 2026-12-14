@@ -264,13 +264,13 @@ Rules for using it:
 - **Brief:** Lithuania's migration information system, where a foreign person's documents are
   submitted (for a temporary residence permit, say); the staff record when they submitted a
   person's documents there and Migris's answer (WARE-70).
-- **Detail:** for **candidates** only, people not employed yet (WARE-71). **Submit for Migris…**
+- **Detail:** anyone may be submitted, an employee again for an extension (WARE-72). **Submit for Migris…**
   records the day the documents went in (the status becomes
   **Waiting**; submitting again starts over); **Update Migris…** records the answer: **Waiting**,
   **Approved** or **Rejected**, the day Migris answered and notes. The record's header shows a
   **Migris** tag: grey until submitted, orange with the submission day after; pointing at it, or a
-  tap, tells the rest. The Employees list shows it after each name too. Once the person is
-  employed, the tag and the actions go; what was recorded stays. Part of the profile. The temporary residence permit (Leidimas laikinai
+  tap, tells the rest; a candidate shows it always, anyone else once submitted. The Employees list
+  shows it after each name too, and its **Migris** tab lists those waiting for the answer. Part of the profile. The temporary residence permit (Leidimas laikinai
   gyventi, LLG) is a document of the person's, to be added later; not this.
 - **Code:** `employee.Migris`, the `employees.migris_*` columns (migration 0089). **UI:** **Migris**,
   **Submit for Migris…**, **Update Migris…**, **Submitted to Migris**, **Migris answered**,
@@ -1638,6 +1638,7 @@ confirmation page, hand-over mode and the Items Given Record stay English / Russ
 | Orders | Užsakymai | Заказы |
 | Employees | Darbuotojai | Сотрудники |
 | Employees / Candidates / Former (tabs) | Darbuotojai / Kandidatai / Buvę | Сотрудники / Кандидаты / Бывшие |
+| People (tab: everyone) / Migris (tab) / Oldest submission first | Žmonės / Migris / Seniausiai pateikti pirmi | Люди / Migris / Сначала поданные раньше всех |
 | Candidate / Former employee | Kandidatas / Buvęs darbuotojas | Кандидат / Бывший сотрудник |
 | Employment / Employed by / Employed from / Employed until | Įdarbinimas / Dirba / Dirba nuo / Dirbo iki | Трудоустройство / Работает в / Работает с / Работал до |
 | Employ… / Move to Another Company… / End Employment… | Įdarbinti… / Perkelti į kitą įmonę… / Baigti darbą… | Принять на работу… / Перевести в другую компанию… / Завершить работу… |

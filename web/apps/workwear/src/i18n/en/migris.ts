@@ -7,6 +7,13 @@ export const migris = {
   respondedOn: 'Migris answered',
   status: 'Status',
   notes: 'Notes',
+  // The Employees list's Migris tab (WARE-72).
+  tabHelp: {
+    body: 'People whose documents were submitted to Migris and who are waiting for its answer, the longest waiting first.',
+    note: 'A person leaves the tab once the answer is recorded with Update Migris…: Approved or Rejected, and the day Migris answered.',
+  },
+  noneInTab: 'No one is waiting for Migris.',
+  oldestFirst: 'Oldest submission first',
   statuses: { waiting: 'Waiting', approved: 'Approved', rejected: 'Rejected' },
   // Actions ▾ and the sheets.
   submit: 'Submit for Migris…',
