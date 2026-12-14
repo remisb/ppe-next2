@@ -2201,40 +2201,7 @@ test('Employees: a candidate is employed, moved to another company and their emp
   const employment = pane.getByRole('region', { name: 'Employment' })
   await expect(employment).toContainText('Not employed yet: a candidate')
 
-  // Employ at the other company, from today.
-  await employment.getByRole('button', { name: 'Employ…' }).click()
-  const employ = page.getByRole('dialog', { name: 'Employ Lukas Kandidatas' })
-  await employ.getByLabel('Company').selectOption({ label: 'UAB Statyba' })
-  await employ.getByRole('button', { name: 'Employ', exact: true }).click()
-  await expect(employ).toBeHidden()
-  await expect(employment).toContainText('Employed by')
-  await expect(employment).toContainText('UAB Statyba')
-
-  // Move to Another Company: the current employment ends the day the next starts.
-  await employment.getByRole('button', { name: 'Move to Another Company…' }).click()
-  const move = page.getByRole('dialog', { name: 'Move Lukas Kandidatas to Another Company' })
-  await expect(move.getByLabel('Company').locator('option')).not.toContainText(['UAB Statyba'])
-  await move.getByLabel('Company').selectOption({ label: 'UAB Gavort' })
-  await move.getByRole('button', { name: 'Move', exact: true }).click()
-  await expect(move).toBeHidden()
-  await expect(employment.getByRole('definition').first()).toHaveText('UAB Gavort')
-  await expect(employment.getByRole('listitem')).toContainText(['UAB Statyba'])
-
-  // End Employment: a former employee, the badge says so.
-  await employment.getByRole('button', { name: 'End Employment…' }).click()
-  const end = page.getByRole('dialog', { name: 'End Employment: Lukas Kandidatas' })
-  await end.getByRole('button', { name: 'End Employment', exact: true }).click()
-  await expect(end).toBeHidden()
-  await expect(employment).toContainText('Not employed now: a former employee.')
-  await expect(pane.getByText('Former employee', { exact: true })).toBeVisible()
-  await tabs.getByRole('button', { name: /^Former/ }).click()
-  await expect(row).toBeVisible()
-  await tabs.getByRole('button', { name: /^Employees/ }).click()
-  await expect(row).toHaveCount(0)
-
-  // Migris (WARE-70): a grey tag until submitted; Submit for Migris… from Actions ▾ makes it orange with the day.
-  await tabs.getByRole('button', { name: /^Former/ }).click()
-  await row.getByRole('link', { name: 'Lukas Kandidatas' }).click()
+  // Migris (WARE-70), for a candidate only (WARE-71): a grey tag until submitted; Submit for Migris… from Actions ▾ makes it orange with the day.
   const tag = pane.getByRole('button', { name: /^Migris/ })
   await expect(tag).toHaveText('Migris')
   await tag.click()
@@ -2270,9 +2237,45 @@ test('Employees: a candidate is employed, moved to another company and their emp
   await expect(rowTag).toHaveClass(/text-warning/)
   await rowTag.hover()
   await expect(page.locator('[data-slot=tooltip-content]').filter({ hasText: 'Permit until 2028' })).toContainText('Approved')
+
+  // Employ at the other company, from today.
+  await employment.getByRole('button', { name: 'Employ…' }).click()
+  const employ = page.getByRole('dialog', { name: 'Employ Lukas Kandidatas' })
+  await employ.getByLabel('Company').selectOption({ label: 'UAB Statyba' })
+  await employ.getByRole('button', { name: 'Employ', exact: true }).click()
+  await expect(employ).toBeHidden()
+  await expect(employment).toContainText('Employed by')
+  await expect(employment).toContainText('UAB Statyba')
+  // Employed, Lukas is no longer a candidate: the Migris details stay, but the tag and its actions go (WARE-71).
+  await expect(tag).toHaveCount(0)
+  await pane.getByRole('button', { name: 'Actions', exact: true }).click()
+  await expect(page.getByRole('option', { name: /Migris/ })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+
+  // Move to Another Company: the current employment ends the day the next starts.
+  await employment.getByRole('button', { name: 'Move to Another Company…' }).click()
+  const move = page.getByRole('dialog', { name: 'Move Lukas Kandidatas to Another Company' })
+  await expect(move.getByLabel('Company').locator('option')).not.toContainText(['UAB Statyba'])
+  await move.getByLabel('Company').selectOption({ label: 'UAB Gavort' })
+  await move.getByRole('button', { name: 'Move', exact: true }).click()
+  await expect(move).toBeHidden()
+  await expect(employment.getByRole('definition').first()).toHaveText('UAB Gavort')
+  await expect(employment.getByRole('listitem')).toContainText(['UAB Statyba'])
+
+  // End Employment: a former employee, the badge says so.
+  await employment.getByRole('button', { name: 'End Employment…' }).click()
+  const end = page.getByRole('dialog', { name: 'End Employment: Lukas Kandidatas' })
+  await end.getByRole('button', { name: 'End Employment', exact: true }).click()
+  await expect(end).toBeHidden()
+  await expect(employment).toContainText('Not employed now: a former employee.')
+  await expect(pane.getByText('Former employee', { exact: true })).toBeVisible()
+  await tabs.getByRole('button', { name: /^Former/ }).click()
+  await expect(row).toBeVisible()
   await tabs.getByRole('button', { name: /^Employees/ }).click()
-  // Grey for one not submitted.
-  await expect(page.getByRole('row', { name: /Ona Kazlauskienė/ }).locator('[data-slot=badge]').filter({ hasText: /^Migris$/ })).toHaveClass(/text-muted-foreground/)
+  await expect(row).toHaveCount(0)
+  // An employee has no Migris tag in the list either.
+  await expect(page.getByRole('row', { name: /Ona Kazlauskienė/ })).toBeVisible()
+  await expect(page.getByRole('row', { name: /Ona Kazlauskienė/ }).locator('[data-slot=badge]').filter({ hasText: /^Migris/ })).toHaveCount(0)
 })
 
 test('Employees: ticks are kept and counted when a search or tab hides them, so people found one at a time add up (WARE-63)', async () => {

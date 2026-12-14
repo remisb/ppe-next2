@@ -264,11 +264,13 @@ Rules for using it:
 - **Brief:** Lithuania's migration information system, where a foreign person's documents are
   submitted (for a temporary residence permit, say); the staff record when they submitted a
   person's documents there and Migris's answer (WARE-70).
-- **Detail:** **Submit for Migris…** records the day the documents went in (the status becomes
+- **Detail:** for **candidates** only, people not employed yet (WARE-71). **Submit for Migris…**
+  records the day the documents went in (the status becomes
   **Waiting**; submitting again starts over); **Update Migris…** records the answer: **Waiting**,
   **Approved** or **Rejected**, the day Migris answered and notes. The record's header shows a
   **Migris** tag: grey until submitted, orange with the submission day after; pointing at it, or a
-  tap, tells the rest. The Employees list shows it after each name too. Part of the profile. The temporary residence permit (Leidimas laikinai
+  tap, tells the rest. The Employees list shows it after each name too. Once the person is
+  employed, the tag and the actions go; what was recorded stays. Part of the profile. The temporary residence permit (Leidimas laikinai
   gyventi, LLG) is a document of the person's, to be added later; not this.
 - **Code:** `employee.Migris`, the `employees.migris_*` columns (migration 0089). **UI:** **Migris**,
   **Submit for Migris…**, **Update Migris…**, **Submitted to Migris**, **Migris answered**,

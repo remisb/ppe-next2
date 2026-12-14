@@ -35,7 +35,7 @@ export function migrisHelp(m: Migris | null): HelpItem[] {
  * click (InControl), it is a tooltip, as IssueBadge is there, and a tap opens
  * the record, whose tag tells it. Shown only to a reader of the profile, of
  * which Migris is part: without it, Migris reads null and would look not
- * submitted.
+ * submitted. Its callers show it for a candidate only (WARE-71).
  */
 export function MigrisTag({ migris, className }: { migris: Migris | null; className?: string }) {
   const inControl = use(InControl)

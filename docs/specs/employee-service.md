@@ -78,8 +78,8 @@ every role but the add-on roles Equipment Assignments, Testers and Personnel Doc
 | `PUT /api/v1/employees/{id}/employments/{eid}` | `employee.profile.write` | Edit Employment: `{company_id, started_on, ended_on}`, all replaced; 409 for an overlap or a second open period |
 | `POST /api/v1/employees/{id}/employments/{eid}/end` | `employee.profile.write` | End Employment: `{ended_on}`, the day they left; 409 when it has ended |
 | `DELETE /api/v1/employees/{id}/employments/{eid}` | `employee.profile.write` | removes a period entered by mistake (soft); answers with the employee |
-| `POST /api/v1/employees/{id}/migris` | `employee.profile.write` | Submit for Migris: `{submitted_on}`, required; the status becomes `waiting` and an earlier answer, its day and notes are cleared; answers with the employee |
-| `PUT /api/v1/employees/{id}/migris` | `employee.profile.write` | Update Migris: `{status, responded_on, notes}`, all replaced; 409 (`employee.migris_not_submitted`) before a submission, 400 for an answer before the submission; answers with the employee |
+| `POST /api/v1/employees/{id}/migris` | `employee.profile.write` | Submit for Migris, a candidate only (409 `employee.migris_not_candidate` otherwise): `{submitted_on}`, required; the status becomes `waiting` and an earlier answer, its day and notes are cleared; answers with the employee |
+| `PUT /api/v1/employees/{id}/migris` | `employee.profile.write` | Update Migris: `{status, responded_on, notes}`, all replaced; 409 (`employee.migris_not_candidate`) for anyone but a candidate, 409 (`employee.migris_not_submitted`) before a submission, 400 for an answer before the submission; answers with the employee |
 | `DELETE /api/v1/employees/{id}` | `employee.employee.delete` | soft delete; 409 (`employee.ErrHoldsAssets`, naming them) while they hold company assets, checked under the employee's row lock, which giving an asset share-locks |
 | `POST /api/v1/employees/similar` | `employee.profile.write` | Add New Employee's check (and Merge with…'s, which passes the employee being merged as `except_id`), body `{first_name, last_name, except_id?}` (names in the body, out of the address and logs): `[{employee, kind}]`, at most 5, `same_name` first |
 | `GET /api/v1/employees/possible-duplicates` | `employee.employee.merge` | `[{a, b, kind}]`, the older record as `a`; pairs marked Not the Same Person left out |
@@ -164,7 +164,8 @@ Candidate or Former employee badge under the name.
 Migris is Lithuania's migration information system, where a foreign person's documents are
 submitted, for a temporary residence permit say. The staff record when they submitted a
 person's documents and Migris's answer (WARE-70, migration 0089: the `employees.migris_*`
-columns, part of the profile).
+columns, part of the profile). It is for **candidates** only, people not employed yet (WARE-71):
+not an employee, and not a former employee either.
 
 | Column | Notes |
 | --- | --- |
@@ -180,14 +181,18 @@ columns, part of the profile).
 - **Update Migris…** takes the status, the answer's day and notes, refused before a submission;
   `employee.migris_updated` records the status and day that changed and `notes_changed: true`,
   never the notes' text; nothing changed records nothing.
+- Both refuse anyone but a candidate (409 `employee.migris_not_candidate`), the status read with
+  the employee's row under its lock, which every employment change takes too. A candidate who is
+  employed keeps their submission: it stays in the database, in reads and in Changes, but the
+  app shows neither the tag nor the actions for them (WARE-71, decided 14 Dec 2026).
 - Both take `employee.profile.write`, under the employee's row lock; the employee's other writes
   (Edit, sizes, Delete) keep Migris as it is. A merge keeps the record kept's submission; when only
   the removed record has one it moves with it (`migris_submitted_on` in `employee.merged`).
-- The staff app's record header shows a **Migris** tag to a reader of the profile: an outline,
+- The staff app's record header shows a candidate's **Migris** tag to a reader of the profile: an outline,
   grey "Migris" until submitted, orange with the submission day after; pointing at it, a tap, a
   click or Enter shows the submission day, the status, the answer's day and the notes
-  (`components/migris.tsx`). Actions ▾ has Submit for Migris… under Person, and Update Migris…
-  once submitted. The Employees list shows the same tag after each name, by the same rules; there
+  (`components/migris.tsx`). For a candidate, Actions ▾ has Submit for Migris… under Person, and
+  Update Migris… once submitted. The Employees list shows the same tag after each name, by the same rules; there
   the row opens the record on a click, so the tag tells the rest on pointing or keyboard focus
   only (a tooltip, as a row's status badges do), and a tap opens the record.
 - Not built: an undo for a submission entered by mistake (submit again with the right day), other

@@ -366,8 +366,8 @@ export function Employees({
                             </a>
                             {/* On Missing a size a candidate says so; each tab is one status otherwise. */}
                             {onlyMissing ? <StatusBadge status={e.status} className="ml-2 align-middle stacked:ml-0" /> : null}
-                            {/* Migris (WARE-70), as on the record: to a reader of the profile, of which it is part. */}
-                            {seesProfile ? <MigrisTag migris={e.migris} className="ml-2 align-middle stacked:ml-0" /> : null}
+                            {/* Migris (WARE-70), as on the record: a candidate's, to a reader of the profile, of which it is part (WARE-71). */}
+                            {seesProfile && e.status === 'candidate' ? <MigrisTag migris={e.migris} className="ml-2 align-middle stacked:ml-0" /> : null}
                           </span>
                           {/* The company under the name where its column has no room. */}
                           {e.company && columns.some((c) => c.key === 'company') ? (
