@@ -2181,7 +2181,9 @@ test('Employees: a possible duplicate is caught on Add and merged', async () => 
 test('Employees: a candidate is employed, moved to another company and their employment ended; the tabs follow', async () => {
   await openTab('Employees')
   const tabs = page.getByRole('group', { name: 'Show' })
-  await expect(tabs.getByRole('button', { name: /^Employees/ })).toHaveAttribute('aria-pressed', 'true')
+  // The list opens on People, everyone (WARE-72); Employees and Migris follow it.
+  await expect(tabs.getByRole('button', { name: /^People/ })).toHaveAttribute('aria-pressed', 'true')
+  for (const [i, name] of [/^People/, /^Employees/, /^Migris/, /^Candidates/, /^Former/].entries()) await expect(tabs.getByRole('button').nth(i)).toHaveText(name)
 
   // Add New Employee chooses the default company first; a candidate needs none.
   await page.getByRole('button', { name: 'Add New Employee' }).click()
@@ -2194,6 +2196,9 @@ test('Employees: a candidate is employed, moved to another company and their emp
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(dialog).toBeHidden()
   const row = page.getByRole('row', { name: /Lukas Kandidatas/ })
+  // People lists him with the others, saying he is a candidate; Employees does not.
+  await expect(row).toContainText('Candidate')
+  await tabs.getByRole('button', { name: /^Employees/ }).click()
   await expect(row).toHaveCount(0)
   await tabs.getByRole('button', { name: /^Candidates/ }).click()
   await row.getByRole('link', { name: 'Lukas Kandidatas' }).click()
@@ -2201,7 +2206,7 @@ test('Employees: a candidate is employed, moved to another company and their emp
   const employment = pane.getByRole('region', { name: 'Employment' })
   await expect(employment).toContainText('Not employed yet: a candidate')
 
-  // Migris (WARE-70), for a candidate only (WARE-71): a grey tag until submitted; Submit for Migris… from Actions ▾ makes it orange with the day.
+  // Migris (WARE-70): a candidate's grey tag until submitted; Submit for Migris… from Actions ▾ makes it orange with the day.
   const tag = pane.getByRole('button', { name: /^Migris/ })
   await expect(tag).toHaveText('Migris')
   await tag.click()
@@ -2211,6 +2216,7 @@ test('Employees: a candidate is employed, moved to another company and their emp
   await expect(page.getByRole('option', { name: 'Update Migris…' })).toHaveCount(0)
   await page.getByRole('option', { name: 'Submit for Migris…' }).click()
   const submitMigris = page.getByRole('dialog', { name: 'Submit for Migris: Lukas Kandidatas' })
+  const submittedOn = await submitMigris.getByLabel('Submitted to Migris').inputValue()
   await submitMigris.getByRole('button', { name: 'Submit', exact: true }).click()
   await expect(submitMigris).toBeHidden()
   await expect(tag).toHaveText(/^Migris \S/)
@@ -2246,11 +2252,22 @@ test('Employees: a candidate is employed, moved to another company and their emp
   await expect(employ).toBeHidden()
   await expect(employment).toContainText('Employed by')
   await expect(employment).toContainText('UAB Statyba')
-  // Employed, Lukas is no longer a candidate: the Migris details stay, but the tag and its actions go (WARE-71).
-  await expect(tag).toHaveCount(0)
+  // Employed, Lukas keeps his tag: anyone once submitted shows it, and anyone may be submitted (WARE-72).
+  await expect(tag).toHaveText(/^Migris \S/)
+
+  // The Migris tab lists him, the oldest submission first, while the answer is not in: Approved, but no day yet.
+  await tabs.getByRole('button', { name: /^Migris/ }).click()
+  await expect(row).toContainText('Migris')
+  await expect(page.getByRole('row', { name: /Ona Kazlauskienė/ })).toHaveCount(0)
+  // Update Migris… with the day Migris answered: the answer is in, and he leaves the tab.
   await pane.getByRole('button', { name: 'Actions', exact: true }).click()
-  await expect(page.getByRole('option', { name: /Migris/ })).toHaveCount(0)
-  await page.keyboard.press('Escape')
+  await page.getByRole('option', { name: 'Update Migris…' }).click()
+  await updateMigris.getByLabel('Migris answered').fill(submittedOn)
+  await updateMigris.getByRole('button', { name: 'Save' }).click()
+  await expect(updateMigris).toBeHidden()
+  await expect(row).toHaveCount(0)
+  await expect(page.getByText('No one is waiting for Migris.')).toBeVisible()
+  await tabs.getByRole('button', { name: /^Employees/ }).click()
 
   // Move to Another Company: the current employment ends the day the next starts.
   await employment.getByRole('button', { name: 'Move to Another Company…' }).click()
@@ -2273,7 +2290,7 @@ test('Employees: a candidate is employed, moved to another company and their emp
   await expect(row).toBeVisible()
   await tabs.getByRole('button', { name: /^Employees/ }).click()
   await expect(row).toHaveCount(0)
-  // An employee has no Migris tag in the list either.
+  // An employee not submitted has no Migris tag.
   await expect(page.getByRole('row', { name: /Ona Kazlauskienė/ })).toBeVisible()
   await expect(page.getByRole('row', { name: /Ona Kazlauskienė/ }).locator('[data-slot=badge]').filter({ hasText: /^Migris/ })).toHaveCount(0)
 })

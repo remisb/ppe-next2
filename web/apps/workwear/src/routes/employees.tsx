@@ -35,6 +35,7 @@ import { employeeExportColumns } from '@/lib/employee-export'
 import { STATUSES, countByStatus } from '@/lib/employment'
 import { StatusBadge } from '@/components/employment-section'
 import { MigrisTag } from '@/components/migris'
+import { oldestSubmissionFirst, onMigrisList, showsMigrisTag } from '@/lib/migris'
 import { employeeFacts, missingLabel } from '@/lib/records'
 import { type NavigateOptions, type Route, linkOpening } from '@/lib/router'
 import { clothingBandValue, clothingBands, clothingSizeLabel, formatSize } from '@/lib/utils'
@@ -103,12 +104,15 @@ export function Employees({
   const companies = useLoad(() => client.companies.list())
   const severalCompanies = (companies.data?.length ?? 0) > 1
   const [filter, setFilter] = useState('')
-  // The status tab: Employees, Candidates or Former; or Missing a size (anyone not a former employee).
-  const [tab, setTab] = useState<EmployeeStatus | 'missing'>(missing && seesSizes ? 'missing' : 'employee')
+  // The tab (WARE-72): People (everyone, where the list opens), Employees, Migris (waiting for its answer),
+  // Candidates or Former; or Missing a size (anyone not a former employee).
+  const [tab, setTab] = useState<EmployeeStatus | 'people' | 'migris' | 'missing'>(missing && seesSizes ? 'missing' : 'people')
   const onlyMissing = tab === 'missing'
-  // A company chosen in the filter (the open employment's), '' for all; on the Employees and Missing tabs.
+  // Where people of several statuses are listed, each row says a candidate's or a former employee's.
+  const mixed = onlyMissing || tab === 'people' || tab === 'migris'
+  // A company chosen in the filter (the open employment's), '' for all; not on Candidates and Former, who have none.
   const [company, setCompany] = useState('')
-  const companyShown = severalCompanies && (tab === 'employee' || tab === 'missing')
+  const companyShown = severalCompanies && tab !== 'candidate' && tab !== 'former'
   const columns = employeeColumns().filter((c) =>
     c.key === 'company' ? severalCompanies && tab !== 'candidate' && tab !== 'former' : c.key === 'code' ? seesProfile : c.key === 'name' || seesSizes,
   )
@@ -123,11 +127,11 @@ export function Employees({
     const matching = (employees.data ?? []).filter(
       (e) =>
         (!q || `${e.full_name} ${e.code ?? ''}`.toLowerCase().includes(q)) &&
-        (onlyMissing ? e.status !== 'former' && isMissingASize(e) : e.status === tab) &&
+        (onlyMissing ? e.status !== 'former' && isMissingASize(e) : tab === 'people' ? true : tab === 'migris' ? onMigrisList(e) : e.status === tab) &&
         (!companyShown || !company || e.company?.id === company),
     )
-    // Clothing (EU) and shoe sizes are numbers, so they sort as numbers.
-    return sortRows(newestFirst(matching), sort, (e, key) => {
+    // Clothing (EU) and shoe sizes are numbers, so they sort as numbers. Migris opens with the longest waiting first.
+    return sortRows(tab === 'migris' ? oldestSubmissionFirst(matching) : newestFirst(matching), sort, (e, key) => {
       switch (key) {
         case 'name':
           return e.full_name
@@ -147,6 +151,8 @@ export function Employees({
   const sortProps = { sort, onSort: setSort, allowNone: true }
   const missingCount = seesSizes ? (employees.data ?? []).filter((e) => e.status !== 'former' && isMissingASize(e)).length : 0
   const counts = countByStatus(employees.data ?? [])
+  // Migris's tab, for a reader of the profile, of which Migris is part (the API leaves it null otherwise).
+  const migrisCount = seesProfile ? (employees.data ?? []).filter(onMigrisList).length : 0
 
   const remove = (e: Employee) =>
     action.run(
@@ -238,12 +244,15 @@ export function Employees({
           layout="scroll"
           label={t.employees.show}
           options={[
-            ...STATUSES.map((s) => ({ value: s, label: t.employment.tabs[s], help: t.employment.tabHelp[s], count: counts[s] })),
+            { value: 'people' as const, label: t.employment.tabs.people, help: t.employment.tabHelp.people, count: employees.data?.length ?? 0 },
+            { value: 'employee' as const, label: t.employment.tabs.employee, help: t.employment.tabHelp.employee, count: counts.employee },
+            ...(seesProfile ? [{ value: 'migris' as const, label: t.migris.tag, help: t.migris.tabHelp, count: migrisCount }] : []),
+            ...STATUSES.filter((s) => s !== 'employee').map((s) => ({ value: s, label: t.employment.tabs[s], help: t.employment.tabHelp[s], count: counts[s] })),
             ...(missingCount > 0 || onlyMissing ? [{ value: 'missing' as const, label: t.employees.missingTab, help: t.employees.tabHelp.missing, count: missingCount }] : []),
           ]}
           value={tab}
-          // Missing a size again goes back to Employees.
-          onChange={(v) => setTab(v === 'missing' && onlyMissing ? 'employee' : v)}
+          // Missing a size again goes back to People.
+          onChange={(v) => setTab(v === 'missing' && onlyMissing ? 'people' : v)}
         />
         <div className="flex flex-wrap gap-2">
           <Input
@@ -291,9 +300,11 @@ export function Employees({
             ? t.employees.everyoneHasSizes
             : filter
               ? t.employees.noMatch(filter.trim())
-              : tab === 'candidate' || tab === 'former'
+              : tab === 'people' || tab === 'candidate' || tab === 'former'
                 ? t.employment.noneInTab[tab]
-                : t.employees.noneYet
+                : tab === 'migris'
+                  ? t.migris.noneInTab
+                  : t.employees.noneYet
         }
       >
         {() => (
@@ -304,7 +315,7 @@ export function Employees({
             A row opens the employee, whose page holds Edit Sizes, New order and
             Delete; the table keeps Edit Sizes and ⋯ on each row.
           */
-          <Table stack="list" fixed stickyHead sortControl={<SortMenu columns={columns} {...sortProps} />}>
+          <Table stack="list" fixed stickyHead sortControl={<SortMenu columns={columns} {...sortProps} {...(tab === 'migris' ? { noneLabel: t.migris.oldestFirst } : {})} />}>
             <TableHeader>
               <TableRow>
                 {/* The checkboxes are there only in select mode (WARE-45). */}
@@ -364,10 +375,10 @@ export function Employees({
                             <a {...linkOpening({ name: 'employeePage', id: e.id }, () => open(e.id))} className={cn(linkVariants(), 'stacked:max-w-full stacked:truncate')}>
                               {e.full_name}
                             </a>
-                            {/* On Missing a size a candidate says so; each tab is one status otherwise. */}
-                            {onlyMissing ? <StatusBadge status={e.status} className="ml-2 align-middle stacked:ml-0" /> : null}
-                            {/* Migris (WARE-70), as on the record: a candidate's, to a reader of the profile, of which it is part (WARE-71). */}
-                            {seesProfile && e.status === 'candidate' ? <MigrisTag migris={e.migris} className="ml-2 align-middle stacked:ml-0" /> : null}
+                            {/* On People, Migris and Missing a size a candidate or a former employee says so; each other tab is one status. */}
+                            {mixed ? <StatusBadge status={e.status} className="ml-2 align-middle stacked:ml-0" /> : null}
+                            {/* Migris (WARE-70), as on the record: a candidate's, or anyone's once submitted (WARE-72), to a reader of the profile. */}
+                            {seesProfile && showsMigrisTag(e) ? <MigrisTag migris={e.migris} className="ml-2 align-middle stacked:ml-0" /> : null}
                           </span>
                           {/* The company under the name where its column has no room. */}
                           {e.company && columns.some((c) => c.key === 'company') ? (

@@ -143,9 +143,10 @@ func TestMergeKeepsMigris(t *testing.T) {
 	}
 }
 
-// Migris is for candidates only (WARE-71): an employee and a former employee
-// are refused, and a candidate's submission stays once they are employed.
-func TestMigrisOnlyForCandidates(t *testing.T) {
+// Anyone may be submitted for Migris (WARE-72, undoing WARE-71's candidates
+// only): an employee, for an extension, and a former employee; a candidate's
+// submission stays when they are employed and may still be answered.
+func TestMigrisForAnyone(t *testing.T) {
 	svc, repo := newTestService()
 	ctx := context.Background()
 	company := employer(repo, "UAB A")
@@ -153,8 +154,8 @@ func TestMigrisOnlyForCandidates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.SubmitMigris(ctx, emp.ID, "2026-12-01", everything, testActor); !errors.Is(err, ErrMigrisNotCandidate) {
-		t.Errorf("employee: %v, want ErrMigrisNotCandidate", err)
+	if got, err := svc.SubmitMigris(ctx, emp.ID, "2026-12-01", everything, testActor); err != nil || got.Migris == nil {
+		t.Errorf("employee: %+v, %v; want submitted", got.Migris, err)
 	}
 
 	cand, err := svc.Create(ctx, Params{FirstName: "Ravi", LastName: "Kumar"}, everything, testActor)
@@ -168,23 +169,16 @@ func TestMigrisOnlyForCandidates(t *testing.T) {
 	if err != nil || got.Migris == nil || got.Migris.SubmittedOn != "2026-12-01" {
 		t.Fatalf("employed: Migris %+v, %v; want it kept", got.Migris, err)
 	}
-	n := len(repo.events)
-	if _, err := svc.UpdateMigris(ctx, cand.ID, MigrisParams{Status: MigrisApproved}, everything, testActor); !errors.Is(err, ErrMigrisNotCandidate) {
-		t.Errorf("update once employed: %v, want ErrMigrisNotCandidate", err)
-	}
-	if _, err := svc.SubmitMigris(ctx, cand.ID, "2026-12-11", everything, testActor); !errors.Is(err, ErrMigrisNotCandidate) {
-		t.Errorf("submit once employed: %v, want ErrMigrisNotCandidate", err)
-	}
-	if len(repo.events) != n {
-		t.Errorf("a refusal recorded %d events", len(repo.events)-n)
+	if got, err := svc.UpdateMigris(ctx, cand.ID, MigrisParams{Status: MigrisApproved, RespondedOn: sp2("2026-12-11")}, everything, testActor); err != nil || got.Migris.Status != MigrisApproved {
+		t.Errorf("answered once employed: %+v, %v", got.Migris, err)
 	}
 
-	// A former employee is not a candidate either.
+	// A former employee too.
 	got, _ = svc.Get(ctx, cand.ID)
 	if _, err := svc.EndEmployment(ctx, cand.ID, got.Employments[0].ID, "2026-12-12", everything, testActor); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.UpdateMigris(ctx, cand.ID, MigrisParams{Status: MigrisApproved}, everything, testActor); !errors.Is(err, ErrMigrisNotCandidate) {
-		t.Errorf("former employee: %v, want ErrMigrisNotCandidate", err)
+	if got, err := svc.SubmitMigris(ctx, cand.ID, "2026-12-13", everything, testActor); err != nil || got.Migris.Status != MigrisWaiting {
+		t.Errorf("former employee: %+v, %v; want submitted again", got.Migris, err)
 	}
 }
