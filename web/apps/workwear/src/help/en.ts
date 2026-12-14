@@ -224,6 +224,12 @@ export const en: Guide = {
         { ul: ['**Sizes** and **Preferred language**, each with its own **Edit**;', '**Items given**: every item given, with its usage time and replacement date;', '**Ordered, not yet given**: orders not yet given;', 'the company assets they hold, and held before: **Given SIM** and **Equipment**;', '**Changes**: who changed their details or sizes, and when.'] },
         { p: 'The sections below the sizes are closed at first, each title counting what it holds; choose a title to open or close it.' },
         { p: "**Edit** beside **Sizes** turns them into their fields right there: **Save** keeps them for future orders, **Cancel** leaves them as they were. A red **Missing** opens that size's field. The preferred language is changed the same way." },
+        {
+          p: "A **Migris** tag beside their name shows where their documents stand in Migris, Lithuania's migration information system: a grey **Migris** until they are submitted, then orange with the day they were submitted. Point at the tag, or tap it, to see that day, the status (**Waiting**, **Approved** or **Rejected**), the day Migris answered and the notes. The **Employees** list shows the same tag after each name; to read it there, open the employee, or on a computer point at the tag.",
+        },
+        {
+          p: "Under **Actions**, **Submit for Migris…** records the day their documents were submitted, and the status becomes **Waiting**. Once they are submitted, **Update Migris…** records Migris's answer: the status, the day it came and notes. Submitting again starts over: the status is **Waiting** again and the answer and notes are cleared.",
+        },
         { p: 'At the top, **New order** starts an order for them. The pencil, **Edit details**, changes their name, code and notes; **⋯** holds **Merge with…** and **Delete employee…**.', roles: ['admin', 'manager'] },
         { p: '**New order**, at the top, starts an order for them.', roles: ['employee'] },
         { p: 'An employee who still holds a company asset cannot be deleted: leaving never returns it. Register its return first.', roles: ['admin', 'manager'] },
