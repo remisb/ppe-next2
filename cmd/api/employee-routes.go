@@ -527,6 +527,8 @@ type updateMigrisRequest struct {
 	Status      employee.MigrisStatus `json:"status"`
 	RespondedOn *string               `json:"responded_on"`
 	Notes       string                `json:"notes"`
+	// ValidUntil is the permit's last day, with an Approved answer only (WARE-73).
+	ValidUntil *string `json:"valid_until"`
 }
 
 // updateMigris is Update Migris; it answers with the employee.
@@ -541,7 +543,7 @@ func (h *employeeHandler) updateMigris(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	e, err := h.employees.UpdateMigris(r.Context(), id, employee.MigrisParams{
-		Status: req.Status, RespondedOn: req.RespondedOn, Notes: req.Notes,
+		Status: req.Status, RespondedOn: req.RespondedOn, Notes: req.Notes, ValidUntil: req.ValidUntil,
 	}, principalOf(r), actor)
 	if err != nil {
 		writeError(w, r, err)

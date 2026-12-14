@@ -37,7 +37,7 @@ const columns = `id, first_name, last_name, code, height_cm, clothing_size, shoe
 	created_at, updated_at, deleted_at, created_by_user_id, updated_by_user_id, deleted_by_user_id,
 	(SELECT p.id FROM employee_photos p WHERE p.employee_id = employees.id AND p.is_default AND p.deleted_at IS NULL) AS default_photo_id,
 	birth_date::text, nationality, sex,
-	migris_submitted_on::text, migris_status, migris_responded_on::text, migris_notes,
+	migris_submitted_on::text, migris_status, migris_responded_on::text, migris_notes, migris_valid_until::text,
 	(SELECT m.company_id FROM employments m WHERE m.employee_id = employees.id AND m.ended_on IS NULL AND m.deleted_at IS NULL) AS company_id,
 	(SELECT c.name FROM employments m JOIN companies c ON c.id = m.company_id
 		WHERE m.employee_id = employees.id AND m.ended_on IS NULL AND m.deleted_at IS NULL) AS company_name,
@@ -49,11 +49,11 @@ func scan(row pgx.Row) (Employee, error) {
 	var companyID *uuid.UUID
 	var companyName *string
 	var ever bool
-	var mSubmitted, mStatus, mResponded *string
+	var mSubmitted, mStatus, mResponded, mValidUntil *string
 	var mNotes string
 	err := row.Scan(&e.ID, &e.FirstName, &e.LastName, &e.Code, &e.HeightCm, &e.ClothingSize, &e.ShoeSize, &e.Notes, &e.PreferredLanguage,
 		&e.CreatedAt, &e.UpdatedAt, &e.DeletedAt, &e.CreatedByUserID, &e.UpdatedByUserID, &e.DeletedByUserID, &e.DefaultPhotoID,
-		&e.BirthDate, &e.Nationality, &e.Sex, &mSubmitted, &mStatus, &mResponded, &mNotes, &companyID, &companyName, &ever)
+		&e.BirthDate, &e.Nationality, &e.Sex, &mSubmitted, &mStatus, &mResponded, &mNotes, &mValidUntil, &companyID, &companyName, &ever)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Employee{}, ErrNotFound
 	}
@@ -62,7 +62,7 @@ func scan(row pgx.Row) (Employee, error) {
 	}
 	e.CreatedAt, e.UpdatedAt = e.CreatedAt.UTC(), e.UpdatedAt.UTC()
 	if mSubmitted != nil && mStatus != nil {
-		e.Migris = &Migris{SubmittedOn: *mSubmitted, Status: MigrisStatus(*mStatus), RespondedOn: mResponded, Notes: mNotes}
+		e.Migris = &Migris{SubmittedOn: *mSubmitted, Status: MigrisStatus(*mStatus), RespondedOn: mResponded, Notes: mNotes, ValidUntil: mValidUntil}
 	}
 	switch {
 	case companyID != nil:
@@ -264,7 +264,8 @@ func (r *PostgresRepository) Update(ctx context.Context, id uuid.UUID, m Mutatio
 			UPDATE employees SET first_name = $2, last_name = $3, code = $4, height_cm = $5,
 				clothing_size = $6, shoe_size = $7, notes = $8, preferred_language = $9, updated_at = $10,
 				updated_by_user_id = $11, deleted_at = $12, deleted_by_user_id = $13,
-				migris_submitted_on = $14::date, migris_status = $15, migris_responded_on = $16::date, migris_notes = $17
+				migris_submitted_on = $14::date, migris_status = $15, migris_responded_on = $16::date, migris_notes = $17,
+				migris_valid_until = $18::date
 			WHERE id = $1`,
 			append([]any{id, next.FirstName, next.LastName, next.Code, next.HeightCm, next.ClothingSize, next.ShoeSize,
 				next.Notes, next.PreferredLanguage, next.UpdatedAt, next.UpdatedByUserID, next.DeletedAt, next.DeletedByUserID},
@@ -280,13 +281,13 @@ func (r *PostgresRepository) Update(ctx context.Context, id uuid.UUID, m Mutatio
 	return out, translate(err)
 }
 
-// migrisArgs are m's four columns as Update and Merge write them: all nil
-// and ” before a submission.
+// migrisArgs are m's five columns as Update and Merge write them: all nil
+// and an empty note before a submission.
 func migrisArgs(m *Migris) []any {
 	if m == nil {
-		return []any{nil, nil, nil, ""}
+		return []any{nil, nil, nil, "", nil}
 	}
-	return []any{m.SubmittedOn, string(m.Status), m.RespondedOn, m.Notes}
+	return []any{m.SubmittedOn, string(m.Status), m.RespondedOn, m.Notes, m.ValidUntil}
 }
 
 // escapeLike makes q match literally inside a LIKE pattern.

@@ -35,7 +35,8 @@ import { employeeExportColumns } from '@/lib/employee-export'
 import { STATUSES, countByStatus } from '@/lib/employment'
 import { StatusBadge } from '@/components/employment-section'
 import { MigrisTag } from '@/components/migris'
-import { oldestSubmissionFirst, onMigrisList, showsMigrisTag } from '@/lib/migris'
+import { todayIn } from '@/lib/assets'
+import { migrisView, mostUrgentFirst, onMigrisList } from '@/lib/migris'
 import { employeeFacts, missingLabel } from '@/lib/records'
 import { type NavigateOptions, type Route, linkOpening } from '@/lib/router'
 import { clothingBandValue, clothingBands, clothingSizeLabel, formatSize } from '@/lib/utils'
@@ -102,6 +103,9 @@ export function Employees({
   const bands = useMemo(() => clothingBands(sizes.data?.clothing ?? []), [sizes.data])
   // The companies, for the Company column and filter, shown when there is more than one.
   const companies = useLoad(() => client.companies.list())
+  // Today in the organisation's time zone: Migris's weeks waiting and permits ending (WARE-73).
+  const settings = useLoad(() => client.settings())
+  const today = todayIn(settings.data?.timezone)
   const severalCompanies = (companies.data?.length ?? 0) > 1
   const [filter, setFilter] = useState('')
   // The tab (WARE-72): People (everyone, where the list opens), Employees, Migris (waiting for its answer),
@@ -127,11 +131,11 @@ export function Employees({
     const matching = (employees.data ?? []).filter(
       (e) =>
         (!q || `${e.full_name} ${e.code ?? ''}`.toLowerCase().includes(q)) &&
-        (onlyMissing ? e.status !== 'former' && isMissingASize(e) : tab === 'people' ? true : tab === 'migris' ? onMigrisList(e) : e.status === tab) &&
+        (onlyMissing ? e.status !== 'former' && isMissingASize(e) : tab === 'people' ? true : tab === 'migris' ? onMigrisList(e, today) : e.status === tab) &&
         (!companyShown || !company || e.company?.id === company),
     )
-    // Clothing (EU) and shoe sizes are numbers, so they sort as numbers. Migris opens with the longest waiting first.
-    return sortRows(tab === 'migris' ? oldestSubmissionFirst(matching) : newestFirst(matching), sort, (e, key) => {
+    // Clothing (EU) and shoe sizes are numbers, so they sort as numbers. Migris opens with the most urgent first.
+    return sortRows(tab === 'migris' ? mostUrgentFirst(matching, today) : newestFirst(matching), sort, (e, key) => {
       switch (key) {
         case 'name':
           return e.full_name
@@ -147,12 +151,12 @@ export function Employees({
           return e.shoe_size ? Number(e.shoe_size) : null
       }
     })
-  }, [employees.data, filter, tab, onlyMissing, company, companyShown, sort])
+  }, [employees.data, filter, tab, onlyMissing, company, companyShown, sort, today])
   const sortProps = { sort, onSort: setSort, allowNone: true }
   const missingCount = seesSizes ? (employees.data ?? []).filter((e) => e.status !== 'former' && isMissingASize(e)).length : 0
   const counts = countByStatus(employees.data ?? [])
   // Migris's tab, for a reader of the profile, of which Migris is part (the API leaves it null otherwise).
-  const migrisCount = seesProfile ? (employees.data ?? []).filter(onMigrisList).length : 0
+  const migrisCount = seesProfile ? (employees.data ?? []).filter((e) => onMigrisList(e, today)).length : 0
 
   const remove = (e: Employee) =>
     action.run(
@@ -315,7 +319,7 @@ export function Employees({
             A row opens the employee, whose page holds Edit Sizes, New order and
             Delete; the table keeps Edit Sizes and ⋯ on each row.
           */
-          <Table stack="list" fixed stickyHead sortControl={<SortMenu columns={columns} {...sortProps} {...(tab === 'migris' ? { noneLabel: t.migris.oldestFirst } : {})} />}>
+          <Table stack="list" fixed stickyHead sortControl={<SortMenu columns={columns} {...sortProps} {...(tab === 'migris' ? { noneLabel: t.migris.mostUrgentFirst } : {})} />}>
             <TableHeader>
               <TableRow>
                 {/* The checkboxes are there only in select mode (WARE-45). */}
@@ -377,8 +381,8 @@ export function Employees({
                             </a>
                             {/* On People, Migris and Missing a size a candidate or a former employee says so; each other tab is one status. */}
                             {mixed ? <StatusBadge status={e.status} className="ml-2 align-middle stacked:ml-0" /> : null}
-                            {/* Migris (WARE-70), as on the record: a candidate's, or anyone's once submitted (WARE-72), to a reader of the profile. */}
-                            {seesProfile && showsMigrisTag(e) ? <MigrisTag migris={e.migris} className="ml-2 align-middle stacked:ml-0" /> : null}
+                            {/* Migris, as on the record (lib/migris.ts), to a reader of the profile. */}
+                            {seesProfile ? <MigrisTag migris={e.migris} view={migrisView(e, today)} className="ml-2 align-middle stacked:ml-0" /> : null}
                           </span>
                           {/* The company under the name where its column has no room. */}
                           {e.company && columns.some((c) => c.key === 'company') ? (

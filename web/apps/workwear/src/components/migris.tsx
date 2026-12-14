@@ -13,35 +13,59 @@ import { type FormEvent, use, useEffect, useId, useState } from 'react'
 
 import { t } from '@/i18n'
 import { todayIn } from '@/lib/assets'
+import type { MigrisView } from '@/lib/migris'
 
-/** What the Migris tag tells when pointed at or tapped: the submission, the status, the answer's day and the notes. */
-export function migrisHelp(m: Migris | null): HelpItem[] {
+/** What the Migris tag tells when pointed at or tapped: the submission, the waiting time and decision (WARE-73), the answer, the permit's day and the notes. */
+export function migrisHelp(m: Migris | null, view: MigrisView): HelpItem[] {
   if (!m) return [t.migris.notSubmitted]
-  const items: HelpItem[] = [
-    { title: t.migris.submittedOn, detail: formatDay(m.submitted_on) },
-    { title: t.migris.status, detail: t.migris.statuses[m.status] },
-  ]
+  const items: HelpItem[] = [{ title: t.migris.submittedOn, detail: formatDay(m.submitted_on) }]
+  if (view.kind === 'waiting') {
+    items.push({ title: t.migris.waitingFor, detail: t.migris.weeks(view.weeks) })
+    // Past the indicative decision, how late it is rather than a forecast moved on (Dormantas).
+    if (view.lateWeeks === null) items.push({ title: t.migris.decisionOn, detail: formatDay(view.decisionOn) })
+    else items.push({ title: t.migris.late, detail: view.lateWeeks === 0 ? t.migris.lateUnderHalf : t.migris.weeks(view.lateWeeks) })
+  }
+  items.push({ title: t.migris.status, detail: t.migris.statuses[m.status] })
   if (m.responded_on) items.push({ title: t.migris.respondedOn, detail: formatDay(m.responded_on) })
+  if (m.valid_until) items.push({ title: t.migris.validUntil, detail: formatDay(m.valid_until) })
   if (m.notes) items.push({ title: t.migris.notes, detail: m.notes })
   return items
 }
 
+/** The tag's words and colour (tokens only: green success, yellow the warning token, red destructive). */
+function tagFace(view: MigrisView): { label: string; tone: string } {
+  switch (view.kind) {
+    case 'notSubmitted':
+      return { label: t.migris.tag, tone: 'text-muted-foreground' }
+    case 'waiting':
+      return {
+        label: `${t.migris.tag} ${t.migris.weeks(view.weeks)}`,
+        tone: { green: 'border-success text-success', yellow: 'border-warning text-warning', red: 'border-destructive text-destructive' }[view.tone],
+      }
+    case 'ending':
+      return view.ended
+        ? { label: t.migris.ended(formatDay(view.validUntil)), tone: 'border-destructive text-destructive' }
+        : { label: t.migris.ends(formatDay(view.validUntil)), tone: 'border-warning text-warning' }
+  }
+}
+
 /**
- * The Migris tag (WARE-70), on the record and in the Employees list: an
- * outline tag, grey "Migris" until the documents are submitted, then orange
- * with the submission day. Pointing at it tells the rest, which a screen
- * reader hears as its description. On the record a tap, a click or Enter
- * opens it too (HelpPopover); in a list row, which opens the record on a
- * click (InControl), it is a tooltip, as IssueBadge is there, and a tap opens
- * the record, whose tag tells it. Shown only to a reader of the profile, of
- * which Migris is part: without it, Migris reads null and would look not
- * submitted. Its callers show it by lib/migris.ts's showsMigrisTag (WARE-72).
+ * The Migris tag, on the record and in the Employees list, as lib/migris.ts's
+ * migrisView says (none for null): a candidate not submitted grey; waiting,
+ * the weeks since submitting in green, yellow or red (Dormantas, WARE-73);
+ * once answered nothing, unless the permit is ending or has ended. Pointing at
+ * it tells the rest, which a screen reader hears as its description. On the
+ * record a tap, a click or Enter opens it too (HelpPopover); in a list row,
+ * which opens the record on a click (InControl), it is a tooltip, as
+ * IssueBadge is there, and a tap opens the record. Shown only to a reader of
+ * the profile, of which Migris is part: without it, Migris reads null.
  */
-export function MigrisTag({ migris, className }: { migris: Migris | null; className?: string }) {
+export function MigrisTag({ migris, view, className }: { migris: Migris | null; view: MigrisView | null; className?: string }) {
   const inControl = use(InControl)
-  const label = migris ? `${t.migris.tag} ${formatDay(migris.submitted_on)}` : t.migris.tag
-  const help = { body: migrisHelp(migris) }
-  const look = cn(badgeVariants({ variant: 'outline' }), 'font-normal', migris ? 'border-warning text-warning' : 'text-muted-foreground', className)
+  if (!view) return null
+  const { label, tone } = tagFace(view)
+  const help = { body: migrisHelp(migris, view) }
+  const look = cn(badgeVariants({ variant: 'outline' }), 'font-normal', tone, className)
   const face = (
     <>
       <Tag aria-hidden />
@@ -51,7 +75,7 @@ export function MigrisTag({ migris, className }: { migris: Migris | null; classN
   if (inControl) {
     return (
       <HelpTooltip title={label} help={help}>
-        <span data-slot="badge" className={look}>
+        <span data-slot="badge" data-tone={view.kind === 'waiting' ? view.tone : view.kind} className={look}>
           {face}
         </span>
       </HelpTooltip>
@@ -88,7 +112,7 @@ export function useMigrisSheets(employee: Employee | undefined, timeZone: string
   const element = employee ? (
     <>
       <SubmitSheet open={sheet === 'submit'} employee={employee} timeZone={timeZone} onClose={() => setSheet(null)} onSaved={saved} />
-      <UpdateSheet open={sheet === 'update' && employee.migris !== null} employee={employee} onClose={() => setSheet(null)} onSaved={saved} />
+      <UpdateSheet open={sheet === 'update' && employee.migris !== null} employee={employee} timeZone={timeZone} onClose={() => setSheet(null)} onSaved={saved} />
     </>
   ) : null
   return { open: setSheet, element }
@@ -173,14 +197,33 @@ function SubmitSheet({
 
 const statuses: readonly MigrisStatus[] = ['waiting', 'approved', 'rejected']
 
-/** Update Migris…: Migris's answer, the day it came and notes. */
-function UpdateSheet({ open, employee, onClose, onSaved }: { open: boolean; employee: Employee; onClose: () => void; onSaved: (message: string) => void }) {
+/**
+ * Update Migris…: Migris's answer, the day it came, notes and, with Approved,
+ * the permit's valid until day (WARE-73). Choosing an answer fills the day it
+ * came with today when empty, so the answer is in and the person leaves the
+ * Migris tab.
+ */
+function UpdateSheet({
+  open,
+  employee,
+  timeZone,
+  onClose,
+  onSaved,
+}: {
+  open: boolean
+  employee: Employee
+  timeZone: string | undefined
+  onClose: () => void
+  onSaved: (message: string) => void
+}) {
   const { client } = useApi()
   const formId = useId()
   const m = employee.migris
   const [status, setStatus] = useState<MigrisStatus>('waiting')
   const [respondedOn, setRespondedOn] = useState('')
   const [notes, setNotes] = useState('')
+  const [validUntil, setValidUntil] = useState('')
+  const [validProblem, setValidProblem] = useState<string>()
   const [problem, setProblem] = useState<string>()
   const [failure, setFailure] = useState<string>()
   const [busy, setBusy] = useState(false)
@@ -190,6 +233,8 @@ function UpdateSheet({ open, employee, onClose, onSaved }: { open: boolean; empl
     setStatus(m.status)
     setRespondedOn(m.responded_on ?? '')
     setNotes(m.notes)
+    setValidUntil(m.valid_until ?? '')
+    setValidProblem(undefined)
     setProblem(undefined)
     setFailure(undefined)
   }, [open, m])
@@ -198,12 +243,15 @@ function UpdateSheet({ open, employee, onClose, onSaved }: { open: boolean; empl
     e.preventDefault()
     if (!m) return
     const p = problem ?? (respondedOn && respondedOn < m.submitted_on ? t.migris.answerBeforeSubmitted : undefined)
+    const approved = status === 'approved'
+    const v = approved ? (validProblem ?? (validUntil && validUntil < (respondedOn || m.submitted_on) ? t.migris.validUntilBeforeAnswer : undefined)) : undefined
     setProblem(p)
-    if (p) return
+    setValidProblem(v)
+    if (p || v) return
     setBusy(true)
     setFailure(undefined)
     try {
-      await client.employees.updateMigris(employee.id, { status, responded_on: respondedOn || null, notes })
+      await client.employees.updateMigris(employee.id, { status, responded_on: respondedOn || null, notes, ...(approved ? { valid_until: validUntil || null } : {}) })
       onSaved(t.migris.updated(employee.full_name))
     } catch (err) {
       setFailure(errorText(err))
@@ -223,7 +271,15 @@ function UpdateSheet({ open, employee, onClose, onSaved }: { open: boolean; empl
       <form id={formId} onSubmit={(e) => void submit(e)} className="grid gap-4 sm:grid-cols-2" noValidate>
         <Field label={t.migris.status} required>
           {(p) => (
-            <Select {...controlProps(p)} value={status} onChange={(e) => setStatus(e.target.value as MigrisStatus)}>
+            <Select
+              {...controlProps(p)}
+              value={status}
+              onChange={(e) => {
+                const next = e.target.value as MigrisStatus
+                setStatus(next)
+                if (next !== 'waiting' && !respondedOn) setRespondedOn(todayIn(timeZone))
+              }}
+            >
               {statuses.map((s) => (
                 <option key={s} value={s}>
                   {t.migris.statuses[s]}
@@ -245,6 +301,21 @@ function UpdateSheet({ open, employee, onClose, onSaved }: { open: boolean; empl
             />
           )}
         </Field>
+        {status === 'approved' ? (
+          <Field label={t.migris.validUntil} hint={t.migris.validUntilHint} error={validProblem}>
+            {(p) => (
+              <DateInput
+                {...controlProps(p)}
+                value={validUntil}
+                min={respondedOn || m?.submitted_on}
+                onChange={(v, notDate) => {
+                  setValidUntil(v)
+                  setValidProblem(notDate)
+                }}
+              />
+            )}
+          </Field>
+        ) : null}
         <Field label={t.migris.notes} className="sm:col-span-2">
           {(p) => <Textarea {...controlProps(p)} rows={3} maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} />}
         </Field>

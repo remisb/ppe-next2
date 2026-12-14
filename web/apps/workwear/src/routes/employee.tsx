@@ -26,7 +26,7 @@ import { IdentitySection } from '@/components/identity-section'
 import { DocumentsSection } from '@/components/documents-section'
 import { EmploymentSection, StatusBadge, useEmploymentSheets } from '@/components/employment-section'
 import { MigrisTag, useMigrisSheets } from '@/components/migris'
-import { showsMigrisTag } from '@/lib/migris'
+import { migrisView } from '@/lib/migris'
 import { useFileDrop } from '@/lib/photo-drop'
 import { employeeRecordActions } from '@/lib/employee-actions'
 import { openEmployment } from '@/lib/employment'
@@ -574,6 +574,7 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
                 }
               : undefined
           }
+          onSubmitMigris={managesProfile && seesProfile ? () => migrisSheets.open('submit') : undefined}
           navigate={navigate}
         />
       ),
@@ -673,8 +674,8 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
                 <StatusBadge status={e.status} />
                 {e.company ? <span>{e.company.name}</span> : null}
                 {e.code ? <span>{t.employees.codeIs(e.code)}</span> : null}
-                {/* Migris: a candidate's always, anyone else's once submitted (WARE-72). */}
-                {seesProfile && showsMigrisTag(e) ? <MigrisTag migris={e.migris} /> : null}
+                {/* Migris (lib/migris.ts): a candidate not submitted grey; waiting, its weeks (WARE-73); a permit ending. */}
+                {seesProfile ? <MigrisTag migris={e.migris} view={migrisView(e, todayIn(tz))} /> : null}
               </div>
             </RecordHeader>
             {renderParts(e)}
