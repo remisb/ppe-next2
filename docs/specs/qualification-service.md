@@ -16,7 +16,8 @@ Qualifications filter and Export column.
   (`newQualifications`, over the topology service as its port `Topologies`).
 - **Migration:** `0093_competence_person_tags`.
 - **Apps:** the staff app's **Qualifications** tab on the employee page and the part beside the
-  list (`components/qualifications.tsx`: `QualificationsSection`, `useQualificationsSheet`),
+  list (`components/qualifications.tsx`: `QualificationsSection`, `useQualificationsSheet`, whose
+  sheet holds `@ppe/qualifications`' `CardEditor`, shared with Administration's card preview since Q4),
   over `@ppe/topology`'s `buildCard`, `toggle`, `setRole`, `removeRecord`, `draftFindings`,
   `compactLines`; Needs attention's `qualifications` row (`lib/employee-page.ts`).
 
@@ -130,4 +131,5 @@ browser, as its tabs do:
 - `@ppe/topology`: `card-model.test.ts` (a Level per position, removing Steel Fitter or Tack
   Welding, a group of one, Main moving, records, the card's tree, the compact line as the handoff
   writes it); `@ppe/ui` `long-press.test.ts`; the staff app's `employee-page.test.ts` (the tab,
-  the attention row) and `components/qualifications.test.tsx`.
+  the attention row) and `components/qualifications.test.tsx`; the editor's own
+  `@ppe/qualifications` `card-editor.test.tsx`.

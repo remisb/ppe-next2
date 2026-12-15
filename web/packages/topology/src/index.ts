@@ -23,3 +23,4 @@ export {
   type QualificationFilter,
   sharedOutsideRecords,
 } from './filter.ts'
+export { type OutlineEntry, type OutlineGroup, type OutlineTag, outline } from './outline.ts'

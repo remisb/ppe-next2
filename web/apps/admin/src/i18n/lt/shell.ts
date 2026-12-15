@@ -33,6 +33,8 @@ export const shell: ShellText = {
   shortCompanies: 'Įmonės',
   manageApps: 'Programų tvarkymas',
   shortManageApps: 'Programos',
+  qualifications: 'Kvalifikacijų topologija',
+  shortQualifications: 'Topologija',
   backups: 'Atsarginės kopijos',
   shortBackups: 'Kopijos',
   workwear: 'Darbo drabužiai ir įranga',
@@ -41,6 +43,6 @@ export const shell: ShellText = {
   shortAccount: 'Paskyra',
   signOut: 'Atsijungti',
   notForYouTitle: 'Administravimas skirtas administratoriams',
-  notForYou: 'Jūsų rolės neleidžia tvarkyti naudotojų, rolių, nustatymų, laiškų šablonų, dokumentų šablonų, tiekėjų, įmonių, programų ar atsarginių kopijų ir skaityti audito žurnalo, saugos ar sistemos. Jei reikia, kreipkitės į administratorių.',
+  notForYou: 'Jūsų rolės neleidžia tvarkyti naudotojų, rolių, nustatymų, laiškų šablonų, dokumentų šablonų, tiekėjų, įmonių, programų ar atsarginių kopijų ir skaityti audito žurnalo, saugos, sistemos ar kvalifikacijų topologijos. Jei reikia, kreipkitės į administratorių.',
   backToWorkwear: 'Grįžti į Darbo drabužius ir įrangą',
 }

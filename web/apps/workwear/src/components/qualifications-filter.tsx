@@ -1,5 +1,6 @@
 import type { Topology } from '@ppe/api-client'
 import { currentLang } from '@ppe/i18n'
+import { cardText } from '@ppe/qualifications'
 import { filterSections, labelIn, type QualificationFilter } from '@ppe/topology'
 import { Badge } from '@ppe/ui/components/badge'
 import { Button } from '@ppe/ui/components/button'
@@ -87,7 +88,7 @@ export function QualificationsFilter({
                           {labelIn(tag.labels, lang)}
                           {tag.retired ? (
                             <Badge variant="outline" className={cn(on && 'border-primary-foreground/50 text-primary-foreground')}>
-                              {t.qualifications.retired}
+                              {cardText().retired}
                             </Badge>
                           ) : null}
                         </button>

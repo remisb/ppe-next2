@@ -1,0 +1,33 @@
+import type { qualifications as en } from '../en/qualifications'
+
+/** Kvalifikacijų topologija, tik skaityti (ADR 0011, WARE-79). */
+export const qualifications: typeof en = {
+  title: 'Kvalifikacijų topologija',
+  description: 'Žymų grupės ir žymos, kurių personalo programa klausia apie asmenį, kaip jas turi kiekviena topologijos versija.',
+  readOnly: 'Tik skaityti',
+  readOnlyHint: 'Keisti galima turint leidimą „Tvarkyti kvalifikacijų topologiją“.',
+  version: 'Versija',
+  versionPublished: (n, day) => `${n} · paskelbta ${day}`,
+  versionDraft: (n) => `${n} · juodraštis`,
+  versionMissing: (n) => `${n} · tokios versijos nėra`,
+  seeded: 'sukurta migracijos',
+  noneYet: 'Kvalifikacijų topologijos versija dar nepaskelbta.',
+  outline: 'Sąrašas',
+  outlineHint: 'Topologija kaip sąrašas. → rodo grupes, kurias žyma atveria; kelių žymų atveriama grupė pildoma atskirai po kiekviena.',
+  one: 'Viena',
+  many: 'Kelios',
+  oneRequired: 'Viena, privaloma',
+  atLeast: (n) => `Kelios, bent ${n}`,
+  topLevel: 'aukščiausio lygio',
+  record: 'įrašas, pridedamas kiek reikia kartų',
+  retired: 'Nebenaudojama',
+  openedBy: (tags) => `Atveria: ${tags}`,
+  perTag: 'pildoma atskirai po kiekviena',
+  alsoIn: (groups) => `taip pat: ${groups}`,
+  notReached: 'Jos nepasiekia jokia aukščiausio lygio grupė.',
+  preview: 'Kortelės peržiūra',
+  previewHint: '„Keisti kvalifikacijas“, kaip jas sudaro ši versija. Išbandykite: čia niekas neišsaugoma.',
+  compact: 'Eilutė po vardu darbuotojų sąraše',
+  compactNone: 'Kvalifikacijų neįrašyta.',
+  clear: 'Išvalyti kortelę',
+}

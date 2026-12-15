@@ -20,6 +20,7 @@
     "@ppe/backups": "workspace:*",
     "@ppe/i18n": "workspace:*",
     "@ppe/launcher": "workspace:*",
+    "@ppe/qualifications": "workspace:*",
     "@ppe/routing": "workspace:*",
     "@ppe/topology": "workspace:*",
     "@ppe/ui": "workspace:*",

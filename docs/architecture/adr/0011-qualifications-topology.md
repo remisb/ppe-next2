@@ -3,7 +3,7 @@
 - **Status:** accepted (decisions made 2026-12-15); being built in six slices: Q1 (this record, the
   schema, the seeded version 1, the rule engine in Go and TypeScript, the read routes, WARE-76) built;
   Q2 (a person's card, WARE-77) built; Q3 (the Employees list's compact line and filters, WARE-78) built; Q4 (Administration's
-  read-only view), Q5 (the draft, Check and Publish) and Q6 (item locks) to come
+  read-only view, WARE-79) built; Q5 (the draft, Check and Publish) and Q6 (item locks) to come
 - **Date:** 2026-12-15
 - **Scope:** backend (Go API, a new Postgres schema `competence`), frontend (a new package
   `@ppe/topology`; later the staff app's Qualifications and Administration's topology screen)

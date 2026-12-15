@@ -75,13 +75,15 @@ export type Route =
   | { name: 'system'; tab: SystemTab; error?: string }
   /** Manage apps: App Launcher's apps and shortcuts; app is the one open beside the list (/apps/<slug>). */
   | { name: 'apps'; app?: string }
+  /** The qualifications topology, read-only (ADR 0011): version is the one shown (/qualifications/<n>), else the newest published. */
+  | { name: 'qualifications'; version?: number }
 
 export type Screen = Exclude<Route['name'], 'home'>
 
 /** The Users screen's status tabs, All being none. */
 export type UserStatus = 'active' | 'inactive'
 
-const paths: Record<Exclude<Route['name'], 'audit' | 'security' | 'system' | 'mailTemplates' | 'documentTemplates' | 'apps' | 'users' | 'home'>, string> = {
+const paths: Record<Exclude<Route['name'], 'audit' | 'security' | 'system' | 'mailTemplates' | 'documentTemplates' | 'apps' | 'users' | 'qualifications' | 'home'>, string> = {
   overview: '/',
   roles: '/roles',
   usage: '/usage',
@@ -90,9 +92,13 @@ const paths: Record<Exclude<Route['name'], 'audit' | 'security' | 'system' | 'ma
   companies: '/companies',
 }
 
-/** The permissions that open each screen (any one of them), in the Main navigation's order. */
+/**
+ * The permissions that open each screen (any one of them), in the Main navigation's order.
+ * The Overview is for whoever administers something: seeing the qualifications topology alone
+ * (the built-in Manager's way in) opens that screen, not an Overview with nothing on it.
+ */
 export const screens: readonly { name: Screen; permissions: readonly Permission[] }[] = [
-  { name: 'overview', permissions: ADMINISTRATION_PERMISSIONS },
+  { name: 'overview', permissions: ADMINISTRATION_PERMISSIONS.filter((p) => p !== 'competence.topology.read') },
   { name: 'users', permissions: ['identity.user.write'] },
   { name: 'roles', permissions: ['access.role.write'] },
   { name: 'audit', permissions: ['audit.event.read'] },
@@ -105,6 +111,7 @@ export const screens: readonly { name: Screen; permissions: readonly Permission[
   { name: 'suppliers', permissions: ['catalogue.supplier.write'] },
   { name: 'companies', permissions: ['workwear.company.write'] },
   { name: 'apps', permissions: ['launcher.app.admin'] },
+  { name: 'qualifications', permissions: ['competence.topology.read'] },
 ]
 
 /** The mail templates' keys, as their addresses carry them. */
@@ -149,6 +156,8 @@ export function parsePath(pathname: string, search = ''): Route {
     const role = query.get('role')
     return { name: 'users', ...(status === 'active' || status === 'inactive' ? { status } : {}), ...(role ? { role } : {}) }
   }
+  const qualifications = /^\/qualifications(?:\/([1-9][0-9]{0,8}))?$/.exec(path)
+  if (qualifications) return qualifications[1] ? { name: 'qualifications', version: Number(qualifications[1]) } : { name: 'qualifications' }
   const apps = /^\/apps(?:\/([^/]+))?$/.exec(path)
   if (apps) return apps[1] ? { name: 'apps', app: decodeURIComponent(apps[1]) } : { name: 'apps' }
   const system = /^\/system(?:\/(errors|backups))?(?:\/([^/]+))?$/.exec(path)
@@ -182,6 +191,7 @@ export function pathOf(route: Route): string {
   if (route.name === 'mailTemplates') return route.key ? `/mail-templates/${encodeURIComponent(route.key)}` : '/mail-templates'
   if (route.name === 'documentTemplates') return route.id ? `/document-templates/${encodeURIComponent(route.id)}` : '/document-templates'
   if (route.name === 'apps') return route.app ? `/apps/${encodeURIComponent(route.app)}` : '/apps'
+  if (route.name === 'qualifications') return route.version ? `/qualifications/${route.version}` : '/qualifications'
   if (route.name === 'users') {
     const query = new URLSearchParams()
     if (route.status) query.set('status', route.status)

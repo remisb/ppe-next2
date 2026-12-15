@@ -7,6 +7,7 @@ import { companies } from './companies'
 import { documentTemplates } from './document-templates'
 import { mailTemplates } from './mail-templates'
 import { overview } from './overview'
+import { qualifications } from './qualifications'
 import { roles } from './roles'
 import { security } from './security'
 import { settings } from './settings'
@@ -16,4 +17,4 @@ import { system } from './system'
 import { usage } from './usage'
 import { users } from './users'
 
-export const en = { common, shell, overview, users, roles, audit, security, system, usage, account, settings, mailTemplates, documentTemplates, suppliers, companies, apps, backups }
+export const en = { common, shell, overview, users, roles, audit, security, system, usage, account, settings, mailTemplates, documentTemplates, suppliers, companies, apps, backups, qualifications }

@@ -21,6 +21,7 @@ import {
   ScrollText,
   Settings as SettingsIcon,
   ShieldCheck,
+  Tags,
   Truck,
   UserCog,
   UserRound,
@@ -35,6 +36,7 @@ import { AuditPage } from './routes/audit'
 import { DocumentTemplatesPage } from './routes/document-templates'
 import { MailTemplatesPage } from './routes/mail-templates'
 import { OverviewPage } from './routes/overview'
+import { QualificationsPage } from './routes/qualifications'
 import { RolesPage } from './routes/roles'
 import { SecurityPage } from './routes/security'
 import { SettingsPage } from './routes/settings'
@@ -68,6 +70,7 @@ const sections = (): Record<Screen, Section> => ({
   suppliers: { name: 'suppliers', label: t.shell.suppliers, short: t.shell.shortSuppliers, icon: Truck, inMore: true },
   companies: { name: 'companies', label: t.shell.companies, short: t.shell.shortCompanies, icon: Building2, inMore: true },
   apps: { name: 'apps', label: t.shell.manageApps, short: t.shell.shortManageApps, icon: LayoutGrid, inMore: true },
+  qualifications: { name: 'qualifications', label: t.shell.qualifications, short: t.shell.shortQualifications, icon: Tags, inMore: true },
 })
 
 /** The phone bar's columns, by how many sections are in it (none to four): those, and More. */
@@ -77,7 +80,7 @@ const phoneColumns = ['grid-cols-1', 'grid-cols-2', 'grid-cols-3', 'grid-cols-4'
  * Administration's frame, the staff app's in look (@ppe/ui main-nav): a
  * bottom bar on a phone, a rail on a tablet, a sidebar on a desktop. Its
  * sections are the screens the user's permissions open; on a phone, Roles,
- * System, Usage, Settings, Mail Templates, Document Templates, Suppliers, Companies and Manage apps are in More, so the bar holds at most four and More. More and the
+ * System, Usage, Settings, Mail Templates, Document Templates, Suppliers, Companies, Manage apps and Qualifications topology are in More, so the bar holds at most four and More. More and the
  * rail and sidebar's foot hold the way back to the staff app, Account (the
  * staff app's) and Sign out. Both apps share one sign-in, so signing in
  * or out here does so there too.
@@ -244,6 +247,7 @@ export function App() {
           {route.name === 'apps' ? <AppsPage route={route} navigate={navigate} /> : null}
           {route.name === 'system' ? <SystemPage route={route} navigate={navigate} /> : null}
           {route.name === 'usage' ? <UsagePage navigate={navigate} /> : null}
+        {route.name === 'qualifications' ? <QualificationsPage route={route} navigate={navigate} /> : null}
         </SidebarSwitchContext>
       </main>
       <ConfirmPassword prompt={passwordPrompt} />
