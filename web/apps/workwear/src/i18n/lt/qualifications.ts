@@ -43,6 +43,13 @@ export const qualifications: typeof en = {
     welder_without_welding: 'Suvirintojui neįrašytas suvirinimo gebėjimas. Išsaugoti vis tiek galima.',
   },
   fixBeforeSaving: 'Prieš išsaugodami pataisykite raudonai pažymėtus pasirinkimus.',
+  filter: (n) => (n === 0 ? 'Kvalifikacijos' : `Kvalifikacijos (${n})`),
+  filterTitle: 'Filtruoti pagal kvalifikacijas',
+  filterDescription: 'Rodomas asmuo, turintis bent vieną čia pasirinktą žymą. Suvirinimo gebėjimo žymos tikrinamos kartu, viename įraše.',
+  inOneRecord: 'tikrinama viename įraše',
+  clearFilter: 'Išvalyti',
+  done: 'Baigta',
+  exportColumn: 'Kvalifikacijos',
   needsFixing: 'Kvalifikacijos pažeidžia taisyklę, pakeistą po jų išsaugojimo.',
   needsFixingHint: 'Ką pakeisti, rodo „Keisti kvalifikacijas…“.',
 }

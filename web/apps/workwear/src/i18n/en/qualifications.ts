@@ -45,6 +45,14 @@ export const qualifications = {
     welder_without_welding: 'A Welder has no Welding Capability recorded. You can still save.',
   },
   fixBeforeSaving: 'Fix the choices marked in red before saving.',
+  // The Employees list (WARE-78): its filter and Export's column.
+  filter: (n: number) => (n === 0 ? 'Qualifications' : `Qualifications (${n})`),
+  filterTitle: 'Filter by qualifications',
+  filterDescription: 'A person holding any tag chosen here is shown. The tags chosen under Welding Capability are matched together, inside one record.',
+  inOneRecord: 'matched inside one record',
+  clearFilter: 'Clear',
+  done: 'Done',
+  exportColumn: 'Qualifications',
   // Needs attention: a rule tightened since the card was saved (ADR 0011 decision 10).
   needsFixing: 'The qualifications break a rule changed since they were saved.',
   needsFixingHint: 'Edit Qualifications… shows what to change.',

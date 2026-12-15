@@ -502,6 +502,9 @@ are decided twice, in Go and in `@ppe/topology`, and both run `testdata/topology
 | Edit Qualifications…: a position shows only its groups, Work Type before Level; removing Steel Fitter or Tack Welding takes only what is under it; a group of one replaces its choice; Main moves; a record's choices go with it; a new empty record asks for Process and Scope; the compact line as the handoff writes it | `@ppe/topology` `card-model.ts` | `card-model.test.ts` |
 | A long press of 500 ms shows a tag's description and does not toggle it | `@ppe/ui` `long-press.ts` | `long-press.test.ts` |
 | The Qualifications tab after Employment, for See qualifications | `visibleTabs` | `employee-page.test.ts` |
+| Employees' Qualifications filter: chosen tags combine with OR, each wherever held (MIG/MAG finds Methods and records); the Welding Capability ones together inside one record (TIG + Stainless), OR'd with the rest; all-shared welding tags also under Methods; retired tags still filter | `@ppe/topology` `matchesFilter` | `filter.test.ts` |
+| The Employees list reads every live person's held tags, a merged-away record's left out, for See qualifications only | `qualification.Service.List`, `cmd/api/qualification-routes.go` | `TestPostgresQualificationsHTTP`, `TestRoutePolicy` |
+| Export's Qualifications column only for a reader of them | `employeeExportColumns` | `employee-export.test.ts` |
 
 ## Identity documents (docs-import, phase 1)
 

@@ -30,6 +30,8 @@ func (f *fakeRepo) Get(_ context.Context, id uuid.UUID) (Card, error) {
 	return c, nil
 }
 
+func (f *fakeRepo) List(context.Context) ([]Holdings, error) { return nil, nil }
+
 func (f *fakeRepo) Update(ctx context.Context, id uuid.UUID, m Mutation) (Card, error) {
 	cur, err := f.Get(ctx, id)
 	if err != nil {

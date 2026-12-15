@@ -1235,6 +1235,7 @@ var policy = map[string]rule{
 	"GET /api/v1/vault/documents/{id}/verify":                                   {"", "documents"},
 	"GET /api/v1/document-templates":                                            {role.DocumentTemplatesManage, "admins"},
 	"GET /api/v1/qualifications/topology":                                       {"", "managers"},
+	"GET /api/v1/qualifications/employees":                                      {role.QualificationsRead, "managers"},
 	"GET /api/v1/qualifications/employees/{id}":                                 {role.QualificationsRead, "managers"},
 	"PUT /api/v1/qualifications/employees/{id}":                                 {role.QualificationsManage, "managers"},
 	"GET /api/v1/qualifications/topology/versions":                              {role.TopologyRead, "managers"},
@@ -1296,6 +1297,7 @@ type stubQualifications struct{}
 func (stubQualifications) Get(context.Context, uuid.UUID) (qualification.Card, error) {
 	return qualification.Card{}, qualification.ErrNotFound
 }
+func (stubQualifications) List(context.Context) ([]qualification.Holdings, error) { return nil, nil }
 func (stubQualifications) Update(context.Context, uuid.UUID, qualification.Mutation) (qualification.Card, error) {
 	return qualification.Card{}, qualification.ErrNotFound
 }

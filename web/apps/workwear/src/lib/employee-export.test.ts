@@ -63,6 +63,14 @@ describe('employeeExportColumns', () => {
     ])
   })
 
+  it('adds the qualifications column only for a reader of them, last and not shown at first (WARE-78)', () => {
+    expect(employeeExportColumns({ sizes: true, profile: true }).map((c) => c.key)).not.toContain('qualifications')
+    const cols = employeeExportColumns({ sizes: false, profile: false }, () => 'Pipefitter · Main; Other Skills — Driving')
+    expect(cols.at(-1)).toMatchObject({ key: 'qualifications', label: 'Qualifications' })
+    expect(cols.at(-1)?.shown).toBeFalsy()
+    expect(cols.at(-1)?.value(ruta)).toBe('Pipefitter · Main; Other Skills — Driving')
+  })
+
   it('gives numbers as numbers, the day added as a date, and an empty note as an empty cell', () => {
     const value = Object.fromEntries(employeeExportColumns({ sizes: true, profile: true }).map((c) => [c.key, c.value(ruta)]))
     expect(value).toMatchObject({ height: 168, clothing: 46, shoes: 38, notes: null, birth_date: '1990-04-02', sex: 'F', added: '2026-03-01' })

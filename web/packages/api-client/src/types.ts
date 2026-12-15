@@ -2725,3 +2725,9 @@ export interface QualificationsView {
   problems: TopologyFinding[]
   warnings: TopologyFinding[]
 }
+
+/** A person's held tags, as GET /qualifications/employees lists them for the Employees list (WARE-78). */
+export interface QualificationHoldings {
+  employee_id: string
+  holdings: TopologyHolding[]
+}

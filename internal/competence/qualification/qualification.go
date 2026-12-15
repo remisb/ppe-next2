@@ -37,6 +37,13 @@ type Card struct {
 	UpdatedByUserID *uuid.UUID `json:"updated_by_user_id"`
 }
 
+// Holdings are a person's held tags, as the Employees list reads them for
+// its compact line and its filters (Q3).
+type Holdings struct {
+	EmployeeID uuid.UUID          `json:"employee_id"`
+	Holdings   []topology.Holding `json:"holdings"`
+}
+
 // View is a card with what the newest published version finds in it: a card
 // saved against an older version may break a rule that has tightened since
 // (decision 10); it keeps its values until it is next saved.

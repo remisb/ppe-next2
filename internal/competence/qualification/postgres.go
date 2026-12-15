@@ -64,6 +64,30 @@ func read(ctx context.Context, q querier, employeeID uuid.UUID) (Card, error) {
 	return c, rows.Err()
 }
 
+// List is every live person's held tags, by person.
+func (r *PostgresRepository) List(ctx context.Context) ([]Holdings, error) {
+	rows, err := r.pool.Query(ctx, `SELECT t.employee_id, t.path, t.tag, coalesce(t.record::text, ''), coalesce(t.role, '')
+		FROM competence.person_tags t JOIN employees e ON e.id = t.employee_id AND e.deleted_at IS NULL
+		ORDER BY t.employee_id, t.path, t.record NULLS FIRST, t.tag`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Holdings{}
+	for rows.Next() {
+		var id uuid.UUID
+		var h topology.Holding
+		if err := rows.Scan(&id, &h.Path, &h.Tag, &h.Record, &h.Role); err != nil {
+			return nil, err
+		}
+		if len(out) == 0 || out[len(out)-1].EmployeeID != id {
+			out = append(out, Holdings{EmployeeID: id, Holdings: []topology.Holding{}})
+		}
+		out[len(out)-1].Holdings = append(out[len(out)-1].Holdings, h)
+	}
+	return out, rows.Err()
+}
+
 // Get is a live person's card.
 func (r *PostgresRepository) Get(ctx context.Context, employeeID uuid.UUID) (Card, error) {
 	if err := live(ctx, r.pool, employeeID, ""); err != nil {

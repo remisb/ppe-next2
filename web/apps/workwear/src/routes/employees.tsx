@@ -1,4 +1,6 @@
 import { type Employee, type EmployeePair, type EmployeeStatus, SHARE_DAYS, SHARE_MAX_ROWS, type ShareDays, type Sizes } from '@ppe/api-client'
+import { currentLang } from '@ppe/i18n'
+import { compactLines, isFiltering, matchesFilter, noFilter, type QualificationFilter } from '@ppe/topology'
 import { useApi, useSession } from '@ppe/app-shell'
 import { IssueBadge } from '@ppe/ui/components/issue-badge'
 import { Button } from '@ppe/ui/components/button'
@@ -26,6 +28,7 @@ import { EmployeeDetail } from '@/routes/employee'
 import { EmployeeForm } from '@/components/employee-form'
 import { MergeEmployeesSheet } from '@/components/merge-employees-sheet'
 import { t } from '@/i18n'
+import { QualificationsFilter } from '@/components/qualifications-filter'
 import { isMissingASize, missingSizes } from '@/lib/missing-sizes'
 import { cn } from '@ppe/ui/lib/utils'
 import { EmployeeAvatar } from '@/components/employee-photo'
@@ -75,6 +78,8 @@ export function Employees({
   // Names are everyone's; sizes take See employee sizes, the code, notes and photos See employee profiles (the API leaves them blank).
   const seesSizes = session.can('employee.size.read')
   const seesProfile = session.can('employee.profile.read')
+  // Qualifications (ADR 0011, WARE-78): each person's held tags and the topology, for the compact line and the filter.
+  const seesQualifications = session.can('competence.qualification.read')
   const canExport = session.can('workwear.data.export')
   // Sharing (WARE-51): Copy as Text and Share Link beside Export's files, for everyone, up to 10 rows.
   const share: ShareOptions<Employee> = {
@@ -108,6 +113,20 @@ export function Employees({
   const today = todayIn(settings.data?.timezone)
   const severalCompanies = (companies.data?.length ?? 0) > 1
   const [filter, setFilter] = useState('')
+  const qualifications = useLoad(async () => {
+    if (!seesQualifications) return undefined
+    const [people, topology] = await Promise.all([client.qualifications.people(), client.qualifications.topology()])
+    return { held: new Map(people.map((p) => [p.employee_id, p.holdings])), topology: topology.body }
+  }, [seesQualifications])
+  const [qualificationFilter, setQualificationFilter] = useState<QualificationFilter>(noFilter)
+  // In the language in use: a switch of language draws them again.
+  const lang = currentLang()
+  const qualificationLines = useMemo(() => {
+    const q = qualifications.data
+    if (!q) return new Map<string, string[]>()
+    const words = { main: t.qualifications.main, additional: t.qualifications.additional }
+    return new Map([...q.held].map(([id, hs]) => [id, compactLines(q.topology, hs, lang, words)]))
+  }, [qualifications.data, lang])
   // The tab (WARE-72): People (everyone, where the list opens), Employees, Migris (waiting for its answer),
   // Candidates or Former; or Missing a size (anyone not a former employee).
   const [tab, setTab] = useState<EmployeeStatus | 'people' | 'migris' | 'missing'>(missing && seesSizes ? 'missing' : 'people')
@@ -132,7 +151,10 @@ export function Employees({
       (e) =>
         (!q || `${e.full_name} ${e.code ?? ''}`.toLowerCase().includes(q)) &&
         (onlyMissing ? e.status !== 'former' && isMissingASize(e) : tab === 'people' ? true : tab === 'migris' ? onMigrisList(e, today) : e.status === tab) &&
-        (!companyShown || !company || e.company?.id === company),
+        (!companyShown || !company || e.company?.id === company) &&
+        // The Qualifications filter (WARE-78): any tag chosen, or the welding ones inside one record.
+        (!isFiltering(qualificationFilter) ||
+          (!!qualifications.data && matchesFilter(qualifications.data.topology, qualifications.data.held.get(e.id) ?? [], qualificationFilter))),
     )
     // Clothing (EU) and shoe sizes are numbers, so they sort as numbers. Migris opens with the most urgent first.
     return sortRows(tab === 'migris' ? mostUrgentFirst(matching, today) : newestFirst(matching), sort, (e, key) => {
@@ -151,7 +173,7 @@ export function Employees({
           return e.shoe_size ? Number(e.shoe_size) : null
       }
     })
-  }, [employees.data, filter, tab, onlyMissing, company, companyShown, sort, today])
+  }, [employees.data, filter, tab, onlyMissing, company, companyShown, sort, today, qualificationFilter, qualifications.data])
   const sortProps = { sort, onSort: setSort, allowNone: true }
   const missingCount = seesSizes ? (employees.data ?? []).filter((e) => e.status !== 'former' && isMissingASize(e)).length : 0
   const counts = countByStatus(employees.data ?? [])
@@ -269,6 +291,7 @@ export function Employees({
             data-shortcut="search"
             className="min-w-0 flex-1 md:max-w-sm"
           />
+          {qualifications.data ? <QualificationsFilter topology={qualifications.data.topology} value={qualificationFilter} onChange={setQualificationFilter} /> : null}
           {companyShown ? (
             <Select aria-label={t.employment.companyFilter} value={company} onChange={(e) => setCompany(e.target.value)} className="w-auto max-w-full">
               <option value="">{t.employment.allCompanies}</option>
@@ -295,7 +318,7 @@ export function Employees({
         </p>
       ) : null}
       {/* Export starts select mode (WARE-45): its bar, the checkboxes, then the sheet. */}
-      <ExportMode selection={selection} list={t.employees.title} columns={employeeExportColumns({ sizes: seesSizes, profile: seesProfile })} shown={shown} share={share} />
+      <ExportMode selection={selection} list={t.employees.title} columns={employeeExportColumns({ sizes: seesSizes, profile: seesProfile }, qualifications.data ? (e) => qualificationLines.get(e.id)?.join('; ') || null : undefined)} shown={shown} share={share} />
       <Loaded
         load={employees}
         empty={shown.length === 0}
@@ -394,6 +417,12 @@ export function Employees({
                               {e.notes}
                             </p>
                           ) : null}
+                          {/* The compact line (WARE-78): one line per position, record and Other Skills, wrapping rather than cut short. */}
+                          {qualificationLines.get(e.id)?.map((line) => (
+                            <p key={line} className="max-w-md min-w-64 text-xs font-normal text-pretty text-muted-foreground stacked:hidden">
+                              {line}
+                            </p>
+                          ))}
                         </div>
                       </div>
                       {/* Stacked, the sizes Create Order will ask for; the table flags them in their columns. */}
@@ -409,6 +438,15 @@ export function Employees({
                     {e.notes ? (
                       <TableCell title={e.notes} className="hidden stacked:col-start-2 stacked:row-start-3 stacked:block stacked:truncate stacked:text-xs stacked:text-muted-foreground">
                         {e.notes}
+                      </TableCell>
+                    ) : null}
+                    {qualificationLines.get(e.id)?.length ? (
+                      <TableCell className="hidden stacked:col-start-2 stacked:row-start-4 stacked:grid stacked:text-xs stacked:text-muted-foreground">
+                        {qualificationLines.get(e.id)?.map((line) => (
+                          <span key={line} className="text-pretty">
+                            {line}
+                          </span>
+                        ))}
                       </TableCell>
                     ) : null}
                     {columns.some((c) => c.key === 'company') ? <TableCell className="hidden truncate @6xl/table:table-cell stacked:hidden">{e.company?.name ?? '–'}</TableCell> : null}
