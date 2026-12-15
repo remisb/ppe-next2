@@ -39,6 +39,7 @@ func registerQualificationRoutes(rt *router, topo *topology.Service, cards *qual
 	rt.restricted("PUT /api/v1/qualifications/topology/draft/tags/{code}", h.saveTag, role.TopologyManage)
 	rt.restricted("DELETE /api/v1/qualifications/topology/draft/tags/{code}", h.deleteTag, role.TopologyManage)
 	rt.restricted("POST /api/v1/qualifications/topology/draft/publish", h.publish, role.TopologyManage)
+	rt.restricted("PUT /api/v1/qualifications/topology/draft/layout", h.saveLayout, role.TopologyManage)
 	q := &qualificationHandler{cards: cards}
 	rt.restricted("GET /api/v1/qualifications/employees", q.list, role.QualificationsRead)
 	rt.restricted("GET /api/v1/qualifications/employees/{id}", q.get, role.QualificationsRead)
@@ -235,4 +236,18 @@ func (h *topologyHandler) publish(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, v)
+}
+
+// saveLayout saves where groups sit on the canvas: {code: {x, y}} for the groups moved (Q5b, WARE-81).
+func (h *topologyHandler) saveLayout(w http.ResponseWriter, r *http.Request) {
+	actor, places, ok := withBody[map[string]topology.Point](w, r)
+	if !ok {
+		return
+	}
+	d, err := h.topology.SaveLayout(r.Context(), places, actor)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, d)
 }

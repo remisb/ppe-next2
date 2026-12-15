@@ -38,6 +38,12 @@
       "port": 5188
     },
     {
+      "name": "xyflow-csp-spike",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["web/spikes/xyflow-csp/node_modules/vite/bin/vite.js", "preview", "web/spikes/xyflow-csp", "--port", "5198", "--strictPort"],
+      "port": 5198
+    },
+    {
       "name": "ui-sdk-csp-spike",
       "runtimeExecutable": "node",
       "runtimeArgs": ["web/spikes/ui-sdk-csp/node_modules/vite/bin/vite.js", "preview", "web/spikes/ui-sdk-csp", "--port", "5199", "--strictPort"],

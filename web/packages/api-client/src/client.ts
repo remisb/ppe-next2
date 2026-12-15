@@ -870,6 +870,9 @@ export function createClient(options: ClientOptions) {
        * when it changed since; 400 `topology.not_publishable` with `topologyProblems`.
        */
       publish: (seen: string) => request<TopologyVersion>('POST', '/api/v1/qualifications/topology/draft/publish', { seen }),
+      /** Where groups sit on the canvas, by group code (Q5b): no change of the rules, nor of the draft's updated_at. */
+      saveLayout: (places: Record<string, { x: number; y: number }>) =>
+        request<TopologyDraft>('PUT', '/api/v1/qualifications/topology/draft/layout', places),
     },
 
     /** Document templates (Administration, document_templates.manage). */

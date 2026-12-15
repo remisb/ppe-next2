@@ -2,6 +2,7 @@ package topology
 
 import (
 	"fmt"
+	"math"
 	"slices"
 	"unicode/utf8"
 )
@@ -172,4 +173,26 @@ func CheckDraft(draft, published Topology) []Problem {
 		}
 	}
 	return out
+}
+
+// maxPlace bounds a place on the canvas, either way.
+const maxPlace = 100_000
+
+// PutLayout is t with the canvas places of the groups in places, the others
+// as they were. A place for a group t does not have, or out of bounds, is
+// refused. The layout is no part of the rules: Diff never sees it.
+func PutLayout(t Topology, places map[string]Point) (Topology, error) {
+	for code, p := range places {
+		if _, ok := t.Group(code); !ok {
+			return t, fmt.Errorf("%w: no group %q", ErrInvalidItem, code)
+		}
+		if math.IsNaN(p.X) || math.IsNaN(p.Y) || math.Abs(p.X) > maxPlace || math.Abs(p.Y) > maxPlace {
+			return t, fmt.Errorf("%w: %q placed at %v", ErrInvalidItem, code, p)
+		}
+	}
+	out := t.clone()
+	for code, p := range places {
+		out.Layout[code] = p
+	}
+	return out, nil
 }

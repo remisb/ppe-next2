@@ -164,6 +164,29 @@ func (s *Service) SaveTag(ctx context.Context, x Tag, actor uuid.UUID) (DraftVie
 	return s.edit(ctx, actor, func(d, _ Topology) (Topology, error) { return PutTag(d, x) })
 }
 
+// SaveLayout saves where groups sit on the canvas (Q5b). It is no change of
+// the rules: it changes neither the draft's changes nor its updated_at, so a
+// group moved while someone reviews Publish… does not make their Publish stale.
+func (s *Service) SaveLayout(ctx context.Context, places map[string]Point, actor uuid.UUID) (DraftView, error) {
+	if actor == uuid.Nil {
+		return DraftView{}, fmt.Errorf("%w: no acting user", ErrInvalidItem)
+	}
+	var latest Version
+	d, err := s.repo.UpdateDraft(ctx, func(cur, l Version) (Version, []audit.Event, error) {
+		body, err := PutLayout(cur.Body, places)
+		if err != nil {
+			return Version{}, nil, err
+		}
+		latest = l
+		cur.Body = body
+		return cur, nil, nil
+	})
+	if err != nil {
+		return DraftView{}, err
+	}
+	return s.view(ctx, d, latest)
+}
+
 // DeleteGroup deletes a group new in the draft; a published one is retired instead.
 func (s *Service) DeleteGroup(ctx context.Context, code string, actor uuid.UUID) (DraftView, error) {
 	return s.edit(ctx, actor, func(d, latest Topology) (Topology, error) {

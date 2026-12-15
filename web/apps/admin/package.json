@@ -23,6 +23,7 @@
     "@ppe/routing": "workspace:*",
     "@ppe/topology": "workspace:*",
     "@ppe/ui": "workspace:*",
+    "@xyflow/react": "^13.1.0",
     "lucide-react": "^1.48.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"

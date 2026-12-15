@@ -14,13 +14,14 @@ import { useAction } from '@ppe/ui/lib/use-action'
 import { errorText } from '@ppe/ui/lib/use-load'
 import { cn } from '@ppe/ui/lib/utils'
 import { ArrowDown, ArrowUp, CheckCircle2, Plus, X } from 'lucide-react'
-import { type FormEvent, type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react'
+import { type FormEvent, type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 
 import { t } from '@/i18n'
 import type { Route } from '@/lib/router'
 import { CODE_FORMAT, codeFrom, findItem, isNew, itemKey, looseTags, marks, moved, parseItem, sameItem } from '@/lib/topology-draft'
 
 import { ItemName, Outline } from './qualifications'
+import { TopologyCanvas, useTopologyView, ViewSwitch } from './qualifications-canvas'
 
 const lang = () => currentLang()
 const LANGS = ['en', 'lt', 'ru'] as const
@@ -80,6 +81,11 @@ export function DraftEditor({ navigate }: { navigate: (to: Route) => void }) {
   const [adding, setAdding] = useState<NewItem | null>(null)
   // The inspector's form holds changes not saved yet: leaving it asks first, and New… and Publish… wait for it.
   const [dirty, setDirty] = useState(false)
+  const [view, setView] = useTopologyView()
+  // The canvas's inputs kept equal across renders (a save's pending state, a re-read), so its boxes are not redrawn.
+  const draftMarks = useMemo(() => (loaded.state === 'draft' ? marks(loaded.draft) : new Map<string, string[]>()), [loaded])
+  const selectRef = useRef<(item: string) => void>(() => {})
+  const stableSelect = useCallback((item: string) => selectRef.current(item), [])
   const leave = (name: string) => !dirty || window.confirm(w.leaveQuestion(name))
   const action = useAction()
   const busy = useRef(false)
@@ -96,6 +102,7 @@ export function DraftEditor({ navigate }: { navigate: (to: Route) => void }) {
       if (side.getBoundingClientRect().top > window.innerHeight || side.getBoundingClientRect().bottom < 0) side.scrollIntoView({ block: 'start' })
     })
   }
+  selectRef.current = select
 
   // Read at first and again in the background: a failed re-read keeps the draft shown (and its unsaved form);
   // a draft someone else published or discarded meanwhile is said to be gone.
@@ -177,6 +184,41 @@ export function DraftEditor({ navigate }: { navigate: (to: Route) => void }) {
     checkRef.current?.focus()
   }
   const loose = looseTags(body)
+  const extra = <>
+              <Button type="button" variant="outline" size="sm" className="justify-self-start" disabled={dirty} onClick={() => setAdding({ kind: 'group' })}>
+                <Plus aria-hidden /> {w.newTopGroup}
+              </Button>
+              {loose.length > 0 ? (
+              <div className="grid gap-1 text-sm">
+                <p className="font-semibold">{w.looseTags}</p>
+                <ul className="flex flex-wrap gap-2">
+                  {loose.map((x) => (
+                    <li key={x.code}>
+                      <ItemName
+                        item={itemKey('tag', x.code)}
+                        label={labelIn(x.labels, lang())}
+                        pick={{ selected, onSelect: select, marks: marks(draft) }}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              ) : null}
+            </>
+  // A link drawn on the canvas: the tag opens the group, or the group goes inside the other; saved at once, as the server has the item.
+  const link = (from: string, tag: string | null, to: string) => {
+    if (dirty) {
+      action.fail(new Error(w.saveFirst))
+      return
+    }
+    if (tag) {
+      const x = body.tags.find((y) => y.code === tag)
+      if (x) void save(() => client.qualifications.saveTag({ ...x, opens: [...x.opens, to] }))
+      return
+    }
+    const g = body.groups.find((y) => y.code === from)
+    if (g) void save(() => client.qualifications.saveGroup({ ...g, groups: [...g.groups, to] }))
+  }
 
   return (
     <>
@@ -199,34 +241,33 @@ export function DraftEditor({ navigate }: { navigate: (to: Route) => void }) {
         }
       />
       <ActionError error={action.error} />
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,30rem)_minmax(0,1fr)]">
-        <Outline
-          topology={body}
-          pick={{ selected, onSelect: select, marks: marks(draft) }}
-          extra={
-            <>
-              <Button type="button" variant="outline" size="sm" className="justify-self-start" disabled={dirty} onClick={() => setAdding({ kind: 'group' })}>
-                <Plus aria-hidden /> {w.newTopGroup}
-              </Button>
-              {loose.length > 0 ? (
-              <div className="grid gap-1 text-sm">
-                <p className="font-semibold">{w.looseTags}</p>
-                <ul className="flex flex-wrap gap-2">
-                  {loose.map((x) => (
-                    <li key={x.code}>
-                      <ItemName
-                        item={itemKey('tag', x.code)}
-                        label={labelIn(x.labels, lang())}
-                        pick={{ selected, onSelect: select, marks: marks(draft) }}
-                      />
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              ) : null}
-            </>
-          }
-        />
+      <div className="mb-4">
+        <ViewSwitch view={view} onChange={setView} />
+      </div>
+      <div
+        className={cn(
+          'grid items-start gap-6',
+          view === 'canvas'
+            ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]'
+            : 'lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,30rem)_minmax(0,1fr)]',
+        )}
+      >
+        {view === 'canvas' ? (
+          <div className="grid gap-3">
+            <TopologyCanvas
+              topology={body}
+              editable
+              selected={selected}
+              onSelect={stableSelect}
+              marks={draftMarks}
+              onMove={(places) => void save(() => client.qualifications.saveLayout(places))}
+              onLink={link}
+            />
+            {extra}
+          </div>
+        ) : (
+          <Outline topology={body} pick={{ selected, onSelect: select, marks: marks(draft) }} extra={extra} />
+        )}
         {/* Beside a long outline, the inspector stays in sight while scrolling it (the stuck header is 4rem). */}
         <div ref={sideRef} className="grid gap-6 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto lg:pr-1">
           {selected && findItem(body, selected) ? (
