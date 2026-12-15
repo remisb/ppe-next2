@@ -269,6 +269,8 @@ Ordered share-lock the employee, so neither passes a merge):
   change of `employee_id` only under `SET LOCAL ppe.employee_merge = on`, set for that one
   statement; the signed form keeps its name and hash, and the asset now names the one kept;
 - its photos move, no longer the default when the one kept has one;
+- its qualifications (ADR 0011) move when the record kept holds none (`contents.qualifications`,
+  `moveQualifications`, [qualification-service.md](qualification-service.md)); else they stay with it;
 - its employments move, removed ones too; when both records are employed now the merge is
   refused (409, `employee.ErrBothEmployed`: end one employment first), which the review says
   (`contents.both_employed`);

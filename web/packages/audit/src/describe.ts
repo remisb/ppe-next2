@@ -167,6 +167,11 @@ const fields: [key: keyof AuditText['fields'], format: Format][] = [
   ['submitted_on', 'text'],
   ['responded_on', 'text'],
   ['migris_submitted_on', 'text'],
+  // A person's qualifications (competence.qualifications_changed, ADR 0011): the choices by their codes.
+  ['qualifications_added', 'list'],
+  ['qualifications_removed', 'list'],
+  ['topology_version', 'text'],
+  ['qualifications', 'text'],
   ['hold_until', 'text'],
   ['hold_reason', 'text'],
   ['documents', 'text'],

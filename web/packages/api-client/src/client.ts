@@ -120,6 +120,9 @@ import type {
   VaultDetails,
   AskedField,
   DocumentTemplate,
+  QualificationsView,
+  TopologyFinding,
+  TopologyHolding,
   TopologySummary,
   TopologyVersion,
   GenerateInput,
@@ -834,6 +837,14 @@ export function createClient(options: ClientOptions) {
       versions: () => request<TopologySummary[]>('GET', '/api/v1/qualifications/topology/versions'),
       /** Version n (See the topology); 404 for none. */
       version: (n: number) => request<TopologyVersion>('GET', `/api/v1/qualifications/topology/versions/${n}`),
+      /** A person's card, with what the newest version finds in it (See qualifications). */
+      card: (employeeId: string) => request<QualificationsView>('GET', `/api/v1/qualifications/employees/${seg(employeeId)}`),
+      /**
+       * Edit Qualifications…'s save: every choice the card holds (Manage qualifications). 400
+       * `qualification.invalid` with `findings` when the newest version finds a problem.
+       */
+      saveCard: (employeeId: string, holdings: TopologyHolding[]) =>
+        request<QualificationsView>('PUT', `/api/v1/qualifications/employees/${seg(employeeId)}`, { holdings }),
     },
 
     /** Document templates (Administration, document_templates.manage). */
@@ -947,13 +958,14 @@ function errorField(text: string, key: 'reference' | 'existing_id'): string | un
 }
 
 /** An error's stable code, and a refused identity document's conflict (document_on_file, other_employee) and MRZ problems. */
-function errorDetails(text: string): { conflict?: string; problems?: MrzIssue[]; code?: string } {
+function errorDetails(text: string): { conflict?: string; problems?: MrzIssue[]; findings?: TopologyFinding[]; code?: string } {
   try {
-    const parsed = JSON.parse(text) as { conflict?: unknown; problems?: unknown; code?: unknown }
-    const out: { conflict?: string; problems?: MrzIssue[]; code?: string } = {}
+    const parsed = JSON.parse(text) as { conflict?: unknown; problems?: unknown; findings?: unknown; code?: unknown }
+    const out: { conflict?: string; problems?: MrzIssue[]; findings?: TopologyFinding[]; code?: string } = {}
     if (typeof parsed.code === 'string' && parsed.code !== '') out.code = parsed.code
     if (typeof parsed.conflict === 'string') out.conflict = parsed.conflict
     if (Array.isArray(parsed.problems)) out.problems = parsed.problems as MrzIssue[]
+    if (Array.isArray(parsed.findings)) out.findings = parsed.findings as TopologyFinding[]
     return out
   } catch {
     return {}

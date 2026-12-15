@@ -64,6 +64,8 @@ describe('visibleTabs', () => {
     // Personnel Documents alone: Identity is in Person; Equipment alone: Company assets.
     expect(visibleTabs(can('personnel.document.read', 'asset.equipment.read'))).toContain('person')
     expect(visibleTabs(can('asset.equipment.read'))).toContain('assets')
+    // Qualifications after Employment, for See qualifications (ADR 0011).
+    expect(visibleTabs(can('competence.qualification.read'))).toEqual(['overview', 'employment', 'qualifications', 'workwear', 'changes'])
   })
 
   it('opens the tab asked for only when the viewer sees it', () => {
@@ -74,6 +76,13 @@ describe('visibleTabs', () => {
 })
 
 describe('needsAttention', () => {
+  it('asks to fix qualifications a tightened rule breaks, on their tab', () => {
+    const rows = needsAttention(input({ qualificationProblems: 2 }))
+    expect(rows).toEqual([{ kind: 'qualifications', tone: 'warning', problems: 2 }])
+    expect(tabAttention(rows, 'qualifications')).toBe('warning')
+    expect(needsAttention(input({ qualificationProblems: 0 }))).toEqual([])
+  })
+
   it('lists nothing when all is in order', () => {
     expect(needsAttention(input())).toEqual([])
   })

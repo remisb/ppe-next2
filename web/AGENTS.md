@@ -383,6 +383,11 @@ The workwear app is the reference.
   of the accessibility tree: the trigger names the same words with `aria-describedby`.
   `HelpTooltip` does both, set as a small card (a heading, a sentence, a note below a rule),
   not a dark label: use it, as `Kpi`'s `help` and SIM Cards' tabs do.
+- **Long press**: where a control acts on a click and also has words to show on touch (a tag's
+  description on Edit Qualifications…), a long press of 500 ms shows them without acting
+  (`@ppe/ui/lib/long-press`'s `useLongPress`: spread its handlers, start onClick with
+  `takeClick()`), the control `select-none [-webkit-touch-callout:none]`. It is never the only
+  way: the same words have an ⓘ button beside the control, and a `HelpTooltip` on hover.
 - **Record previews**: a record number that links away from a list is a `RecordPreview`,
   which shows the order's status, lines and total on hover or focus and stays a link;
   a tap on a touch screen follows it. Not where the row already opens the order beside

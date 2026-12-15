@@ -137,6 +137,9 @@ export const employees = {
         : plural(n, { one: '# company asset, returned', other: '# company assets, returned' }),
     photos: (n: number) => plural(n, { one: '# photo', other: '# photos' }),
     employments: (n: number) => plural(n, { one: '# employment', other: '# employments' }),
+    qualifications: (n: number) => plural(n, { one: '# qualification', other: '# qualifications' }),
+    qualificationsStay: (n: number) =>
+      plural(n, { one: '# qualification stays with the record removed: the record kept has its own', other: '# qualifications stay with the record removed: the record kept has its own' }),
     history: 'Changes',
     nothingMoves: 'Nothing else moves: the record has no orders, company assets or photos.',
     snapshotsKept: 'Receipts and signed forms keep the name they were signed with.',
@@ -218,6 +221,7 @@ export const employees = {
       overview: 'Overview',
       person: 'Person',
       employment: 'Employment',
+      qualifications: 'Qualifications',
       workwear: 'Workwear',
       assets: 'Company assets',
       documents: 'Documents',

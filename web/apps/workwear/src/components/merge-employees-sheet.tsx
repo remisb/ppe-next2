@@ -150,6 +150,8 @@ export function MergeEmployeesSheet({
         contents.assignments.length > 0 ? t.employees.merge.assets(contents.assignments.length, contents.open_assignments) : null,
         contents.photos.length > 0 ? t.employees.merge.photos(contents.photos.length) : null,
         contents.employments.length > 0 ? t.employees.merge.employments(contents.employments.length) : null,
+        contents.qualifications > 0 ? t.employees.merge.qualifications(contents.qualifications) : null,
+        contents.qualifications_staying > 0 ? t.employees.merge.qualificationsStay(contents.qualifications_staying) : null,
       ].filter((x): x is string => x !== null)
     : []
 

@@ -68,6 +68,13 @@ type MergeContents struct {
 	OpenAssignments int         `json:"open_assignments"`
 	Photos          []uuid.UUID `json:"photos"`
 	Employments     []uuid.UUID `json:"employments"`
+	// Qualifications is how many tags of the removed record's qualifications
+	// move: all of them when the record kept has none, else none, the kept
+	// record's staying as they are (ADR 0011 decision 16).
+	Qualifications int `json:"qualifications"`
+	// QualificationsStaying is how many of the removed record's tags stay with
+	// it because the record kept holds its own: the review says so.
+	QualificationsStaying int `json:"qualifications_staying"`
 	// BothEmployed: both records have an open employment; Merge refuses
 	// (ErrBothEmployed) until one is ended.
 	BothEmployed       bool `json:"both_employed"`
@@ -273,6 +280,9 @@ func (s *Service) mergeEvents(keep, next, remove Employee, c MergeContents, acto
 	after["merged_employee_id"] = remove.ID
 	after["merged_employee_name"] = remove.FullName()
 	after["orders"], after["assignments"], after["photos"] = c.Orders, c.Assignments, c.Photos
+	if c.Qualifications > 0 {
+		after["qualifications"] = c.Qualifications
+	}
 	if len(c.Employments) > 0 {
 		after["employments"] = c.Employments
 	}

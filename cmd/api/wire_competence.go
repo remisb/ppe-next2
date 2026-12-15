@@ -3,6 +3,7 @@ package main
 import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/remisb/ppe-next2/internal/competence/qualification"
 	"github.com/remisb/ppe-next2/internal/competence/topology"
 )
 
@@ -13,4 +14,10 @@ import (
 // newTopology is the qualifications topology over pool.
 func newTopology(pool *pgxpool.Pool) *topology.Service {
 	return topology.NewService(topology.NewPostgresRepository(pool))
+}
+
+// newQualifications is people's qualifications over pool, checked against
+// topologies' newest published version.
+func newQualifications(pool *pgxpool.Pool, topologies *topology.Service) *qualification.Service {
+	return qualification.NewService(qualification.NewPostgresRepository(pool), topologies)
 }

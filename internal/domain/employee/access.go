@@ -15,13 +15,20 @@ import (
 // and the profile (FieldProfile: code, notes, preferred language, photos,
 // Migris, and the birth date, nationality and sex from an identity document; read with
 // employee.profile.read). The name is everyone's: Create Order, Orders and
-// search need it. Changing either takes its write action. cmd/api configures
+// search need it. Changing either takes its write action. A third group,
+// FieldQualifications (read with competence.qualification.read), is the
+// Competence context's (ADR 0011): its events show on the person's Changes
+// only to its readers, and a merge's count of them likewise. cmd/api configures
 // the Authorizer's groups and TestDomainActionsAreTheCatalogues keeps these
 // names the catalogue's.
 const (
 	ResourceType = "employee"
 	FieldProfile = "profile"
 	FieldSizes   = "size"
+	// FieldQualifications is a person's qualifications, which Competence keeps.
+	FieldQualifications = "qualification"
+	// qualificationEvents is the prefix of Competence's events on a person.
+	qualificationEvents = "competence.qualification"
 
 	ActionProfileWrite kit.Action = "employee.profile.write"
 	ActionSizesWrite   kit.Action = "employee.size.write"
@@ -29,12 +36,13 @@ const (
 
 // sight is what of an employee's data a reader's mask lets them see.
 type sight struct {
-	Sizes   bool
-	Profile bool
+	Sizes          bool
+	Profile        bool
+	Qualifications bool
 }
 
 func sightOf(m kit.FieldMask) sight {
-	return sight{Sizes: m.Readable(FieldSizes), Profile: m.Readable(FieldProfile)}
+	return sight{Sizes: m.Readable(FieldSizes), Profile: m.Readable(FieldProfile), Qualifications: m.Readable(FieldQualifications)}
 }
 
 // Show is e as a reader with mask m may see it: what they may not see is
@@ -82,6 +90,8 @@ func Changes(es []audit.Entry, m kit.FieldMask) []audit.Entry {
 			e.Before, e.After = before, after
 		case !s.Profile && (strings.HasPrefix(e.Event, "employee.photo_") || strings.HasPrefix(e.Event, "employee.migris_")):
 			continue
+		case !s.Qualifications && strings.HasPrefix(e.Event, qualificationEvents):
+			continue
 		case e.Event == EventMerged:
 			var hidden []string
 			if !s.Profile {
@@ -90,6 +100,9 @@ func Changes(es []audit.Entry, m kit.FieldMask) []audit.Entry {
 			}
 			if !s.Sizes {
 				hidden = append(hidden, sizeDetails...)
+			}
+			if !s.Qualifications {
+				hidden = append(hidden, "qualifications")
 			}
 			e.Before, e.After = withoutKeys(e.Before, hidden), withoutKeys(e.After, hidden)
 		}
