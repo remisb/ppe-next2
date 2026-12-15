@@ -3,12 +3,18 @@ package topology
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/remisb/ppe-next2/internal/audit"
 )
 
 type fakeRepo struct {
 	versions []Version
+	events   []audit.Event
 }
 
 func (f *fakeRepo) Latest(context.Context) (Version, error) {
@@ -48,6 +54,63 @@ func (f *fakeRepo) Seed(_ context.Context, v Version) (bool, error) {
 	return true, nil
 }
 
+func (f *fakeRepo) draftAt() int {
+	return slices.IndexFunc(f.versions, func(v Version) bool { return v.State == Draft })
+}
+
+func (f *fakeRepo) Draft(context.Context) (Version, error) {
+	if i := f.draftAt(); i >= 0 {
+		return f.versions[i], nil
+	}
+	return Version{}, ErrNoDraft
+}
+
+func (f *fakeRepo) StartDraft(ctx context.Context, start func(Version) Version) (Version, error) {
+	if i := f.draftAt(); i >= 0 {
+		return f.versions[i], nil
+	}
+	latest, err := f.Latest(ctx)
+	if err != nil {
+		return Version{}, err
+	}
+	f.versions = append(f.versions, start(latest))
+	return f.versions[len(f.versions)-1], nil
+}
+
+func (f *fakeRepo) UpdateDraft(ctx context.Context, m DraftMutation) (Version, error) {
+	i := f.draftAt()
+	if i < 0 {
+		return Version{}, ErrNoDraft
+	}
+	latest, err := f.Latest(ctx)
+	if err != nil {
+		return Version{}, err
+	}
+	next, evs, err := m(f.versions[i], latest)
+	if err != nil {
+		return Version{}, err
+	}
+	f.versions[i], f.events = next, append(f.events, evs...)
+	return next, nil
+}
+
+func (f *fakeRepo) DeleteDraft(_ context.Context, m func(Version) ([]audit.Event, error)) error {
+	i := f.draftAt()
+	if i < 0 {
+		return ErrNoDraft
+	}
+	evs, err := m(f.versions[i])
+	if err != nil {
+		return err
+	}
+	f.versions, f.events = slices.Delete(f.versions, i, i+1), append(f.events, evs...)
+	return nil
+}
+
+type fakePeople [][]Holding
+
+func (p fakePeople) Holdings(context.Context) ([][]Holding, error) { return p, nil }
+
 func TestService(t *testing.T) {
 	ctx := context.Background()
 	now := time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC)
@@ -72,5 +135,143 @@ func TestService(t *testing.T) {
 	}
 	if len(v.Body.Groups) == 0 || v.CreatedByUserID != nil {
 		t.Errorf("seeded body or author wrong: %+v", v.Summary)
+	}
+}
+
+// TestServiceDraft: Edit draft, item edits, Check draft, Publish and Discard
+// (ADR 0011 decisions 9 to 13, the handoff's acceptance checks).
+func TestServiceDraft(t *testing.T) {
+	ctx := context.Background()
+	now := time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC)
+	tick := func() time.Time { now = now.Add(time.Second); return now }
+	actor := uuid.New()
+	repo := &fakeRepo{}
+	// Two multi-picked Materials, and a holder of Plastic.
+	people := fakePeople{
+		{{Path: "welding/material", Tag: "black", Record: "r1"}, {Path: "welding/material", Tag: "stainless", Record: "r1"}},
+		{{Path: "welding/material", Tag: "plastic", Record: "r2"}},
+	}
+	svc := NewService(repo, WithClock(tick), WithPeople(people))
+	if err := svc.EnsureSeeded(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Draft(ctx); !errors.Is(err, ErrNoDraft) {
+		t.Fatalf("no draft: %v", err)
+	}
+	if _, err := svc.StartDraft(ctx, uuid.Nil); !errors.Is(err, ErrInvalidItem) {
+		t.Errorf("no actor: %v", err)
+	}
+	d, err := svc.StartDraft(ctx, actor)
+	if err != nil || d.Number != 2 || d.State != Draft || d.Base != 1 || len(d.Changes) != 0 || len(d.Problems) != 0 {
+		t.Fatalf("started = %+v, %v", d, err)
+	}
+	if again, err := svc.StartDraft(ctx, actor); err != nil || again.Number != 2 || len(repo.versions) != 2 {
+		t.Errorf("a second Edit draft opens the same draft: %+v, %v", again.Summary, err)
+	}
+	if _, err := svc.Publish(ctx, d.UpdatedAt, actor); !errors.Is(err, ErrNoChanges) {
+		t.Errorf("nothing to publish: %v", err)
+	}
+
+	// Material becomes one, Plastic is retired, Grinding is new in Cutting and working.
+	material, _ := d.Body.Group("material")
+	material.Choice = One
+	if d, err = svc.SaveGroup(ctx, material, actor); err != nil {
+		t.Fatal(err)
+	}
+	plastic, _ := d.Body.Tag("plastic")
+	plastic.Retired = true
+	if d, err = svc.SaveTag(ctx, plastic, actor); err != nil {
+		t.Fatal(err)
+	}
+	if d, err = svc.SaveTag(ctx, Tag{Code: "grinding", Labels: Labels{EN: "Grinding"}}, actor); err != nil {
+		t.Fatal(err)
+	}
+	cutting, _ := d.Body.Group("cutting")
+	cutting.Tags = append(cutting.Tags, "grinding")
+	if d, err = svc.SaveGroup(ctx, cutting, actor); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.SaveGroup(ctx, Group{Code: "Bad Code", Choice: Many}, actor); !errors.Is(err, ErrInvalidItem) {
+		t.Errorf("a bad code: %v", err)
+	}
+	if _, err := svc.SaveGroup(ctx, Group{Code: "x", Choice: "some"}, actor); !errors.Is(err, ErrInvalidItem) {
+		t.Errorf("a bad choice: %v", err)
+	}
+
+	byKind := map[string]Change{}
+	for _, c := range d.Changes {
+		byKind[c.Kind+" "+c.Item] = c
+	}
+	if c := byKind["rule group:material"]; c.Affected == nil || *c.Affected != 1 || !slices.Equal(c.Fields, []string{"choice"}) {
+		t.Errorf("Material one: %+v (one card holds two)", c)
+	}
+	if c := byKind["retired tag:plastic"]; c.Holders == nil || *c.Holders != 1 {
+		t.Errorf("Plastic retired: %+v", c)
+	}
+	if _, ok := byKind["new tag:grinding"]; !ok {
+		t.Errorf("Grinding new: %+v", d.Changes)
+	}
+	if c := byKind["links group:cutting"]; !slices.Equal(c.Fields, []string{"tags"}) {
+		t.Errorf("Cutting's tags: %+v", c)
+	}
+	if d.CardsToFix == nil || *d.CardsToFix != 1 {
+		t.Errorf("cards to fix = %v, want 1 (a retired tag held before stays)", d.CardsToFix)
+	}
+
+	// A published item is retired, never deleted; a new one may be.
+	if _, err := svc.DeleteTag(ctx, "plastic", actor); !errors.Is(err, ErrPublishedItem) {
+		t.Errorf("delete published: %v", err)
+	}
+	if _, err := svc.DeleteGroup(ctx, "nope", actor); !errors.Is(err, ErrItemNotFound) {
+		t.Errorf("delete missing: %v", err)
+	}
+	if d, err = svc.SaveGroup(ctx, Group{Code: "stray", Labels: Labels{EN: "Stray"}, Choice: Many, Tags: []string{"grinding"}}, actor); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(d.Problems, func(p Problem) bool { return p.Code == ProblemUnreachable && p.Item == "group:stray" }) {
+		t.Errorf("Check draft finds the unreachable group: %+v", d.Problems)
+	}
+	if _, err := svc.Publish(ctx, d.UpdatedAt, actor); !errors.Is(err, ErrNotPublishable) {
+		t.Errorf("publish with a problem: %v", err)
+	}
+	if d, err = svc.DeleteGroup(ctx, "stray", actor); err != nil || len(d.Problems) != 0 {
+		t.Fatalf("delete the new group: %+v, %v", d.Problems, err)
+	}
+
+	// Publish needs the draft as last read.
+	if _, err := svc.Publish(ctx, d.UpdatedAt.Add(-time.Second), actor); !errors.Is(err, ErrDraftChanged) {
+		t.Errorf("stale publish: %v", err)
+	}
+	v, err := svc.Publish(ctx, d.UpdatedAt, actor)
+	if err != nil || v.Number != 2 || v.State != Published || v.PublishedAt == nil || v.PublishedByUserID == nil || *v.PublishedByUserID != actor {
+		t.Fatalf("published = %+v, %v", v.Summary, err)
+	}
+	if latest, _ := svc.Latest(ctx); latest.Number != 2 {
+		t.Errorf("latest = %d", latest.Number)
+	}
+	if len(repo.events) != 1 || repo.events[0].Event != EventPublished || repo.events[0].EntityType != Entity || repo.events[0].EntityID != AuditEntityID {
+		t.Fatalf("events = %+v", repo.events)
+	}
+	if _, err := svc.Draft(ctx); !errors.Is(err, ErrNoDraft) {
+		t.Errorf("no draft after publishing: %v", err)
+	}
+
+	// A later draft restores Plastic, then is discarded.
+	if d, err = svc.StartDraft(ctx, actor); err != nil || d.Number != 3 {
+		t.Fatalf("draft 3: %+v, %v", d.Summary, err)
+	}
+	plastic, _ = d.Body.Tag("plastic")
+	plastic.Retired = false
+	if d, err = svc.SaveTag(ctx, plastic, actor); err != nil || len(d.Changes) != 1 || d.Changes[0].Kind != ChangeRestored {
+		t.Fatalf("restored: %+v, %v", d.Changes, err)
+	}
+	if err := svc.Discard(ctx, actor); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Draft(ctx); !errors.Is(err, ErrNoDraft) || len(repo.events) != 2 || repo.events[1].Event != EventDraftDiscarded {
+		t.Errorf("discarded: %v, %+v", err, repo.events)
+	}
+	if err := svc.Discard(ctx, actor); !errors.Is(err, ErrNoDraft) {
+		t.Errorf("discard nothing: %v", err)
 	}
 }

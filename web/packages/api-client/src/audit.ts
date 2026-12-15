@@ -40,6 +40,8 @@ export const AUDIT_EVENTS = [
   'employee.migris_submitted',
   'employee.migris_updated',
   'competence.qualifications_changed',
+  'competence.topology_published',
+  'competence.topology_draft_discarded',
   'employee.photo_added',
   'employee.photo_uses_changed',
   'employee.photo_default_changed',

@@ -6,11 +6,11 @@ versions that never change once published, and the rules that check a topology a
 choices against it. Decisions in [ADR 0011](../architecture/adr/0011-qualifications-topology.md);
 the client's lists and acceptance checks are the implementation handoff of 2026-12-15.
 
-**Status: slices Q1 to Q4 built**: the schema, version 1 seeded by a migration, the rules in Go and
+**Status: slices Q1 to Q5a built**: the schema, version 1 seeded by a migration, the rules in Go and
 TypeScript, the read routes and the permissions (Q1, WARE-76); a person's card (Q2) and the Employees
 list's compact line and filters (Q3), in [qualification-service.md](qualification-service.md);
-Administration's read-only view (Q4, WARE-79, below). To come: the draft, Check draft and Publish
-(Q5), item locks (Q6).
+Administration's read-only view (Q4, WARE-79) and the draft, item by item, Check draft, Publish and
+Discard draft (Q5a, WARE-80), below. To come: the canvas (Q5b), item locks (Q6).
 
 - **Package:** `internal/competence/topology` (the Competence context's first module, ADR 0001):
   `topology.go` (the body, `Parse`, `Labels.In`, the embedded `seed.json`), `check.go` (`Check`),
@@ -127,9 +127,10 @@ A rule a newer version tightened (a group became `one`, or required) is found th
 person's data keeps its values (Publish never rewrites it, decision 10) until their card is next
 saved, which then asks to fix it.
 
-For Q5: a change that takes a path away (a tag moved to another group, an `opens` link removed)
-turns the choices held there into `unknown_path`, which the card cannot fix by a choice. Publish
-must say how many people hold such choices, and the card must offer to drop them.
+A change that takes a path away (a tag moved to another group, an `opens` link removed) turns the
+choices held there into `unknown_path` (or `unknown_tag`, `not_opened`), which the card cannot fix
+by a choice: Publish counts the cards it breaks (below), and the card lists such choices with
+**Take away** ([qualification-service.md](qualification-service.md), "The staff app").
 
 ## Routes
 
@@ -138,6 +139,14 @@ must say how many people hold such choices, and the card must offer to drop them
 | `GET /api/v1/qualifications/topology` | `competence.qualification.read` or `competence.topology.read` | the newest published version, with its body; 404 `topology.none_published` when there is none |
 | `GET /api/v1/qualifications/topology/versions` | `competence.topology.read` | every version, newest first, without bodies |
 | `GET /api/v1/qualifications/topology/versions/{n}` | `competence.topology.read` | version n; 404 `topology.not_found` |
+| `GET /api/v1/qualifications/topology/draft` | `competence.topology.write` | the draft as its editors read it (below); 404 `topology.no_draft` |
+| `POST /api/v1/qualifications/topology/draft` | `competence.topology.write` | Edit draft: the draft, started from the newest published version when there is none |
+| `DELETE /api/v1/qualifications/topology/draft` | `competence.topology.write` | Discard draft; 204 |
+| `PUT /api/v1/qualifications/topology/draft/groups/{code}` | `competence.topology.write` | a group saved whole (the body's code is the address's); a new one when the code is new; answers the draft |
+| `DELETE /api/v1/qualifications/topology/draft/groups/{code}` | `competence.topology.write` | a group new in the draft, and every list naming it; 409 `topology.published_item` for a published one |
+| `PUT /api/v1/qualifications/topology/draft/tags/{code}` | `competence.topology.write` | a tag saved whole, likewise |
+| `DELETE /api/v1/qualifications/topology/draft/tags/{code}` | `competence.topology.write` | a tag new in the draft, likewise |
+| `POST /api/v1/qualifications/topology/draft/publish` | `competence.topology.write` | `{seen}`: Publish the draft as last read (its `updated_at`); answers the version |
 
 ## Administration's view (Q4)
 
@@ -163,6 +172,71 @@ topology**, read-only; in More on a phone.
   this screen alone (decided 15 Dec 2026); the Overview opens for every other Administration
   permission, not for this one, so a Manager starts here. The canvas (Open the canvas) is Q5's.
 
+## The draft (Q5a)
+
+ADR 0011 decision 13. One shared draft (the unique index), for **Manage the qualifications
+topology**; Q5b adds the canvas, Q6 item locks and Take over.
+
+- **Edit draft** (`StartDraft`) copies the newest published version's body into a draft numbered
+  after the last version; two at once meet the unique index and both answer the same draft.
+- **Item by item** (`edit.go`): a group or tag is saved whole by its code (`PutGroup`, `PutTag`), the
+  other items as they are, under the draft's row lock (`UpdateDraft`, `FOR UPDATE`), so two editors
+  of different items never overwrite each other: an exception to the domain contract's "update
+  replaces every field" (ADR 0011, Consequences). A save refuses only what no draft may hold
+  (`topology.invalid_item`: a bad code, a choice other than one or many, a negative minimum, an item
+  listed twice, a label over 120 or a description over 1000 characters in a language); the rest is
+  Check draft's. Only an item new in the draft is deleted
+  (`DeleteGroup`, `DeleteTag`, which also take it out of every list naming it); a published one is
+  retired. Codes cannot change (the code is the item's address). Edits record no event.
+- **The draft as read** (`DraftView`): the version, `base` (the published version it is compared
+  with), `problems` (`CheckDraft`: Check, and `published_removed` for a published item the draft no
+  longer has), `changes` (`Diff`: `new`, `retired`, `restored`, `edited` with fields `labels`,
+  `description`; `rule` with `choice`, `min`, `top`, `record`; `links` with `tags`, `groups`, `opens`;
+  the groups first, each in the draft's order), each with its effect, and `cards_to_fix`.
+- **Effects** (`effects.go`, over the port `People`, which `cmd/api/wire_competence.go` answers from
+  the qualification module's list): every live person's choices are checked against the published
+  version and the draft (`Validate`, all held choices kept); a card with a problem the draft finds
+  and the published version does not is one to fix. A retired tag counts its holders; any other
+  change but `new`, `edited` and `restored` counts the cards whose new problems lie under its item
+  (a path naming its code).
+- **Publish** (`Publish`, `{seen}`) refuses a draft changed since it was read (409
+  `topology.draft_changed`), one Check draft finds a problem in (400 `topology.not_publishable` with
+  `topology_problems`), and one that changes nothing (400 `topology.no_changes`; the canvas's layout
+  is not a change), all checked again under the draft's lock; then the draft becomes published (the
+  guard allows a draft's one change to published) and `competence.topology_published` records it.
+  People's choices are not touched (decision 10).
+- **Discard draft** deletes it; `competence.topology_draft_discarded` records its number and changes.
+- **Audit:** both on entity `qualifications_topology`, id `topology.AuditEntityID` (one topology), in
+  the Audit log's Settings area. Publish: before `{version}` (the version replaced), after
+  `{version, changes, cards_to_fix}`; Discard: before `{version, changes}`.
+
+### The editor
+
+Administration's `/admin/qualifications/draft` (`routes/qualifications-draft.tsx`, helpers
+`lib/topology-draft.ts`); the version view's **Edit draft** starts the draft and opens it.
+
+- The **outline** with each group's and tag's name a button, marked New, Restored, Changed or
+  Problem; tags no group lists below it. The **inspector** beside it (sticky from `lg`; on a phone
+  brought into view when an item is chosen): the labels and description in English (required),
+  Lithuanian and Russian; a group's choice (One, Many) and minimum, or that it is a record group; its
+  tags and groups inside it, or the groups a tag opens, each in card order (up, down, take out), one
+  added from a list or **New tag…** / **New group…** (English label and code, the code made from the
+  label until typed; a new group inside the group or opened by the tag; **New top-level group…**
+  under the outline);
+  **Save** and **Undo changes** for the form; **Retire** / **Restore** and, for an item new in the
+  draft, **Delete…** at once.
+- **Check draft**, **Changes in this draft** with each change's effect, **Publish…** (a sheet: every
+  change and its effect, the cards to fix, **Publish version n**, refused while Check draft finds a
+  problem or nothing changed; a draft changed since it was read is read again and said so) and
+  **Discard draft…** (asks first) in the header's ⋯.
+- The draft is read again every 15 seconds while the page is in view; a failed re-read keeps the
+  draft shown, one someone else published or discarded is said to be gone, and a form someone else's
+  save changed under an unsaved edit says so (Q6 adds locks). While the form holds unsaved changes,
+  choosing another item or leaving asks first, and New… and Publish… wait for Save or Undo.
+- Check draft, the changes and their effects are decided by Go alone (`CheckDraft`, `Diff`,
+  `effects`, no TypeScript twin, unlike Check and Validate, ADR 0011 decision 20): the editor shows
+  the server's answer to each save.
+
 ## Permissions
 
 `competence.qualification.read` (**See qualifications**), `competence.qualification.write`
@@ -180,6 +254,16 @@ versions (an existing built-in keeps its stored permissions).
   `postgres_test.go` (version 1, the guard, one draft, the seed put back).
 - `@ppe/topology`: `vectors.test.ts` (the same cases), `labels.test.ts`, `outline.test.ts` (Q4: the
   order, the tags that open a group, shared tags, nesting, a group nothing reaches, a loop once).
+- Q5a: `edit_test.go` (`TestEdits`: what an item save refuses, deletes cleaning every list,
+  `CheckDraft`'s `published_removed`, `Diff`'s kinds and fields); `service_test.go` (`TestServiceDraft`: Edit draft once, item saves and
+  refusals, the changes and their effects, Check draft, deleting only a new item, Publish only of the
+  draft as read, a later draft restoring, Discard); `postgres_test.go`
+  (`TestPostgresTopologyDraft`, as `ppe_app`: two Edit drafts at once, Publish and its guard, Discard,
+  the events, an unknown actor); `cmd/api` `TestPostgresQualificationTopologyDraftHTTP` (the
+  acceptance checks: Material made one keeps a two-Material card until saved, retired Plastic stays
+  held and listed, restored by a later draft; a link taken away counted, reported `unknown_path`
+  after Publish, saved without), `routes_test.go`, `http_errors_test.go`;
+  Administration's `lib/topology-draft.test.ts`; `@ppe/audit` `describe.test.ts` (a Publish's changes).
 - Administration: `routes/qualifications.test.tsx` (the outline's words, the empty preview, Russian),
   `lib/router.test.ts` (the version in the address; See the topology alone opens this screen, not the
   Overview); `@ppe/qualifications`' `card-editor.test.tsx`; e2e: a manager's Administration is this

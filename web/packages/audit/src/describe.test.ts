@@ -53,6 +53,26 @@ describe('auditChanges', () => {
     ).toEqual([{ key: 'providers', label: 'Providers', before: 'Telia', after: 'Telia (sim@telia.lt, Biz 10 GB), Bitė' }])
   })
 
+  it('lists a published topology’s changes by their kind and code', () => {
+    expect(
+      auditChanges({
+        before: { version: 1 },
+        after: {
+          version: 2,
+          changes: [
+            { kind: 'retired', item: 'tag:plastic', holders: 1 },
+            { kind: 'rule', item: 'group:material', fields: ['choice'], affected: 1 },
+          ],
+          cards_to_fix: 1,
+        },
+      }),
+    ).toEqual([
+      { key: 'changes', label: 'Changes', before: null, after: 'Retired plastic, Rule changed material' },
+      { key: 'cards_to_fix', label: 'Cards to fix', before: null, after: '1' },
+      { key: 'version', label: 'Version', before: '1', after: '2' },
+    ])
+  })
+
   it('shows a mail template’s parts', () => {
     expect(
       auditChanges({

@@ -6,14 +6,17 @@ import { compactLines, draftFindings, labelIn, type OutlineEntry, type OutlineGr
 import { Badge } from '@ppe/ui/components/badge'
 import { Button } from '@ppe/ui/components/button'
 import { Select } from '@ppe/ui/components/field'
-import { EmptyState, Loaded, PageHeader } from '@ppe/ui/components/states'
+import { ActionError, EmptyState, Loaded, PageHeader } from '@ppe/ui/components/states'
+import { useAction } from '@ppe/ui/lib/use-action'
 import { formatDate } from '@ppe/ui/lib/dates'
 import { useLoad } from '@ppe/ui/lib/use-load'
 import { cn } from '@ppe/ui/lib/utils'
-import { useId, useState } from 'react'
+import { type ReactNode, useId, useState } from 'react'
 
 import { t } from '@/i18n'
 import type { Route } from '@/lib/router'
+
+import { DraftEditor } from './qualifications-draft'
 
 const lang = () => currentLang()
 const name = (labels: TopologyGroup['labels']) => labelIn(labels, lang())
@@ -34,13 +37,22 @@ function versionText(v: TopologySummary, timeZone: string | undefined): string {
 }
 
 /**
- * The qualifications topology, read-only (ADR 0011, WARE-79): a version
- * chosen by its number in the address (else the newest published), as an
- * outline and as the card it builds, to try without saving. Opened by See
- * the qualifications topology; editing is a later slice's.
+ * The qualifications topology (ADR 0011, WARE-79): a version chosen by its
+ * number in the address (else the newest published), as an outline and as
+ * the card it builds, to try without saving; opened by See the
+ * qualifications topology. Manage the qualifications topology adds Edit
+ * draft, the draft's editor at /qualifications/draft (WARE-80).
  */
 export function QualificationsPage({ route, navigate }: { route: Extract<Route, { name: 'qualifications' }>; navigate: (to: Route) => void }) {
+  const { session } = useApi()
+  if (route.draft && session?.can('competence.topology.write')) return <DraftEditor navigate={navigate} />
+  return <VersionView route={route} navigate={navigate} />
+}
+
+function VersionView({ route, navigate }: { route: Extract<Route, { name: 'qualifications' }>; navigate: (to: Route) => void }) {
   const { client, session } = useApi()
+  const editor = session?.can('competence.topology.write') ?? false
+  const start = useAction()
   const tz = useLoad(() => client.settings()).data?.timezone
   const versions = useLoad(() => client.qualifications.versions())
   const shown = route.version ?? versions.data?.find((v) => v.state === 'published')?.number
@@ -50,11 +62,25 @@ export function QualificationsPage({ route, navigate }: { route: Extract<Route, 
 
   return (
     <>
-      <PageHeader title={w.title} description={w.description} />
+      <PageHeader
+        title={w.title}
+        description={w.description}
+        primary={
+          editor
+            ? {
+                label: w.editDraft,
+                disabled: start.pending,
+                onClick: () =>
+                  void start.run(() => client.qualifications.startDraft()).then((ok) => ok && navigate({ name: 'qualifications', draft: true })),
+              }
+            : undefined
+        }
+      />
+      <ActionError error={start.error} />
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
           <Badge variant="secondary">{w.readOnly}</Badge>
-          {session?.can('competence.topology.write') ? null : w.readOnlyHint}
+          {editor ? null : w.readOnlyHint}
         </p>
         {versions.data && versions.data.length > 0 ? (
           <label htmlFor={pickerId} className="grid gap-1.5 text-sm font-medium sm:min-w-72">
@@ -92,8 +118,19 @@ export function QualificationsPage({ route, navigate }: { route: Extract<Route, 
   )
 }
 
+/**
+ * The outline as the draft's editor uses it: each group's and tag's name a
+ * button that selects it ("group:<code>", "tag:<code>"), with its marks
+ * (New, Retired, a problem) beside it.
+ */
+export interface OutlinePick {
+  selected: string | null
+  onSelect: (item: string) => void
+  marks: ReadonlyMap<string, readonly string[]>
+}
+
 /** The topology as a list: on a phone and to a screen reader, what the canvas will draw. */
-export function Outline({ topology }: { topology: Topology }) {
+export function Outline({ topology, pick, extra }: { topology: Topology; pick?: OutlinePick | undefined; extra?: ReactNode }) {
   const headingId = useId()
   const w = t.qualifications
   return (
@@ -107,23 +144,24 @@ export function Outline({ topology }: { topology: Topology }) {
       <ul className="grid gap-4">
         {outline(topology).map((e) => (
           <li key={e.group.code}>
-            <GroupLines node={e} entry={e} />
+            <GroupLines node={e} entry={e} pick={pick} />
           </li>
         ))}
       </ul>
+      {extra}
     </section>
   )
 }
 
 /** One group: its name, rule and code; who opens it; its description; its tags; its child groups, nested. */
-function GroupLines({ node, entry }: { node: OutlineGroup; entry?: OutlineEntry }) {
+function GroupLines({ node, entry, pick }: { node: OutlineGroup; entry?: OutlineEntry; pick?: OutlinePick | undefined }) {
   const w = t.qualifications
   const g = node.group
   const about = labelIn(g.description, lang())
   return (
     <div className="grid gap-1.5 text-sm">
       <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <span className="font-semibold">{name(g.labels)}</span>
+        <ItemName item={`group:${g.code}`} label={name(g.labels)} pick={pick} className="font-semibold" />
         <span className="text-muted-foreground">
           · {ruleText(g)}
           {g.top ? ` · ${w.topLevel}` : null}
@@ -150,7 +188,12 @@ function GroupLines({ node, entry }: { node: OutlineGroup; entry?: OutlineEntry 
             const tagAbout = labelIn(x.tag.description, lang())
             return (
               <li key={x.tag.code} className="flex flex-wrap items-baseline gap-x-2">
-                <span className={cn(x.tag.retired && 'text-muted-foreground line-through')}>{name(x.tag.labels)}</span>
+                <ItemName
+                  item={`tag:${x.tag.code}`}
+                  label={name(x.tag.labels)}
+                  pick={pick}
+                  className={cn(x.tag.retired && 'text-muted-foreground line-through')}
+                />
                 <code className="text-xs text-muted-foreground">{x.tag.code}</code>
                 {x.tag.retired ? <Badge variant="outline">{w.retired}</Badge> : null}
                 {x.opens.length > 0 ? <span className="text-muted-foreground">→ {names(x.opens)}</span> : null}
@@ -165,7 +208,7 @@ function GroupLines({ node, entry }: { node: OutlineGroup; entry?: OutlineEntry 
         <ul className="grid gap-3 border-l-2 border-border pl-3">
           {node.children.map((c) => (
             <li key={c.group.code}>
-              <GroupLines node={c} />
+              <GroupLines node={c} pick={pick} />
             </li>
           ))}
         </ul>
@@ -235,3 +278,30 @@ export function Preview({ topology }: { topology: Topology }) {
   )
 }
 
+
+/** An item's name: plain, or in the editor a button that selects it, with its marks. */
+export function ItemName({ item, label, pick, className }: { item: string; label: string; pick?: OutlinePick | undefined; className?: string | undefined }) {
+  if (!pick) return <span className={className}>{label}</span>
+  const marks = pick.marks.get(item) ?? []
+  return (
+    <>
+      <button
+        type="button"
+        aria-pressed={pick.selected === item}
+        onClick={() => pick.onSelect(item)}
+        className={cn(
+          'min-h-8 rounded-md px-1.5 text-left underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring',
+          pick.selected === item && 'bg-primary text-primary-foreground hover:no-underline',
+          className,
+        )}
+      >
+        {label}
+      </button>
+      {marks.map((m) => (
+        <Badge key={m} variant={m === 'problem' ? 'destructive' : 'warning'}>
+          {t.qualifications.marks[m as keyof typeof t.qualifications.marks] ?? m}
+        </Badge>
+      ))}
+    </>
+  )
+}

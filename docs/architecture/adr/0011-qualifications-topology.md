@@ -3,7 +3,8 @@
 - **Status:** accepted (decisions made 2026-12-15); being built in six slices: Q1 (this record, the
   schema, the seeded version 1, the rule engine in Go and TypeScript, the read routes, WARE-76) built;
   Q2 (a person's card, WARE-77) built; Q3 (the Employees list's compact line and filters, WARE-78) built; Q4 (Administration's
-  read-only view, WARE-79) built; Q5 (the draft, Check and Publish) and Q6 (item locks) to come
+  read-only view, WARE-79) built; Q5a (the draft item by item, Check draft, Publish, WARE-80) built;
+  Q5b (the canvas) and Q6 (item locks) to come
 - **Date:** 2026-12-15
 - **Scope:** backend (Go API, a new Postgres schema `competence`), frontend (a new package
   `@ppe/topology`; later the staff app's Qualifications and Administration's topology screen)
@@ -113,7 +114,8 @@ the defaults this record adds where the handoff left a choice (marked *default*)
     and Manager all but managing the topology. A person's qualifications are personal data, not
     special care.
 20. **One rule engine, twice.** Go decides on save and publish; `@ppe/topology` gives the browser the
-    same answers for the card, Check draft and the filters. Both read the cases in
+    same answers for the card and the filters (Check draft, the draft's changes and their effects are
+    the server's alone, answered with each save of the draft: Q5a). Both read the cases in
     `testdata/topology/` (as `@ppe/mrz` and `internal/personnel/mrz` share `testdata/mrz/`).
 21. **Audit events** (*default*): `competence.qualifications_changed` on a person (the tags added and
     removed), and the topology's Publish, Discard draft and Take over. Edits inside the draft are not

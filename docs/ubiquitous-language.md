@@ -1677,6 +1677,19 @@ Documents sections); sealed types, templates, the worker and moving the records 
 - **Code:** `components/qualifications.tsx` (its editor `@ppe/qualifications`' `CardEditor`), `PUT /api/v1/qualifications/employees/{id}`. **UI:**
   Qualifications (tab), Edit Qualifications…, Add Welding Capability.
 
+### Draft, Edit draft, Check draft, Publish, Discard draft
+- **Brief:** the one shared **draft** of the qualifications topology, which whoever may manage the
+  topology changes item by item and then publishes as the next version, or discards.
+- **Detail:** **Edit draft** starts it from the newest published version (or opens it). Each group
+  and tag is saved on its own; a published one is **Retired** (and **Restored**), never deleted; one
+  new in the draft may be **Deleted**. **Check draft** lists what keeps it from being published.
+  **Publish…** lists every change and its effect on people's cards; publishing never rewrites anyone's
+  choices. **Discard draft…** drops it. A choice a newer version took away is shown on the card with
+  **Take away**.
+- **Code:** `topology.Service` (`StartDraft`, `SaveGroup`, `SaveTag`, `Publish`, `Discard`), `CheckDraft`, `Diff`;
+  `routes/qualifications-draft.tsx`. **UI:** Draft, Edit draft, Check draft, Publish…, Publish version n,
+  Discard draft…, Retire group, Retire tag, Restore, New tag…, New group…, Take away.
+
 ### Outline, Card preview
 - **Brief:** Administration's read-only **Qualifications topology** screen shows a version of the
   topology as an **outline** (each group, its rule, its tags and what each opens) and a **card
@@ -1923,6 +1936,8 @@ Document Vault (decided, not built; ADR 0008):
 | Welding Capability / Process / Scope / Material | Suvirinimo gebėjimas / Procesas / Apimtis / Medžiaga | Сварочный навык / Процесс / Область / Материал |
 | Other Skills / Level | Kiti įgūdžiai / Lygis | Другие навыки / Уровень |
 | Read-only / Outline / Card preview / Clear the card | Tik skaityti / Sąrašas / Kortelės peržiūra / Išvalyti kortelę | Только чтение / Список / Просмотр карточки / Очистить карточку |
+| Draft / Edit draft / Check draft / Publish… / Discard draft… | Juodraštis / Redaguoti juodraštį / Tikrinti juodraštį / Paskelbti… / Atmesti juodraštį… | Черновик / Редактировать черновик / Проверить черновик / Опубликовать… / Отменить черновик… |
+| Retire / Restore / New tag… / New group… / Take away | Nebenaudoti / Grąžinti / Nauja žyma… / Nauja grupė… / Pašalinti | Вывести / Вернуть / Новая метка… / Новая группа… / Снять |
 | Document / Documents (also the employee page's section) | Dokumentas / Dokumentai | Документ / Документы |
 | Type (document type) / Version / Origin / Linked to | Tipas / Versija / Kilmė / Susieta su | Тип / Версия / Происхождение / Связан с |
 | Uploaded / Generated / Kept automatically / Signed / Added (origins) | Įkelta / Sugeneruota / Išsaugota automatiškai / Pasirašyta / Pridėta | Загружено / Сформировано / Сохранено автоматически / Подписано / Добавлено |

@@ -50,6 +50,7 @@ type Format =
   | 'count'
   | 'vaultType'
   | 'labels'
+  | 'topologyChanges'
 
 /**
  * The fields shown, in the order shown, and how their values read. A field not
@@ -172,6 +173,9 @@ const fields: [key: keyof AuditText['fields'], format: Format][] = [
   ['qualifications_removed', 'list'],
   ['topology_version', 'text'],
   ['qualifications', 'text'],
+  // The qualifications topology's Publish and Discard draft (ADR 0011): each change as its kind and item.
+  ['changes', 'topologyChanges'],
+  ['cards_to_fix', 'count'],
   ['hold_until', 'text'],
   ['hold_reason', 'text'],
   ['documents', 'text'],
@@ -362,6 +366,13 @@ function format(value: unknown, how: Format, options: DescribeOptions): string |
       // Names, from before migration 0039; since then each with its e-mail and plan.
       if (!Array.isArray(value)) return String(value)
       return value.length === 0 ? t.none : value.map(providerText).join(', ')
+    case 'topologyChanges':
+      if (!Array.isArray(value)) return String(value)
+      return value.length === 0
+        ? t.none
+        : value
+            .map((c: { kind?: string; item?: string }) => `${t.topologyChanges[String(c.kind)] ?? String(c.kind)} ${String(c.item ?? '').replace(/^(group|tag):/, '')}`)
+            .join(', ')
     case 'photoUses':
       if (!Array.isArray(value)) return String(value)
       return value.length === 0 ? t.none : value.map((u) => t.photoUses[String(u)] ?? String(u)).join(', ')

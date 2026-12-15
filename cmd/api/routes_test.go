@@ -1240,6 +1240,14 @@ var policy = map[string]rule{
 	"PUT /api/v1/qualifications/employees/{id}":                                 {role.QualificationsManage, "managers"},
 	"GET /api/v1/qualifications/topology/versions":                              {role.TopologyRead, "managers"},
 	"GET /api/v1/qualifications/topology/versions/{n}":                          {role.TopologyRead, "managers"},
+	"GET /api/v1/qualifications/topology/draft":                                 {role.TopologyManage, "admins"},
+	"POST /api/v1/qualifications/topology/draft":                                {role.TopologyManage, "admins"},
+	"DELETE /api/v1/qualifications/topology/draft":                              {role.TopologyManage, "admins"},
+	"PUT /api/v1/qualifications/topology/draft/groups/{code}":                   {role.TopologyManage, "admins"},
+	"DELETE /api/v1/qualifications/topology/draft/groups/{code}":                {role.TopologyManage, "admins"},
+	"PUT /api/v1/qualifications/topology/draft/tags/{code}":                     {role.TopologyManage, "admins"},
+	"DELETE /api/v1/qualifications/topology/draft/tags/{code}":                  {role.TopologyManage, "admins"},
+	"POST /api/v1/qualifications/topology/draft/publish":                        {role.TopologyManage, "admins"},
 	"GET /api/v1/document-templates/fields":                                     {role.DocumentTemplatesManage, "admins"},
 	"POST /api/v1/document-templates":                                           {role.DocumentTemplatesManage, "admins"},
 	"GET /api/v1/document-templates/{id}":                                       {role.DocumentTemplatesManage, "admins"},
@@ -1289,6 +1297,18 @@ func (s *stubTopology) Seed(_ context.Context, v topology.Version) (bool, error)
 	}
 	s.versions = append(s.versions, v)
 	return true, nil
+}
+func (s *stubTopology) Draft(context.Context) (topology.Version, error) {
+	return topology.Version{}, topology.ErrNoDraft
+}
+func (s *stubTopology) StartDraft(context.Context, func(topology.Version) topology.Version) (topology.Version, error) {
+	return topology.Version{}, topology.ErrNoDraft
+}
+func (s *stubTopology) UpdateDraft(context.Context, topology.DraftMutation) (topology.Version, error) {
+	return topology.Version{}, topology.ErrNoDraft
+}
+func (s *stubTopology) DeleteDraft(context.Context, func(topology.Version) ([]audit.Event, error)) error {
+	return topology.ErrNoDraft
 }
 
 // stubQualifications knows no person.
