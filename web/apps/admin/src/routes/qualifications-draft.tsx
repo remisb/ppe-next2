@@ -29,6 +29,8 @@ const LANGS = ['en', 'lt', 'ru'] as const
 const MAX_LABEL = 120
 const MAX_DESCRIPTION = 1000
 const emptyBody: Topology = { format: 'ppe.topology.v1', groups: [], tags: [], layout: {} }
+/** A lock is renewed this often while held; it lapses 2 minutes after the last renewal (topology.LockTTL). */
+const RENEW_MS = 30_000
 /** An open editor reads the draft again this often (ADR 0011 decision 13: no push channel). */
 const REREAD_MS = 15_000
 
@@ -142,6 +144,26 @@ export function DraftEditor({ navigate }: { navigate: (to: Route) => void }) {
   }
 
   const start = () => void save(() => client.qualifications.startDraft())
+  /** The inspector's save: lost (the draft read again) when the item is another editor's, or its lock was taken over. */
+  const saveItem = async (item: Edited, lock: string | undefined): Promise<'saved' | 'lost' | 'failed'> => {
+    busy.current = true
+    try {
+      const q = client.qualifications
+      const next = await (item.kind === 'group' ? q.saveGroup(item.value, lock) : q.saveTag(item.value, lock))
+      setLoaded({ state: 'draft', draft: next })
+      action.clear()
+      return 'saved'
+    } catch (err) {
+      if (err instanceof ApiError && (err.code === 'topology.lock_lost' || err.code === 'topology.locked')) {
+        await load(true)
+        return 'lost'
+      }
+      action.fail(err)
+      return 'failed'
+    } finally {
+      busy.current = false
+    }
+  }
 
   if (loaded.state === 'loading') return <ListSkeleton />
   if (loaded.state === 'error') return <ErrorState error={loaded.error} onRetry={() => void load()} />
@@ -211,13 +233,17 @@ export function DraftEditor({ navigate }: { navigate: (to: Route) => void }) {
       action.fail(new Error(w.saveFirst))
       return
     }
-    if (tag) {
-      const x = body.tags.find((y) => y.code === tag)
-      if (x) void save(() => client.qualifications.saveTag({ ...x, opens: [...x.opens, to] }))
-      return
-    }
-    const g = body.groups.find((y) => y.code === from)
-    if (g) void save(() => client.qualifications.saveGroup({ ...g, groups: [...g.groups, to] }))
+    // From the item as the draft has it now; refused while another editor holds it (Q6).
+    void save(async () => {
+      const q = client.qualifications
+      const fresh = (await q.draft()).body
+      if (tag) {
+        const x = fresh.tags.find((y) => y.code === tag)
+        return x ? q.saveTag({ ...x, opens: [...x.opens, to] }) : q.draft()
+      }
+      const g = fresh.groups.find((y) => y.code === from)
+      return g ? q.saveGroup({ ...g, groups: [...g.groups, to] }) : q.draft()
+    })
   }
 
   return (
@@ -277,17 +303,17 @@ export function DraftEditor({ navigate }: { navigate: (to: Route) => void }) {
               item={selected}
               pending={action.pending}
               onDirty={setDirty}
-              onSave={(item) =>
-                save(() => (item.kind === 'group' ? client.qualifications.saveGroup(item.value) : client.qualifications.saveTag(item.value)))
-              }
-              onDelete={async () => {
+              onSave={saveItem}
+              onReload={() => load(true)}
+              onError={action.fail}
+              onDelete={async (lock) => {
                 const p = parseItem(selected)
                 if (!p) return
                 busy.current = true
                 let next: TopologyDraft | undefined
                 const ok = await action.run(
                   async () => {
-                    next = await (p.kind === 'group' ? client.qualifications.deleteGroup(p.code) : client.qualifications.deleteTag(p.code))
+                    next = await (p.kind === 'group' ? client.qualifications.deleteGroup(p.code, lock) : client.qualifications.deleteTag(p.code, lock))
                   },
                   { confirm: w.deleteQuestion(itemName(body, selected)) },
                 )
@@ -349,14 +375,20 @@ function Inspector({
   onSave,
   onDelete,
   onAdd,
+  onReload,
+  onError,
 }: {
   draft: TopologyDraft
   item: string
   pending: boolean
   onDirty: (dirty: boolean) => void
-  onSave: (item: Edited) => Promise<boolean>
-  onDelete: () => Promise<void>
+  /** Saves the item, with the inspector's lock when it holds one: lost when the lock (or the item) is another editor's. */
+  onSave: (item: Edited, lock: string | undefined) => Promise<'saved' | 'lost' | 'failed'>
+  onDelete: (lock: string | undefined) => Promise<void>
   onAdd: (item: NewItem) => void
+  /** Reads the draft again (the locks, another editor's saves). */
+  onReload: () => Promise<void>
+  onError: (err: unknown) => void
 }) {
   const w = t.qualifications
   const body = draft.body
@@ -368,9 +400,76 @@ function Inspector({
   const dirty = !!form && !!base && !sameItem(form.value, base.value)
   useEffect(() => onDirty(dirty), [dirty, onDirty])
   useEffect(() => () => onDirty(false), [onDirty])
-  // The draft read again: an untouched form follows it; a touched one says when someone else changed it.
+
+  // The item's lock (Q6, ADR 0011 decision 13): taken on the form's first change, renewed every 30 seconds
+  // while held, given up on Save, Undo or leaving. Another editor's lock makes the form read-only, with
+  // Take over; a lock taken over drops the form's unsaved changes at the next renew or save.
+  const { client } = useApi()
+  const which = parseItem(item) ?? { kind: 'group' as const, code: '' }
+  const [lock, setLock] = useState<string | null>(null)
+  const lockRef = useRef<string | null>(null)
+  lockRef.current = lock
+  const [lost, setLost] = useState(false)
+  const [resync, setResync] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const heldBy = draft.locks.find((l) => l.item === item && !l.mine)
+  const lockedByOther = !!heldBy && !lock
+  const dropped = async () => {
+    setLock(null)
+    setLost(true)
+    setResync(true)
+    await onReload()
+  }
+  const release = () => {
+    const l = lockRef.current
+    if (!l) return
+    setLock(null)
+    void client.qualifications.unlock(which.kind, which.code, l).catch(() => {})
+  }
+  const acquiring = useRef(false)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: taken once per first change
+  useEffect(() => {
+    // Not while the form is being set back (a lock lost or refused): its unsaved changes are going, not new.
+    if (!dirty || lock || resync || acquiring.current) return
+    acquiring.current = true
+    client.qualifications
+      .lock(which.kind, which.code)
+      .then(
+        (l) => setLock(l.lock),
+        async (err: unknown) => {
+          if (err instanceof ApiError && err.code === 'topology.locked') {
+            setResync(true)
+            await onReload()
+          } else onError(err)
+        },
+      )
+      .finally(() => {
+        acquiring.current = false
+      })
+  }, [dirty, lock, resync])
+  // biome-ignore lint/correctness/useExhaustiveDependencies: one timer per lock
+  useEffect(() => {
+    if (!lock) return
+    const timer = setInterval(() => {
+      client.qualifications.lock(which.kind, which.code, lock).catch(async (err: unknown) => {
+        if (err instanceof ApiError && err.code === 'topology.lock_lost') await dropped()
+      })
+    }, RENEW_MS)
+    return () => clearInterval(timer)
+  }, [lock])
+  // biome-ignore lint/correctness/useExhaustiveDependencies: given up once, on leaving
+  useEffect(() => () => release(), [])
+
+  // The draft read again: an untouched form follows it; a touched one says when someone else changed it;
+  // one whose lock was lost or refused is set back to the draft's.
   const now = current()
   useEffect(() => {
+    if (resync && now) {
+      setBase(now)
+      setForm(now)
+      setResync(false)
+      return
+    }
     if (!dirty && now && base && !sameItem(now.value, base.value)) {
       setBase(now)
       setForm(now)
@@ -380,23 +479,54 @@ function Inspector({
   const changedElsewhere = dirty && base && !sameItem(now.value, base.value)
   const headingId = `inspector-${item}`
 
+  const saveAs = async (next: Edited) => {
+    setSaving(true)
+    const had = lock
+    const result = await onSave(next, had ?? undefined)
+    setSaving(false)
+    if (result === 'saved') {
+      setBase(next)
+      setForm(next)
+      setLost(false)
+      release()
+    } else if (result === 'lost') {
+      if (had) setLost(true)
+      setLock(null)
+      setResync(true)
+    }
+  }
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     const value = { ...form.value, labels: trimmed(form.value.labels), description: trimmed(form.value.description) }
-    const next = { ...form, value } as Edited
-    if (await onSave(next)) {
-      setBase(next)
-      setForm(next)
-    }
+    await saveAs({ ...form, value } as Edited)
   }
+  // At once, from the item as the draft has it now (not as last read).
   const retire = async () => {
-    const next = { ...now, value: { ...now.value, retired: !now.value.retired } } as Edited
-    if (await onSave(next)) {
-      setBase(next)
-      setForm(next)
+    try {
+      const fresh = findItem((await client.qualifications.draft()).body, item)
+      if (!fresh) return
+      const v = fresh.kind === 'group' ? fresh.group : fresh.tag
+      await saveAs({ kind: fresh.kind, value: { ...v, retired: !v.retired } } as Edited)
+    } catch (err) {
+      onError(err)
     }
   }
-  const setValue = (patch: Partial<TopologyGroup> | Partial<TopologyTag>) => setForm({ ...form, value: { ...form.value, ...patch } } as Edited)
+  const takeOver = async () => {
+    try {
+      const l = await client.qualifications.takeOver(which.kind, which.code)
+      setLock(l.lock)
+      setLost(false)
+      setResync(true)
+      await onReload()
+    } catch (err) {
+      onError(err)
+    }
+  }
+  // An edit: the form's own again, so a "taken over" notice has been read.
+  const setValue = (patch: Partial<TopologyGroup> | Partial<TopologyTag>) => {
+    setLost(false)
+    setForm({ ...form, value: { ...form.value, ...patch } } as Edited)
+  }
   const labelsOf = (k: 'labels' | 'description', l: (typeof LANGS)[number], v: string) => setValue({ [k]: { ...form.value[k], [l]: v } })
   const isGroup = form.kind === 'group'
   const kicker = form.kind === 'tag' ? w.kickerTag : form.value.record ? w.kickerRecord : w.kickerGroup
@@ -423,7 +553,21 @@ function Inspector({
           {w.changedElsewhere}
         </p>
       ) : null}
-      <form onSubmit={(e) => void submit(e)} className="grid gap-4" noValidate>
+      {lost ? (
+        <p role="alert" className="rounded-md border border-destructive/50 px-3 py-2 text-sm">
+          {w.takenOver(heldBy?.name || w.anotherEditor)}
+        </p>
+      ) : null}
+      {lockedByOther ? (
+        <div role="status" className="grid gap-2 rounded-md bg-muted px-3 py-2 text-sm">
+          <p>{w.lockedNote(heldBy?.name || w.anotherEditor)}</p>
+          <Button type="button" size="sm" variant="outline" className="justify-self-start" onClick={() => void takeOver()}>
+            {w.takeOver}
+          </Button>
+        </div>
+      ) : null}
+      <form onSubmit={(e) => void submit(e)} noValidate>
+        <fieldset disabled={lockedByOther} className="grid min-w-0 gap-4">
         <fieldset className="grid gap-2">
           <legend className="mb-1 text-sm font-medium">{w.labels}</legend>
           {LANGS.map((l) => (
@@ -497,22 +641,31 @@ function Inspector({
           />
         )}
         <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
-          <Button type="submit" disabled={!dirty || pending || !form.value.labels.en?.trim()}>
+          <Button type="submit" disabled={!dirty || pending || saving || !form.value.labels.en?.trim()}>
             {w.saveItem}
           </Button>
-          <Button type="button" variant="outline" disabled={!dirty || pending} onClick={() => setForm(now)}>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!dirty || pending || saving}
+            onClick={() => {
+              setForm(now)
+              release()
+            }}
+          >
             {w.undo}
           </Button>
           <span className="flex-1" />
-          <Button type="button" variant="outline" disabled={pending || dirty} onClick={() => void retire()}>
+          <Button type="button" variant="outline" disabled={pending || saving || dirty} onClick={() => void retire()}>
             {now.value.retired ? w.restore : isGroup ? w.retireGroup : w.retireTag}
           </Button>
           {isNew(draft, item) ? (
-            <Button type="button" variant="outline" className="text-destructive" disabled={pending} onClick={() => void onDelete()}>
+            <Button type="button" variant="outline" className="text-destructive" disabled={pending || saving} onClick={() => void onDelete(lock ?? undefined)}>
               {w.deleteItem}
             </Button>
           ) : null}
         </div>
+        </fieldset>
       </form>
     </section>
   )
@@ -753,16 +906,18 @@ function NewItemSheet({ item, body, onClose, onAdded }: { item: NewItem; body: T
     const labels = { en: label.trim() }
     const ok = await action.run(async () => {
       const q = client.qualifications
+      // The parent as the draft has it now; refused while another editor holds it (Q6).
+      const fresh = (await q.draft()).body
       if (item.kind === 'tag') {
         await q.saveTag({ code: finalCode, labels, description: {}, opens: [], retired: false })
-        const into = body.groups.find((g) => g.code === item.into)
+        const into = fresh.groups.find((g) => g.code === item.into)
         next = into ? await q.saveGroup({ ...into, tags: [...into.tags, finalCode] }) : await q.draft()
         return
       }
       const top = !item.inside && !item.openedBy
       next = await q.saveGroup({ code: finalCode, labels, description: {}, choice, min: 0, top, record: false, groups: [], tags: [], retired: false })
-      const inside = item.inside ? body.groups.find((g) => g.code === item.inside) : undefined
-      const opener = item.openedBy ? body.tags.find((x) => x.code === item.openedBy) : undefined
+      const inside = item.inside ? fresh.groups.find((g) => g.code === item.inside) : undefined
+      const opener = item.openedBy ? fresh.tags.find((x) => x.code === item.openedBy) : undefined
       if (inside) next = await q.saveGroup({ ...inside, groups: [...inside.groups, finalCode] })
       if (opener) next = await q.saveTag({ ...opener, opens: [...opener.opens, finalCode] })
     })
@@ -888,6 +1043,17 @@ function PublishSheet({
           </ul>
         ) : null}
         {draft.cards_to_fix !== null ? <p className="text-sm">{w.cardsToFix(draft.cards_to_fix)}</p> : null}
+        {/* Publishing clears the locks (Q6): whoever is still editing loses their unsaved changes. */}
+        {draft.locks.some((l) => !l.mine) ? (
+          <p role="note" className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm">
+            {w.stillEditing(
+              draft.locks
+                .filter((l) => !l.mine)
+                .map((l) => `${l.name || w.anotherEditor} (${itemName(draft.body, l.item)})`)
+                .join(', '),
+            )}
+          </p>
+        ) : null}
         {blocked ? (
           <p role="alert" className="text-sm text-destructive">
             {blocked}

@@ -6,11 +6,12 @@ versions that never change once published, and the rules that check a topology a
 choices against it. Decisions in [ADR 0011](../architecture/adr/0011-qualifications-topology.md);
 the client's lists and acceptance checks are the implementation handoff of 2026-12-15.
 
-**Status: slices Q1 to Q5b built**: the schema, version 1 seeded by a migration, the rules in Go and
+**Status: slices Q1 to Q6 built**: the schema, version 1 seeded by a migration, the rules in Go and
 TypeScript, the read routes and the permissions (Q1, WARE-76); a person's card (Q2) and the Employees
 list's compact line and filters (Q3), in [qualification-service.md](qualification-service.md);
 Administration's read-only view (Q4, WARE-79) and the draft, item by item, Check draft, Publish and
-Discard draft (Q5a, WARE-80) and the canvas (Q5b, WARE-81), below. To come: item locks (Q6).
+Discard draft (Q5a, WARE-80), the canvas (Q5b, WARE-81) and item locks with Take over (Q6, WARE-82),
+below.
 
 - **Package:** `internal/competence/topology` (the Competence context's first module, ADR 0001):
   `topology.go` (the body, `Parse`, `Labels.In`, the embedded `seed.json`), `check.go` (`Check`),
@@ -21,7 +22,8 @@ Discard draft (Q5a, WARE-80) and the canvas (Q5b, WARE-81), below. To come: item
   Its `outline` (Q4) lists a version for Administration.
 - **Routes:** `cmd/api/qualification-routes.go`; wiring `cmd/api/wire_competence.go`.
 - **Migrations:** `0091_competence_topology` (schema `competence`, `competence.topology_versions`,
-  the guard, the Manager's three permissions), `0092_competence_topology_seed` (version 1).
+  the guard, the Manager's three permissions), `0092_competence_topology_seed` (version 1),
+  `0094_competence_topology_locks` (the draft's item locks, Q6).
 - **Client:** `@ppe/api-client`'s `qualifications` (`topology`, `versions`, `version`) and the
   `Topology*` types.
 
@@ -147,6 +149,9 @@ by a choice: Publish counts the cards it breaks (below), and the card lists such
 | `PUT /api/v1/qualifications/topology/draft/tags/{code}` | `competence.topology.write` | a tag saved whole, likewise |
 | `DELETE /api/v1/qualifications/topology/draft/tags/{code}` | `competence.topology.write` | a tag new in the draft, likewise |
 | `POST /api/v1/qualifications/topology/draft/publish` | `competence.topology.write` | `{seen}`: Publish the draft as last read (its `updated_at`); answers the version |
+| `POST /api/v1/qualifications/topology/draft/locks/{kind}/{code}` | `competence.topology.write` | `{lock}`: take the item's lock (`lock` null; 409 `topology.locked` while another editor's is live) or renew it (409 `topology.lock_lost` when it is no longer the item's); answers the lock, its holder's name |
+| `DELETE /api/v1/qualifications/topology/draft/locks/{kind}/{code}?lock=` | `competence.topology.write` | give up one's lock; 204, also when it is gone already |
+| `POST /api/v1/qualifications/topology/draft/locks/{kind}/{code}/take-over` | `competence.topology.write` | a new lock for the caller, ending another editor's; recorded |
 | `PUT /api/v1/qualifications/topology/draft/layout` | `competence.topology.write` | `{code: {x, y}}`: where groups sit on the canvas (Q5b); no change, and the draft's `updated_at` stays; 400 `topology.invalid_item` for a group the draft lacks or a place beyond ±100000 |
 
 ## Administration's view (Q4)
@@ -264,6 +269,38 @@ WARE-81. The topology drawn with xyflow (`@xyflow/react`, Administration's depen
   to itself, not twice), saved at once as the server has the item (refused while the inspector holds
   unsaved changes); **Tidy layout** saves every group's place. Links are taken away in the inspector.
 
+## Item locks (Q6)
+
+ADR 0011 decision 13, WARE-82: `lock.go`, `Service.Lock`, `Unlock`, `TakeOver`; migration 0094
+(`competence.topology_locks`: the draft's number, the item, the lock's own id, its holder, when taken
+and last renewed).
+
+- **An item being edited is Locked for others.** The inspector takes the item's lock on the form's
+  first change, renews it every 30 seconds while it holds it, and gives it up on Save, Undo or leaving
+  the item. A lock lapses `LockTTL` (2 minutes) after its last renewal, by the service's clock (a
+  closed tab, a sleeping laptop); a lapsed lock frees the item to the next editor. One's own live lock
+  is answered as it is (another tab).
+- **Each lock has an id**, which a renew and a save present (`?lock=` on the item's PUT and DELETE).
+  A renew or save with a lock is refused (`topology.lock_lost`) unless the item's lock row is that one
+  and the caller's (live or lapsed but not replaced), so an editor taken over is refused even after the
+  new holder has saved and let go. A lock's id is answered only to its holder. A save without a lock
+  (New…, a canvas link, Retire, Delete…) is refused (`topology.locked`) while another editor holds the
+  item, and ends another editor's lapsed lock on it, so the sleeper's later renew or save is refused
+  instead of overwriting it; the editor builds such a save from the item as the draft has it then, not
+  as last read.
+- **Take over** gives the caller a new lock on an item another editor holds; their next renew or save
+  is refused, which drops their form's unsaved changes and says who took over.
+  `competence.topology_lock_taken_over` records it (before: the version, the item, `held_by_user_id`;
+  after: the item); taking a lapsed lock records nothing. The "taken over" notice stays until the next
+  edit; the form is not locked again while it is set back.
+- **What editors see:** `DraftView.locks` are the live locks on items the draft has, each with its
+  holder's `name` (filled in by the API from the users, which Competence may not read; empty when the
+  holder cannot be read) and `mine`. Another's lock marks the item Locked in the outline and on the
+  canvas; its inspector is read-only, with a note naming the editor and **Take over**. The Publish dialog
+  lists who is still editing: Publish and Discard draft clear the locks (Discard by the cascade,
+  Publish in its transaction), dropping their unsaved changes. Locks are never in `versions/{n}`.
+- Lock changes run under the draft's row lock, so they serialise with Publish and Discard.
+
 ## Permissions
 
 `competence.qualification.read` (**See qualifications**), `competence.qualification.write`
@@ -296,6 +333,13 @@ versions (an existing built-in keeps its stored permissions).
   group refused); Administration's `lib/topology-canvas.test.ts` (the edges, Tidy layout's bands
   and columns, places from the layout, Find, what may be linked); e2e: a manager's screen opens on
   the canvas behind Caddy, whose CSP violations the run's last step counts; `spikes/xyflow-csp`.
+- Q6: `service_test.go` (`TestServiceLocks`: a lock keeps others' locks and saves out, its id hidden
+  from them and refused from them; a second tab; renew; Take over recorded; a taken-over editor's renew
+  and save refused, also once the new holder let go; a lapsed lock freed, and ended by a save over it;
+  Publish clearing), `postgres_test.go` (Discard with a live lock, as `ppe_app`), `cmd/api` `TestPostgresQualificationTopologyLocksHTTP`
+  (as `ppe_app`, two administrators: Locked by name, Take over, the stale save refused, a lapsed lock,
+  Publish clearing the locks), `routes_test.go`, `http_errors_test.go`; Administration's
+  `lib/topology-draft.test.ts` (the Locked mark).
 - Administration: `routes/qualifications.test.tsx` (the outline's words, the empty preview, Russian),
   `lib/router.test.ts` (the version in the address; See the topology alone opens this screen, not the
   Overview); `@ppe/qualifications`' `card-editor.test.tsx`; e2e: a manager's Administration is this

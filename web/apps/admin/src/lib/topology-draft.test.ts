@@ -21,6 +21,7 @@ const draft = (over: Partial<TopologyDraft>): TopologyDraft => ({
   problems: [],
   changes: [],
   cards_to_fix: 0,
+  locks: [],
   ...over,
 })
 
@@ -43,11 +44,18 @@ describe('the draft editor', () => {
         { kind: 'edited', item: 'group:material', fields: ['labels'] },
       ],
       problems: [{ code: 'unreachable', item: 'tag:grinding' }, { code: 'format' }],
+      locks: [
+        { item: 'group:level', lock: 'l1', user_id: 'u2', name: 'Ona', taken_at: '', renewed_at: '', expires_at: '', mine: false },
+        { item: 'tag:tig', lock: 'l2', user_id: 'u1', name: 'Me', taken_at: '', renewed_at: '', expires_at: '', mine: true },
+      ],
     })
     const m = marks(d)
     expect(m.get('tag:grinding')).toEqual(['new', 'problem'])
     expect(m.get('tag:plastic')).toBeUndefined()
     expect(m.get('group:material')).toEqual(['changed'])
+    // Locked while another editor holds it; one's own lock is no mark.
+    expect(m.get('group:level')).toEqual(['locked'])
+    expect(m.get('tag:tig')).toBeUndefined()
     expect(isNew(d, 'tag:grinding')).toBe(true)
     expect(isNew(d, 'tag:plastic')).toBe(false)
   })

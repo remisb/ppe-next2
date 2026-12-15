@@ -46,4 +46,6 @@ type DraftView struct {
 	Problems   []Problem `json:"problems"`
 	Changes    []Change  `json:"changes"`
 	CardsToFix *int      `json:"cards_to_fix"`
+	// Locks are the live item locks (Q6), each marked when the reader holds it.
+	Locks []Lock `json:"locks"`
 }

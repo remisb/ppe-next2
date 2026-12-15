@@ -297,3 +297,85 @@ func TestPostgresQualificationTopologyDraftHTTP(t *testing.T) {
 		t.Errorf("events: %d published, %d discarded, %v", published, discarded, err)
 	}
 }
+
+// TestPostgresQualificationTopologyLocksHTTP is item locks through the API
+// as ppe_app (slice Q6, WARE-82, the handoff's two editors): the second sees
+// the item Locked by the first, by name, and may neither lock nor save it;
+// Take over gives it to them, recorded; the first's save is then refused,
+// also once the second let go; a lapsed lock frees the item; Publish clears
+// the locks.
+func TestPostgresQualificationTopologyLocksHTTP(t *testing.T) {
+	api, owner := newPostgresAPI(t)
+	first, a := api.userWith(t, role.KeyAdmin)
+	_, b := api.userWith(t, role.KeyAdmin)
+	const draft = "/api/v1/qualifications/topology/draft"
+	const level = draft + "/locks/group/level"
+	rec := api.do(t, "POST", draft, a, nil)
+	d := decode[topology.DraftView](t, rec.Body.Bytes())
+	if rec.Code != http.StatusOK {
+		t.Fatalf("Edit draft = %d %s", rec.Code, rec.Body)
+	}
+	group, _ := d.Body.Group("level")
+
+	rec = api.do(t, "POST", level, a, map[string]any{})
+	la := decode[topology.Lock](t, rec.Body.Bytes())
+	if rec.Code != http.StatusOK || !la.Mine || la.Name != first.Name {
+		t.Fatalf("a's lock = %d %s", rec.Code, rec.Body)
+	}
+	rec = api.do(t, "GET", draft, b, nil)
+	if v := decode[topology.DraftView](t, rec.Body.Bytes()); len(v.Locks) != 1 || v.Locks[0].Mine || v.Locks[0].Name != first.Name || v.Locks[0].Item != "group:level" {
+		t.Errorf("b sees = %s", rec.Body)
+	}
+	if rec := api.do(t, "POST", level, b, map[string]any{}); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), `"topology.locked"`) {
+		t.Errorf("b's lock = %d %s", rec.Code, rec.Body)
+	}
+	if rec := api.do(t, "PUT", draft+"/groups/level", b, group); rec.Code != http.StatusConflict {
+		t.Errorf("b's save = %d %s", rec.Code, rec.Body)
+	}
+	if rec := api.do(t, "POST", draft+"/locks/table/level", b, map[string]any{}); rec.Code != http.StatusBadRequest {
+		t.Errorf("a lock on no kind of item = %d", rec.Code)
+	}
+
+	rec = api.do(t, "POST", level+"/take-over", b, nil)
+	lb := decode[topology.Lock](t, rec.Body.Bytes())
+	if rec.Code != http.StatusOK || !lb.Mine {
+		t.Fatalf("Take over = %d %s", rec.Code, rec.Body)
+	}
+	rec = api.do(t, "PUT", draft+"/groups/level?lock="+la.ID.String(), a, group)
+	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), `"topology.lock_lost"`) {
+		t.Errorf("a's save after Take over = %d %s", rec.Code, rec.Body)
+	}
+	group.Min = 1
+	if rec := api.do(t, "PUT", draft+"/groups/level?lock="+lb.ID.String(), b, group); rec.Code != http.StatusOK {
+		t.Fatalf("b's save = %d %s", rec.Code, rec.Body)
+	}
+	if rec := api.do(t, "DELETE", level+"?lock="+lb.ID.String(), b, nil); rec.Code != http.StatusNoContent {
+		t.Errorf("b lets go = %d %s", rec.Code, rec.Body)
+	}
+	if rec := api.do(t, "PUT", draft+"/groups/level?lock="+la.ID.String(), a, group); rec.Code != http.StatusConflict {
+		t.Errorf("a's stale save once b let go = %d %s", rec.Code, rec.Body)
+	}
+
+	// A lapsed lock frees the item.
+	if rec := api.do(t, "POST", draft+"/locks/tag/tig", a, map[string]any{}); rec.Code != http.StatusOK {
+		t.Fatal(rec.Code)
+	}
+	if _, err := owner.Exec(t.Context(), `UPDATE competence.topology_locks SET renewed_at = renewed_at - interval '3 minutes'`); err != nil {
+		t.Fatal(err)
+	}
+	if rec := api.do(t, "POST", draft+"/locks/tag/tig", b, map[string]any{}); rec.Code != http.StatusOK {
+		t.Errorf("b takes the lapsed lock = %d %s", rec.Code, rec.Body)
+	}
+
+	// Publish clears the locks; one Take over was recorded.
+	rec = api.do(t, "GET", draft, a, nil)
+	d = decode[topology.DraftView](t, rec.Body.Bytes())
+	if rec := api.do(t, "POST", draft+"/publish", a, map[string]any{"seen": d.UpdatedAt}); rec.Code != http.StatusOK {
+		t.Fatalf("Publish = %d %s", rec.Code, rec.Body)
+	}
+	var locks, takeOvers int
+	if err := owner.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM competence.topology_locks),
+		(SELECT count(*) FROM audit_events WHERE event = $1)`, topology.EventLockTakenOver).Scan(&locks, &takeOvers); err != nil || locks != 0 || takeOvers != 1 {
+		t.Errorf("after Publish: %d locks, %d Take overs, %v", locks, takeOvers, err)
+	}
+}

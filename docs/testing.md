@@ -545,6 +545,20 @@ are decided twice, in Go and in `@ppe/topology`, and both run `testdata/topology
 | A link only to a group that is not top level, not itself, not twice; saved as the server has the item | `canLink`, `DraftEditor`'s `link` | `lib/topology-canvas.test.ts` |
 | A group's place is saved for a group the draft has, within bounds; no change, and Publish is not made stale | `topology.PutLayout`, `Service.SaveLayout` | `TestPutLayout`, `TestServiceDraft`, `TestPostgresQualificationTopologyDraftHTTP` |
 
+## The qualifications topology's item locks (slice Q6)
+
+[qualification-topology-service.md](specs/qualification-topology-service.md), "Item locks (Q6)".
+
+| Rule | Where it is decided | Covered by |
+| --- | --- | --- |
+| An item another editor holds (live) is Locked: neither its lock nor a save without one is given | `Service.Lock`, `mayWrite` | `TestServiceLocks`, `TestPostgresQualificationTopologyLocksHTTP` |
+| A renew or save presents the item's current lock, its own: one taken over is refused, also after the new holder let go; another's id is neither shown nor taken | `Service.Lock`, `mayWrite`, `mine` | `TestServiceLocks`, `TestPostgresQualificationTopologyLocksHTTP` |
+| A save without a lock over another's lapsed lock ends it, so the sleeper cannot overwrite it | `mayWrite`, `PostgresRepository.UpdateDraft` | `TestServiceLocks` |
+| Take over gives a new lock and is recorded; taking a lapsed lock is not | `Service.TakeOver` | `TestServiceLocks`, `TestPostgresQualificationTopologyLocksHTTP`, `TestEveryDomainEventIsKnown` |
+| A lock lapses 2 minutes after its last renewal, by the service's clock | `Lock.Live`, `LockTTL` | `TestServiceLocks`, `TestPostgresQualificationTopologyLocksHTTP` |
+| Publish and Discard draft clear the locks | `PostgresRepository.UpdateDraft`, the cascade | `TestServiceLocks`, `TestPostgresTopologyDraft`, `TestPostgresQualificationTopologyLocksHTTP` |
+| The editor marks another's lock Locked, its form read-only with Take over, and drops a form whose lock was taken over, naming who | Administration's `Inspector`, `marks` | `lib/topology-draft.test.ts` (the mark); by hand in the browser |
+
 ## Identity documents (docs-import, phase 1)
 
 `docs/apps/docs-import-plan.md` (FR-4 to FR-7, NFR-5, NFR-7). The parser is `@ppe/mrz`; its cases are

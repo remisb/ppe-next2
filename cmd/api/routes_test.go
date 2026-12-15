@@ -1249,6 +1249,9 @@ var policy = map[string]rule{
 	"DELETE /api/v1/qualifications/topology/draft/tags/{code}":                  {role.TopologyManage, "admins"},
 	"POST /api/v1/qualifications/topology/draft/publish":                        {role.TopologyManage, "admins"},
 	"PUT /api/v1/qualifications/topology/draft/layout":                          {role.TopologyManage, "admins"},
+	"POST /api/v1/qualifications/topology/draft/locks/{kind}/{code}":            {role.TopologyManage, "admins"},
+	"DELETE /api/v1/qualifications/topology/draft/locks/{kind}/{code}":          {role.TopologyManage, "admins"},
+	"POST /api/v1/qualifications/topology/draft/locks/{kind}/{code}/take-over":  {role.TopologyManage, "admins"},
 	"GET /api/v1/document-templates/fields":                                     {role.DocumentTemplatesManage, "admins"},
 	"POST /api/v1/document-templates":                                           {role.DocumentTemplatesManage, "admins"},
 	"GET /api/v1/document-templates/{id}":                                       {role.DocumentTemplatesManage, "admins"},
@@ -1310,6 +1313,12 @@ func (s *stubTopology) UpdateDraft(context.Context, topology.DraftMutation) (top
 }
 func (s *stubTopology) DeleteDraft(context.Context, func(topology.Version) ([]audit.Event, error)) error {
 	return topology.ErrNoDraft
+}
+func (s *stubTopology) Locks(context.Context) (topology.Locks, error) {
+	return nil, topology.ErrNoDraft
+}
+func (s *stubTopology) UpdateLocks(context.Context, topology.LockMutation) (topology.Locks, error) {
+	return nil, topology.ErrNoDraft
 }
 
 // stubQualifications knows no person.

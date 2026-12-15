@@ -106,6 +106,10 @@ topology.ErrNotPublishable 400 {"error":"the draft does not pass Check draft","c
 topology.ErrNotPublishable 400 {"error":"the draft does not pass Check draft: x","code":"topology.not_publishable"}
 topology.ErrNoChanges 400 {"error":"the draft changes nothing","code":"topology.no_changes"}
 topology.ErrNoChanges 400 {"error":"the draft changes nothing: x","code":"topology.no_changes"}
+topology.ErrLocked 409 {"error":"another editor is changing this item","code":"topology.locked"}
+topology.ErrLocked 409 {"error":"another editor is changing this item: x","code":"topology.locked"}
+topology.ErrLockLost 409 {"error":"your lock on this item was taken over","code":"topology.lock_lost"}
+topology.ErrLockLost 409 {"error":"your lock on this item was taken over: x","code":"topology.lock_lost"}
 topology.ErrActorNotFound 401 {"error":"unauthenticated"}
 topology.ErrActorNotFound 401 {"error":"unauthenticated"}
 qualification.ErrNotFound 404 {"error":"person not found","code":"qualification.person_not_found"}

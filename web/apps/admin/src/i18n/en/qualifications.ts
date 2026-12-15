@@ -41,7 +41,7 @@ export const qualifications = {
   canvasHint: 'Drag a group to place it. Drag from a tag’s dot to a group: holding the tag opens it. Drag from a group’s lower dot: the group goes inside it.',
   saveFirst: 'Save or undo the changes in the form first.',
   // The outline's marks in the draft's editor.
-  marks: { new: 'New', restored: 'Restored', changed: 'Changed', problem: 'Problem' },
+  marks: { new: 'New', restored: 'Restored', changed: 'Changed', problem: 'Problem', locked: 'Locked' },
   // The draft (slice Q5a, WARE-80): Edit draft, item by item, Check draft, Publish, Discard draft.
   editDraft: 'Edit draft',
   backToVersions: 'Versions',
@@ -93,6 +93,13 @@ export const qualifications = {
   leaveQuestion: (x: string) => `Leave ${x} without saving your changes?`,
   goneDraft: 'Someone else published or discarded the draft.',
   newTopGroup: 'New top-level group…',
+  // Item locks (slice Q6, WARE-82).
+  lockedNote: (name: string) =>
+    `Locked: ${name} is changing it. Take over ends their lock, and their unsaved changes to it are dropped.`,
+  takeOver: 'Take over',
+  takenOver: (name: string) => `${name} took over this item: your unsaved changes to it were dropped.`,
+  anotherEditor: 'Another editor',
+  stillEditing: (list: string) => `Still editing: ${list}. Publishing drops their unsaved changes.`,
   saveItem: 'Save',
   undo: 'Undo changes',
   saved: (x: string) => `${x} saved in the draft.`,

@@ -126,6 +126,7 @@ import type {
   TopologyFinding,
   TopologyGroup,
   TopologyHolding,
+  TopologyLock,
   TopologyProblem,
   TopologyTag,
   TopologySummary,
@@ -860,11 +861,29 @@ export function createClient(options: ClientOptions) {
       startDraft: () => request<TopologyDraft>('POST', '/api/v1/qualifications/topology/draft'),
       discardDraft: () => request<void>('DELETE', '/api/v1/qualifications/topology/draft'),
       /** A group or tag saved whole in the draft, a new one when its code is new. */
-      saveGroup: (g: TopologyGroup) => request<TopologyDraft>('PUT', `/api/v1/qualifications/topology/draft/groups/${seg(g.code)}`, g),
-      saveTag: (x: TopologyTag) => request<TopologyDraft>('PUT', `/api/v1/qualifications/topology/draft/tags/${seg(x.code)}`, x),
+      /**
+       * lock is the editor's lock on the item (Q6): 409 `topology.lock_lost` when it is no longer the
+       * item's; without one, 409 `topology.locked` while another editor holds the item.
+       */
+      saveGroup: (g: TopologyGroup, lock?: string) =>
+        request<TopologyDraft>('PUT', `/api/v1/qualifications/topology/draft/groups/${seg(g.code)}${lockQuery(lock)}`, g),
+      saveTag: (x: TopologyTag, lock?: string) =>
+        request<TopologyDraft>('PUT', `/api/v1/qualifications/topology/draft/tags/${seg(x.code)}${lockQuery(lock)}`, x),
       /** Only an item new in the draft; a published one is retired (409 `topology.published_item`). */
-      deleteGroup: (code: string) => request<TopologyDraft>('DELETE', `/api/v1/qualifications/topology/draft/groups/${seg(code)}`),
-      deleteTag: (code: string) => request<TopologyDraft>('DELETE', `/api/v1/qualifications/topology/draft/tags/${seg(code)}`),
+      deleteGroup: (code: string, lock?: string) =>
+        request<TopologyDraft>('DELETE', `/api/v1/qualifications/topology/draft/groups/${seg(code)}${lockQuery(lock)}`),
+      deleteTag: (code: string, lock?: string) =>
+        request<TopologyDraft>('DELETE', `/api/v1/qualifications/topology/draft/tags/${seg(code)}${lockQuery(lock)}`),
+      /**
+       * An item's lock (Q6): taken without `lock` (409 `topology.locked` while another editor holds it),
+       * renewed with it (409 `topology.lock_lost` once taken over); given up; taken over.
+       */
+      lock: (kind: 'group' | 'tag', code: string, lock?: string) =>
+        request<TopologyLock>('POST', `/api/v1/qualifications/topology/draft/locks/${kind}/${seg(code)}`, { lock: lock ?? null }),
+      unlock: (kind: 'group' | 'tag', code: string, lock: string) =>
+        request<void>('DELETE', `/api/v1/qualifications/topology/draft/locks/${kind}/${seg(code)}${lockQuery(lock)}`),
+      takeOver: (kind: 'group' | 'tag', code: string) =>
+        request<TopologyLock>('POST', `/api/v1/qualifications/topology/draft/locks/${kind}/${seg(code)}/take-over`),
       /**
        * Publish the draft as last read (`seen`, its updated_at): 409 `topology.draft_changed`
        * when it changed since; 400 `topology.not_publishable` with `topologyProblems`.
@@ -983,6 +1002,11 @@ function errorField(text: string, key: 'reference' | 'existing_id'): string | un
   } catch {
     return undefined
   }
+}
+
+/** The ?lock= a save of the draft's item presents (Q6). */
+function lockQuery(lock: string | undefined): string {
+  return lock ? `?lock=${encodeURIComponent(lock)}` : ''
 }
 
 /** An error's stable code, and a refused identity document's conflict (document_on_file, other_employee) and MRZ problems. */

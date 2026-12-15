@@ -42,6 +42,7 @@ export const AUDIT_EVENTS = [
   'competence.qualifications_changed',
   'competence.topology_published',
   'competence.topology_draft_discarded',
+  'competence.topology_lock_taken_over',
   'employee.photo_added',
   'employee.photo_uses_changed',
   'employee.photo_default_changed',

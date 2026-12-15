@@ -37,8 +37,8 @@ export function isNew(d: TopologyDraft, item: string): boolean {
 }
 
 /**
- * What the outline marks beside each item: new, restored, changed, and problem when Check draft finds one
- * there. A retired item says so itself (its Retired badge), so its retiring is not marked again.
+ * What the outline marks beside each item: new, restored, changed, problem when Check draft finds one
+ * there, and locked while another editor is changing it. A retired item says so itself (its Retired badge), so its retiring is not marked again.
  */
 export function marks(d: TopologyDraft): Map<string, string[]> {
   const out = new Map<string, string[]>()
@@ -48,6 +48,8 @@ export function marks(d: TopologyDraft): Map<string, string[]> {
   }
   for (const c of d.changes) if (c.kind !== 'retired') add(c.item, c.kind === 'new' ? 'new' : c.kind === 'restored' ? 'restored' : 'changed')
   for (const p of d.problems) if (p.item) add(p.item, 'problem')
+  // Another editor is changing it (Q6).
+  for (const l of d.locks ?? []) if (!l.mine) add(l.item, 'locked')
   return out
 }
 
