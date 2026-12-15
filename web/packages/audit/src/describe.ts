@@ -176,6 +176,8 @@ const fields: [key: keyof AuditText['fields'], format: Format][] = [
   // The qualifications topology's Publish and Discard draft (ADR 0011): each change as its kind and item.
   ['changes', 'topologyChanges'],
   ['cards_to_fix', 'count'],
+  // A Take over in the draft (competence.topology_lock_taken_over, Q6): the item (the actor took it over).
+  ['item', 'text'],
   ['hold_until', 'text'],
   ['hold_reason', 'text'],
   ['documents', 'text'],
@@ -268,6 +270,8 @@ const hidden = new Set([
   'principal_id',
   'scope_type',
   'scope_id',
+  // Whose lock a Take over ended (competence.topology_lock_taken_over): an id only.
+  'held_by_user_id',
 ])
 
 /** Events from before migration 0021 hold the accounting price under this key. */

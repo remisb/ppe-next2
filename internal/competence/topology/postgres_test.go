@@ -128,7 +128,7 @@ func TestPostgresTopologyDraft(t *testing.T) {
 	if errs[0] != nil || errs[1] != nil {
 		t.Fatalf("two Edit drafts: %v", errs)
 	}
-	d, err := svc.Draft(ctx)
+	d, err := svc.Draft(ctx, actor)
 	if err != nil || d.Number != 2 || d.CreatedByUserID == nil || *d.CreatedByUserID != actor {
 		t.Fatalf("draft = %+v, %v", d.Summary, err)
 	}
@@ -139,10 +139,10 @@ func TestPostgresTopologyDraft(t *testing.T) {
 
 	tag, _ := d.Body.Tag("plastic")
 	tag.Retired = true
-	if d, err = svc.SaveTag(ctx, tag, actor); err != nil || len(d.Changes) != 1 {
+	if d, err = svc.SaveTag(ctx, tag, nil, actor); err != nil || len(d.Changes) != 1 {
 		t.Fatalf("retire Plastic: %+v, %v", d.Changes, err)
 	}
-	if _, err := svc.SaveTag(ctx, tag, uuid.New()); !errors.Is(err, ErrActorNotFound) {
+	if _, err := svc.SaveTag(ctx, tag, nil, uuid.New()); !errors.Is(err, ErrActorNotFound) {
 		t.Errorf("unknown actor: %v", err)
 	}
 	v, err := svc.Publish(ctx, d.UpdatedAt, actor)
@@ -163,10 +163,18 @@ func TestPostgresTopologyDraft(t *testing.T) {
 	if _, err := svc.StartDraft(ctx, actor); err != nil {
 		t.Fatal(err)
 	}
+	// A live lock goes with the draft discarded (the cascade, as ppe_app, past the guard).
+	if _, err := svc.Lock(ctx, "group:level", nil, actor); err != nil {
+		t.Fatal(err)
+	}
 	if err := svc.Discard(ctx, actor); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.Draft(ctx); !errors.Is(err, ErrNoDraft) {
+	var left int
+	if err := owner.QueryRow(ctx, `SELECT count(*) FROM competence.topology_locks`).Scan(&left); err != nil || left != 0 {
+		t.Errorf("locks after Discard = %d, %v", left, err)
+	}
+	if _, err := svc.Draft(ctx, actor); !errors.Is(err, ErrNoDraft) {
 		t.Errorf("after Discard: %v", err)
 	}
 	rows, err := owner.Query(ctx, `SELECT event, entity_type, entity_id FROM audit_events ORDER BY occurred_at`)

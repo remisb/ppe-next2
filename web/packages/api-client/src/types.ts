@@ -2729,6 +2729,24 @@ export interface TopologyDraft extends TopologyVersion {
   changes: TopologyChange[]
   /** How many cards publishing it leaves needing a fix. */
   cards_to_fix: number | null
+  /** The live item locks (Q6), each marked when the reader holds it. */
+  locks: TopologyLock[]
+}
+
+/**
+ * An item being edited in the draft (slice Q6): its lock's id (a renew and a save present it),
+ * its holder by id and name, when it lapses (2 minutes after its last renewal), and whether the
+ * reader holds it.
+ */
+export interface TopologyLock {
+  item: string
+  lock: string
+  user_id: string
+  name: string
+  taken_at: string
+  renewed_at: string
+  expires_at: string
+  mine: boolean
 }
 
 /** One tag a person holds: the path of its group, the tag, its record, Main or Additional for a position. */

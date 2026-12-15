@@ -63,7 +63,7 @@ var events = []string{
 	"employee.merged", "employee.merged_away", "employee.marked_distinct",
 	"employee.employed", "employee.employment_changed", "employee.employment_ended", "employee.employment_removed",
 	"employee.migris_submitted", "employee.migris_updated",
-	"competence.qualifications_changed", "competence.topology_published", "competence.topology_draft_discarded",
+	"competence.qualifications_changed", "competence.topology_published", "competence.topology_draft_discarded", "competence.topology_lock_taken_over",
 	"employee.photo_added", "employee.photo_uses_changed", "employee.photo_default_changed", "employee.photo_removed", "employee.photo_edited",
 	"personnel.document_recorded", "personnel.document_superseded", "personnel.document_updated", "personnel.document_shown",
 	"personnel.document_removed", "personnel.employment_ended", "personnel.employment_end_cleared",

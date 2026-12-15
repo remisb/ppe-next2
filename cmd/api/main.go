@@ -491,7 +491,7 @@ func buildRouter(cfg config, svc services, clock kit.Clock) *router {
 	registerPersonnelScanRoutes(rt, svc.scans)
 	registerVaultRoutes(rt, svc.vault, sensitive)
 	registerDocumentTemplateRoutes(rt, svc.docTemplates, svc.vault)
-	registerQualificationRoutes(rt, svc.topology, svc.qualifications)
+	registerQualificationRoutes(rt, svc.topology, svc.qualifications, svc.users)
 	registerAIRoutes(rt, svc.ai, sensitive)
 	registerDashboardRoutes(rt, svc.dashboard)
 	registerSettingsRoutes(rt, svc.settings, cfg.OrgTimezone)

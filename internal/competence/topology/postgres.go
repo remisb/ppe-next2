@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -162,9 +164,28 @@ func (r *PostgresRepository) UpdateDraft(ctx context.Context, m DraftMutation) (
 		if err != nil {
 			return err
 		}
-		next, evs, err := m(cur, latest)
+		locks, err := readLocks(ctx, tx, cur.Number)
 		if err != nil {
 			return err
+		}
+		held := slices.Collect(maps.Keys(locks))
+		next, evs, err := m(cur, latest, locks)
+		if err != nil {
+			return err
+		}
+		for _, item := range held {
+			if _, ok := locks[item]; ok {
+				continue
+			}
+			if _, err := tx.Exec(ctx, `DELETE FROM competence.topology_locks WHERE draft_number = $1 AND item = $2`, cur.Number, item); err != nil {
+				return err
+			}
+		}
+		// A published version has no draft left to lock.
+		if next.State == Published {
+			if _, err := tx.Exec(ctx, `DELETE FROM competence.topology_locks WHERE draft_number = $1`, cur.Number); err != nil {
+				return err
+			}
 		}
 		body, err := json.Marshal(next.Body)
 		if err != nil {
@@ -206,6 +227,100 @@ func (r *PostgresRepository) DeleteDraft(ctx context.Context, m func(draft Versi
 		return audit.InsertAll(ctx, tx, evs)
 	})
 	return actorErr(err)
+}
+
+const lockColumns = `item, lock_id, user_id, taken_at, renewed_at`
+
+// readLocks are draft n's item locks, locked for the transaction.
+func readLocks(ctx context.Context, tx pgx.Tx, n int) (Locks, error) {
+	rows, err := tx.Query(ctx, `SELECT `+lockColumns+` FROM competence.topology_locks WHERE draft_number = $1 FOR UPDATE`, n)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := Locks{}
+	for rows.Next() {
+		var l Lock
+		if err := rows.Scan(&l.Item, &l.ID, &l.UserID, &l.TakenAt, &l.RenewedAt); err != nil {
+			return nil, err
+		}
+		out[l.Item] = l
+	}
+	return out, rows.Err()
+}
+
+// Locks are the draft's item locks.
+func (r *PostgresRepository) Locks(ctx context.Context) (Locks, error) {
+	rows, err := r.pool.Query(ctx, `SELECT `+lockColumns+` FROM competence.topology_locks l
+		JOIN competence.topology_versions v ON v.number = l.draft_number AND v.state = 'draft'`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := Locks{}
+	for rows.Next() {
+		var l Lock
+		if err := rows.Scan(&l.Item, &l.ID, &l.UserID, &l.TakenAt, &l.RenewedAt); err != nil {
+			return nil, err
+		}
+		out[l.Item] = l
+	}
+	return out, rows.Err()
+}
+
+// UpdateLocks writes what m makes of the draft's item locks, under the
+// draft's row lock (so they serialise with Publish and Discard).
+func (r *PostgresRepository) UpdateLocks(ctx context.Context, m LockMutation) (Locks, error) {
+	var out Locks
+	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
+		cur, err := scanVersion(tx.QueryRow(ctx, `SELECT `+summaryColumns+`, body
+			FROM competence.topology_versions WHERE state = 'draft' FOR UPDATE`))
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNoDraft
+		}
+		if err != nil {
+			return err
+		}
+		locks, err := readLocks(ctx, tx, cur.Number)
+		if err != nil {
+			return err
+		}
+		put, del, evs, err := m(cur, locks)
+		if err != nil {
+			return err
+		}
+		for _, item := range del {
+			if _, err := tx.Exec(ctx, `DELETE FROM competence.topology_locks WHERE draft_number = $1 AND item = $2`, cur.Number, item); err != nil {
+				return err
+			}
+			delete(locks, item)
+		}
+		for _, l := range put {
+			if _, err := tx.Exec(ctx, `INSERT INTO competence.topology_locks (draft_number, `+lockColumns+`)
+				VALUES ($1, $2, $3, $4, $5, $6)
+				ON CONFLICT (draft_number, item) DO UPDATE SET lock_id = EXCLUDED.lock_id, user_id = EXCLUDED.user_id,
+					taken_at = EXCLUDED.taken_at, renewed_at = EXCLUDED.renewed_at`,
+				cur.Number, l.Item, l.ID, l.UserID, l.TakenAt, l.RenewedAt); err != nil {
+				return err
+			}
+			locks[l.Item] = l
+		}
+		if err := audit.InsertAll(ctx, tx, evs); err != nil {
+			return err
+		}
+		out = locks
+		return nil
+	})
+	return out, lockActorErr(actorErr(err))
+}
+
+// lockActorErr is ErrActorNotFound for a lock's holder the users key does not find.
+func lockActorErr(err error) error {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23503" && pgErr.ConstraintName == "topology_locks_user_id_fkey" {
+		return ErrActorNotFound
+	}
+	return err
 }
 
 // actorErr is ErrActorNotFound for an acting user an actor key does not find.

@@ -105,6 +105,8 @@ var errorStatusCases = []struct {
 	{"topology.ErrDraftChanged", topology.ErrDraftChanged, http.StatusConflict},
 	{"topology.ErrNotPublishable", topology.ErrNotPublishable, http.StatusBadRequest},
 	{"topology.ErrNoChanges", topology.ErrNoChanges, http.StatusBadRequest},
+	{"topology.ErrLocked", topology.ErrLocked, http.StatusConflict},
+	{"topology.ErrLockLost", topology.ErrLockLost, http.StatusConflict},
 	{"topology.ErrActorNotFound", topology.ErrActorNotFound, http.StatusUnauthorized},
 	{"qualification.ErrNotFound", qualification.ErrNotFound, http.StatusNotFound},
 	{"qualification.ErrInvalid", qualification.ErrInvalid, http.StatusBadRequest},

@@ -43,7 +43,7 @@ func TestEveryDomainEventIsKnown(t *testing.T) {
 		employee.EventMerged, employee.EventMergedAway, employee.EventMarkedDistinct,
 		employee.EventEmployed, employee.EventEmploymentChanged, employee.EventEmploymentEnded, employee.EventEmploymentRemoved,
 		employee.EventMigrisSubmitted, employee.EventMigrisUpdated,
-		qualification.EventChanged, topology.EventPublished, topology.EventDraftDiscarded,
+		qualification.EventChanged, topology.EventPublished, topology.EventDraftDiscarded, topology.EventLockTakenOver,
 		employeephoto.EventAdded, employeephoto.EventUsesChanged, employeephoto.EventDefaultChanged, employeephoto.EventRemoved, employeephoto.EventEdited,
 		document.EventRecorded, document.EventSuperseded, document.EventUpdated, document.EventShown, document.EventRemoved,
 		document.EventEmploymentEnded, document.EventEmploymentCleared, document.EventHoldSet, document.EventHoldCleared, document.EventFileShredded,

@@ -1690,6 +1690,14 @@ Documents sections); sealed types, templates, the worker and moving the records 
   `routes/qualifications-draft.tsx`. **UI:** Draft, Edit draft, Check draft, Publish…, Publish version n,
   Discard draft…, Retire group, Retire tag, Restore, New tag…, New group…, Take away.
 
+### Locked, Take over
+- **Brief:** an item of the topology's draft another editor is changing is **Locked**: read-only to
+  others, with **Take over**, which ends their lock and drops their unsaved changes to it (Q6).
+- **Detail:** a lock is taken on the first change, renewed every 30 seconds and lapses 2 minutes after
+  the last; the editor taken over is told at their next renew or save, naming who took over.
+- **Code:** `topology.Lock`, `Service.Lock`, `TakeOver`, `competence.topology_locks`. **UI:** Locked,
+  Take over.
+
 ### Canvas, Tidy layout, Find
 - **Brief:** the qualifications topology drawn as boxes and lines (the **canvas**), beside the outline
   (Q5b): each group a box with its tags, a line from a tag to each group it opens.
@@ -1946,6 +1954,7 @@ Document Vault (decided, not built; ADR 0008):
 | Other Skills / Level | Kiti įgūdžiai / Lygis | Другие навыки / Уровень |
 | Read-only / Outline / Card preview / Clear the card | Tik skaityti / Sąrašas / Kortelės peržiūra / Išvalyti kortelę | Только чтение / Список / Просмотр карточки / Очистить карточку |
 | Draft / Edit draft / Check draft / Publish… / Discard draft… | Juodraštis / Redaguoti juodraštį / Tikrinti juodraštį / Paskelbti… / Atmesti juodraštį… | Черновик / Редактировать черновик / Проверить черновик / Опубликовать… / Отменить черновик… |
+| Locked / Take over | Užrakinta / Perimti | Заблокировано / Перехватить |
 | Canvas / Tidy layout / Find a tag or group | Schema / Sutvarkyti išdėstymą / Rasti žymą ar grupę | Схема / Упорядочить / Найти метку или группу |
 | Retire / Restore / New tag… / New group… / Take away | Nebenaudoti / Grąžinti / Nauja žyma… / Nauja grupė… / Pašalinti | Вывести / Вернуть / Новая метка… / Новая группа… / Снять |
 | Document / Documents (also the employee page's section) | Dokumentas / Dokumentai | Документ / Документы |

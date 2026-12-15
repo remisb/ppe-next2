@@ -22,6 +22,10 @@ var (
 	ErrNotPublishable = apperr.New(apperr.Invalid, "topology.not_publishable", "the draft does not pass Check draft")
 	// ErrNoChanges is a Publish of a draft that changes nothing.
 	ErrNoChanges = apperr.New(apperr.Invalid, "topology.no_changes", "the draft changes nothing")
+	// ErrLocked is an item another editor holds (Q6): Take over, or wait for them.
+	ErrLocked = apperr.New(apperr.Conflict, "topology.locked", "another editor is changing this item")
+	// ErrLockLost is a renew or save with a lock that is no longer the item's: taken over, or lapsed and taken.
+	ErrLockLost = apperr.New(apperr.Conflict, "topology.lock_lost", "your lock on this item was taken over")
 	// ErrActorNotFound is an acting user the actor foreign keys do not find.
 	ErrActorNotFound = apperr.New(apperr.Unauthenticated, "topology.actor_not_found", "acting user not found")
 )
