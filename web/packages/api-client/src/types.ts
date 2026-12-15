@@ -74,7 +74,7 @@ export interface RoleInput {
 /** GET /api/v1/permissions: one permission of the catalogue, and those it cannot work without. */
 export interface PermissionInfo {
   key: Permission
-  group: 'administration' | 'launcher' | 'workwear' | 'personnel' | 'vault' | 'dashboards'
+  group: 'administration' | 'launcher' | 'workwear' | 'personnel' | 'vault' | 'qualifications' | 'dashboards'
   requires: Permission[]
 }
 
@@ -2610,3 +2610,76 @@ export interface AppMeResponse {
   app: string
   actions: string[]
 }
+
+/**
+ * Qualifications (ADR 0011, docs/specs/qualification-topology-service.md): the
+ * topology a person's qualifications are chosen from, as GET
+ * /api/v1/qualifications/topology answers it. @ppe/topology holds its rules.
+ */
+
+/** A text in the app's languages; English stands in for a missing one. */
+export interface TopologyLabels {
+  en?: string
+  lt?: string
+  ru?: string
+}
+
+/** A named set of choices: one or many, at least `min`; tags and child groups in card order. */
+export interface TopologyGroup {
+  code: string
+  labels: TopologyLabels
+  description: TopologyLabels
+  choice: 'one' | 'many'
+  min: number
+  /** Always on the card (Positions, Welding Capability, Other Skills). */
+  top: boolean
+  /** Added any number of times, each record with its own choices (Welding Capability). */
+  record: boolean
+  groups: string[]
+  tags: string[]
+  retired: boolean
+}
+
+/** One choice; holding it opens the groups in `opens`, in card order. */
+export interface TopologyTag {
+  code: string
+  labels: TopologyLabels
+  description: TopologyLabels
+  opens: string[]
+  retired: boolean
+}
+
+/** A version's body, ppe.topology.v1; the layout is the editor's canvas only. */
+export interface Topology {
+  format: 'ppe.topology.v1'
+  groups: TopologyGroup[]
+  tags: TopologyTag[]
+  layout: Record<string, { x: number; y: number }>
+}
+
+/** A version without its body. The user fields are null for the seed, which no user made. */
+export interface TopologySummary {
+  number: number
+  state: 'draft' | 'published'
+  /** "seeded by migration" for version 1. */
+  note: string
+  created_at: string
+  created_by_user_id: string | null
+  updated_at: string
+  updated_by_user_id: string | null
+  published_at: string | null
+  published_by_user_id: string | null
+}
+
+export interface TopologyVersion extends TopologySummary {
+  body: Topology
+}
+
+/** One tag a person holds: the path of its group, the tag, its record, Main or Additional for a position. */
+export interface TopologyHolding {
+  path: string
+  tag: string
+  record?: string
+  role?: 'main' | 'additional'
+}
+

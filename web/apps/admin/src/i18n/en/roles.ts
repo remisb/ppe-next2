@@ -47,6 +47,7 @@ export const roles = {
     workwear: 'Workwear & Equipment',
     personnel: 'Personnel files',
     vault: 'Document Vault',
+    qualifications: 'Qualifications',
     dashboards: 'Dashboards',
   } satisfies Record<PermissionInfo['group'], string>,
   permission: {
@@ -158,6 +159,22 @@ export const roles = {
     'vault.employment.write': {
       label: 'Manage employment documents',
       grants: 'Upload employment documents and newer versions, change and remove them, and set a Legal Hold. Needs See employment documents.',
+    },
+    'competence.qualification.read': {
+      label: 'See qualifications',
+      grants: 'A person’s positions, levels, welding capabilities and other skills, and the qualifications filters on Employees.',
+    },
+    'competence.qualification.write': {
+      label: 'Manage qualifications',
+      grants: 'Change a person’s qualifications. Needs See qualifications.',
+    },
+    'competence.topology.read': {
+      label: 'See the qualifications topology',
+      grants: 'The groups and tags qualifications are chosen from, and their versions.',
+    },
+    'competence.topology.write': {
+      label: 'Manage the qualifications topology',
+      grants: 'Change the draft of the qualifications topology and publish it. Needs See the qualifications topology.',
     },
     'dashboard.overview.read': { label: 'Dashboard', grants: 'Spending, orders waiting and setup gaps.' },
     'dashboard.manager.read': { label: 'Manager Dashboard', grants: 'Items, prices and purchasing.' },

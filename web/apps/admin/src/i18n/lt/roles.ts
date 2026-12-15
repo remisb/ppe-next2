@@ -48,6 +48,7 @@ export const roles: RolesText = {
     workwear: 'Darbo drabužiai ir įranga',
     personnel: 'Asmens bylos',
     vault: 'Dokumentų saugykla',
+    qualifications: 'Kvalifikacijos',
     dashboards: 'Suvestinės',
   },
   permission: {
@@ -159,6 +160,22 @@ export const roles: RolesText = {
     'vault.employment.write': {
       label: 'Tvarkyti darbo dokumentus',
       grants: 'Įkelti darbo dokumentus ir naujesnes versijas, juos keisti ir šalinti, nustatyti draudimą naikinti. Reikia teisės „Matyti darbo dokumentus“.',
+    },
+    'competence.qualification.read': {
+      label: 'Matyti kvalifikacijas',
+      grants: 'Asmens pozicijos, lygiai, suvirinimo gebėjimai ir kiti įgūdžiai bei kvalifikacijų filtrai sąraše „Darbuotojai“.',
+    },
+    'competence.qualification.write': {
+      label: 'Tvarkyti kvalifikacijas',
+      grants: 'Keisti asmens kvalifikacijas. Reikia teisės „Matyti kvalifikacijas“.',
+    },
+    'competence.topology.read': {
+      label: 'Matyti kvalifikacijų topologiją',
+      grants: 'Grupės ir žymos, iš kurių renkamos kvalifikacijos, ir jų versijos.',
+    },
+    'competence.topology.write': {
+      label: 'Tvarkyti kvalifikacijų topologiją',
+      grants: 'Keisti kvalifikacijų topologijos juodraštį ir jį skelbti. Reikia teisės „Matyti kvalifikacijų topologiją“.',
     },
     'dashboard.overview.read': { label: 'Suvestinė', grants: 'Išlaidos, laukiantys užsakymai ir trūkumai.' },
     'dashboard.manager.read': { label: 'Vadovo suvestinė', grants: 'Prekės, kainos ir pirkimai.' },

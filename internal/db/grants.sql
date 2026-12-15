@@ -131,5 +131,10 @@ GRANT EXECUTE ON FUNCTION identity.purge_auth_events(TIMESTAMPTZ) TO ppe_app;
 GRANT USAGE ON SCHEMA links TO ppe_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA links TO ppe_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA links GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ppe_app;
+-- The Competence context (ADR 0011), in its own schema: the same DML; a
+-- published topology version is never changed or deleted (its trigger).
+GRANT USAGE ON SCHEMA competence TO ppe_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA competence TO ppe_app;
+ALTER DEFAULT PRIVILEGES IN SCHEMA competence GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ppe_app;
 -- Other sessions' state on System (connections, the oldest transaction).
 GRANT pg_read_all_stats TO ppe_app;

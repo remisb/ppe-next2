@@ -131,7 +131,8 @@ the Caddy mode and the published apps: `.claude/rules/e2e.md`.
   permissions; 0003 security log; 0004 Company Assets; 0005 SIM codes and Scan SIMs; 0006 App
   Launcher; 0007 Personnel files and AI usage; 0008 Document Vault; 0009 App Launcher as a reusable
   module, `github.com/remisb/applauncher`, built, and replaced by the foundation's `launcher` in A15-3c;
-  0010 identity documents in the Document Vault, A16, being built).
+  0010 identity documents in the Document Vault, A16, being built; 0011 the qualifications topology,
+  the Competence context's first module, being built in slices Q1 to Q6).
 - `github.com/remisb/foundation` (private, required at a tag with the build token): PPE uses its
   `links`, `kit.Hash`, `retention`, `jobs`, since A11-6 `kit/apperr`, since A11-7 `kit.Auditor`
   (`audit.Auditor`), since A12-2a `access`, which stores the roles, and since A12-2b answers every request's

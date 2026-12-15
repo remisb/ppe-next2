@@ -32,6 +32,7 @@ import (
 	"github.com/remisb/foundation/launcher"
 	"github.com/remisb/foundation/launcher/launchertest"
 	"github.com/remisb/ppe-next2/internal/audit"
+	"github.com/remisb/ppe-next2/internal/competence/topology"
 	"github.com/remisb/ppe-next2/internal/domain/asset"
 	"github.com/remisb/ppe-next2/internal/domain/backup"
 	"github.com/remisb/ppe-next2/internal/domain/catalogue"
@@ -783,6 +784,10 @@ func newTestAPIWith(t *testing.T, cfg config) *testAPI {
 	svc.documents = document.NewService(stubDocuments{}, document.Keys{}, nil)
 	svc.scans = scan.NewService(nil, document.Keys{}, nil)
 	svc.docTemplates = vaulttemplate.NewService(stubDocTemplates{})
+	svc.topology = topology.NewService(&stubTopology{})
+	if err := svc.topology.EnsureSeeded(context.Background()); err != nil {
+		t.Fatal(err)
+	}
 	svc.vault = vaultdoc.NewService(stubVault{}, vaultSubjects{})
 	svc.shares = share.NewService(nil)
 	svc.ai = newTestAI()
@@ -1227,6 +1232,9 @@ var policy = map[string]rule{
 	"POST /api/v1/vault/documents/{id}/versions/{n}/read-again":                 {"", "documents"},
 	"GET /api/v1/vault/documents/{id}/verify":                                   {"", "documents"},
 	"GET /api/v1/document-templates":                                            {role.DocumentTemplatesManage, "admins"},
+	"GET /api/v1/qualifications/topology":                                       {"", "managers"},
+	"GET /api/v1/qualifications/topology/versions":                              {role.TopologyRead, "managers"},
+	"GET /api/v1/qualifications/topology/versions/{n}":                          {role.TopologyRead, "managers"},
 	"GET /api/v1/document-templates/fields":                                     {role.DocumentTemplatesManage, "admins"},
 	"POST /api/v1/document-templates":                                           {role.DocumentTemplatesManage, "admins"},
 	"GET /api/v1/document-templates/{id}":                                       {role.DocumentTemplatesManage, "admins"},
@@ -1245,6 +1253,39 @@ var policy = map[string]rule{
 }
 
 // stubDocTemplates is a vaulttemplate.Repository with no templates.
+// stubTopology keeps the topology's versions in memory: the seed, which
+// newTestAPI writes.
+type stubTopology struct{ versions []topology.Version }
+
+func (s *stubTopology) Latest(context.Context) (topology.Version, error) {
+	if len(s.versions) == 0 {
+		return topology.Version{}, topology.ErrNonePublished
+	}
+	return s.versions[len(s.versions)-1], nil
+}
+func (s *stubTopology) List(context.Context) ([]topology.Summary, error) {
+	out := []topology.Summary{}
+	for _, v := range s.versions {
+		out = append(out, v.Summary)
+	}
+	return out, nil
+}
+func (s *stubTopology) Get(_ context.Context, n int) (topology.Version, error) {
+	for _, v := range s.versions {
+		if v.Number == n {
+			return v, nil
+		}
+	}
+	return topology.Version{}, topology.ErrNotFound
+}
+func (s *stubTopology) Seed(_ context.Context, v topology.Version) (bool, error) {
+	if len(s.versions) > 0 {
+		return false, nil
+	}
+	s.versions = append(s.versions, v)
+	return true, nil
+}
+
 type stubDocTemplates struct{}
 
 func (stubDocTemplates) Create(context.Context, vaulttemplate.Template, vaulttemplate.Version, audit.Event) error {
@@ -1355,6 +1396,7 @@ var anyOf = map[string][]role.Permission{}
 func init() {
 	managers := []role.Permission{role.SIMCardsManage, role.AssetsManage}
 	anyOf["POST /api/v1/employee-photos/{id}"] = []role.Permission{role.EmployeeProfilesManage, role.PersonnelDocumentsManage}
+	anyOf["GET /api/v1/qualifications/topology"] = []role.Permission{role.QualificationsRead, role.TopologyRead}
 	for _, pattern := range []string{"GET /api/v1/vault/types", "POST /api/v1/vault/search"} {
 		anyOf[pattern] = []role.Permission{role.VaultRead, role.VaultEmploymentRead, role.PersonnelDocumentsRead}
 	}

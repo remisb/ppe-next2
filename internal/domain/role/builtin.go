@@ -76,7 +76,8 @@ func BuiltinID(key string) uuid.UUID {
 // profile and size pairs, split off in 0050; employees.merge, Administrator's and
 // Manager's: 0052; suppliers.manage, Administrator's: 0054; companies.manage, Administrator's: 0057;
 // data.export, split off in 0059 like 0049's: Export had been everyone's; vault.read and vault.manage,
-// Administrator's and Manager's: 0061; document_templates.manage, Administrator's: 0063);
+// Administrator's and Manager's: 0061; document_templates.manage, Administrator's: 0063; the
+// qualifications' four, Administrator's, and all but competence.topology.write Manager's: 0091);
 // TestSeededRolesKeepPolicy in cmd/api pins that. Manager and Employee may be
 // changed since; Administrator never is.
 var builtins = map[string][]Permission{
@@ -86,6 +87,7 @@ var builtins = map[string][]Permission{
 		DataExport, EmployeeProfilesRead, EmployeeProfilesManage, EmployeeSizesRead, EmployeeSizesManage,
 		EmployeesDelete, EmployeesMerge, CatalogueManage, ItemPricesManage, ItemSetsRead, ItemSetsManage, AssetsManage, SIMCardsRead, SIMCardsManage,
 		VaultRead, VaultManage,
+		QualificationsRead, QualificationsManage, TopologyRead, TopologyManage,
 		DashboardOverview,
 	},
 	KeyManager: {
@@ -93,6 +95,7 @@ var builtins = map[string][]Permission{
 		DataExport, EmployeeProfilesRead, EmployeeProfilesManage, EmployeeSizesRead, EmployeeSizesManage,
 		EmployeesDelete, EmployeesMerge, CatalogueManage, ItemPricesManage, ItemSetsRead, ItemSetsManage, OrdersDelete, AssetsManage, SIMCardsRead, SIMCardsManage,
 		VaultRead, VaultManage,
+		QualificationsRead, QualificationsManage, TopologyRead,
 		DashboardManager,
 	},
 	KeyEmployee: {

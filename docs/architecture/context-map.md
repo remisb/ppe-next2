@@ -8,8 +8,9 @@ Status: **proposed**. Workwear and the platform modules exist today (as flat
 `internal/domain/<name>` packages); Company Assets is specified
 ([ADR 0004](adr/0004-company-assets.md)); Personnel files is decided and being built
 ([ADR 0007](adr/0007-personnel-files-identity-documents.md)); Document Vault and Events & jobs are
-built ([ADR 0008](adr/0008-document-vault.md)); People, Competence, Projects & crew,
-Timesheets and Reporting are planned. Each new context gets its product contract and
+built ([ADR 0008](adr/0008-document-vault.md)); Competence is decided and being built, its
+qualifications topology first ([ADR 0011](adr/0011-qualifications-topology.md)); People, Projects &
+crew, Timesheets and Reporting are planned. Each new context gets its product contract and
 `docs/specs/<name>-service.md` before code, and its terms in
 [ubiquitous-language.md](../ubiquitous-language.md) before they are used.
 
@@ -87,7 +88,7 @@ state, expiry) through a port over Personnel files' service, never storing or op
 | People | a person's identity and employment: name, code, language, employment status and dates, link to a user | `internal/people` | `people` | personal | planned (split from `employee`) |
 | Workwear | catalogue and its suppliers, item sets, orders and snapshot lines, confirmations, receipts, a person's size defaults (wearer profile) | `internal/workwear` | `workwear` | low | exists |
 | Company Assets | SIM cards, equipment and furniture as individual assets; their assignments, connection status, assignment forms and signed copies | `internal/domain/asset` (target `internal/assets`) | `assets` | low (names, signed forms) | built ([spec](../specs/asset-service.md)); go-live tools to come |
-| Competence | certificate and qualification types, certificates held, validity and expiry, the evidence file | `internal/competence` | `competence` | personal | planned |
+| Competence | the qualifications topology (tag groups and tags, versioned) and a person's qualifications chosen from it; later certificate types, certificates held, validity and expiry, the evidence file | `internal/competence` | `competence` | personal | being built ([ADR 0011](adr/0011-qualifications-topology.md), [spec](../specs/qualification-topology-service.md); `topology` built) |
 | Personnel files | identity documents and ID numbers, their copies and portraits, the end of employment, retention and legal holds (contracts live in Document Vault as sealed Employment documents, ADR 0008) | `internal/personnel` | `personnel` | **special care** | decided, being built ([ADR 0007](adr/0007-personnel-files-identity-documents.md), [spec](../specs/personnel-service.md); `internal/personnel/mrz` built) |
 | Document Vault | typed documents, their versions, files and links to subjects; document templates and generation; text read from files and search; sealed types (Employment documents) with their keys, retention, Legal Hold and shredding; archived assignment forms and Items Given Records, and signed copies' storage | `internal/vault` | `vault` | personal; **special care** for sealed types | built ([ADR 0008](adr/0008-document-vault.md), [spec](../specs/vault-service.md), [templates](../specs/document-template-service.md)) |
 | Projects & crew | clients, sites, projects and their requirements (qualifications, item sets), teams, crew assignments, eligibility | `internal/projects` | `projects` | low | planned |
@@ -111,6 +112,7 @@ state, expiry) through a port over Personnel files' service, never storing or op
 | Document Vault | Events & jobs | customer–supplier | text reading, archiving and DOCX rendering as outbox jobs, run by the worker |
 | Document Vault | Company Assets, Workwear | customer–supplier (port `Sources`) | an assignment form's or Items Given Record's PDF, hash, title and links for archiving, and their snapshot for **verify** |
 | Document Vault | Personnel files | read through a port, metadata only | an employee's identity documents: kind, issuing state, expiry, holder (`IdentityDocuments` over `document.Service.Documents`/`Validity`); never a number, code or copy |
+| Competence | People | customer–supplier | the person a qualification is held by (`employee_id`), as the shared kernel says; Merge Employees moves them (Q2) |
 | Competence | Files | customer–supplier | the evidence file of a certificate |
 | Personnel files | Files | customer–supplier | Document Copies and portraits, sealed with per-person keys Personnel files can destroy |
 | Personnel files | AI usage | customer–supplier | the colour photo's call to OpenAI goes through its client, which records it |
@@ -156,7 +158,7 @@ needs:
 | People | Employee | identity, employment status and dates, language, linked user |
 | Workwear | Wearer profile | height, clothing and shoe size defaults |
 | Company Assets | Holder | the assets assigned to them, open and past |
-| Competence | Certificate holder | certificates held and their validity |
+| Competence | Qualification holder | the tags held from the qualifications topology; later certificates held and their validity |
 | Personnel files | Personnel file (Subject) | identity documents, their copies, ID numbers, the end of employment, retention and holds |
 | Document Vault | Subject (linked to) | the documents linked to them, with their name as a label |
 | Projects & crew | Crew member | assignments to projects and teams |
