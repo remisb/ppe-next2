@@ -1,9 +1,10 @@
-import { CheckingSignIn, ConfirmPassword, Offline, SignIn, applyDensity, loadDensity, useApi } from '@ppe/app-shell'
+import { CheckingSignIn, ConfirmPassword, Offline, SignIn, applyDensity, applyNavWidth, loadDensity, loadNavWidth, useApi, useNavWidth } from '@ppe/app-shell'
 import { setAppNames } from '@ppe/audit'
 import { NotForYou, appNames, hasSeveralApps, launcherText, useLauncher } from '@ppe/launcher'
 import { launcherHref, staffHref } from '@ppe/routing'
-import { Brand, moreIcon, moreItem, navIcon, navItem, railTip } from '@ppe/ui/components/main-nav'
+import { Brand, NavNarrowContext, NavTip, moreIcon, moreItem, navIcon, navItem, railLabel, railTip } from '@ppe/ui/components/main-nav'
 import { cn } from '@ppe/ui/lib/utils'
+import { SidebarSwitch, SidebarSwitchContext } from '@ppe/ui/components/sidebar-switch'
 import {
   Activity,
   ArrowLeft,
@@ -24,7 +25,7 @@ import {
   UserCog,
   UserRound,
 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { t } from '@/i18n'
 import { type Route, type Screen, linkTo, screenRoute, screens, startRoute, useRouter } from '@/lib/router'
@@ -95,6 +96,9 @@ export function App() {
 
   // The signed-in user's table density; no one's once signed out.
   useEffect(() => applyDensity(session ? loadDensity(session.userId) : null), [session?.userId])
+  // And the sidebar's width, the staff app's choice too (one origin), before the first signed-in paint.
+  useLayoutEffect(() => applyNavWidth(session ? loadNavWidth(session.userId) : null), [session?.userId])
+  const [navWidth, setNavWidth] = useNavWidth(session?.userId ?? '')
 
   // More closes when a section is chosen (any navigation) and on Escape.
   useEffect(() => setMoreOpen(false), [asked])
@@ -119,7 +123,7 @@ export function App() {
   const link = (to: Route) => linkTo(to, navigate)
 
   return (
-    <div className="min-h-dvh md:grid md:grid-cols-[5.5rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)]">
+    <div className="min-h-dvh md:grid md:grid-cols-[5.5rem_minmax(0,1fr)] sidebar:grid-cols-[15rem_minmax(0,1fr)] narrow:grid-cols-[4rem_minmax(0,1fr)]">
       <a
         href="#main"
         className="sr-only z-50 rounded-md bg-background px-4 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:ring-2 focus:ring-ring"
@@ -133,98 +137,114 @@ export function App() {
         </div>
       </header>
 
-      <aside className="md:sticky md:top-0 md:flex md:h-dvh md:flex-col md:border-r md:border-border md:bg-sidebar">
-        <div className="hidden h-16 shrink-0 items-center justify-center px-3 md:flex xl:justify-start xl:px-5">
-          <Brand name={t.common.appName} to={launcherLink} />
-        </div>
-        {/* A phone's More panel dims the page, a screen's stuck header (z-40) too; a tap outside closes it. */}
-        {moreOpen ? <div aria-hidden className="fixed inset-0 z-[41] bg-black/30 md:hidden" onClick={() => setMoreOpen(false)} /> : null}
-        <nav
-          aria-label={t.shell.mainNav}
-          className={cn(
-            'fixed inset-x-0 bottom-0 z-30 grid border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur supports-[backdrop-filter]:bg-background/80',
-            // A long press on a tab neither selects its label nor opens a link preview, as in a phone's own apps.
-            'max-md:select-none max-md:[-webkit-touch-callout:none]',
-            // Above the dimmed page while More is open (cn keeps the later z).
-            moreOpen && 'z-[42]',
-            phoneColumns[inBar.length],
-            'md:static md:flex md:flex-col md:gap-0.5 md:border-0 xl:gap-1 md:bg-transparent md:p-2 md:backdrop-blur-none xl:p-3',
-          )}
-        >
-          {shown.map((s) => (
-            <a
-              key={s.name}
-              {...link(screenRoute(s.name, session.can))}
-              aria-current={route.name === s.name ? 'page' : undefined}
-              className={cn(navItem, s.inMore && 'max-md:hidden')}
-            >
-              <span className={navIcon}>
-                <s.icon aria-hidden className="size-5 md:size-4" />
-              </span>
-              <span aria-hidden className="max-w-full truncate px-0.5 xl:hidden">
-                {s.short}
-              </span>
-              <span className="sr-only xl:not-sr-only">{s.label}</span>
-            </a>
-          ))}
-          <button
-            type="button"
-            aria-expanded={moreOpen}
-            aria-controls="more-sections"
-            data-active={moreOpen || inMore.some((s) => s.name === route.name)}
-            onClick={() => setMoreOpen((o) => !o)}
-            className={cn(navItem, 'cursor-pointer md:hidden')}
-          >
-            <span className={navIcon}>
-              <Ellipsis aria-hidden className="size-5" />
-            </span>
-            {t.shell.more}
-          </button>
-          {/* The way back, the account and Sign out: a panel above the tab bar on a phone, the foot of the rail and sidebar. */}
-          <div
-            id="more-sections"
-            ref={morePanel}
+      {/* Collapsed (WARE-75), the sidebar's icons name themselves in tooltips (NavTip). */}
+      <NavNarrowContext value={navWidth === 'narrow'}>
+        <aside className="md:sticky md:top-0 md:flex md:h-dvh md:flex-col md:border-r md:border-border md:bg-sidebar">
+          <div className="hidden h-16 shrink-0 items-center justify-center px-3 md:flex sidebar:justify-start sidebar:px-5">
+            <Brand name={t.common.appName} to={launcherLink} />
+          </div>
+          {/* A phone's More panel dims the page, a screen's stuck header (z-40) too; a tap outside closes it. */}
+          {moreOpen ? <div aria-hidden className="fixed inset-0 z-[41] bg-black/30 md:hidden" onClick={() => setMoreOpen(false)} /> : null}
+          <nav
+            aria-label={t.shell.mainNav}
             className={cn(
-              moreOpen
-                ? 'fixed inset-x-0 bottom-[var(--bottom-nav)] z-30 flex max-h-[70dvh] flex-col gap-1 overflow-y-auto rounded-t-2xl border-t border-border bg-background p-2 shadow-lg'
-                : 'hidden',
-              'md:hidden',
+              'fixed inset-x-0 bottom-0 z-30 grid border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur supports-[backdrop-filter]:bg-background/80',
+              // A long press on a tab neither selects its label nor opens a link preview, as in a phone's own apps.
+              'max-md:select-none max-md:[-webkit-touch-callout:none]',
+              // Above the dimmed page while More is open (cn keeps the later z).
+              moreOpen && 'z-[42]',
+              phoneColumns[inBar.length],
+              // On a short window the sections scroll, so the foot (the way back, Account, Sign out) stays in reach.
+              'md:static md:flex md:min-h-0 md:flex-col md:overflow-y-auto md:gap-0.5 md:border-0 sidebar:gap-1 md:bg-transparent md:p-2 md:backdrop-blur-none sidebar:p-3',
             )}
           >
-            {inMore.map((s) => (
-              <a key={s.name} {...link(screenRoute(s.name, session.can))} aria-current={route.name === s.name ? 'page' : undefined} className={moreItem}>
-                <span className={moreIcon}>
-                  <s.icon aria-hidden className="size-5" />
-                </span>
-                {s.label}
-              </a>
+            {shown.map((s) => (
+              <NavTip key={s.name} label={s.label}>
+                <a
+                  {...link(screenRoute(s.name, session.can))}
+                  aria-current={route.name === s.name ? 'page' : undefined}
+                  className={cn(navItem, s.inMore && 'max-md:hidden')}
+                >
+                  <span className={navIcon}>
+                    <s.icon aria-hidden className="size-5 md:size-4" />
+                  </span>
+                  <span aria-hidden className={railLabel}>
+                    {s.short}
+                  </span>
+                  <span className="sr-only sidebar:not-sr-only">{s.label}</span>
+                </a>
+              </NavTip>
             ))}
-            <FootLinks name={session.name} severalApps={severalApps} onSignOut={signOut} item={moreItem} icon={moreIcon} />
+            <button
+              type="button"
+              aria-expanded={moreOpen}
+              aria-controls="more-sections"
+              data-active={moreOpen || inMore.some((s) => s.name === route.name)}
+              onClick={() => setMoreOpen((o) => !o)}
+              className={cn(navItem, 'cursor-pointer md:hidden')}
+            >
+              <span className={navIcon}>
+                <Ellipsis aria-hidden className="size-5" />
+              </span>
+              {t.shell.more}
+            </button>
+            {/* The way back, the account and Sign out: a panel above the tab bar on a phone, the foot of the rail and sidebar. */}
+            <div
+              id="more-sections"
+              ref={morePanel}
+              className={cn(
+                moreOpen
+                  ? 'fixed inset-x-0 bottom-[var(--bottom-nav)] z-30 flex max-h-[70dvh] flex-col gap-1 overflow-y-auto rounded-t-2xl border-t border-border bg-background p-2 shadow-lg'
+                  : 'hidden',
+                'md:hidden',
+              )}
+            >
+              {inMore.map((s) => (
+                <a key={s.name} {...link(screenRoute(s.name, session.can))} aria-current={route.name === s.name ? 'page' : undefined} className={moreItem}>
+                  <span className={moreIcon}>
+                    <s.icon aria-hidden className="size-5" />
+                  </span>
+                  {s.label}
+                </a>
+              ))}
+              <FootLinks name={session.name} severalApps={severalApps} onSignOut={signOut} item={moreItem} icon={moreIcon} />
+            </div>
+          </nav>
+          <div className="mt-auto hidden flex-col gap-0.5 border-t border-border p-2 md:flex sidebar:gap-1 sidebar:p-3">
+            <FootLinks name={session.name} severalApps={severalApps} onSignOut={signOut} item={navItem} icon={navIcon} />
           </div>
-        </nav>
-        <div className="mt-auto hidden flex-col gap-0.5 border-t border-border p-2 md:flex xl:gap-1 xl:p-3">
-          <FootLinks name={session.name} severalApps={severalApps} onSignOut={signOut} item={navItem} icon={navIcon} />
-        </div>
-      </aside>
+        </aside>
+      </NavNarrowContext>
 
       <main
         id="main"
         tabIndex={-1}
         className="w-full min-w-0 px-4 pt-5 pb-[calc(var(--bottom-nav)+1.5rem)] outline-none md:px-6 md:py-8"
       >
-        {route.name === 'overview' ? <OverviewPage navigate={navigate} /> : null}
-        {route.name === 'users' ? <UsersPage route={route} navigate={navigate} /> : null}
-        {route.name === 'roles' ? <RolesPage navigate={navigate} /> : null}
-        {route.name === 'audit' ? <AuditPage route={route} navigate={navigate} /> : null}
-        {route.name === 'security' ? <SecurityPage route={route} navigate={navigate} /> : null}
-        {route.name === 'settings' ? <SettingsPage /> : null}
-        {route.name === 'mailTemplates' ? <MailTemplatesPage route={route} navigate={navigate} /> : null}
-        {route.name === 'documentTemplates' ? <DocumentTemplatesPage route={route} navigate={navigate} /> : null}
-        {route.name === 'suppliers' ? <SuppliersPage navigate={navigate} /> : null}
-        {route.name === 'companies' ? <CompaniesPage navigate={navigate} /> : null}
-        {route.name === 'apps' ? <AppsPage route={route} navigate={navigate} /> : null}
-        {route.name === 'system' ? <SystemPage route={route} navigate={navigate} /> : null}
-        {route.name === 'usage' ? <UsagePage navigate={navigate} /> : null}
+        {/* Each screen's header starts with Collapse sidebar / Expand sidebar, from xl (WARE-75). */}
+        <SidebarSwitchContext
+          value={
+            <SidebarSwitch
+              narrow={navWidth === 'narrow'}
+              onToggle={() => setNavWidth(navWidth === 'narrow' ? 'full' : 'narrow')}
+              text={{ collapse: t.shell.collapseSidebar, expand: t.shell.expandSidebar }}
+            />
+          }
+        >
+          {route.name === 'overview' ? <OverviewPage navigate={navigate} /> : null}
+          {route.name === 'users' ? <UsersPage route={route} navigate={navigate} /> : null}
+          {route.name === 'roles' ? <RolesPage navigate={navigate} /> : null}
+          {route.name === 'audit' ? <AuditPage route={route} navigate={navigate} /> : null}
+          {route.name === 'security' ? <SecurityPage route={route} navigate={navigate} /> : null}
+          {route.name === 'settings' ? <SettingsPage /> : null}
+          {route.name === 'mailTemplates' ? <MailTemplatesPage route={route} navigate={navigate} /> : null}
+          {route.name === 'documentTemplates' ? <DocumentTemplatesPage route={route} navigate={navigate} /> : null}
+          {route.name === 'suppliers' ? <SuppliersPage navigate={navigate} /> : null}
+          {route.name === 'companies' ? <CompaniesPage navigate={navigate} /> : null}
+          {route.name === 'apps' ? <AppsPage route={route} navigate={navigate} /> : null}
+          {route.name === 'system' ? <SystemPage route={route} navigate={navigate} /> : null}
+          {route.name === 'usage' ? <UsagePage navigate={navigate} /> : null}
+        </SidebarSwitchContext>
       </main>
       <ConfirmPassword prompt={passwordPrompt} />
     </div>
@@ -237,38 +257,46 @@ function FootLinks({ name, severalApps, onSignOut, item, icon }: { name: string;
   return (
     <>
       {severalApps ? (
-        <a href={launcherHref('/')} title={launcherText().apps} className={item}>
-          <span className={icon}>
-            <Grip aria-hidden className="size-5 md:size-4" />
-          </span>
-          <span aria-hidden className={cn(railTip, 'xl:hidden', phoneRow && 'max-md:hidden')}>
-            {launcherText().apps}
-          </span>
-          <span className={cn('sr-only xl:not-sr-only', phoneRow && 'max-md:not-sr-only')}>{launcherText().apps}</span>
-        </a>
+        <NavTip label={launcherText().apps}>
+          <a href={launcherHref('/')} title={launcherText().apps} className={item}>
+            <span className={icon}>
+              <Grip aria-hidden className="size-5 md:size-4" />
+            </span>
+            <span aria-hidden className={cn(railTip, 'sidebar:hidden', phoneRow && 'max-md:hidden')}>
+              {launcherText().apps}
+            </span>
+            <span className={cn('sr-only sidebar:not-sr-only', phoneRow && 'max-md:not-sr-only')}>{launcherText().apps}</span>
+          </a>
+        </NavTip>
       ) : null}
-      <a href={staffHref('/')} title={t.shell.workwear} className={item}>
-        <span className={icon}>
-          <ArrowLeft aria-hidden className="size-5 md:size-4" />
-        </span>
-        <span aria-hidden className={cn(railTip, 'xl:hidden', phoneRow && 'max-md:hidden')}>
-          {t.shell.shortWorkwear}
-        </span>
-        <span className={cn('sr-only xl:not-sr-only', phoneRow && 'max-md:not-sr-only')}>{t.shell.workwear}</span>
-      </a>
-      <a href={staffHref('/account')} title={t.shell.accountAndPassword} className={item}>
-        <span className={icon}>
-          <UserRound aria-hidden className="size-5 md:size-4" />
-        </span>
-        <span className={cn(railTip, 'xl:hidden', phoneRow && 'max-md:hidden')}>{t.shell.shortAccount}</span>
-        <span className={cn('hidden truncate xl:inline', phoneRow && 'max-md:inline')}>{name}</span>
-      </a>
-      <button type="button" onClick={onSignOut} className={cn(item, 'w-full cursor-pointer')}>
-        <span className={icon}>
-          <LogOut aria-hidden className="size-5 md:size-4" />
-        </span>
-        <span className={railTip}>{t.shell.signOut}</span>
-      </button>
+      <NavTip label={t.shell.workwear}>
+        <a href={staffHref('/')} title={t.shell.workwear} className={item}>
+          <span className={icon}>
+            <ArrowLeft aria-hidden className="size-5 md:size-4" />
+          </span>
+          <span aria-hidden className={cn(railTip, 'sidebar:hidden', phoneRow && 'max-md:hidden')}>
+            {t.shell.shortWorkwear}
+          </span>
+          <span className={cn('sr-only sidebar:not-sr-only', phoneRow && 'max-md:not-sr-only')}>{t.shell.workwear}</span>
+        </a>
+      </NavTip>
+      <NavTip label={t.shell.accountAndPassword}>
+        <a href={staffHref('/account')} title={t.shell.accountAndPassword} className={item}>
+          <span className={icon}>
+            <UserRound aria-hidden className="size-5 md:size-4" />
+          </span>
+          <span className={cn(railTip, 'sidebar:hidden', phoneRow && 'max-md:hidden')}>{t.shell.shortAccount}</span>
+          <span className={cn('hidden truncate sidebar:inline', phoneRow && 'max-md:inline')}>{name}</span>
+        </a>
+      </NavTip>
+      <NavTip label={t.shell.signOut}>
+        <button type="button" onClick={onSignOut} className={cn(item, 'w-full cursor-pointer')}>
+          <span className={icon}>
+            <LogOut aria-hidden className="size-5 md:size-4" />
+          </span>
+          <span className={railTip}>{t.shell.signOut}</span>
+        </button>
+      </NavTip>
     </>
   )
 }

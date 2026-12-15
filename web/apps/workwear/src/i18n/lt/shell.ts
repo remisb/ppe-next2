@@ -26,6 +26,8 @@ export const shell: ShellText = {
   shortAdministration: 'Admin.',
   shortKeys: 'Klavišai',
   shortAccount: 'Paskyra',
+  collapseSidebar: 'Sutraukti šoninę juostą',
+  expandSidebar: 'Išskleisti šoninę juostą',
   mainNav: 'Pagrindinė navigacija',
   skipToContent: 'Pereiti prie turinio',
   searchEllipsis: 'Ieškoti…',

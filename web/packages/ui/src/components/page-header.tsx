@@ -6,6 +6,7 @@ import { uiText } from '../text.ts'
 import { Button, buttonVariants } from './button.tsx'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from './dropdown-menu.tsx'
 import { InfoTip } from './info-tip.tsx'
+import { useSidebarSwitch } from './sidebar-switch.tsx'
 import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip.tsx'
 
 /** The widths a toolbar control can start being a button from (Tailwind's sm, md, lg, xl). */
@@ -220,7 +221,8 @@ export function MenuButton({
  * as who is signed in. `back` puts the way back to where the screen was
  * opened from at the start of the row, an arrow named "Back to Dashboard", as
  * a record's row has it: nothing goes above the header, which takes main's
- * top padding.
+ * top padding. From xl the row starts with the app's Collapse sidebar /
+ * Expand sidebar switch (SidebarSwitch, WARE-75), before the way back.
  */
 export function PageHeader({
   title,
@@ -255,6 +257,7 @@ export function PageHeader({
   /** DropdownMenuItems that ask first, their labels ending in "…". */
   moreAsk?: ReactNode
 }) {
+  const sidebarSwitch = useSidebarSwitch()
   const mark = useRef<HTMLDivElement>(null)
   const bar = useRef<HTMLDivElement>(null)
   // Stuck once the mark above the row has scrolled out of sight: an observer, not a scroll listener.
@@ -298,11 +301,12 @@ export function PageHeader({
         )}
       >
         <div className="flex min-w-0 flex-1 items-center gap-1">
+          {sidebarSwitch}
           {back ? (
             <Tooltip>
               <TooltipTrigger
                 render={
-                  <Button variant="ghost" size="icon" className="-ml-2.5 shrink-0 print:hidden" aria-label={uiText().backTo(back.label)} onClick={back.onClick}>
+                  <Button variant="ghost" size="icon" className={cn('-ml-2.5 shrink-0 print:hidden', sidebarSwitch && 'xl:ml-0')} aria-label={uiText().backTo(back.label)} onClick={back.onClick}>
                     <ArrowLeft aria-hidden />
                   </Button>
                 }

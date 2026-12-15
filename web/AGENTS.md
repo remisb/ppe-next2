@@ -215,7 +215,22 @@ The workwear app is the reference.
 - **Navigation** is one `<nav aria-label="Main">` that changes shape: a bottom tab bar on
   a phone, an icon rail from `md`, a labelled sidebar from `xl`. The rail stays up to `xl`
   so a landscape tablet (1024px) keeps room for tables; the sidebar's 15rem there would
-  stack them. The phone bar holds the first four sections and More, which opens a panel
+  stack them. From `xl` the user can collapse the sidebar and expand it again (WARE-75).
+  Collapsed, it is a 4rem column of icons alone, not the rail: no words under them, each
+  item's name a tooltip beside it (`NavTip`, Base UI's portalled tooltip, so the scrolling
+  nav does not clip it; the foot's items too), and a section with screens of its own
+  (Company Assets) a link to its first screen with a flyout of its screens on hover or focus
+  (`NavFlyout`, a preview card); the keyboard reaches those screens in the list under it,
+  shown while one has focus. The app gives `NavNarrowContext` around its `<aside>`, so they
+  show only then, and only from `xl`. The switch is **Collapse sidebar** / **Expand sidebar**, an icon button at the start of the page
+  header, before the screen's title: `@ppe/ui`'s `SidebarSwitch`, which each app gives its screens
+  through `SidebarSwitchContext` around `<main>`, drawn by `PageHeader` and by a record's
+  `RecordHeader` on its own page, never beside a list; the Items Given Record and an asset's form
+  have no header and so no switch), saved per user on the device and shared by both apps (`@ppe/app-shell`'s `nav-width`,
+  `<html data-nav="narrow">`). So the navigation's classes use the `sidebar:`, `rail:` (the
+  tablet's rail and the collapsed sidebar) and `narrow:` (the collapsed sidebar alone; its short
+  labels `railLabel`, hidden) variants (`@ppe/ui` `styles.css`), never `xl:` and `md:max-xl:`; a screen's own layout
+  keeps `xl:` and follows the window. The phone bar holds the first four sections and More, which opens a panel
   above it with the rest (Company Assets, Item Catalogue, Item Sets), Administration, the account and Sign out.
   Create Order is the raised New order button in the middle of that bar (Draft, with the
   line count, while a draft is saved); the bar reorders with `max-md:order-*`, so the markup

@@ -116,7 +116,11 @@ Rules:
     **New order** (a +), above Dashboard. In the staff app, Orders, Item Catalogue and Item Sets
     are listed under **Workwear** there, and Employees comes below Company Assets. A click on Workwear or Company Assets shows or
     hides its list (a chevron says which), remembered per user on the device; closed,
-    Workwear shows Orders' count of orders waiting for confirmation.
+    Workwear shows Orders' count of orders waiting for confirmation. **Collapse sidebar**,
+    an icon at the start of the page header, before the screen's title, makes it a narrow
+    column of icons alone for more room beside it (each item's name a tooltip; Company
+    Assets' screens a flyout beside its icon), and **Expand sidebar** there brings it back, remembered per user on
+    the device, in Administration too (WARE-75).
   - **Foot links**: at the foot of the rail and sidebar, and in More: Help, Keyboard
     shortcuts, the other app, Account, Sign out.
 - **Code:** `@ppe/ui/components/main-nav` (`navItem`, `navSubList`, `moreSubList`…).
@@ -138,7 +142,8 @@ Rules:
 - **Brief:** a screen's title with its ⓘ and its **toolbar**, in one row that stays at the
   top of the screen while it scrolls (the **stuck header**).
 - **Detail:** one row of a fixed height (56px, 64px from `md`) that never wraps: the title
-  truncates first. Stuck, it gains a rule and a light shadow, never another height; on a
+  truncates first. From `xl` the row starts with **Collapse sidebar** / **Expand sidebar**
+  (an icon, its words a tooltip), as a record's row does on its own page (WARE-75). Stuck, it gains a rule and a light shadow, never another height; on a
   phone it slides over the bar with the app's name. A **subtitle** ("Signed in as …", the
   guide's lede) sits under the row and scrolls away. It does not stick on a window under
   30rem high, nor in print. Things that stick below it (the Audit log's filter bar, Create
@@ -972,6 +977,7 @@ The dictionaries (`web/apps/*/src/i18n`, `@ppe/ui`'s `text.ts`, `@ppe/app-shell`
 | New order / Draft | Užsakyti / Juodraštis | Новый заказ / Черновик |
 | the bar at the bottom | ekrano apačios juosta | панель внизу |
 | the sidebar | šoninė juosta | боковая панель |
+| Collapse sidebar / Expand sidebar | Sutraukti šoninę juostą / Išskleisti šoninę juostą | Свернуть боковую панель / Развернуть боковую панель |
 | the panel on the right | dešinėje esantis skydelis | панель справа |
 | beside the list | šalia sąrašo | рядом со списком |
 | tab / tile | skirtukas / plytelė | вкладка / плитка |

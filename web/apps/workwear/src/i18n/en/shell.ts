@@ -28,6 +28,9 @@ export const shell = {
   shortAdministration: 'Admin',
   shortKeys: 'Keys',
   shortAccount: 'Account',
+  /** The start of the page header from xl: it switches the sidebar to the rail and back (WARE-75). */
+  collapseSidebar: 'Collapse sidebar',
+  expandSidebar: 'Expand sidebar',
   mainNav: 'Main',
   skipToContent: 'Skip to content',
   searchEllipsis: 'Search…',

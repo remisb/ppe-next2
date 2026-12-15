@@ -2,6 +2,8 @@ import type { ShellText } from '../en/shell'
 
 export const shell: ShellText = {
   signInTagline: 'Пользователи, роли и настройки организации для «Спецодежды и снаряжения».',
+  collapseSidebar: 'Свернуть боковую панель',
+  expandSidebar: 'Развернуть боковую панель',
   mainNav: 'Основная навигация',
   skipToContent: 'Перейти к содержимому',
   more: 'Ещё',

@@ -2460,6 +2460,49 @@ test('desktop power layer: relative dates, a record previewed on hover, Compact 
   await expect.poll(height).toBeGreaterThan(33)
 })
 
+test('desktop sidebar: Collapse sidebar in the page header leaves its icons alone, names as tooltips, kept per user and in Administration; Expand sidebar brings it back', async () => {
+  // WARE-75. The test's window is 1280px wide, xl: the sidebar.
+  const nav = page.getByRole('navigation', { name: 'Main' })
+  // The navigation's own aside, not a list's detail pane.
+  const width = async () => (await nav.locator('xpath=ancestor::aside').boundingBox())!.width
+  await openTab('Orders')
+  expect(await width()).toBe(240)
+  await expect(nav.getByRole('button', { name: 'Workwear', exact: true })).toBeVisible()
+  // The switch starts the page header, before the screen's title.
+  const header = page.locator('[data-slot=page-header]')
+  await expect(header.getByRole('button').first()).toHaveAccessibleName('Collapse sidebar')
+  await header.getByRole('button', { name: 'Collapse sidebar' }).click()
+  // 4rem of icons, its sections as links (Orders with its own link again), the Workwear group gone; no words
+  // under the icons, as the tablet's rail has: an icon's name is a tooltip beside it.
+  await expect.poll(width).toBe(64)
+  await expect(nav.getByRole('button', { name: 'Workwear', exact: true })).toBeHidden()
+  const orders = nav.getByRole('link', { name: 'Orders' })
+  await expect(orders).toBeVisible()
+  await expect(orders.locator('span[aria-hidden]', { hasText: 'Orders' })).toBeHidden()
+  await orders.hover()
+  await expect(page.locator('[data-slot=tooltip-content]', { hasText: 'Orders' })).toBeVisible()
+  // The foot's items too, in the same tooltip.
+  await page.getByRole('button', { name: 'Sign out' }).filter({ visible: true }).hover()
+  await expect(page.locator('[data-slot=tooltip-content]', { hasText: 'Sign out' })).toBeVisible()
+  // Saved for this user on this device: a reload keeps it, and Administration (one origin) has it too.
+  await page.reload()
+  await expect.poll(width).toBe(64)
+  await openTab('Users')
+  await expect.poll(width).toBe(64)
+  await nav.getByRole('link', { name: 'Audit log' }).hover()
+  await expect(page.locator('[data-slot=tooltip-content]', { hasText: 'Audit log' })).toBeVisible()
+  await page.getByRole('button', { name: 'Expand sidebar' }).click()
+  await expect.poll(width).toBe(240)
+  await openTab('Orders')
+  await expect.poll(width).toBe(240)
+  await expect(page.getByRole('button', { name: 'Collapse sidebar' })).toBeVisible()
+  // A tablet's rail has no switch, and its words under the icons, whatever is saved.
+  const before = page.viewportSize()!
+  await page.setViewportSize({ width: 1024, height: 768 })
+  await expect(page.getByRole('button', { name: /(Collapse|Expand) sidebar/ })).toBeHidden()
+  await page.setViewportSize(before)
+})
+
 test('Company Assets: Add SIM, Change Status saved at once, a duplicate names the card', async () => {
   // The section opens on its SIM Cards screen.
   await openTab('Company Assets')
@@ -2967,6 +3010,21 @@ test('Equipment & Furniture is for the Equipment Assignments role alone, an admi
   await expect(nav.getByRole('link', { name: 'Equipment', exact: true })).toBeHidden()
   await assets.click()
   await expect(nav.getByRole('link', { name: 'Equipment', exact: true })).toBeVisible()
+
+  // Collapsed (WARE-75), Company Assets is an icon that still opens SIM Cards; pointing at it shows its screens beside it.
+  await page.locator('[data-slot=page-header]').getByRole('button', { name: 'Collapse sidebar' }).click()
+  const flyout = page.locator('[data-slot=nav-flyout]')
+  await nav.getByRole('link', { name: 'Company Assets' }).hover()
+  await expect(flyout).toContainText('Company Assets')
+  await expect(flyout.getByRole('link', { name: 'SIM Cards' })).toHaveAttribute('aria-current', 'page')
+  await flyout.getByRole('link', { name: 'Equipment', exact: true }).click()
+  await expect(page).toHaveURL(/\/assets\/equipment$/)
+  // The keyboard reaches the screens under it, shown while one has focus.
+  const equipment = nav.getByRole('link', { name: 'Equipment', exact: true })
+  await equipment.focus()
+  await expect(equipment).toBeVisible()
+  await page.locator('[data-slot=page-header]').getByRole('button', { name: 'Expand sidebar' }).click()
+  await expect(assets).toBeVisible()
 })
 
 test('Equipment & Furniture: one record per item, numbered by category; a computer is given against its form, a desk without one', async () => {

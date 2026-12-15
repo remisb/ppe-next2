@@ -26,6 +26,8 @@ export const shell: ShellText = {
   shortAdministration: 'Админ.',
   shortKeys: 'Клавиши',
   shortAccount: 'Профиль',
+  collapseSidebar: 'Свернуть боковую панель',
+  expandSidebar: 'Развернуть боковую панель',
   mainNav: 'Основная навигация',
   skipToContent: 'Перейти к содержимому',
   searchEllipsis: 'Поиск…',
