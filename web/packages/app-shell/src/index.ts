@@ -1,7 +1,7 @@
 /**
  * What every staff app on this origin shares: the sign-in (two HttpOnly cookies,
  * the session and refresh cookies, no token in the page), the session and its
- * permissions, Sign in and Confirm your password, theme and density, password
+ * permissions, Sign in and Confirm your password, theme, density and the sidebar's width, password
  * rules, the address router, and the home-screen app (its manifest's language,
  * Install app, the offline screen and the notice that a newer build is deployed).
  * A published app's build on the apps origin (A15; the page's app-api meta tag)
@@ -16,6 +16,7 @@ export { type Density, applyDensity, loadDensity, saveDensity, useDensity } from
 export { CheckingSignIn, Offline } from './gate.tsx'
 export { type InstallState, isIOS, manifestHref, runsFromHomeScreen, useInstallState } from './home-screen.ts'
 export { InstallApp } from './install-app.tsx'
+export { type NavWidth, applyNavWidth, loadNavWidth, saveNavWidth, useNavWidth } from './nav-width.ts'
 export {
   MAX_PASSWORD_BYTES,
   MIN_PASSWORD_LENGTH,

@@ -1,5 +1,5 @@
 import type { Permission } from '@ppe/api-client'
-import { CheckingSignIn, ConfirmPassword, Offline, SignIn, applyDensity, canAdminister, loadDensity, useApi } from '@ppe/app-shell'
+import { CheckingSignIn, ConfirmPassword, Offline, SignIn, applyDensity, applyNavWidth, canAdminister, loadDensity, loadNavWidth, useApi, useNavWidth } from '@ppe/app-shell'
 import { setAppNames } from '@ppe/audit'
 import { appName, appNames, hasSeveralApps, launcherText, useLauncher } from '@ppe/launcher'
 import { adminHref, launcherHref } from '@ppe/routing'
@@ -9,10 +9,11 @@ import { Loading } from '@ppe/ui/components/states'
 import { useRememberedOpen } from '@ppe/ui/lib/remembered-open'
 import { useLoad } from '@ppe/ui/lib/use-load'
 import { cn } from '@ppe/ui/lib/utils'
+import { SidebarSwitch, SidebarSwitchContext } from '@ppe/ui/components/sidebar-switch'
 import { linkVariants } from '@ppe/ui/components/link'
 import { Kbd } from '@ppe/ui/components/kbd'
 import { BookOpen, Boxes, ChevronDown, ClipboardList, Ellipsis, Grip, History as HistoryIcon, Keyboard, FileText, LayoutDashboard, Link2, LogOut, Package, Plus, RotateCcw, Search, ShieldCheck, Shirt, UserRound, Users } from 'lucide-react'
-import { Fragment, Suspense, lazy, useEffect, useId, useRef, useState } from 'react'
+import { Fragment, Suspense, lazy, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 
 import { CommandPalette, type PaletteApp, type PaletteSection } from '@/components/command-palette'
 import { t } from '@/i18n'
@@ -179,6 +180,9 @@ export function App() {
 
   // The signed-in user's table density; no one's once signed out.
   useEffect(() => applyDensity(session ? loadDensity(session.userId) : null), [session?.userId])
+  // And the sidebar's width, before the first signed-in paint so it does not jump.
+  useLayoutEffect(() => applyNavWidth(session ? loadNavWidth(session.userId) : null), [session?.userId])
+  const [navWidth, setNavWidth] = useNavWidth(session?.userId ?? '')
 
   // More closes when a section is chosen (any navigation) and on Escape.
   useEffect(() => setMoreOpen(false), [asked])
@@ -244,12 +248,19 @@ export function App() {
   let placed = 0
 
   const link = (to: Route) => linkTo(to, navigate)
+  const sidebarSwitch = (
+    <SidebarSwitch
+      narrow={navWidth === 'narrow'}
+      onToggle={() => setNavWidth(navWidth === 'narrow' ? 'full' : 'narrow')}
+      text={{ collapse: t.shell.collapseSidebar, expand: t.shell.expandSidebar }}
+    />
+  )
   const workwear = shownTabs.filter((tab) => workwearSections.includes(tab.route.name))
   const workwearCurrent = workwear.find((tab) => isCurrent(route.name, tab.route.name))
   const movedDown = shownTabs.find((tab) => tab.route.name === belowAssets)
   /**
    * A section's link, and in the rail (and under More, the phone's More panel) the screens listed under it.
-   * The sidebar shows a section with screens, and Workwear in the place of its first section, as a SidebarGroup instead (xl:hidden),
+   * The sidebar shows a section with screens, and Workwear in the place of its first section, as a SidebarGroup instead (sidebar:hidden),
    * and Employees below Company Assets.
    */
   const section = (tab: Tab, props: Omit<Parameters<typeof NavLink>[0], 'tab' | 'current' | 'link'> = {}, subList = navSubList) => {
@@ -287,10 +298,10 @@ export function App() {
           current={screen ? 'section' : current}
           link={link}
           {...props}
-          className={cn(props.className, (workwear.includes(tab) || tab.screens || tab === movedDown) && 'xl:hidden')}
+          className={cn(props.className, (workwear.includes(tab) || tab.screens || tab === movedDown) && 'sidebar:hidden')}
         />
         {tab.screens ? (
-          <div className={cn(subList, 'xl:hidden')}>
+          <div className={cn(subList, 'sidebar:hidden')}>
             {tab.screens.map((s) => (
               <a key={s.route.name} {...link(s.route)} aria-current={s === screen ? 'page' : undefined} className={navSubItem}>
                 {s.label}
@@ -299,7 +310,7 @@ export function App() {
           </div>
         ) : null}
         {tab.route.name === 'simCards' && movedDown ? (
-          <div className="hidden xl:contents">
+          <div className="hidden sidebar:contents">
             <NavLink tab={movedDown} current={isCurrent(route.name, movedDown.route.name)} link={link} />
           </div>
         ) : null}
@@ -328,7 +339,7 @@ export function App() {
 
   // No grid in print: the navigation is hidden there, and the page would fall into its narrow column.
   return (
-    <div className="min-h-dvh md:grid md:grid-cols-[5.5rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)] print:block">
+    <div className="min-h-dvh md:grid md:grid-cols-[5.5rem_minmax(0,1fr)] sidebar:grid-cols-[15rem_minmax(0,1fr)] print:block">
       <a
         href="#main"
         className="sr-only z-50 rounded-md bg-background px-4 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:ring-2 focus:ring-ring"
@@ -343,25 +354,25 @@ export function App() {
       </header>
 
       <aside className="print:hidden md:sticky md:top-0 md:flex md:h-dvh md:flex-col md:border-r md:border-border md:bg-sidebar">
-        <div className="hidden h-16 shrink-0 items-center justify-center px-3 md:flex xl:justify-start xl:px-5">
+        <div className="hidden h-16 shrink-0 items-center justify-center px-3 md:flex sidebar:justify-start sidebar:px-5">
           <Brand name={t.common.appName} to={launcherLink} />
         </div>
         {/* The palette's way in for the mouse: an icon in the rail, a search field look in the sidebar. */}
-        <div className="hidden px-2 pb-1 md:block xl:px-3">
+        <div className="hidden px-2 pb-1 md:block sidebar:px-3">
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
             className={cn(
               navItem,
-              'w-full cursor-pointer xl:justify-between xl:border xl:border-border xl:bg-background xl:py-2 xl:text-muted-foreground xl:hover:bg-background',
+              'w-full cursor-pointer sidebar:justify-between sidebar:border sidebar:border-border sidebar:bg-background sidebar:py-2 sidebar:text-muted-foreground sidebar:hover:bg-background',
             )}
           >
             <span className={navIcon}>
               <Search aria-hidden className="size-5 md:size-4" />
             </span>
-            <span className="xl:hidden">{t.common.search}</span>
-            <span className="hidden flex-1 text-left xl:inline">{t.shell.searchEllipsis}</span>
-            <Kbd size="tiny" className="hidden xl:inline">⌘K</Kbd>
+            <span className="sidebar:hidden">{t.common.search}</span>
+            <span className="hidden flex-1 text-left sidebar:inline">{t.shell.searchEllipsis}</span>
+            <Kbd size="tiny" className="hidden sidebar:inline">⌘K</Kbd>
           </button>
         </div>
         {/* A phone's More panel dims the page, a screen's stuck header (z-40) too; a tap outside closes it. */}
@@ -375,7 +386,7 @@ export function App() {
             // Above the dimmed page while More is open (cn keeps the later z).
             moreOpen && 'z-[42]',
             // On a short window the sections scroll, so the foot (Help, Account, Sign out) stays in reach.
-            'md:static md:flex md:min-h-0 md:flex-col md:gap-0.5 md:overflow-y-auto xl:gap-1 md:border-0 md:bg-transparent md:p-2 md:backdrop-blur-none xl:p-3',
+            'md:static md:flex md:min-h-0 md:flex-col md:gap-0.5 md:overflow-y-auto sidebar:gap-1 md:border-0 md:bg-transparent md:p-2 md:backdrop-blur-none sidebar:p-3',
           )}
         >
           {/* The rail and sidebar's New order, above Dashboard; on a phone it is the raised button in the middle of the bar. */}
@@ -475,7 +486,7 @@ export function App() {
             </div>
           </div>
         </nav>
-        <div className="mt-auto hidden flex-col gap-0.5 border-t border-border p-2 md:flex xl:gap-1 xl:p-3">
+        <div className="mt-auto hidden flex-col gap-0.5 border-t border-border p-2 md:flex sidebar:gap-1 sidebar:p-3">
           {severalApps ? (
             <a href={launcherHref('/')} title={launcherText().apps} className={navItem}>
               <span className={navIcon}>
@@ -489,10 +500,10 @@ export function App() {
               <span className={navIcon}>
                 <ShieldCheck aria-hidden className="size-5 md:size-4" />
               </span>
-              <span aria-hidden className={cn(railTip, 'xl:hidden')}>
+              <span aria-hidden className={cn(railTip, 'sidebar:hidden')}>
                 {t.shell.shortAdministration}
               </span>
-              <span className="sr-only xl:not-sr-only">{t.shell.administration}</span>
+              <span className="sr-only sidebar:not-sr-only">{t.shell.administration}</span>
             </a>
           ) : null}
           <a {...link({ name: 'help' })} aria-current={route.name === 'help' ? 'page' : undefined} title={t.shell.userGuide} className={navItem}>
@@ -505,8 +516,8 @@ export function App() {
             <span className={navIcon}>
               <Keyboard aria-hidden className="size-5 md:size-4" />
             </span>
-            <span className={cn(railTip, 'xl:hidden')}>{t.shell.shortKeys}</span>
-            <span className="hidden xl:inline">{t.shell.keyboardShortcuts}</span>
+            <span className={cn(railTip, 'sidebar:hidden')}>{t.shell.shortKeys}</span>
+            <span className="hidden sidebar:inline">{t.shell.keyboardShortcuts}</span>
           </button>
           <a
             {...link({ name: 'account' })}
@@ -517,8 +528,8 @@ export function App() {
             <span className={navIcon}>
               <UserRound aria-hidden className="size-5 md:size-4" />
             </span>
-            <span className={cn(railTip, 'xl:hidden')}>{t.shell.shortAccount}</span>
-            <span className="hidden truncate xl:inline">{session.name}</span>
+            <span className={cn(railTip, 'sidebar:hidden')}>{t.shell.shortAccount}</span>
+            <span className="hidden truncate sidebar:inline">{session.name}</span>
           </a>
           <button type="button" onClick={signOut} className={cn(navItem, 'w-full cursor-pointer')}>
             <span className={navIcon}>
@@ -537,6 +548,8 @@ export function App() {
           'md:px-6 md:py-8 print:p-0',
         )}
       >
+        {/* Each screen's header starts with Collapse sidebar / Expand sidebar, from xl (WARE-75). */}
+        <SidebarSwitchContext value={sidebarSwitch}>
         {route.name === 'dashboard' ? <Dashboard navigate={navigate} /> : null}
         {route.name === 'managerDashboard' ? <ManagerDashboard navigate={navigate} /> : null}
         {route.name === 'employeeDashboard' ? <EmployeeDashboard navigate={navigate} /> : null}
@@ -590,6 +603,7 @@ export function App() {
         {route.name === 'record' ? (
           <RecordPage id={route.id} autoPrint={route.print ?? false} onBack={back({ name: 'history' })} />
         ) : null}
+        </SidebarSwitchContext>
       </main>
       <ConfirmPassword prompt={passwordPrompt} />
       <CommandPalette open={paletteOpen} sections={sections} apps={otherApps} userId={session.userId} onClose={() => setPaletteOpen(false)} navigate={navigate} />
@@ -653,15 +667,15 @@ function NavLink({
       <span className={cn(icon, 'relative')}>
         <Icon aria-hidden className="size-5 md:size-4" />
         {/* On the icon in the tab bar and rail; at the end of the row in the sidebar. */}
-        {badge > 0 ? <Count n={badge} className="absolute -top-1 left-[calc(50%+0.25rem)] xl:hidden" /> : null}
+        {badge > 0 ? <Count n={badge} className="absolute -top-1 left-[calc(50%+0.25rem)] sidebar:hidden" /> : null}
       </span>
-      <span aria-hidden className={cn('max-w-full truncate px-0.5 xl:hidden', item === moreItem && 'max-md:hidden')}>
+      <span aria-hidden className={cn('max-w-full truncate px-0.5 sidebar:hidden', item === moreItem && 'max-md:hidden')}>
         {short}
       </span>
-      <span className={cn('sr-only xl:not-sr-only', item === moreItem && 'max-md:not-sr-only')}>{label}</span>
+      <span className={cn('sr-only sidebar:not-sr-only', item === moreItem && 'max-md:not-sr-only')}>{label}</span>
       {badge > 0 ? (
         <>
-          <Count n={badge} className="ml-auto hidden xl:block" />
+          <Count n={badge} className="ml-auto hidden sidebar:block" />
           <span className="sr-only"> {t.shell.waiting(badge)}</span>
         </>
       ) : null}
@@ -696,14 +710,14 @@ function SidebarGroup({
   const listId = useId()
   const hiddenBadge = screens.reduce((n, s) => n + (s.badge ?? 0), 0)
   return (
-    <div className="hidden xl:contents">
+    <div className="hidden sidebar:contents">
       <button
         type="button"
         aria-expanded={open}
         aria-controls={listId}
         aria-current={current ? 'true' : undefined}
         onClick={() => setOpen(!open)}
-        className={cn(navItem, 'w-full cursor-pointer', !open && 'xl:aria-[current=true]:bg-accent')}
+        className={cn(navItem, 'w-full cursor-pointer', !open && 'sidebar:aria-[current=true]:bg-accent')}
       >
         <span className={navIcon}>
           <Icon aria-hidden className="size-4" />
@@ -765,7 +779,7 @@ function NewOrderLink({
         )}
       >
         <Plus aria-hidden className="size-6 md:hidden" />
-        <Icon aria-hidden className="size-5 max-md:hidden xl:size-4" />
+        <Icon aria-hidden className="size-5 max-md:hidden sidebar:size-4" />
         {draft && !current ? (
           <span
             aria-hidden
@@ -778,10 +792,10 @@ function NewOrderLink({
       <span aria-hidden className="max-w-full truncate px-0.5 md:hidden">
         {draft ? t.shell.draft : t.shell.newOrderButton}
       </span>
-      <span aria-hidden className="max-w-full truncate px-0.5 max-md:hidden xl:hidden">
+      <span aria-hidden className="max-w-full truncate px-0.5 max-md:hidden sidebar:hidden">
         {short}
       </span>
-      <span className="sr-only xl:not-sr-only">{label}</span>
+      <span className="sr-only sidebar:not-sr-only">{label}</span>
       {draft ? <span className="sr-only"> {t.shell.draftLines(draftLines)}</span> : null}
     </a>
   )

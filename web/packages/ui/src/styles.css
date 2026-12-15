@@ -45,6 +45,31 @@
 }
 
 /*
+ * The Main nav's two desktop shapes (components/main-nav.tsx). `sidebar:` is the
+ * labelled sidebar: from `xl`, unless the user switched it to narrow (WARE-75,
+ * @ppe/app-shell's nav-width, <html data-nav="narrow">). `rail:` is the icon
+ * rail: from `md` up to `xl`, and from `xl` when narrow. Use them, not `xl:` and
+ * `md:max-xl:`, for the navigation only; a screen's own layout follows the window.
+ */
+@custom-variant sidebar {
+  @media (width >= 80rem) {
+    &:where(:root:not([data-nav=narrow]), :root:not([data-nav=narrow]) *) {
+      @slot;
+    }
+  }
+}
+@custom-variant rail {
+  @media (48rem <= width < 80rem) {
+    @slot;
+  }
+  @media (width >= 80rem) {
+    &:where(:root[data-nav=narrow], :root[data-nav=narrow] *) {
+      @slot;
+    }
+  }
+}
+
+/*
  * `stacked:` is a table (see components/ui/table.tsx) with under 48rem of room:
  * a phone, a tablet beside the side rail, a narrow laptop window. It asks the
  * table's own container, not the viewport, because only the container knows

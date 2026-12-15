@@ -2,6 +2,8 @@ import type { ShellText } from '../en/shell'
 
 export const shell: ShellText = {
   signInTagline: 'Darbo drabužių ir įrangos naudotojai, rolės ir organizacijos nustatymai.',
+  collapseSidebar: 'Sutraukti šoninę juostą',
+  expandSidebar: 'Išskleisti šoninę juostą',
   mainNav: 'Pagrindinė navigacija',
   skipToContent: 'Pereiti prie turinio',
   more: 'Daugiau',

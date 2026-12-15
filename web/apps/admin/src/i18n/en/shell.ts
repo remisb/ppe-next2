@@ -1,6 +1,9 @@
 /** Administration's frame: the Main navigation and sign-in. */
 export const shell = {
   signInTagline: 'Users, roles and the organisation’s settings for Workwear & Equipment.',
+  /** The start of the page header from xl: it switches the sidebar to the rail and back (WARE-75). */
+  collapseSidebar: 'Collapse sidebar',
+  expandSidebar: 'Expand sidebar',
   mainNav: 'Main',
   skipToContent: 'Skip to content',
   more: 'More',

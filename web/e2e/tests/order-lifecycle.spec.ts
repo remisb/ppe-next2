@@ -2460,6 +2460,39 @@ test('desktop power layer: relative dates, a record previewed on hover, Compact 
   await expect.poll(height).toBeGreaterThan(33)
 })
 
+test('desktop sidebar: Collapse sidebar in the page header makes it the rail, kept per user and in Administration; Expand sidebar brings it back', async () => {
+  // WARE-75. The test's window is 1280px wide, xl: the sidebar.
+  const nav = page.getByRole('navigation', { name: 'Main' })
+  // The navigation's own aside, not a list's detail pane.
+  const width = async () => (await nav.locator('xpath=ancestor::aside').boundingBox())!.width
+  await openTab('Orders')
+  expect(await width()).toBe(240)
+  await expect(nav.getByRole('button', { name: 'Workwear', exact: true })).toBeVisible()
+  // The switch starts the page header, before the screen's title.
+  const header = page.locator('[data-slot=page-header]')
+  await expect(header.getByRole('button').first()).toHaveAccessibleName('Collapse sidebar')
+  await header.getByRole('button', { name: 'Collapse sidebar' }).click()
+  // The rail's 5.5rem, its sections as links (Orders with its own link again), the Workwear group gone.
+  await expect.poll(width).toBe(88)
+  await expect(nav.getByRole('button', { name: 'Workwear', exact: true })).toBeHidden()
+  await expect(nav.getByRole('link', { name: 'Orders' })).toBeVisible()
+  // Saved for this user on this device: a reload keeps it, and Administration (one origin) has it too.
+  await page.reload()
+  await expect.poll(width).toBe(88)
+  await openTab('Users')
+  await expect.poll(width).toBe(88)
+  await page.getByRole('button', { name: 'Expand sidebar' }).click()
+  await expect.poll(width).toBe(240)
+  await openTab('Orders')
+  await expect.poll(width).toBe(240)
+  await expect(page.getByRole('button', { name: 'Collapse sidebar' })).toBeVisible()
+  // A tablet's rail has no switch: it is a rail whatever is saved.
+  const before = page.viewportSize()!
+  await page.setViewportSize({ width: 1024, height: 768 })
+  await expect(page.getByRole('button', { name: /(Collapse|Expand) sidebar/ })).toBeHidden()
+  await page.setViewportSize(before)
+})
+
 test('Company Assets: Add SIM, Change Status saved at once, a duplicate names the card', async () => {
   // The section opens on its SIM Cards screen.
   await openTab('Company Assets')

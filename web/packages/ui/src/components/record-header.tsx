@@ -8,6 +8,7 @@ import type { RecordAction } from '../lib/record-actions.ts'
 import { ActionBar } from './action-bar.tsx'
 import type { ActionsMenuWords } from './actions-menu.tsx'
 import { Button } from './button.tsx'
+import { useSidebarSwitch } from './sidebar-switch.tsx'
 import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip.tsx'
 
 /** The ways out of a record, for its row: back to the list (below lg), and Close beside it. */
@@ -64,6 +65,9 @@ export function RecordHeader({
   const mark = useRef<HTMLDivElement>(null)
   const row = useRef<HTMLDivElement>(null)
   useStuck(mark, row)
+  // On a record's own page its row starts with the sidebar's switch, as a screen's header does; never beside a list.
+  const pageSwitch = useSidebarSwitch()
+  const sidebarSwitch = beside ? null : pageSwitch
   return (
     // display: contents, no box of its own: the rows stick the length of the record, not of its header.
     <header className="contents">
@@ -101,6 +105,7 @@ export function RecordHeader({
           )}
         >
           <div className="flex min-w-0 flex-1 items-center gap-1">
+            {sidebarSwitch}
             {nav ? (
               <Tooltip>
                 <TooltipTrigger

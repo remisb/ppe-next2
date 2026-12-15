@@ -9,7 +9,10 @@ import { cn } from '../lib/utils.ts'
  *                  with the other sections, the account and Sign out
  *   tablet (md)    a 5.5rem side rail: icon over a short label. It stays up to
  *                  xl so a landscape tablet (1024px) keeps room for tables
- *   desktop (xl)   a 15rem sidebar: icon beside the full label
+ *   desktop (xl)   a 15rem sidebar: icon beside the full label, or the rail
+ *                  again while the user has collapsed it (WARE-75, SidebarSwitch in the page header)
+ * So the classes say `sidebar:` and `rail:` (styles.css), never `xl:` and
+ * `md:max-xl:`: the two follow the user's choice as well as the window.
  * The link's accessible name is always the full label, from its (visually
  * hidden) text rather than aria-label, which would also turn up in label
  * lookups such as a field's "Item Set".
@@ -21,23 +24,23 @@ import { cn } from '../lib/utils.ts'
 export const navItem = cn(
   'group relative flex flex-col items-center justify-center gap-1 text-[0.6875rem] font-medium text-muted-foreground outline-none transition-colors',
   'h-16 focus-visible:ring-2 focus-visible:ring-ring md:h-auto md:rounded-lg md:gap-0.5 md:py-1.5',
-  'xl:flex-row xl:justify-start xl:gap-3 xl:px-3 xl:py-2.5 xl:text-sm',
-  'hover:text-foreground aria-[current=page]:text-foreground aria-[current=true]:text-foreground data-[active=true]:text-foreground xl:hover:bg-accent xl:aria-[current=page]:bg-accent',
+  'sidebar:flex-row sidebar:justify-start sidebar:gap-3 sidebar:px-3 sidebar:py-2.5 sidebar:text-sm',
+  'hover:text-foreground aria-[current=page]:text-foreground aria-[current=true]:text-foreground data-[active=true]:text-foreground sidebar:hover:bg-accent sidebar:aria-[current=page]:bg-accent',
 )
 /** The icon's pill is the phone and rail's active marker; the sidebar highlights the whole row. */
 export const navIcon = cn(
-  'flex h-8 w-full max-w-14 md:h-6 items-center justify-center rounded-full transition-colors xl:h-auto xl:w-auto xl:max-w-none',
+  'flex h-8 w-full max-w-14 md:h-6 items-center justify-center rounded-full transition-colors sidebar:h-auto sidebar:w-auto sidebar:max-w-none',
   'group-hover:bg-accent/60 group-aria-[current=page]:bg-accent group-aria-[current=true]:bg-accent group-data-[active=true]:bg-accent',
-  'xl:group-hover:bg-transparent xl:group-aria-[current=page]:bg-transparent xl:group-aria-[current=true]:bg-transparent',
+  'sidebar:group-hover:bg-transparent sidebar:group-aria-[current=page]:bg-transparent sidebar:group-aria-[current=true]:bg-transparent',
 )
 /**
  * A label the rail leaves out until the pointer (or the keyboard) reaches its item: a tooltip beside
- * the icon from md to xl. The sidebar and the phone's panel show it as ordinary text.
+ * the icon in the rail (from md to xl, and from xl while the sidebar is collapsed). The sidebar and the phone's panel show it as ordinary text.
  */
 export const railTip = cn(
-  'md:max-xl:pointer-events-none md:max-xl:absolute md:max-xl:top-1/2 md:max-xl:left-full md:max-xl:z-50 md:max-xl:ml-2 md:max-xl:-translate-y-1/2',
-  'md:max-xl:rounded-md md:max-xl:bg-foreground md:max-xl:px-2 md:max-xl:py-1 md:max-xl:text-xs md:max-xl:whitespace-nowrap md:max-xl:text-background',
-  'md:max-xl:opacity-0 md:max-xl:transition-opacity md:max-xl:group-hover:opacity-100 md:max-xl:group-focus-visible:opacity-100',
+  'rail:pointer-events-none rail:absolute rail:top-1/2 rail:left-full rail:z-50 rail:ml-2 rail:-translate-y-1/2',
+  'rail:rounded-md rail:bg-foreground rail:px-2 rail:py-1 rail:text-xs rail:whitespace-nowrap rail:text-background',
+  'rail:opacity-0 rail:transition-opacity rail:group-hover:opacity-100 rail:group-focus-visible:opacity-100',
 )
 /** A section under More: a full-width row in the phone's panel, a normal item in the rail and sidebar. */
 export const moreItem = cn(
@@ -57,7 +60,7 @@ export const moreIcon = cn(
  */
 export const navSubList = cn(
   'ml-5 hidden flex-col gap-0.5 border-l border-border pl-2 md:flex',
-  'md:max-xl:ml-0 md:max-xl:border-l-0 md:max-xl:pl-0',
+  'rail:ml-0 rail:border-l-0 rail:pl-0',
 )
 /** The same under a section in the phone's More panel, which has the room. */
 export const moreSubList = cn(navSubList, 'max-md:ml-[1.375rem] max-md:flex')
@@ -65,7 +68,7 @@ export const navSubItem = cn(
   'flex items-center rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground outline-none transition-colors pointer-coarse:min-h-11',
   'hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-accent aria-[current=page]:text-foreground',
   // The rail's: the size of its labels, centred, a long word broken where the language allows (Оборудование).
-  'md:max-xl:justify-center md:max-xl:px-1 md:max-xl:py-1.5 md:max-xl:text-center md:max-xl:text-[0.6875rem] md:max-xl:leading-tight md:max-xl:hyphens-auto md:max-xl:[overflow-wrap:anywhere]',
+  'rail:justify-center rail:px-1 rail:py-1.5 rail:text-center rail:text-[0.6875rem] rail:leading-tight rail:hyphens-auto rail:[overflow-wrap:anywhere]',
 )
 
 /**
@@ -77,7 +80,7 @@ export function Brand({ name, to }: { name: string; to?: { href: string; label: 
   const mark = (
     <>
       <GavortEmblem className="size-8 shrink-0 text-brand-mark" />
-      <span className="leading-tight md:sr-only xl:not-sr-only">{name}</span>
+      <span className="leading-tight md:sr-only sidebar:not-sr-only">{name}</span>
     </>
   )
   if (!to) return <span className="flex items-center gap-2 font-semibold">{mark}</span>
@@ -92,3 +95,4 @@ export function Brand({ name, to }: { name: string; to?: { href: string; label: 
     </a>
   )
 }
+
