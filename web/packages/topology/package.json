@@ -1,0 +1,21 @@
+{
+  "name": "@ppe/topology",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "The qualifications topology's rules (ADR 0011), the twin of internal/competence/topology: Check (what keeps a topology from being published) and validate (a person's choices against it), and labels with the English fallback. Pure TypeScript, no DOM; both engines read the cases in testdata/topology.",
+  "exports": { ".": "./src/index.ts" },
+  "types": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ppe/api-client": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.2",
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.1"
+  }
+}

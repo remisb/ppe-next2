@@ -88,6 +88,10 @@ vaultdoc.ErrNotFound 404 {"error":"document not found","code":"vault_document.no
 vaultdoc.ErrNotFound 404 {"error":"document not found: x","code":"vault_document.not_found"}
 vaulttemplate.ErrNotFound 404 {"error":"document template not found","code":"document_template.not_found"}
 vaulttemplate.ErrNotFound 404 {"error":"document template not found: x","code":"document_template.not_found"}
+topology.ErrNotFound 404 {"error":"topology version not found","code":"topology.not_found"}
+topology.ErrNotFound 404 {"error":"topology version not found: x","code":"topology.not_found"}
+topology.ErrNonePublished 404 {"error":"no topology version is published","code":"topology.none_published"}
+topology.ErrNonePublished 404 {"error":"no topology version is published: x","code":"topology.none_published"}
 vaultdoc.ErrSubjectNotFound 404 {"error":"linked record not found","code":"vault_document.subject_not_found"}
 vaultdoc.ErrSubjectNotFound 404 {"error":"linked record not found: x","code":"vault_document.subject_not_found"}
 share.ErrNotFound 404 {"error":"shared link not found","code":"share.not_found"}

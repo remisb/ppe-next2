@@ -98,15 +98,19 @@ var builtinsBeforeA11 = map[string][]string{
 	KeyEmployment: {"vault.employment.read", "vault.employment.manage"},
 }
 
+// addedSinceA11 are the permissions added after A11-1, which never had an old
+// key: the qualifications' four (ADR 0011, migration 0091).
+var addedSinceA11 = []Permission{QualificationsRead, QualificationsManage, TopologyRead, TopologyManage}
+
 // Every built-in role holds after A11-1 exactly what it held before, read
-// through the keys before A11-1.
+// through the keys before A11-1, besides the permissions added since.
 func TestRenameKeepsEveryRolesAccess(t *testing.T) {
 	if len(builtinsBeforeA11) != len(BuiltinKeys()) {
 		t.Fatalf("%d frozen roles, %d built-in", len(builtinsBeforeA11), len(BuiltinKeys()))
 	}
 	for _, key := range BuiltinKeys() {
 		old := builtinsBeforeA11[key]
-		now := BuiltinPermissions([]string{key})
+		now := slices.DeleteFunc(BuiltinPermissions([]string{key}), func(p Permission) bool { return slices.Contains(addedSinceA11, p) })
 		if got := beforeA11(old); !slices.Equal(got, now) {
 			t.Errorf("%s: the old keys read as %v, the role holds %v", key, got, now)
 		}
@@ -114,7 +118,8 @@ func TestRenameKeepsEveryRolesAccess(t *testing.T) {
 }
 
 // Each old key names one permission and no two the same; every permission but
-// vault.employment.read (which kept its name) has one; no old key is a new key.
+// vault.employment.read (which kept its name) and those added since has one;
+// no old key is a new key.
 func TestLegacyMapIsOneToOne(t *testing.T) {
 	seen := map[Permission]Permission{}
 	for p, old := range keysBeforeA11 {
@@ -130,8 +135,9 @@ func TestLegacyMapIsOneToOne(t *testing.T) {
 		}
 	}
 	for _, p := range catalogue {
-		if _, ok := keysBeforeA11[p.Key]; ok == (p.Key == VaultEmploymentRead) {
-			t.Errorf("%s: has a legacy key %v, want %v", p.Key, ok, p.Key != VaultEmploymentRead)
+		want := p.Key != VaultEmploymentRead && !slices.Contains(addedSinceA11, p.Key)
+		if _, ok := keysBeforeA11[p.Key]; ok != want {
+			t.Errorf("%s: has a legacy key %v, want %v", p.Key, ok, want)
 		}
 	}
 }

@@ -73,12 +73,19 @@ const (
 	SystemRead      Permission = "ops.system.read"
 	UsageRead       Permission = "workwear.usage.read"
 	// AIUsageRead is the AI Usage screen (ADR 0007): every AI call, its tokens and cost.
-	AIUsageRead       Permission = "workwear.ai_usage.read"
-	AppsManage        Permission = "launcher.app.admin"
-	AppsPreview       Permission = "launcher.app.preview"
-	DashboardOverview Permission = "dashboard.overview.read"
-	DashboardManager  Permission = "dashboard.manager.read"
-	DashboardEmployee Permission = "dashboard.employee.read"
+	AIUsageRead Permission = "workwear.ai_usage.read"
+	AppsManage  Permission = "launcher.app.admin"
+	AppsPreview Permission = "launcher.app.preview"
+	// Qualifications (ADR 0011, migration 0091): see and change a person's
+	// qualifications; see the topology they are chosen from, and change and
+	// publish it.
+	QualificationsRead   Permission = "competence.qualification.read"
+	QualificationsManage Permission = "competence.qualification.write"
+	TopologyRead         Permission = "competence.topology.read"
+	TopologyManage       Permission = "competence.topology.write"
+	DashboardOverview    Permission = "dashboard.overview.read"
+	DashboardManager     Permission = "dashboard.manager.read"
+	DashboardEmployee    Permission = "dashboard.employee.read"
 )
 
 // Group is the heading a permission is listed under on Roles & permissions.
@@ -96,6 +103,9 @@ const (
 	GroupPersonnel Group = "personnel"
 	// GroupVault is Document Vault's (ADR 0008): documents.
 	GroupVault Group = "vault"
+	// GroupQualifications is the Competence context's (ADR 0011): a person's
+	// qualifications and the topology they are chosen from.
+	GroupQualifications Group = "qualifications"
 	// GroupDashboards is the three dashboards, one each.
 	GroupDashboards Group = "dashboards"
 )
@@ -150,6 +160,10 @@ var catalogue = []Info{
 	{VaultManage, GroupVault, []Permission{VaultRead}},
 	{VaultEmploymentRead, GroupVault, nil},
 	{VaultEmploymentManage, GroupVault, []Permission{VaultEmploymentRead}},
+	{QualificationsRead, GroupQualifications, nil},
+	{QualificationsManage, GroupQualifications, []Permission{QualificationsRead}},
+	{TopologyRead, GroupQualifications, nil},
+	{TopologyManage, GroupQualifications, []Permission{TopologyRead}},
 	{DashboardOverview, GroupDashboards, nil},
 	{DashboardManager, GroupDashboards, nil},
 	{DashboardEmployee, GroupDashboards, nil},

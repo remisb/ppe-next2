@@ -1626,6 +1626,55 @@ Documents sections); sealed types, templates, the worker and moving the records 
   a queue in the database. System shows it; the Overview warns when it is silent or jobs fail.
 - **Code:** `internal/outbox`, `outbox.jobs`. **UI:** Worker (System), jobs.
 
+## 16. Qualifications
+
+### Qualifications
+- **Brief:** what a person can do: the trades they work in, each **Main** or **Additional**, their
+  level and skills in each, the welding they can do and other skills (ADR 0011).
+- **Detail:** recorded for anyone, a candidate, an employee or a former employee, and changed over
+  time. Chosen from the published **qualifications topology**; no free-text notes. Not
+  certificates (a later step: papers with an expiry).
+- **Code:** `internal/competence`, schema `competence`. **UI:** Qualifications; See qualifications,
+  Manage qualifications (permissions).
+
+### Qualifications topology
+- **Brief:** the tag groups and tags qualifications are chosen from, as an administrator edits and
+  publishes them.
+- **Detail:** kept as **versions**: a published version never changes; there is one shared draft
+  at a time; the staff app uses the newest published version. Version 1 was **seeded by
+  migration** from the client's lists. Codes never change once published; labels, descriptions and
+  rules may. Publishing never rewrites a person's choices.
+- **Code:** `internal/competence/topology`, `competence.topology_versions`, `ppe.topology.v1`,
+  `@ppe/topology`. **UI:** Qualifications topology; See the qualifications topology, Manage the
+  qualifications topology (permissions).
+
+### Tag group, Tag
+- **Brief:** a tag group is a named set of choices with a rule (**One** or **Many**, at least a
+  minimum: **Required**); a tag is one choice, and holding it may **open** groups shown under it.
+- **Detail:** the top-level groups, **Positions**, **Welding Capability** and **Other Skills**, are
+  always on the card. A tag defined once may sit in several groups (a **shared tag**: MMA, MIG/MAG,
+  TIG); a group opened by several tags (a **shared group**: Level) is filled in separately under
+  each. A **record group** (Welding Capability) is added any number of times, each record with its
+  own choices. At most five groups deep. Each has a description, shown on hover. A **retired** tag
+  leaves the choices but stays in the filters, and people who hold it keep it.
+- **Code:** `topology.Group`, `topology.Tag`, `choice` `one`/`many`, `min`, `top`, `record`,
+  `opens`, `retired`. **UI:** Tag group, Tag, One, Many, Required, Retired.
+
+### Position, Main, Additional
+- **Brief:** a trade a person works in (a tag of the Positions group); each held one is **Main** or
+  **Additional**, exactly one Main.
+- **Detail:** having no position is allowed and warned of; a Welder with no Welding Capability is
+  warned of. A position shows only the groups it opens (Pipefitter: Level, Pipefitter Skills).
+- **Code:** `topology.PositionsGroup` (`positions`), `RoleMain`, `RoleAdditional`. **UI:**
+  Positions, Main, Additional.
+
+### Welding Capability
+- **Brief:** one combination a person can weld: **Process** (one, required), **Scope** (Plate,
+  Pipe or both) and **Material** (when known).
+- **Detail:** a record group; search matches its choices inside one record. Welding is recorded
+  this way for anyone, a Welder or not; Tack Welding's methods are a Pipefitter's skill.
+- **Code:** the group `welding`. **UI:** Welding Capability, Process, Scope, Material.
+
 ---
 
 ## Translations
@@ -1848,6 +1897,12 @@ Document Vault (decided, not built; ADR 0008):
 | English | Lietuvių | Русский |
 |---|---|---|
 | Document Vault | Dokumentų saugykla | Хранилище документов |
+| Qualifications / Qualifications topology | Kvalifikacijos / Kvalifikacijų topologija | Квалификации / Топология квалификаций |
+| Tag group / Tag / Retired (tag) | Žymų grupė / Žyma / Nebenaudojama | Группа меток / Метка / Выведена |
+| One / Many / Required (a group's rule) | Viena / Kelios / Privaloma | Одна / Несколько / Обязательно |
+| Positions / Main / Additional | Pozicijos / Pagrindinė / Papildoma | Позиции / Основная / Дополнительная |
+| Welding Capability / Process / Scope / Material | Suvirinimo gebėjimas / Procesas / Apimtis / Medžiaga | Сварочный навык / Процесс / Область / Материал |
+| Other Skills / Level | Kiti įgūdžiai / Lygis | Другие навыки / Уровень |
 | Document / Documents (also the employee page's section) | Dokumentas / Dokumentai | Документ / Документы |
 | Type (document type) / Version / Origin / Linked to | Tipas / Versija / Kilmė / Susieta su | Тип / Версия / Происхождение / Связан с |
 | Uploaded / Generated / Kept automatically / Signed / Added (origins) | Įkelta / Sugeneruota / Išsaugota automatiškai / Pasirašyta / Pridėta | Загружено / Сформировано / Сохранено автоматически / Подписано / Добавлено |
@@ -1876,6 +1931,7 @@ Document Vault (decided, not built; ADR 0008):
 | ICCID (on screen) | **SIM No.** | The code checks an ICCID; people know the number on the card. |
 | "employee" for a user | **user**, **staff member**, **the employee role** | An Employee receives workwear and never signs in. |
 | applicant, recruit, prospect | **candidate** | The record of a person not employed yet; "applicant" suggests a hiring process the app does not have. |
+| competency, skill matrix, skill tag (for the lists) | **qualifications**, **tag**, **tag group** | One word each: the lists are the qualifications topology, a choice is a tag. A certificate is a paper with an expiry, a later step. |
 | employer, organisation, legal entity (for the employing company) | **company** | A supplier is a company too: say **supplier** for one items are bought from. |
 | hired, fired, dismissed | **Employ…**, **End Employment…** | Neutral words, the same for any reason a person starts or leaves. |
 | draft order, pending, partial, outstanding (as statuses) | **working order**; **Ordered** | Only ORDERED and GIVEN exist; a working order is not stored. |

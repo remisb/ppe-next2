@@ -120,6 +120,8 @@ import type {
   VaultDetails,
   AskedField,
   DocumentTemplate,
+  TopologySummary,
+  TopologyVersion,
   GenerateInput,
   GeneratableTemplate,
   PdfAnswer,
@@ -822,6 +824,16 @@ export function createClient(options: ClientOptions) {
       revoke: (id: string) => request<void>('DELETE', `/api/v1/shares/${seg(id)}`),
       /** The public page's read; the token is the only credential. 410 once revoked or expired. */
       view: (token: string) => request<SharedView>('POST', '/api/v1/shares/view', { token }),
+    },
+
+    /** Qualifications (ADR 0011). */
+    qualifications: {
+      /** The newest published topology: the one the staff app uses (See qualifications or See the topology). */
+      topology: () => request<TopologyVersion>('GET', '/api/v1/qualifications/topology'),
+      /** Every version, newest first, without bodies (See the topology). */
+      versions: () => request<TopologySummary[]>('GET', '/api/v1/qualifications/topology/versions'),
+      /** Version n (See the topology); 404 for none. */
+      version: (n: number) => request<TopologyVersion>('GET', `/api/v1/qualifications/topology/versions/${n}`),
     },
 
     /** Document templates (Administration, document_templates.manage). */

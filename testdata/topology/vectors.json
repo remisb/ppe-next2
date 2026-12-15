@@ -1,0 +1,2195 @@
+{
+ "about": "Cases both engines read: internal/competence/topology (vectors_test.go) and @ppe/topology (vectors.test.ts). A check case's topology is \"seed\" (internal/competence/topology/seed.json) or a body; a validate case runs on the seed, changed by retire_tags, retire_groups and set_choice. Problems and warnings compare as sets.",
+ "check": [
+  {
+   "name": "the seed passes",
+   "topology": "seed",
+   "problems": []
+  },
+  {
+   "name": "a group and a tag may share a code",
+   "topology": {
+    "format": "ppe.topology.v1",
+    "groups": [
+     {
+      "code": "positions",
+      "labels": {
+       "en": "Positions"
+      },
+      "description": {},
+      "choice": "many",
+      "min": 0,
+      "top": true,
+      "record": false,
+      "groups": [],
+      "tags": [
+       "p1"
+      ],
+      "retired": false
+     },
+     {
+      "code": "other",
+      "labels": {
+       "en": "Other"
+      },
+      "description": {},
+      "choice": "many",
+      "min": 0,
+      "top": true,
+      "record": false,
+      "groups": [
+       "driving"
+      ],
+      "tags": [],
+      "retired": false
+     },
+     {
+      "code": "driving",
+      "labels": {
+       "en": "Driving"
+      },
+      "description": {},
+      "choice": "many",
+      "min": 0,
+      "top": false,
+      "record": false,
+      "groups": [],
+      "tags": [
+       "driving"
+      ],
+      "retired": false
+     }
+    ],
+    "tags": [
+     {
+      "code": "p1",
+      "labels": {
+       "en": "P1"
+      },
+      "description": {},
+      "opens": [],
+      "retired": false
+     },
+     {
+      "code": "driving",
+      "labels": {
+       "en": "Driving"
+      },
+      "description": {},
+      "opens": [],
+      "retired": false
+     }
+    ],
+    "layout": {}
+   },
+   "problems": []
+  },
+  {
+   "name": "five levels pass",
+   "topology": {
+    "format": "ppe.topology.v1",
+    "groups": [
+     {
+      "code": "positions",
+      "labels": {
+       "en": "Positions"
+      },
+      "description": {},
+      "choice": "many",
+      "min": 0,
+      "top": true,
+      "record": false,
+      "groups": [],
+      "tags": [
+       "p1"
+      ],
+      "retired": false
+     },
+     {
+      "code": "g2",
+      "labels": {
+       "en": "G2"
+      },
+      "description": {},
+      "choice": "many",
+      "min": 0,
+      "top": false,
+      "record": false,
+      "groups": [],
+      "tags": [
+       "t2"
+      ],
+      "retired": false
+     },
+     {
+      "code": "g3",
+      "labels": {
+       "en": "G3"
+      },
+      "description": {},
+      "choice": "many",
+      "min": 0,
+      "top": false,
+      "record": false,
+      "groups": [],
+      "tags": [
+       "t3"
+      ],
+      "retired": false
+     },
+     {
+      "code": "g4",
+      "labels": {
+       "en": "G4"
+      },
+      "description": {},
+      "choice": "many",
+      "min": 0,
+      "top": false,
+      "record": false,
+      "groups": [],
+      "tags": [
+       "t4"
+      ],
+      "retired": false
+     },
+     {
+      "code": "g5",
+      "labels": {
+       "en": "G5"
+      },
+      "description": {},
+      "choice": "many",
+      "min": 0,
+      "top": false,
+      "record": false,
+      "groups": [],
+      "tags": [
+       "t5"
+      ],
+      "retired": false
+     }
+    ],
+    "tags": [
+     {
+      "code": "p1",
+      "labels": {
+       "en": "P1"
+      },
+      "description": {},
+      "opens": [
+       "g2"
+      ],
+      "retired": false
+     },
+     {
+      "code": "t2",
+      "labels": {
+       "en": "T2"
+      },
+      "description": {},
+      "opens": [
+       "g3"
+      ],
+      "retired": false
+     },
+     {
+      "code": "t3",
+      "labels": {
+       "en": "T3"
+      },
+      "description": {},
+      "opens": [
+       "g4"
+      ],
+      "retired": false
+     },
+     {
+      "code": "t4",
+      "labels": {
+       "en": "T4"
+      },
+      "description": {},
+      "opens": [
+       "g5"
+      ],
+      "retired": false
+     },
+     {
+      "code": "t5",
+      "labels": {
+       "en": "T5"
+      },
+      "description": {},
+      "opens": [],
+      "retired": false
+     }
+    ],
+    "layout": {}
+   },
+   "problems": []
+  },
+  {
+   "name": "a sixth level is too deep",
+   "topology": {
+    "format": "ppe.topology.v1",
+    "groups": [
+     {
+      "code": "positions",
+      "labels": {
+       "en": "Positions"
+      },
+      "description": {},
+      "choice": "many",
+      "min": 0,
+      "top": true,
+      "record": false,
+      "groups": [],
+      "tags": [
+       "p1"
+      ],
+      "retired": false
+     },
+     {
+      "code": "g2",
+      "labels": {
+       "en": "G2"
+      },
+      "description": {},
+      "choice": "many",
+      "min": 0,
+      "top": false,
+      "record": false,
+      "groups": [],
+      "tags": [
+       "t2"
+      ],
+      "retired": false
+     },
+     {
+      "code": "g3",
+      "labels": {
+       "en": "G3"
+      },
+      "description": {},
+      "choice": "many",
+      "min": 0,
+      "top": false,
+      "record": false,
+      "groups": [],
+      "tags": [
+       "t3"
+      ],
+      "retired": false
+     },
+     {
+      "code": "g4",
+      "labels": {
+       "en": "G4"
+      },
+      "description": {},
+      "choice": "many",
+      "min": 0,
+      "top": false,
+      "record": false,
+      "groups": [],
+      "tags": [
+       "t4"
+      ],
+      "retired": false
+     },
+     {
+      "code": "g5",
+      "labels": {
+       "en": "G5"
+      },
+      "description": {},
+      "choice": "many",
+      "min": 0,
+      "top": false,
+      "record": false,
+      "groups": [],
+      "tags": [
+       "t5"
+      ],
+      "retired": false
+     },
+     {
+      "code": "g6",
+      "labels": {
+       "en": "G6"
+      },
+      "description": {},
+      "choice": "many",
+      "min": 0,
+      "top": false,
+      "record": false,
+      "groups": [],
+      "tags": [
+       "t6"
+      ],
+      "retired": false
+     }
+    ],
+    "tags": [
+     {
+      "code": "p1",
+      "labels": {
+       "en": "P1"
+      },
+      "description": {},
+      "opens": [
+       "g2"
+      ],
+      "retired": false
+     },
+     {
+      "code": "t2",
+      "labels": {
+       "en": "T2"
+      },
+      "description": {},
+      "opens": [
+       "g3"
+      ],
+      "retired": false
+     },
+     {
+      "code": "t3",
+      "labels": {
+       "en": "T3"
+      },
+      "description": {},
+      "opens": [
+       "g4"
+      ],
+      "retired": false
+     },
+     {
+      "code": "t4",
+      "labels": {
+       "en": "T4"
+      },
+      "description": {},
+      "opens": [
+       "g5"
+      ],
+      "retired": false
+     },
+     {
+      "code": "t5",
+      "labels": {
+       "en": "T5"
+      },
+      "description": {},
+      "opens": [
+       "g6"
+      ],
+      "retired": false
+     },
+     {
+      "code": "t6",
+      "labels": {
+       "en": "T6"
+      },
+      "description": {},
+      "opens": [],
+      "retired": false
+     }
+    ],
+    "layout": {}
+   },
+   "problems": [
+    {
+     "code": "too_deep",
+     "item": "group:g6"
+    }
+   ]
+  },
+  {
+   "name": "a loop",
+   "topology": {
+    "format": "ppe.topology.v1",
+    "groups": [
+     {
+      "code": "positions",
+      "labels": {
+       "en": "Positions"
+      },
+      "description": {},
+      "choice": "many",
+      "min": 0,
+      "top": true,
+      "record": false,
+      "groups": [],
+      "tags": [
+       "p1"
+      ],
+      "retired": false
+     },
+     {
+      "code": "a",
+      "labels": {
+       "en": "A"
+      },
+      "description": {},
+      "choice": "many",
+      "min": 0,
+      "top": false,
+      "record": false,
+      "groups": [],
+      "tags": [
+       "t1"
+      ],
+      "retired": false
+     },
+     {
+      "code": "b",
+      "labels": {
+       "en": "B"
+      },
+      "description": {},
+      "choice": "many",
+      "min": 0,
+      "top": false,
+      "record": false,
+      "groups": [],
+      "tags": [
+       "t2"
+      ],
+      "retired": false
+     }
+    ],
+    "tags": [
+     {
+      "code": "p1",
+      "labels": {
+       "en": "P1"
+      },
+      "description": {},
+      "opens": [
+       "a"
+      ],
+      "retired": false
+     },
+     {
+      "code": "t1",
+      "labels": {
+       "en": "T1"
+      },
+      "description": {},
+      "opens": [
+       "b"
+      ],
+      "retired": false
+     },
+     {
+      "code": "t2",
+      "labels": {
+       "en": "T2"
+      },
+      "description": {},
+      "opens": [
+       "a"
+      ],
+      "retired": false
+     }
+    ],
+    "layout": {}
+   },
+   "problems": [
+    {
+     "code": "loop",
+     "item": "group:a"
+    }
+   ]
+  },
+  {
+   "name": "an unreachable group, its tag and a tag in no group",
+   "topology": {
+    "format": "ppe.topology.v1",
+    "groups": [
+     {
+      "code": "positions",
+      "labels": {
+       "en": "Positions"
+      },
+      "description": {},
+      "choice": "many",
+      "min": 0,
+      "top": true,
+      "record": false,
+      "groups": [],
+      "tags": [
+       "p1"
+      ],
+      "retired": false
+     },
+     {
+      "code": "lost",
+      "labels": {
+       "en": "Lost"
+      },
+      "description": {},
+      "choice": "many",
+      "min": 0,
+      "top": false,
+      "record": false,
+      "groups": [],
+      "tags": [
+       "t_lost"
+      ],
+      "retired": false
+     }
+    ],
+    "tags": [
+     {
+      "code": "p1",
+      "labels": {
+       "en": "P1"
+      },
+      "description": {},
+      "opens": [],
+      "retired": false
+     },
+     {
+      "code": "t_lost",
+      "labels": {
+       "en": "T_Lost"
+      },
+      "description": {},
+      "opens": [],
+      "retired": false
+     },
+     {
+      "code": "orphan",
+      "labels": {
+       "en": "Orphan"
+      },
+      "description": {},
+      "opens": [],
+      "retired": false
+     }
+    ],
+    "layout": {}
+   },
+   "problems": [
+    {
+     "code": "unreachable",
+     "item": "group:lost"
+    },
+    {
+     "code": "unreachable",
+     "item": "tag:t_lost"
+    },
+    {
+     "code": "unreachable",
+     "item": "tag:orphan"
+    }
+   ]
+  },
+  {
+   "name": "a tag code twice",
+   "topology": {
+    "format": "ppe.topology.v1",
+    "groups": [
+     {
+      "code": "positions",
+      "labels": {
+       "en": "Positions"
+      },
+      "description": {},
+      "choice": "many",
+      "min": 0,
+      "top": true,
+      "record": false,
+      "groups": [],
+      "tags": [
+       "p1"
+      ],
+      "retired": false
+     }
+    ],
+    "tags": [
+     {
+      "code": "p1",
+      "labels": {
+       "en": "P1"
+      },
+      "description": {},
+      "opens": [],
+      "retired": false
+     },
+     {
+      "code": "p1",
+      "labels": {
+       "en": "P1"
+      },
+      "description": {},
+      "opens": [],
+      "retired": false
+     }
+    ],
+    "layout": {}
+   },
+   "problems": [
+    {
+     "code": "duplicate_code",
+     "item": "tag:p1"
+    }
+   ]
+  },
+  {
+   "name": "a group code twice",
+   "topology": {
+    "format": "ppe.topology.v1",
+    "groups": [
+     {
+      "code": "positions",
+      "labels": {
+       "en": "Positions"
+      },
+      "description": {},
+      "choice": "many",
+      "min": 0,
+      "top": true,
+      "record": false,
+      "groups": [],
+      "tags": [
+       "p1"
+      ],
+      "retired": false
+     },
+     {
+      "code": "x",
+      "labels": {
+       "en": "X"
+      },
+      "description": {},
+      "choice": "many",
+      "min": 0,
+      "top": false,
+      "record": false,
+      "groups": [],
+      "tags": [
+       "t1"
+      ],
+      "retired": false
+     },
+     {
+      "code": "x",
+      "labels": {
+       "en": "X"
+      },
+      "description": {},
+      "choice": "many",
+      "min": 0,
+      "top": false,
+      "record": false,
+      "groups": [],
+      "tags": [
+       "t1"
+      ],
+      "retired": false
+     }
+    ],
+    "tags": [
+     {
+      "code": "p1",
+      "labels": {
+       "en": "P1"
+      },
+      "description": {},
+      "opens": [
+       "x"
+      ],
+      "retired": false
+     },
+     {
+      "code": "t1",
+      "labels": {
+       "en": "T1"
+      },
+      "description": {},
+      "opens": [],
+      "retired": false
+     }
+    ],
+    "layout": {}
+   },
+   "problems": [
+    {
+     "code": "duplicate_code",
+     "item": "group:x"
+    }
+   ]
+  },
+  {
+   "name": "a code that is not snake_case",
+   "topology": {
+    "format": "ppe.topology.v1",
+    "groups": [
+     {
+      "code": "positions",
+      "labels": {
+       "en": "Positions"
+      },
+      "description": {},
+      "choice": "many",
+      "min": 0,
+      "top": true,
+      "record": false,
+      "groups": [],
+      "tags": [
+       "Bad-Code"
+      ],
+      "retired": false
+     }
+    ],
+    "tags": [
+     {
+      "code": "Bad-Code",
+      "labels": {
+       "en": "Bad-Code"
+      },
+      "description": {},
+      "opens": [],
+      "retired": false
+     }
+    ],
+    "layout": {}
+   },
+   "problems": [
+    {
+     "code": "bad_code",
+     "item": "tag:Bad-Code"
+    }
+   ]
+  },
+  {
+   "name": "no English label",
+   "topology": {
+    "format": "ppe.topology.v1",
+    "groups": [
+     {
+      "code": "positions",
+      "labels": {
+       "en": "Positions"
+      },
+      "description": {},
+      "choice": "many",
+      "min": 0,
+      "top": true,
+      "record": false,
+      "groups": [],
+      "tags": [
+       "p1"
+      ],
+      "retired": false
+     }
+    ],
+    "tags": [
+     {
+      "code": "p1",
+      "labels": {
+       "en": ""
+      },
+      "description": {},
+      "opens": [],
+      "retired": false
+     }
+    ],
+    "layout": {}
+   },
+   "problems": [
+    {
+     "code": "no_label",
+     "item": "tag:p1"
+    }
+   ]
+  },
+  {
+   "name": "one with a minimum of two",
+   "topology": {
+    "format": "ppe.topology.v1",
+    "groups": [
+     {
+      "code": "positions",
+      "labels": {
+       "en": "Positions"
+      },
+      "description": {},
+      "choice": "many",
+      "min": 0,
+      "top": true,
+      "record": false,
+      "groups": [],
+      "tags": [
+       "p1"
+      ],
+      "retired": false
+     },
+     {
+      "code": "lvl",
+      "labels": {
+       "en": "Lvl"
+      },
+      "description": {},
+      "choice": "one",
+      "min": 2,
+      "top": false,
+      "record": false,
+      "groups": [],
+      "tags": [
+       "a",
+       "b"
+      ],
+      "retired": false
+     }
+    ],
+    "tags": [
+     {
+      "code": "p1",
+      "labels": {
+       "en": "P1"
+      },
+      "description": {},
+      "opens": [
+       "lvl"
+      ],
+      "retired": false
+     },
+     {
+      "code": "a",
+      "labels": {
+       "en": "A"
+      },
+      "description": {},
+      "opens": [],
+      "retired": false
+     },
+     {
+      "code": "b",
+      "labels": {
+       "en": "B"
+      },
+      "description": {},
+      "opens": [],
+      "retired": false
+     }
+    ],
+    "layout": {}
+   },
+   "problems": [
+    {
+     "code": "bad_rule",
+     "item": "group:lvl"
+    }
+   ]
+  },
+  {
+   "name": "references that do not exist",
+   "topology": {
+    "format": "ppe.topology.v1",
+    "groups": [
+     {
+      "code": "positions",
+      "labels": {
+       "en": "Positions"
+      },
+      "description": {},
+      "choice": "many",
+      "min": 0,
+      "top": true,
+      "record": false,
+      "groups": [],
+      "tags": [
+       "p1",
+       "ghost"
+      ],
+      "retired": false
+     }
+    ],
+    "tags": [
+     {
+      "code": "p1",
+      "labels": {
+       "en": "P1"
+      },
+      "description": {},
+      "opens": [
+       "nowhere"
+      ],
+      "retired": false
+     }
+    ],
+    "layout": {}
+   },
+   "problems": [
+    {
+     "code": "unknown_tag",
+     "item": "group:positions"
+    },
+    {
+     "code": "unknown_group",
+     "item": "tag:p1"
+    }
+   ]
+  },
+  {
+   "name": "no Positions group",
+   "topology": {
+    "format": "ppe.topology.v1",
+    "groups": [
+     {
+      "code": "other",
+      "labels": {
+       "en": "Other"
+      },
+      "description": {},
+      "choice": "many",
+      "min": 0,
+      "top": true,
+      "record": false,
+      "groups": [],
+      "tags": [
+       "x"
+      ],
+      "retired": false
+     }
+    ],
+    "tags": [
+     {
+      "code": "x",
+      "labels": {
+       "en": "X"
+      },
+      "description": {},
+      "opens": [],
+      "retired": false
+     }
+    ],
+    "layout": {}
+   },
+   "problems": [
+    {
+     "code": "positions_required",
+     "item": "group:positions"
+    }
+   ]
+  },
+  {
+   "name": "a record group that is not top level",
+   "topology": {
+    "format": "ppe.topology.v1",
+    "groups": [
+     {
+      "code": "positions",
+      "labels": {
+       "en": "Positions"
+      },
+      "description": {},
+      "choice": "many",
+      "min": 0,
+      "top": true,
+      "record": false,
+      "groups": [],
+      "tags": [
+       "p1"
+      ],
+      "retired": false
+     },
+     {
+      "code": "rec",
+      "labels": {
+       "en": "Rec"
+      },
+      "description": {},
+      "choice": "many",
+      "min": 0,
+      "top": false,
+      "record": true,
+      "groups": [
+       "inner"
+      ],
+      "tags": [],
+      "retired": false
+     },
+     {
+      "code": "inner",
+      "labels": {
+       "en": "Inner"
+      },
+      "description": {},
+      "choice": "many",
+      "min": 0,
+      "top": false,
+      "record": false,
+      "groups": [],
+      "tags": [
+       "t1"
+      ],
+      "retired": false
+     }
+    ],
+    "tags": [
+     {
+      "code": "p1",
+      "labels": {
+       "en": "P1"
+      },
+      "description": {},
+      "opens": [
+       "rec"
+      ],
+      "retired": false
+     },
+     {
+      "code": "t1",
+      "labels": {
+       "en": "T1"
+      },
+      "description": {},
+      "opens": [],
+      "retired": false
+     }
+    ],
+    "layout": {}
+   },
+   "problems": [
+    {
+     "code": "record_rule",
+     "item": "group:rec"
+    }
+   ]
+  },
+  {
+   "name": "a top-level group opened by a tag",
+   "topology": {
+    "format": "ppe.topology.v1",
+    "groups": [
+     {
+      "code": "positions",
+      "labels": {
+       "en": "Positions"
+      },
+      "description": {},
+      "choice": "many",
+      "min": 0,
+      "top": true,
+      "record": false,
+      "groups": [],
+      "tags": [
+       "p1"
+      ],
+      "retired": false
+     },
+     {
+      "code": "other",
+      "labels": {
+       "en": "Other"
+      },
+      "description": {},
+      "choice": "many",
+      "min": 0,
+      "top": true,
+      "record": false,
+      "groups": [],
+      "tags": [
+       "x"
+      ],
+      "retired": false
+     }
+    ],
+    "tags": [
+     {
+      "code": "p1",
+      "labels": {
+       "en": "P1"
+      },
+      "description": {},
+      "opens": [
+       "other"
+      ],
+      "retired": false
+     },
+     {
+      "code": "x",
+      "labels": {
+       "en": "X"
+      },
+      "description": {},
+      "opens": [],
+      "retired": false
+     }
+    ],
+    "layout": {}
+   },
+   "problems": [
+    {
+     "code": "top_referenced",
+     "item": "group:other"
+    }
+   ]
+  },
+  {
+   "name": "an empty group",
+   "topology": {
+    "format": "ppe.topology.v1",
+    "groups": [
+     {
+      "code": "positions",
+      "labels": {
+       "en": "Positions"
+      },
+      "description": {},
+      "choice": "many",
+      "min": 0,
+      "top": true,
+      "record": false,
+      "groups": [],
+      "tags": [
+       "p1"
+      ],
+      "retired": false
+     },
+     {
+      "code": "empty",
+      "labels": {
+       "en": "Empty"
+      },
+      "description": {},
+      "choice": "many",
+      "min": 0,
+      "top": false,
+      "record": false,
+      "groups": [],
+      "tags": [],
+      "retired": false
+     }
+    ],
+    "tags": [
+     {
+      "code": "p1",
+      "labels": {
+       "en": "P1"
+      },
+      "description": {},
+      "opens": [
+       "empty"
+      ],
+      "retired": false
+     }
+    ],
+    "layout": {}
+   },
+   "problems": [
+    {
+     "code": "empty_group",
+     "item": "group:empty"
+    }
+   ]
+  },
+  {
+   "name": "another format",
+   "topology": {
+    "format": "ppe.topology.v0",
+    "groups": [
+     {
+      "code": "positions",
+      "labels": {
+       "en": "Positions"
+      },
+      "description": {},
+      "choice": "many",
+      "min": 0,
+      "top": true,
+      "record": false,
+      "groups": [],
+      "tags": [
+       "p1"
+      ],
+      "retired": false
+     }
+    ],
+    "tags": [
+     {
+      "code": "p1",
+      "labels": {
+       "en": "P1"
+      },
+      "description": {},
+      "opens": [],
+      "retired": false
+     }
+    ],
+    "layout": {}
+   },
+   "problems": [
+    {
+     "code": "format"
+    }
+   ]
+  },
+  {
+   "name": "a child group and a tag of the same code in one group",
+   "topology": {
+    "format": "ppe.topology.v1",
+    "groups": [
+     {
+      "code": "positions",
+      "labels": {
+       "en": "Positions"
+      },
+      "description": {},
+      "choice": "many",
+      "min": 0,
+      "top": true,
+      "record": false,
+      "groups": [],
+      "tags": [
+       "p1"
+      ],
+      "retired": false
+     },
+     {
+      "code": "grp",
+      "labels": {
+       "en": "Grp"
+      },
+      "description": {},
+      "choice": "many",
+      "min": 0,
+      "top": false,
+      "record": false,
+      "groups": [
+       "x"
+      ],
+      "tags": [
+       "x"
+      ],
+      "retired": false
+     },
+     {
+      "code": "x",
+      "labels": {
+       "en": "X"
+      },
+      "description": {},
+      "choice": "many",
+      "min": 0,
+      "top": false,
+      "record": false,
+      "groups": [],
+      "tags": [
+       "t"
+      ],
+      "retired": false
+     }
+    ],
+    "tags": [
+     {
+      "code": "p1",
+      "labels": {
+       "en": "P1"
+      },
+      "description": {},
+      "opens": [
+       "grp"
+      ],
+      "retired": false
+     },
+     {
+      "code": "x",
+      "labels": {
+       "en": "X"
+      },
+      "description": {},
+      "opens": [],
+      "retired": false
+     },
+     {
+      "code": "t",
+      "labels": {
+       "en": "T"
+      },
+      "description": {},
+      "opens": [],
+      "retired": false
+     }
+    ],
+    "layout": {}
+   },
+   "problems": [
+    {
+     "code": "ambiguous",
+     "item": "group:grp"
+    }
+   ]
+  },
+  {
+   "name": "a record group holding tags",
+   "topology": {
+    "format": "ppe.topology.v1",
+    "groups": [
+     {
+      "code": "positions",
+      "labels": {
+       "en": "Positions"
+      },
+      "description": {},
+      "choice": "many",
+      "min": 0,
+      "top": true,
+      "record": false,
+      "groups": [],
+      "tags": [
+       "p1"
+      ],
+      "retired": false
+     },
+     {
+      "code": "rec",
+      "labels": {
+       "en": "Rec"
+      },
+      "description": {},
+      "choice": "many",
+      "min": 0,
+      "top": true,
+      "record": true,
+      "groups": [],
+      "tags": [
+       "t1"
+      ],
+      "retired": false
+     }
+    ],
+    "tags": [
+     {
+      "code": "p1",
+      "labels": {
+       "en": "P1"
+      },
+      "description": {},
+      "opens": [],
+      "retired": false
+     },
+     {
+      "code": "t1",
+      "labels": {
+       "en": "T1"
+      },
+      "description": {},
+      "opens": [],
+      "retired": false
+     }
+    ],
+    "layout": {}
+   },
+   "problems": [
+    {
+     "code": "record_rule",
+     "item": "group:rec"
+    }
+   ]
+  },
+  {
+   "name": "a shared group under many tags is walked once per depth",
+   "topology": {
+    "format": "ppe.topology.v1",
+    "groups": [
+     {
+      "code": "positions",
+      "labels": {
+       "en": "Positions"
+      },
+      "description": {},
+      "choice": "many",
+      "min": 0,
+      "top": true,
+      "record": false,
+      "groups": [],
+      "tags": [
+       "p1",
+       "p2",
+       "p3",
+       "p4",
+       "p5",
+       "p6",
+       "p7",
+       "p8"
+      ],
+      "retired": false
+     },
+     {
+      "code": "lvl",
+      "labels": {
+       "en": "Lvl"
+      },
+      "description": {},
+      "choice": "many",
+      "min": 0,
+      "top": false,
+      "record": false,
+      "groups": [],
+      "tags": [
+       "a"
+      ],
+      "retired": false
+     },
+     {
+      "code": "sub",
+      "labels": {
+       "en": "Sub"
+      },
+      "description": {},
+      "choice": "many",
+      "min": 0,
+      "top": false,
+      "record": false,
+      "groups": [],
+      "tags": [
+       "b"
+      ],
+      "retired": false
+     }
+    ],
+    "tags": [
+     {
+      "code": "p1",
+      "labels": {
+       "en": "P1"
+      },
+      "description": {},
+      "opens": [
+       "lvl"
+      ],
+      "retired": false
+     },
+     {
+      "code": "p2",
+      "labels": {
+       "en": "P2"
+      },
+      "description": {},
+      "opens": [
+       "lvl"
+      ],
+      "retired": false
+     },
+     {
+      "code": "p3",
+      "labels": {
+       "en": "P3"
+      },
+      "description": {},
+      "opens": [
+       "lvl"
+      ],
+      "retired": false
+     },
+     {
+      "code": "p4",
+      "labels": {
+       "en": "P4"
+      },
+      "description": {},
+      "opens": [
+       "lvl"
+      ],
+      "retired": false
+     },
+     {
+      "code": "p5",
+      "labels": {
+       "en": "P5"
+      },
+      "description": {},
+      "opens": [
+       "lvl"
+      ],
+      "retired": false
+     },
+     {
+      "code": "p6",
+      "labels": {
+       "en": "P6"
+      },
+      "description": {},
+      "opens": [
+       "lvl"
+      ],
+      "retired": false
+     },
+     {
+      "code": "p7",
+      "labels": {
+       "en": "P7"
+      },
+      "description": {},
+      "opens": [
+       "lvl"
+      ],
+      "retired": false
+     },
+     {
+      "code": "p8",
+      "labels": {
+       "en": "P8"
+      },
+      "description": {},
+      "opens": [
+       "lvl"
+      ],
+      "retired": false
+     },
+     {
+      "code": "a",
+      "labels": {
+       "en": "A"
+      },
+      "description": {},
+      "opens": [
+       "sub"
+      ],
+      "retired": false
+     },
+     {
+      "code": "b",
+      "labels": {
+       "en": "B"
+      },
+      "description": {},
+      "opens": [],
+      "retired": false
+     }
+    ],
+    "layout": {}
+   },
+   "problems": []
+  }
+ ],
+ "validate": [
+  {
+   "name": "nothing held: no problem, a warning",
+   "holdings": [],
+   "problems": [],
+   "warnings": [
+    {
+     "code": "no_position",
+     "path": "positions"
+    }
+   ]
+  },
+  {
+   "name": "a Level per position",
+   "holdings": [
+    {
+     "path": "positions",
+     "tag": "pipefitter",
+     "role": "main"
+    },
+    {
+     "path": "positions",
+     "tag": "steel_fitter",
+     "role": "additional"
+    },
+    {
+     "path": "positions/pipefitter/level",
+     "tag": "l1"
+    },
+    {
+     "path": "positions/steel_fitter/level",
+     "tag": "l2"
+    },
+    {
+     "path": "positions/steel_fitter/work_type",
+     "tag": "construction"
+    }
+   ],
+   "problems": [],
+   "warnings": []
+  },
+  {
+   "name": "Steel Fitter's choices left after it is removed",
+   "holdings": [
+    {
+     "path": "positions",
+     "tag": "pipefitter",
+     "role": "main"
+    },
+    {
+     "path": "positions/pipefitter/level",
+     "tag": "l1"
+    },
+    {
+     "path": "positions/steel_fitter/level",
+     "tag": "l2"
+    }
+   ],
+   "problems": [
+    {
+     "code": "not_opened",
+     "path": "positions/steel_fitter/level",
+     "tag": "l2"
+    }
+   ],
+   "warnings": []
+  },
+  {
+   "name": "Tack Welding without a method",
+   "holdings": [
+    {
+     "path": "positions",
+     "tag": "pipefitter",
+     "role": "main"
+    },
+    {
+     "path": "positions/pipefitter/pf_skills",
+     "tag": "tack_welding"
+    }
+   ],
+   "problems": [
+    {
+     "code": "too_few",
+     "path": "positions/pipefitter/pf_skills/tack_welding/methods"
+    }
+   ],
+   "warnings": []
+  },
+  {
+   "name": "Tack Welding with a method",
+   "holdings": [
+    {
+     "path": "positions",
+     "tag": "pipefitter",
+     "role": "main"
+    },
+    {
+     "path": "positions/pipefitter/pf_skills",
+     "tag": "tack_welding"
+    },
+    {
+     "path": "positions/pipefitter/pf_skills/tack_welding/methods",
+     "tag": "mma"
+    }
+   ],
+   "problems": [],
+   "warnings": []
+  },
+  {
+   "name": "a method left after Tack Welding is removed",
+   "holdings": [
+    {
+     "path": "positions",
+     "tag": "pipefitter",
+     "role": "main"
+    },
+    {
+     "path": "positions/pipefitter/pf_skills/tack_welding/methods",
+     "tag": "mma"
+    }
+   ],
+   "problems": [
+    {
+     "code": "not_opened",
+     "path": "positions/pipefitter/pf_skills/tack_welding/methods",
+     "tag": "mma"
+    }
+   ],
+   "warnings": []
+  },
+  {
+   "name": "positions but no Main",
+   "holdings": [
+    {
+     "path": "positions",
+     "tag": "pipefitter",
+     "role": "additional"
+    }
+   ],
+   "problems": [
+    {
+     "code": "main_missing",
+     "path": "positions"
+    }
+   ],
+   "warnings": []
+  },
+  {
+   "name": "two Mains",
+   "holdings": [
+    {
+     "path": "positions",
+     "tag": "pipefitter",
+     "role": "main"
+    },
+    {
+     "path": "positions",
+     "tag": "steel_fitter",
+     "role": "main"
+    }
+   ],
+   "problems": [
+    {
+     "code": "main_twice",
+     "path": "positions"
+    }
+   ],
+   "warnings": []
+  },
+  {
+   "name": "a position without a role, a role elsewhere",
+   "holdings": [
+    {
+     "path": "positions",
+     "tag": "pipefitter",
+     "role": "main"
+    },
+    {
+     "path": "positions",
+     "tag": "hvac"
+    },
+    {
+     "path": "other/systems",
+     "tag": "hydraulics",
+     "role": "main"
+    }
+   ],
+   "problems": [
+    {
+     "code": "role_missing",
+     "path": "positions",
+     "tag": "hvac"
+    },
+    {
+     "code": "role_unexpected",
+     "path": "other/systems",
+     "tag": "hydraulics"
+    }
+   ],
+   "warnings": []
+  },
+  {
+   "name": "a Welder without a Welding Capability record",
+   "holdings": [
+    {
+     "path": "positions",
+     "tag": "welder",
+     "role": "main"
+    }
+   ],
+   "problems": [],
+   "warnings": [
+    {
+     "code": "welder_without_welding",
+     "path": "positions",
+     "tag": "welder"
+    }
+   ]
+  },
+  {
+   "name": "a Welder with a record",
+   "holdings": [
+    {
+     "path": "positions",
+     "tag": "welder",
+     "role": "main"
+    },
+    {
+     "path": "welding/process",
+     "tag": "mig_mag",
+     "record": "r1"
+    },
+    {
+     "path": "welding/scope",
+     "tag": "pipe",
+     "record": "r1"
+    }
+   ],
+   "problems": [],
+   "warnings": []
+  },
+  {
+   "name": "Process exactly one, Scope at least one, per record",
+   "holdings": [
+    {
+     "path": "positions",
+     "tag": "pipefitter",
+     "role": "main"
+    },
+    {
+     "path": "welding/process",
+     "tag": "mig_mag",
+     "record": "r1"
+    },
+    {
+     "path": "welding/process",
+     "tag": "tig",
+     "record": "r1"
+    },
+    {
+     "path": "welding/material",
+     "tag": "black",
+     "record": "r2"
+    }
+   ],
+   "problems": [
+    {
+     "code": "too_many",
+     "path": "welding/process",
+     "record": "r1"
+    },
+    {
+     "code": "too_few",
+     "path": "welding/scope",
+     "record": "r1"
+    },
+    {
+     "code": "too_few",
+     "path": "welding/process",
+     "record": "r2"
+    },
+    {
+     "code": "too_few",
+     "path": "welding/scope",
+     "record": "r2"
+    }
+   ],
+   "warnings": []
+  },
+  {
+   "name": "two records, each complete",
+   "holdings": [
+    {
+     "path": "positions",
+     "tag": "pipefitter",
+     "role": "main"
+    },
+    {
+     "path": "welding/process",
+     "tag": "mig_mag",
+     "record": "r1"
+    },
+    {
+     "path": "welding/scope",
+     "tag": "pipe",
+     "record": "r1"
+    },
+    {
+     "path": "welding/process",
+     "tag": "tig",
+     "record": "r2"
+    },
+    {
+     "path": "welding/scope",
+     "tag": "plate",
+     "record": "r2"
+    },
+    {
+     "path": "welding/material",
+     "tag": "stainless",
+     "record": "r2"
+    }
+   ],
+   "problems": [],
+   "warnings": []
+  },
+  {
+   "name": "a record group's choice without a record, and a record elsewhere",
+   "holdings": [
+    {
+     "path": "positions",
+     "tag": "pipefitter",
+     "role": "main"
+    },
+    {
+     "path": "welding/process",
+     "tag": "mig_mag"
+    },
+    {
+     "path": "other/driving",
+     "tag": "driving",
+     "record": "r9"
+    }
+   ],
+   "problems": [
+    {
+     "code": "record_missing",
+     "path": "welding/process",
+     "tag": "mig_mag"
+    },
+    {
+     "code": "record_unexpected",
+     "path": "other/driving",
+     "tag": "driving",
+     "record": "r9"
+    }
+   ],
+   "warnings": []
+  },
+  {
+   "name": "two Levels for one position",
+   "holdings": [
+    {
+     "path": "positions",
+     "tag": "pipefitter",
+     "role": "main"
+    },
+    {
+     "path": "positions/pipefitter/level",
+     "tag": "l1"
+    },
+    {
+     "path": "positions/pipefitter/level",
+     "tag": "l2"
+    }
+   ],
+   "problems": [
+    {
+     "code": "too_many",
+     "path": "positions/pipefitter/level"
+    }
+   ],
+   "warnings": []
+  },
+  {
+   "name": "an unknown path and a tag not in its group",
+   "holdings": [
+    {
+     "path": "positions",
+     "tag": "pipefitter",
+     "role": "main"
+    },
+    {
+     "path": "positions/nowhere",
+     "tag": "l1"
+    },
+    {
+     "path": "positions/pipefitter/level",
+     "tag": "drawings"
+    }
+   ],
+   "problems": [
+    {
+     "code": "unknown_path",
+     "path": "positions/nowhere",
+     "tag": "l1"
+    },
+    {
+     "code": "unknown_tag",
+     "path": "positions/pipefitter/level",
+     "tag": "drawings"
+    }
+   ],
+   "warnings": []
+  },
+  {
+   "name": "the same choice twice",
+   "holdings": [
+    {
+     "path": "positions",
+     "tag": "pipefitter",
+     "role": "main"
+    },
+    {
+     "path": "other/systems",
+     "tag": "hydraulics"
+    },
+    {
+     "path": "other/systems",
+     "tag": "hydraulics"
+    }
+   ],
+   "problems": [
+    {
+     "code": "duplicate",
+     "path": "other/systems",
+     "tag": "hydraulics"
+    }
+   ],
+   "warnings": []
+  },
+  {
+   "name": "Other Skills, Team Lead the person's",
+   "holdings": [
+    {
+     "path": "positions",
+     "tag": "pipefitter",
+     "role": "main"
+    },
+    {
+     "path": "other/cutting",
+     "tag": "gas_torch"
+    },
+    {
+     "path": "other/leadership",
+     "tag": "team_lead"
+    },
+    {
+     "path": "other/driving",
+     "tag": "driving"
+    }
+   ],
+   "problems": [],
+   "warnings": []
+  },
+  {
+   "name": "a retired tag newly chosen",
+   "retire_tags": [
+    "plastic"
+   ],
+   "holdings": [
+    {
+     "path": "positions",
+     "tag": "pipefitter",
+     "role": "main"
+    },
+    {
+     "path": "welding/process",
+     "tag": "mig_mag",
+     "record": "r1"
+    },
+    {
+     "path": "welding/scope",
+     "tag": "pipe",
+     "record": "r1"
+    },
+    {
+     "path": "welding/material",
+     "tag": "plastic",
+     "record": "r1"
+    }
+   ],
+   "problems": [
+    {
+     "code": "retired",
+     "path": "welding/material",
+     "tag": "plastic",
+     "record": "r1"
+    }
+   ],
+   "warnings": []
+  },
+  {
+   "name": "a retired tag held before stays",
+   "retire_tags": [
+    "plastic"
+   ],
+   "holdings": [
+    {
+     "path": "positions",
+     "tag": "pipefitter",
+     "role": "main"
+    },
+    {
+     "path": "welding/process",
+     "tag": "mig_mag",
+     "record": "r1"
+    },
+    {
+     "path": "welding/scope",
+     "tag": "pipe",
+     "record": "r1"
+    },
+    {
+     "path": "welding/material",
+     "tag": "plastic",
+     "record": "r1"
+    }
+   ],
+   "kept": [
+    {
+     "path": "welding/material",
+     "tag": "plastic",
+     "record": "r1"
+    }
+   ],
+   "problems": [],
+   "warnings": []
+  },
+  {
+   "name": "a group made one: earlier picks must be fixed on save",
+   "set_choice": {
+    "material": "one"
+   },
+   "holdings": [
+    {
+     "path": "positions",
+     "tag": "pipefitter",
+     "role": "main"
+    },
+    {
+     "path": "welding/process",
+     "tag": "mig_mag",
+     "record": "r1"
+    },
+    {
+     "path": "welding/scope",
+     "tag": "pipe",
+     "record": "r1"
+    },
+    {
+     "path": "welding/material",
+     "tag": "black",
+     "record": "r1"
+    },
+    {
+     "path": "welding/material",
+     "tag": "stainless",
+     "record": "r1"
+    }
+   ],
+   "kept": [
+    {
+     "path": "welding/material",
+     "tag": "black",
+     "record": "r1"
+    },
+    {
+     "path": "welding/material",
+     "tag": "stainless",
+     "record": "r1"
+    }
+   ],
+   "problems": [
+    {
+     "code": "too_many",
+     "path": "welding/material",
+     "record": "r1"
+    }
+   ],
+   "warnings": []
+  },
+  {
+   "name": "a choice under a retired group newly made",
+   "retire_groups": [
+    "methods"
+   ],
+   "holdings": [
+    {
+     "path": "positions",
+     "tag": "pipefitter",
+     "role": "main"
+    },
+    {
+     "path": "positions/pipefitter/pf_skills",
+     "tag": "tack_welding"
+    },
+    {
+     "path": "positions/pipefitter/pf_skills/tack_welding/methods",
+     "tag": "mma"
+    }
+   ],
+   "problems": [
+    {
+     "code": "retired",
+     "path": "positions/pipefitter/pf_skills/tack_welding/methods",
+     "tag": "mma"
+    }
+   ],
+   "warnings": []
+  }
+ ]
+}

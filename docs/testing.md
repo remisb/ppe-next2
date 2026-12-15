@@ -474,6 +474,21 @@ ADR 0008, [vault-service.md](specs/vault-service.md).
 | Generating from a DOCX: Preview and Generate answer a render (202) the worker converts; the reader's own render only; a preview's PDF with PREVIEW for the number and hash; a document made once its PDF is there, once, sealed as its type is, its PDF the main file and the filled DOCX its source, the hash printed in it; a conversion that fails is recorded on its last attempt (422); renders' files are sealed and gone after an hour; no DOCX is filled without `API_VAULT_KEY` | `document.Service.Preview`, `Generate`, `RenderDocx`, `GetRender`, `PurgeRenders`; `cmd/api` `renderHandler`, `GET /vault/renders/{id}` | `TestGenerateFromDocx`, `TestRenderFails`, `TestDocxNeedsTheVaultKey`, `TestPostgresDocxTemplateHTTP` (as ppe_app), `TestRoutePolicy`; web `generate.test.ts` (`awaitRender`, `isRender`); with LibreOffice, `TestToolsConvert` (`-tags tools`, CI's Document tools job; locally in a Debian container with `libreoffice-writer-nogui` and the fonts, the test built with `GOOS=linux go test -c -tags tools`) |
 | The staff app: a type's name in the language in use; expired and expiring soon (30 days); a file refused before sending; the draft's problems; the types offered where the sheet was opened; the export's columns | `lib/vault.ts`, `lib/vault-export.ts` | `vault.test.ts`; e2e *Document Vault: …* |
 
+## Qualifications topology (slice Q1)
+
+ADR 0011, [qualification-topology-service.md](specs/qualification-topology-service.md). The rules
+are decided twice, in Go and in `@ppe/topology`, and both run `testdata/topology/vectors.json`.
+
+| Rule | Where it is decided | Covered by |
+| --- | --- | --- |
+| Check draft refuses a loop, a chain deeper than five groups, an unreachable group or tag, a duplicate code (groups and tags apart: a group and a tag may share one), a bad code, a missing English label, a bad rule, unknown references, a top-level group opened or nested, a record group not top level, no Positions group, an empty group | `topology.Check`, `@ppe/topology` `check` | `TestVectorsCheck`, `vectors.test.ts` (`check`) |
+| A Level per position; removing a position or Tack Welding leaves no choice under it (`not_opened`); Process exactly one, Scope at least one, Methods at least one under Tack Welding, per record; Main exactly once when positions are held; no position and a Welder without Welding Capability only warn; a retired tag only stays if held before; a group made `one` refuses earlier picks at the next save | `topology.Validate`, `@ppe/topology` `validate` | `TestVectorsValidate`, `vectors.test.ts` (`validate`) |
+| A missing Lithuanian or Russian label shows the English one | `Labels.In`, `labelIn` | `TestLabelsFallBackToEnglish`, `labels.test.ts` |
+| Version 1 is the client's lists (top-level groups in order, Work Type before Level, shared method tags, `isometric` labelled Iso Drawing), the same in 0092 and `seed.json`, and passes Check | `seed.json`, migration 0092 | `TestSeedIsTheClientsLists`, `TestMigrationSeedIsTheSeed`, `TestPostgresTopology` |
+| A published version is never changed or deleted; one draft at most; another format is refused; the seed comes back after `TRUNCATE users CASCADE` | migration 0091 (trigger, unique index, CHECK), `Service.EnsureSeeded` | `TestPostgresTopology` |
+| The newest published version for See qualifications or See the topology; versions for See the topology; not for the Employee role | `cmd/api/qualification-routes.go`, migration 0091 (Manager's permissions) | `TestRoutePolicy`, `TestSeededRolesKeepPolicy`, `TestPostgresQualificationTopologyHTTP` |
+| Competence imports no other context | `internal/competence` | `TestCompetenceImportsNoContext` |
+
 ## Identity documents (docs-import, phase 1)
 
 `docs/apps/docs-import-plan.md` (FR-4 to FR-7, NFR-5, NFR-7). The parser is `@ppe/mrz`; its cases are
