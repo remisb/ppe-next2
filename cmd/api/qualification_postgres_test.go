@@ -206,6 +206,13 @@ func TestPostgresQualificationTopologyDraftHTTP(t *testing.T) {
 		!strings.Contains(rec.Body.String(), `{"kind":"retired","item":"tag:plastic","holders":1}`) {
 		t.Errorf("changes = %s", rec.Body)
 	}
+	if rec := api.do(t, "PUT", draft+"/layout", admin, map[string]any{"material": map[string]float64{"x": 700, "y": 380}}); rec.Code != http.StatusOK ||
+		!strings.Contains(rec.Body.String(), `"layout":{"material":{"x":700,"y":380}}`) {
+		t.Errorf("layout = %d %s", rec.Code, rec.Body)
+	}
+	if rec := api.do(t, "PUT", draft+"/layout", admin, map[string]any{"nope": map[string]float64{"x": 1, "y": 1}}); rec.Code != http.StatusBadRequest {
+		t.Errorf("layout of no group = %d", rec.Code)
+	}
 	if rec := api.do(t, "DELETE", draft+"/tags/plastic", admin, nil); rec.Code != http.StatusConflict {
 		t.Errorf("delete a published tag = %d %s", rec.Code, rec.Body)
 	}

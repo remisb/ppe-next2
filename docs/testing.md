@@ -534,6 +534,17 @@ are decided twice, in Go and in `@ppe/topology`, and both run `testdata/topology
 | Publish and Discard draft are recorded (entity `qualifications_topology`); edits are not | `Service.Publish`, `Service.Discard` | `TestPostgresTopologyDraft`, `TestEveryDomainEventIsKnown`, `@ppe/audit` `describe.test.ts` |
 | The card lists a choice a newer version took away, with Take away | `@ppe/qualifications` `CardEditor` | `card-editor.test.tsx` |
 
+## The qualifications topology's canvas (slice Q5b)
+
+[qualification-topology-service.md](specs/qualification-topology-service.md), "The canvas (Q5b)".
+
+| Rule | Where it is decided | Covered by |
+| --- | --- | --- |
+| xyflow works under `style-src 'self'`: no `<style>`, styles set from script; dragging, zooming, connecting and the minimap meet no violation | `@xyflow/react`, its CSS bundled | `spikes/xyflow-csp` (built and served under the policy, by hand), e2e "no screen broke the Content-Security-Policy" behind Caddy (a manager's screen opens on the canvas) |
+| Each group a box with its tags; an edge from a tag to each group it opens, from a group to each inside it; a place from the layout, else Tidy layout's bands and columns; Find by label or code | `canvasGroups`, `links`, `tidyLayout`, `findItems`, `groupsOf` | `lib/topology-canvas.test.ts` |
+| A link only to a group that is not top level, not itself, not twice; saved as the server has the item | `canLink`, `DraftEditor`'s `link` | `lib/topology-canvas.test.ts` |
+| A group's place is saved for a group the draft has, within bounds; no change, and Publish is not made stale | `topology.PutLayout`, `Service.SaveLayout` | `TestPutLayout`, `TestServiceDraft`, `TestPostgresQualificationTopologyDraftHTTP` |
+
 ## Identity documents (docs-import, phase 1)
 
 `docs/apps/docs-import-plan.md` (FR-4 to FR-7, NFR-5, NFR-7). The parser is `@ppe/mrz`; its cases are

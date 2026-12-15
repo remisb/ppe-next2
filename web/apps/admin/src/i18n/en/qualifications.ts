@@ -30,6 +30,16 @@ export const qualifications = {
   compact: 'The line under the name on the Employees list',
   compactNone: 'No qualifications recorded.',
   clear: 'Clear the card',
+  // The canvas (slice Q5b, WARE-81).
+  showAs: 'Show as',
+  outlineView: 'Outline',
+  canvasView: 'Canvas',
+  canvasLabel: 'Topology canvas',
+  find: 'Find a tag or group',
+  found: (n: number) => (n === 0 ? 'Nothing found' : n === 1 ? '1 found' : `${n} found`),
+  tidy: 'Tidy layout',
+  canvasHint: 'Drag a group to place it. Drag from a tag’s dot to a group: holding the tag opens it. Drag from a group’s lower dot: the group goes inside it.',
+  saveFirst: 'Save or undo the changes in the form first.',
   // The outline's marks in the draft's editor.
   marks: { new: 'New', restored: 'Restored', changed: 'Changed', problem: 'Problem' },
   // The draft (slice Q5a, WARE-80): Edit draft, item by item, Check draft, Publish, Discard draft.
@@ -44,7 +54,7 @@ export const qualifications = {
   publish: 'Publish…',
   discardQuestion: (n: number) => `Discard draft ${n}? Its changes are lost; the published version stays as it is.`,
   discarded: 'Draft discarded.',
-  selectHint: 'Choose a group or tag in the outline to change it.',
+  selectHint: 'Choose a group or tag in the outline or on the canvas to change it.',
   looseTags: 'Tags in no group',
   kickerGroup: 'Tag group',
   kickerRecord: 'Record group',

@@ -1248,6 +1248,7 @@ var policy = map[string]rule{
 	"PUT /api/v1/qualifications/topology/draft/tags/{code}":                     {role.TopologyManage, "admins"},
 	"DELETE /api/v1/qualifications/topology/draft/tags/{code}":                  {role.TopologyManage, "admins"},
 	"POST /api/v1/qualifications/topology/draft/publish":                        {role.TopologyManage, "admins"},
+	"PUT /api/v1/qualifications/topology/draft/layout":                          {role.TopologyManage, "admins"},
 	"GET /api/v1/document-templates/fields":                                     {role.DocumentTemplatesManage, "admins"},
 	"POST /api/v1/document-templates":                                           {role.DocumentTemplatesManage, "admins"},
 	"GET /api/v1/document-templates/{id}":                                       {role.DocumentTemplatesManage, "admins"},

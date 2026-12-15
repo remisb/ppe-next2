@@ -16,6 +16,7 @@ import { type ReactNode, useId, useState } from 'react'
 import { t } from '@/i18n'
 import type { Route } from '@/lib/router'
 
+import { TopologyCanvas, useTopologyView, ViewSwitch } from './qualifications-canvas'
 import { DraftEditor } from './qualifications-draft'
 
 const lang = () => currentLang()
@@ -53,6 +54,7 @@ function VersionView({ route, navigate }: { route: Extract<Route, { name: 'quali
   const { client, session } = useApi()
   const editor = session?.can('competence.topology.write') ?? false
   const start = useAction()
+  const [view, setView] = useTopologyView()
   const tz = useLoad(() => client.settings()).data?.timezone
   const versions = useLoad(() => client.qualifications.versions())
   const shown = route.version ?? versions.data?.find((v) => v.state === 'published')?.number
@@ -82,6 +84,8 @@ function VersionView({ route, navigate }: { route: Extract<Route, { name: 'quali
           <Badge variant="secondary">{w.readOnly}</Badge>
           {editor ? null : w.readOnlyHint}
         </p>
+        <div className="flex flex-wrap items-end gap-3">
+          <ViewSwitch view={view} onChange={setView} />
         {versions.data && versions.data.length > 0 ? (
           <label htmlFor={pickerId} className="grid gap-1.5 text-sm font-medium sm:min-w-72">
             {w.version}
@@ -100,13 +104,21 @@ function VersionView({ route, navigate }: { route: Extract<Route, { name: 'quali
             </Select>
           </label>
         ) : null}
+        </div>
       </div>
       <Loaded load={versions} empty={(vs) => !vs.some((v) => v.state === 'published') && route.version === undefined} emptyState={<EmptyState>{w.noneYet}</EmptyState>}>
         {() => (
           <Loaded load={version}>
             {(v) => (
-              <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,30rem)_minmax(0,1fr)]">
-                <Outline topology={v.body} />
+              <div
+                className={cn(
+                  'grid items-start gap-6',
+                  view === 'canvas'
+                    ? 'xl:grid-cols-[minmax(0,1fr)_minmax(0,30rem)]'
+                    : 'lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,30rem)_minmax(0,1fr)]',
+                )}
+              >
+                {view === 'canvas' ? <TopologyCanvas topology={v.body} editable={false} /> : <Outline topology={v.body} />}
                 {/* Drawn afresh for each version: a choice in one may not be in the next. */}
                 <Preview key={v.number} topology={v.body} />
               </div>

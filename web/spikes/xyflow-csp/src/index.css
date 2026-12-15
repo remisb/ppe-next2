@@ -1,0 +1,6 @@
+body { margin: 0; font-family: system-ui, sans-serif; }
+main { display: flex; flex-direction: column; gap: 8px; padding: 12px; }
+.canvas { width: 900px; height: 520px; border: 1px solid #ccc; }
+.group-box { background: #fff; border: 1.5px solid #999; border-radius: 8px; min-width: 180px; font-size: 13px; }
+.group-name { font-weight: 600; padding: 6px 10px; border-bottom: 1px solid #eee; }
+.tag-row { position: relative; padding: 4px 10px; }

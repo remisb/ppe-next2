@@ -1690,6 +1690,15 @@ Documents sections); sealed types, templates, the worker and moving the records 
   `routes/qualifications-draft.tsx`. **UI:** Draft, Edit draft, Check draft, Publish…, Publish version n,
   Discard draft…, Retire group, Retire tag, Restore, New tag…, New group…, Take away.
 
+### Canvas, Tidy layout, Find
+- **Brief:** the qualifications topology drawn as boxes and lines (the **canvas**), beside the outline
+  (Q5b): each group a box with its tags, a line from a tag to each group it opens.
+- **Detail:** in the draft, a group is dragged to place it, a line is drawn from a tag to a group to
+  link them; **Tidy layout** places every group again; **Find** zooms to a tag or group. Where boxes
+  sit is no change of the rules.
+- **Code:** `routes/qualifications-canvas.tsx`, `lib/topology-canvas.ts`, the body's `layout`. **UI:** Outline,
+  Canvas, Show as, Tidy layout, Find a tag or group.
+
 ### Outline, Card preview
 - **Brief:** Administration's read-only **Qualifications topology** screen shows a version of the
   topology as an **outline** (each group, its rule, its tags and what each opens) and a **card
@@ -1937,6 +1946,7 @@ Document Vault (decided, not built; ADR 0008):
 | Other Skills / Level | Kiti įgūdžiai / Lygis | Другие навыки / Уровень |
 | Read-only / Outline / Card preview / Clear the card | Tik skaityti / Sąrašas / Kortelės peržiūra / Išvalyti kortelę | Только чтение / Список / Просмотр карточки / Очистить карточку |
 | Draft / Edit draft / Check draft / Publish… / Discard draft… | Juodraštis / Redaguoti juodraštį / Tikrinti juodraštį / Paskelbti… / Atmesti juodraštį… | Черновик / Редактировать черновик / Проверить черновик / Опубликовать… / Отменить черновик… |
+| Canvas / Tidy layout / Find a tag or group | Schema / Sutvarkyti išdėstymą / Rasti žymą ar grupę | Схема / Упорядочить / Найти метку или группу |
 | Retire / Restore / New tag… / New group… / Take away | Nebenaudoti / Grąžinti / Nauja žyma… / Nauja grupė… / Pašalinti | Вывести / Вернуть / Новая метка… / Новая группа… / Снять |
 | Document / Documents (also the employee page's section) | Dokumentas / Dokumentai | Документ / Документы |
 | Type (document type) / Version / Origin / Linked to | Tipas / Versija / Kilmė / Susieta su | Тип / Версия / Происхождение / Связан с |

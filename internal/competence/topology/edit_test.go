@@ -94,3 +94,35 @@ func TestEdits(t *testing.T) {
 		}
 	}
 }
+
+// TestPutLayout: places only for groups the topology has, within bounds; the
+// others kept; no change Diff sees.
+func TestPutLayout(t *testing.T) {
+	seed := Seed()
+	if _, err := PutLayout(seed, map[string]Point{"nope": {}}); !errors.Is(err, ErrInvalidItem) {
+		t.Errorf("unknown group: %v", err)
+	}
+	if _, err := PutLayout(seed, map[string]Point{"level": {X: maxPlace + 1}}); !errors.Is(err, ErrInvalidItem) {
+		t.Errorf("out of bounds: %v", err)
+	}
+	one, err := PutLayout(seed, map[string]Point{"level": {X: 300, Y: 40}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	two, err := PutLayout(one, map[string]Point{"methods": {X: 600, Y: 40}})
+	if err != nil || two.Layout["level"] != (Point{X: 300, Y: 40}) || two.Layout["methods"] != (Point{X: 600, Y: 40}) {
+		t.Fatalf("layout = %v, %v", two.Layout, err)
+	}
+	if len(seed.Layout) != 0 {
+		t.Error("PutLayout changed the body it was given")
+	}
+	if changes := Diff(seed, two); len(changes) != 0 {
+		t.Errorf("a layout is a change: %+v", changes)
+	}
+	// Deleting a group takes its place with it.
+	g, _ := PutGroup(two, Group{Code: "stray", Choice: Many})
+	g, _ = PutLayout(g, map[string]Point{"stray": {X: 1, Y: 1}})
+	if g, _ = DeleteGroup(g, "stray"); len(g.Layout) != 2 {
+		t.Errorf("layout after delete = %v", g.Layout)
+	}
+}

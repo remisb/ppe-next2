@@ -3767,7 +3767,13 @@ test('Users: an administrator adds, edits, deactivates and resets a user', async
   await other.goto(webURL + '/admin/')
   await expect(other.getByRole('heading', { name: 'Qualifications topology', level: 1 })).toBeVisible()
   await expect(other.getByText('Read-only', { exact: true })).toBeVisible()
+  // A laptop's width opens the canvas (WARE-81), drawn under the Content-Security-Policy (the last step checks it);
+  // the outline is the same topology as a list.
+  const canvas = other.getByRole('region', { name: 'Topology canvas' })
+  await expect(canvas.getByRole('button', { name: 'Pipefitter', exact: true })).toBeVisible()
+  await other.getByRole('group', { name: 'Show as' }).getByRole('button', { name: 'Outline', exact: true }).click()
   await expect(other.getByRole('heading', { name: 'Outline' })).toBeVisible()
+  await expect(canvas).toHaveCount(0)
   await expect(other.getByRole('link', { name: 'Overview' })).toHaveCount(0)
   await other.goto(webURL + '/')
   await expect(other.getByRole('heading', { name: 'Manager Dashboard' })).toBeVisible()

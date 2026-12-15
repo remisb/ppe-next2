@@ -6,11 +6,11 @@ versions that never change once published, and the rules that check a topology a
 choices against it. Decisions in [ADR 0011](../architecture/adr/0011-qualifications-topology.md);
 the client's lists and acceptance checks are the implementation handoff of 2026-12-15.
 
-**Status: slices Q1 to Q5a built**: the schema, version 1 seeded by a migration, the rules in Go and
+**Status: slices Q1 to Q5b built**: the schema, version 1 seeded by a migration, the rules in Go and
 TypeScript, the read routes and the permissions (Q1, WARE-76); a person's card (Q2) and the Employees
 list's compact line and filters (Q3), in [qualification-service.md](qualification-service.md);
 Administration's read-only view (Q4, WARE-79) and the draft, item by item, Check draft, Publish and
-Discard draft (Q5a, WARE-80), below. To come: the canvas (Q5b), item locks (Q6).
+Discard draft (Q5a, WARE-80) and the canvas (Q5b, WARE-81), below. To come: item locks (Q6).
 
 - **Package:** `internal/competence/topology` (the Competence context's first module, ADR 0001):
   `topology.go` (the body, `Parse`, `Labels.In`, the embedded `seed.json`), `check.go` (`Check`),
@@ -147,6 +147,7 @@ by a choice: Publish counts the cards it breaks (below), and the card lists such
 | `PUT /api/v1/qualifications/topology/draft/tags/{code}` | `competence.topology.write` | a tag saved whole, likewise |
 | `DELETE /api/v1/qualifications/topology/draft/tags/{code}` | `competence.topology.write` | a tag new in the draft, likewise |
 | `POST /api/v1/qualifications/topology/draft/publish` | `competence.topology.write` | `{seen}`: Publish the draft as last read (its `updated_at`); answers the version |
+| `PUT /api/v1/qualifications/topology/draft/layout` | `competence.topology.write` | `{code: {x, y}}`: where groups sit on the canvas (Q5b); no change, and the draft's `updated_at` stays; 400 `topology.invalid_item` for a group the draft lacks or a place beyond ±100000 |
 
 ## Administration's view (Q4)
 
@@ -237,6 +238,32 @@ Administration's `/admin/qualifications/draft` (`routes/qualifications-draft.tsx
   `effects`, no TypeScript twin, unlike Check and Validate, ADR 0011 decision 20): the editor shows
   the server's answer to each save.
 
+## The canvas (Q5b)
+
+WARE-81. The topology drawn with xyflow (`@xyflow/react`, Administration's dependency):
+`routes/qualifications-canvas.tsx`, the model `lib/topology-canvas.ts`.
+
+- **Under the site's Content-Security-Policy** (`style-src 'self'`, no inline styles): xyflow adds no
+  `<style>` and sets its styles from script, which the policy allows; its stylesheet is bundled into
+  Administration's CSS. `web/spikes/xyflow-csp` serves it built under the policy (launch config
+  `xyflow-csp-spike`): dragging, zooming, fitting, connecting and the minimap meet no violation,
+  while an inline `<style>` and a `style` attribute are refused. Light or dark follows
+  `<html data-theme>`, which xyflow reads.
+- **Outline / Canvas** on the version view and in the draft's editor (`useTopologyView`), remembered
+  on the device; at first the canvas from 1024px wide, the outline below.
+- **What it draws** (`canvasGroups`, `links`): each group a box (its name, rule, top level; its tags
+  in card order, Retired struck through), an edge from each tag to each group it opens (from every
+  group the tag sits in) and from a group to each group inside it. A box sits where the body's layout
+  says, by group code, else where **Tidy layout** would put it (`tidyLayout`: each top-level group's
+  tree in a band of its own, side by side; in a band, a column per step from the top-level group).
+  Zoom, Fit View, the minimap, and **Find** (`findItems`, by label in any language or code; Enter
+  zooms to the boxes found). A published version's canvas is read-only.
+- **In the draft:** a box or tag chosen opens it in the inspector, with the outline's marks; dragging a
+  group saves its place (`saveLayout`); a link drawn from a tag's dot adds the group to what the tag
+  opens, from a group's lower dot puts the group inside it (`canLink`: not to a top-level group, not
+  to itself, not twice), saved at once as the server has the item (refused while the inspector holds
+  unsaved changes); **Tidy layout** saves every group's place. Links are taken away in the inspector.
+
 ## Permissions
 
 `competence.qualification.read` (**See qualifications**), `competence.qualification.write`
@@ -264,6 +291,11 @@ versions (an existing built-in keeps its stored permissions).
   held and listed, restored by a later draft; a link taken away counted, reported `unknown_path`
   after Publish, saved without), `routes_test.go`, `http_errors_test.go`;
   Administration's `lib/topology-draft.test.ts`; `@ppe/audit` `describe.test.ts` (a Publish's changes).
+- Q5b: `edit_test.go` (`TestPutLayout`), `service_test.go` (a layout save leaves the changes and
+  `updated_at`), `TestPostgresQualificationTopologyDraftHTTP` (the layout route, a place for no
+  group refused); Administration's `lib/topology-canvas.test.ts` (the edges, Tidy layout's bands
+  and columns, places from the layout, Find, what may be linked); e2e: a manager's screen opens on
+  the canvas behind Caddy, whose CSP violations the run's last step counts; `spikes/xyflow-csp`.
 - Administration: `routes/qualifications.test.tsx` (the outline's words, the empty preview, Russian),
   `lib/router.test.ts` (the version in the address; See the topology alone opens this screen, not the
   Overview); `@ppe/qualifications`' `card-editor.test.tsx`; e2e: a manager's Administration is this

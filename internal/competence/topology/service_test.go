@@ -238,6 +238,13 @@ func TestServiceDraft(t *testing.T) {
 		t.Fatalf("delete the new group: %+v, %v", d.Problems, err)
 	}
 
+	// A group moved on the canvas changes neither the changes nor what Publish needs.
+	before := d.UpdatedAt
+	if d, err = svc.SaveLayout(ctx, map[string]Point{"material": {X: 700, Y: 380}}, actor); err != nil ||
+		!d.UpdatedAt.Equal(before) || d.Body.Layout["material"] != (Point{X: 700, Y: 380}) || len(d.Changes) != 4 {
+		t.Fatalf("layout: %+v %v, %v", d.Changes, d.Body.Layout, err)
+	}
+
 	// Publish needs the draft as last read.
 	if _, err := svc.Publish(ctx, d.UpdatedAt.Add(-time.Second), actor); !errors.Is(err, ErrDraftChanged) {
 		t.Errorf("stale publish: %v", err)

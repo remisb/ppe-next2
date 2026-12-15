@@ -1,0 +1,24 @@
+{
+  "name": "@ppe/xyflow-csp-spike",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Qualifications topology Q5b (WARE-81): @xyflow/react built and served under the staff origin's Content-Security-Policy (style-src 'self', no inline styles), dragging, zooming, connecting and the minimap, to see what the browser blocks. Throwaway: removed once the canvas's own e2e step exists.",
+  "scripts": {
+    "build": "vite build",
+    "preview": "vite preview --port 5198 --strictPort",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@xyflow/react": "^13.1.0",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.1"
+  }
+}
