@@ -1,5 +1,6 @@
 import { type Employee, type EmployeePair, type EmployeeStatus, SHARE_DAYS, SHARE_MAX_ROWS, type ShareDays, type Sizes } from '@ppe/api-client'
 import { currentLang } from '@ppe/i18n'
+import { roleWords } from '@ppe/qualifications'
 import { compactLines, isFiltering, matchesFilter, noFilter, type QualificationFilter } from '@ppe/topology'
 import { useApi, useSession } from '@ppe/app-shell'
 import { IssueBadge } from '@ppe/ui/components/issue-badge'
@@ -124,7 +125,7 @@ export function Employees({
   const qualificationLines = useMemo(() => {
     const q = qualifications.data
     if (!q) return new Map<string, string[]>()
-    const words = { main: t.qualifications.main, additional: t.qualifications.additional }
+    const words = roleWords()
     return new Map([...q.held].map(([id, hs]) => [id, compactLines(q.topology, hs, lang, words)]))
   }, [qualifications.data, lang])
   // The tab (WARE-72): People (everyone, where the list opens), Employees, Migris (waiting for its answer),

@@ -1,0 +1,33 @@
+/** The Qualifications topology screen, read-only (ADR 0011, WARE-79; routes/qualifications.tsx). */
+export const qualifications = {
+  title: 'Qualifications topology',
+  description: 'The tag groups and tags the staff app asks about a person, as each version of the topology has them.',
+  readOnly: 'Read-only',
+  readOnlyHint: 'Changing it takes the permission Manage the qualifications topology.',
+  version: 'Version',
+  versionPublished: (n: number, day: string) => `${n} · published ${day}`,
+  versionDraft: (n: number) => `${n} · draft`,
+  versionMissing: (n: number) => `${n} · no such version`,
+  seeded: 'seeded by migration',
+  noneYet: 'No version of the qualifications topology is published yet.',
+  // The outline.
+  outline: 'Outline',
+  outlineHint: 'The topology as a list. → names the groups a tag opens; a group opened by several tags is filled in separately under each.',
+  one: 'One',
+  many: 'Many',
+  oneRequired: 'One, required',
+  atLeast: (n: number) => `Many, at least ${n}`,
+  topLevel: 'top level',
+  record: 'record, added any number of times',
+  retired: 'Retired',
+  openedBy: (tags: string) => `Opened by ${tags}`,
+  perTag: 'filled in separately under each',
+  alsoIn: (groups: string) => `also in ${groups}`,
+  notReached: 'No top-level group reaches it.',
+  // The card preview.
+  preview: 'Card preview',
+  previewHint: 'Edit Qualifications as this version builds it. Try it: nothing here is saved.',
+  compact: 'The line under the name on the Employees list',
+  compactNone: 'No qualifications recorded.',
+  clear: 'Clear the card',
+}

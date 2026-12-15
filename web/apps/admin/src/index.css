@@ -10,3 +10,4 @@
 /* @ppe/launcher's components are @remisb/foundation-react's (ADR 0009): its built files. */
 @source '../../../packages/launcher/node_modules/@remisb/foundation-react/dist';
 @source '../../../packages/audit/src';
+@source '../../../packages/qualifications/src';

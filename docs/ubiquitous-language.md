@@ -1674,8 +1674,17 @@ Documents sections); sealed types, templates, the worker and moving the records 
   held positions, a required group left empty) stops Save, a warning (no position, a Welder
   without Welding Capability) does not. A tag's description shows on hover, by its ⓘ and by a
   long press.
-- **Code:** `components/qualifications.tsx`, `PUT /api/v1/qualifications/employees/{id}`. **UI:**
+- **Code:** `components/qualifications.tsx` (its editor `@ppe/qualifications`' `CardEditor`), `PUT /api/v1/qualifications/employees/{id}`. **UI:**
   Qualifications (tab), Edit Qualifications…, Add Welding Capability.
+
+### Outline, Card preview
+- **Brief:** Administration's read-only **Qualifications topology** screen shows a version of the
+  topology as an **outline** (each group, its rule, its tags and what each opens) and a **card
+  preview** (Edit Qualifications as that version builds it, to try; nothing is saved).
+- **Detail:** opened by See the qualifications topology (WARE-79). The outline is the canvas's
+  list form, for a phone and a screen reader; the canvas itself comes with editing (Q5).
+- **Code:** `@ppe/topology` `outline`, `@ppe/qualifications` `CardEditor`, `apps/admin/src/routes/qualifications.tsx`.
+  **UI:** Qualifications topology, Read-only, Version, Outline, Card preview, Clear the card.
 
 ### Welding Capability
 - **Brief:** one combination a person can weld: **Process** (one, required), **Scope** (Plate,
@@ -1913,6 +1922,7 @@ Document Vault (decided, not built; ADR 0008):
 | Edit Qualifications… | Keisti kvalifikacijas… | Изменить квалификации… |
 | Welding Capability / Process / Scope / Material | Suvirinimo gebėjimas / Procesas / Apimtis / Medžiaga | Сварочный навык / Процесс / Область / Материал |
 | Other Skills / Level | Kiti įgūdžiai / Lygis | Другие навыки / Уровень |
+| Read-only / Outline / Card preview / Clear the card | Tik skaityti / Sąrašas / Kortelės peržiūra / Išvalyti kortelę | Только чтение / Список / Просмотр карточки / Очистить карточку |
 | Document / Documents (also the employee page's section) | Dokumentas / Dokumentai | Документ / Документы |
 | Type (document type) / Version / Origin / Linked to | Tipas / Versija / Kilmė / Susieta su | Тип / Версия / Происхождение / Связан с |
 | Uploaded / Generated / Kept automatically / Signed / Added (origins) | Įkelta / Sugeneruota / Išsaugota automatiškai / Pasirašyta / Pridėta | Загружено / Сформировано / Сохранено автоматически / Подписано / Добавлено |

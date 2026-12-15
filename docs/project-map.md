@@ -59,7 +59,7 @@ attention's rows are `ww/lib/employee-page.ts`; the Overview is `ww/components/e
 the two sheets are `ww/components/migris.tsx`, the actions under Actions ▾'s Person; the Employees list's rows show the tag too, and its People and Migris tabs (WARE-72) are `ww/routes/employees.tsx` over `ww/lib/migris.ts`; the waiting weeks, the
 indicative decision and the permit's valid until day (WARE-73, migration 0090 `migris_valid_until`) are `lib/migris.ts`' `migrisView`.
 **Qualifications topology** (ADR 0011, WARE-76, the Competence context's first module; spec `docs/specs/qualification-topology-service.md`;
-slice Q1 built, Q2 to Q6 to come): `internal/competence/topology` (the body `ppe.topology.v1`, `Check`, the card's rules `Validate`, the
+slices Q1 to Q4 built, Q5 and Q6 to come): `internal/competence/topology` (the body `ppe.topology.v1`, `Check`, the card's rules `Validate`, the
 embedded `seed.json`), schema `competence` (migration 0091: `topology_versions`, published ones guarded by a trigger, one draft; the
 Manager's permissions), version 1 seeded by 0092 and put back at start-up (`EnsureSeeded`) after `TRUNCATE users CASCADE`; reads
 `GET /api/v1/qualifications/topology[/versions[/{n}]]` (`cmd/api/qualification-routes.go`, `wire_competence.go`); permissions
@@ -69,11 +69,16 @@ TypeScript twin; both read `testdata/topology/vectors.json`.
 (migration 0093: `competence.person_tags`, one row per held tag by path, and `person_cards`, the version each card was saved
 against), `GET`/`PUT /api/v1/qualifications/employees/{id}`, `competence.qualifications_changed` on the person's Changes (field
 group `qualification`), Merge Employees' `moveQualifications`; the staff app's Qualifications tab and Edit Qualifications…
-(`ww/components/qualifications.tsx` over `@ppe/topology`'s `card-model.ts`), Needs attention's `qualifications` row, and
+(`ww/components/qualifications.tsx`, its editor `@ppe/qualifications`' `CardEditor` over `@ppe/topology`'s `card-model.ts`), Needs
+attention's `qualifications` row, and
 `@ppe/ui`'s `useLongPress`.
 **The Employees list's qualifications** (slice Q3, WARE-78): `GET /api/v1/qualifications/employees` (every live person's tags), the
 compact line under each name, the Qualifications filter (`ww/components/qualifications-filter.tsx` over `@ppe/topology`'s `filter.ts`:
 OR, the Welding Capability tags inside one record) and Export's Qualifications column (`ww/routes/employees.tsx`, `lib/employee-export.ts`).
+**Administration's Qualifications topology** (slice Q4, WARE-79): read-only, `/admin/qualifications[/<n>]`
+(`apps/admin/src/routes/qualifications.tsx`): a version picker, the outline (`@ppe/topology`'s `outline.ts`) and the card preview
+(`@ppe/qualifications`' `CardEditor`, unsaved). See the qualifications topology opens it and is in `ADMINISTRATION_PERMISSIONS` and the
+Administration tile's audience, so a Manager has Administration with this screen alone (the Overview is not theirs).
 **Document Vault**, phase 1 (ADR 0008, migration 0061, spec `docs/specs/vault-service.md`): `internal/vault` (types fixed in code,
 `vault.Types()`) and `internal/vault/document` (upload, versions, links, search), schema `vault` with `unaccent`, `pg_trgm` and the
 search configuration `vault.ppe`; routes `cmd/api/vault-routes.go`, adapters `cmd/api/wire_vault.go` (the vault imports no domain:
@@ -188,7 +193,7 @@ permissions off wider access, granting them to every role that had it: **See Ite
 (`catalogue.item_set.read`; the active sets stay open for Create Order) and **Change Item prices**
 (`catalogue.item_price.write`, needs `catalogue.item.write`; the Authorizer refuses a price change
 without it). **Administration** is a second web app at `/admin/` (`web/apps/admin`:
-Overview, Users, Roles & permissions, Audit log, Security, System, Usage, Settings, Mail Templates, Suppliers, Companies, Manage apps) on the staff app's origin, sharing its sign-in and
+Overview, Users, Roles & permissions, Audit log, Security, System, Usage, Settings, Mail Templates, Suppliers, Companies, Manage apps, Qualifications topology) on the staff app's origin, sharing its sign-in and
 the packages `@ppe/ui`, `@ppe/app-shell`, `@ppe/i18n`, `@ppe/backups` and `@ppe/audit`; the
 administrator's Dashboard stays in the staff app. The **Audit log** (`audit.event.read`, migration
 0023, spec `docs/specs/audit-service.md`) reads every recorded change with the request,

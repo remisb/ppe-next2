@@ -6,10 +6,11 @@ versions that never change once published, and the rules that check a topology a
 choices against it. Decisions in [ADR 0011](../architecture/adr/0011-qualifications-topology.md);
 the client's lists and acceptance checks are the implementation handoff of 2026-12-15.
 
-**Status: slice Q1 built** (WARE-76): the schema, version 1 seeded by a migration, the rules in Go and
-TypeScript, the read routes and the permissions. To come: a person's card (Q2), the Employees
-list's compact line and filters (Q3), Administration's read-only view (Q4), the draft, Check draft
-and Publish (Q5), item locks (Q6).
+**Status: slices Q1 to Q4 built**: the schema, version 1 seeded by a migration, the rules in Go and
+TypeScript, the read routes and the permissions (Q1, WARE-76); a person's card (Q2) and the Employees
+list's compact line and filters (Q3), in [qualification-service.md](qualification-service.md);
+Administration's read-only view (Q4, WARE-79, below). To come: the draft, Check draft and Publish
+(Q5), item locks (Q6).
 
 - **Package:** `internal/competence/topology` (the Competence context's first module, ADR 0001):
   `topology.go` (the body, `Parse`, `Labels.In`, the embedded `seed.json`), `check.go` (`Check`),
@@ -17,6 +18,7 @@ and Publish (Q5), item locks (Q6).
   `errors.go`. `internal/competence/imports_test.go` keeps it from importing another context.
 - **Twin:** `@ppe/topology` (`web/packages/topology`): `check`, `validate`, `resolvePath`,
   `labelIn`. Both read `testdata/topology/vectors.json` (`vectors_test.go`, `vectors.test.ts`).
+  Its `outline` (Q4) lists a version for Administration.
 - **Routes:** `cmd/api/qualification-routes.go`; wiring `cmd/api/wire_competence.go`.
 - **Migrations:** `0091_competence_topology` (schema `competence`, `competence.topology_versions`,
   the guard, the Manager's three permissions), `0092_competence_topology_seed` (version 1).
@@ -137,6 +139,30 @@ must say how many people hold such choices, and the card must offer to drop them
 | `GET /api/v1/qualifications/topology/versions` | `competence.topology.read` | every version, newest first, without bodies |
 | `GET /api/v1/qualifications/topology/versions/{n}` | `competence.topology.read` | version n; 404 `topology.not_found` |
 
+## Administration's view (Q4)
+
+**Qualifications topology** in Administration (`web/apps/admin/src/routes/qualifications.tsx`, at
+`/admin/qualifications` and `/admin/qualifications/<n>`), opened by **See the qualifications
+topology**, read-only; in More on a phone.
+
+- **Version:** the newest published one, or the one the address names; the picker lists every
+  version (`GET …/topology/versions`), each as its number and when it was published, or draft;
+  version 1 says it was seeded by migration. No version published: an empty state.
+- **Outline** (`@ppe/topology`'s `outline`): each top-level group, then depth first each group a
+  tag opens, the first time it is reached; child groups nested under their parent (Welding
+  Capability's Process, Scope, Material). Each group: its label, rule (One, Many, One, required,
+  Many, at least n), top level or record, its code, Retired, the tags that open it (several: filled in
+  separately under each), its description; each tag: its label, code, Retired, → the groups it
+  opens, the other groups a shared tag sits in, its description. A group nothing reaches (a draft's)
+  comes last, marked.
+- **Card preview:** Edit Qualifications as the version builds it, from an empty card, with the
+  problems and warnings as on the staff app and the Employees list's compact line; **Clear the card**;
+  nothing is saved. The editor is `@ppe/qualifications`' `CardEditor`, the staff app's too.
+- **Who:** `competence.topology.read` is in `ADMINISTRATION_PERMISSIONS` and the Administration tile's
+  audience (`cmd/api/launcher.go`'s `administration`), so the built-in Manager has Administration with
+  this screen alone (decided 15 Dec 2026); the Overview opens for every other Administration
+  permission, not for this one, so a Manager starts here. The canvas (Open the canvas) is Q5's.
+
 ## Permissions
 
 `competence.qualification.read` (**See qualifications**), `competence.qualification.write`
@@ -152,6 +178,11 @@ versions (an existing built-in keeps its stored permissions).
   unreachable items, duplicate codes and the rest; Validate's acceptance checks), `topology_test.go`
   (0092 is the seed; the seed's lists; labels fall back to English; parsing), `service_test.go`,
   `postgres_test.go` (version 1, the guard, one draft, the seed put back).
-- `@ppe/topology`: `vectors.test.ts` (the same cases), `labels.test.ts`.
+- `@ppe/topology`: `vectors.test.ts` (the same cases), `labels.test.ts`, `outline.test.ts` (Q4: the
+  order, the tags that open a group, shared tags, nesting, a group nothing reaches, a loop once).
+- Administration: `routes/qualifications.test.tsx` (the outline's words, the empty preview, Russian),
+  `lib/router.test.ts` (the version in the address; See the topology alone opens this screen, not the
+  Overview); `@ppe/qualifications`' `card-editor.test.tsx`; e2e: a manager's Administration is this
+  screen, and it fits a phone, tablet and desktop.
 - `cmd/api`: `routes_test.go` (policy), `http_errors_test.go`,
   `qualification_postgres_test.go` (`TestPostgresQualificationTopologyHTTP`, as `ppe_app`).

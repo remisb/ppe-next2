@@ -92,7 +92,7 @@ func actions(ps ...role.Permission) []kit.Action {
 // order; TestAdministrationIsTheWebsList).
 var administration = []role.Permission{
 	role.UsersManage, role.RolesManage, role.SettingsManage, role.MailTemplatesManage, role.DocumentTemplatesManage, role.SuppliersManage, role.CompaniesManage, role.BackupsRead,
-	role.AuditRead, role.SecurityRead, role.SystemRead, role.UsageRead, role.AppsManage,
+	role.AuditRead, role.SecurityRead, role.SystemRead, role.UsageRead, role.AppsManage, role.TopologyRead,
 }
 
 // launcherSpecs are the tiles every installation starts with. EnsureDefaults

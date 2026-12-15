@@ -69,7 +69,7 @@ describe('router', () => {
     const holding = (...perms: string[]) => (p: string) => perms.includes(p)
     const admin = holding('identity.user.read', 'identity.user.write', 'access.role.write', 'settings.setting.write', 'workwear.backup.read')
     const backupsOnly = holding('workwear.backup.read')
-    // Every Administration permission opens the Overview, the first screen.
+    // Every Administration permission but seeing the qualifications topology opens the Overview, the first screen.
     expect(startRoute({ name: 'home' }, admin)).toEqual({ name: 'overview' })
     expect(startRoute({ name: 'home' }, backupsOnly)).toEqual({ name: 'overview' })
     expect(startRoute({ name: 'roles' }, admin)).toEqual({ name: 'roles' })
@@ -87,7 +87,21 @@ describe('router', () => {
     const templates = holding('vault.template.write')
     expect(startRoute({ name: 'documentTemplates', id: 't1' }, templates)).toEqual({ name: 'documentTemplates', id: 't1' })
     expect(startRoute({ name: 'documentTemplates' }, admin)).toEqual({ name: 'overview' })
-    // users.read alone (a manager) opens nothing here.
+    // users.read alone opens nothing here.
     expect(startRoute({ name: 'home' }, holding('identity.user.read', 'catalogue.item.write'))).toBeNull()
+    // Seeing the qualifications topology alone (the built-in Manager) opens that screen, not the Overview.
+    const manager = holding('identity.user.read', 'competence.topology.read')
+    expect(startRoute({ name: 'home' }, manager)).toEqual({ name: 'qualifications' })
+    expect(startRoute({ name: 'overview' }, manager)).toEqual({ name: 'qualifications' })
+    expect(startRoute({ name: 'qualifications', version: 2 }, manager)).toEqual({ name: 'qualifications', version: 2 })
+    expect(startRoute({ name: 'qualifications' }, admin)).toEqual({ name: 'overview' })
+  })
+
+  it('keeps the qualifications topology\'s version in its address', () => {
+    expect(parsePath('/qualifications')).toEqual({ name: 'qualifications' })
+    expect(parsePath('/qualifications/3')).toEqual({ name: 'qualifications', version: 3 })
+    expect(pathOf({ name: 'qualifications', version: 3 })).toBe('/qualifications/3')
+    expect(pathOf({ name: 'qualifications' })).toBe('/qualifications')
+    for (const bad of ['/qualifications/0', '/qualifications/x', '/qualifications/3/4']) expect(parsePath(bad)).toEqual({ name: 'home' })
   })
 })

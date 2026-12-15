@@ -126,6 +126,8 @@ export const ADMINISTRATION_PERMISSIONS: readonly Permission[] = [
   'ops.system.read',
   'workwear.usage.read',
   'launcher.app.admin',
+  // The Qualifications topology, read-only (ADR 0011, WARE-79): the only screen there for the built-in Manager.
+  'competence.topology.read',
 ]
 
 /** Whether the user may open any of Administration's screens, so the staff app links there. */

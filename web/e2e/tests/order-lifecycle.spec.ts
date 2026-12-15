@@ -49,7 +49,7 @@ test.afterAll(async () => {
 })
 
 /** Administration's sections: the staff app links there, and it links back. */
-const administrationTabs = ['Overview', 'Users', 'Roles & permissions', 'Audit log', 'Security', 'System', 'Usage', 'Settings', 'Mail Templates', 'Suppliers', 'Companies', 'Manage apps']
+const administrationTabs = ['Overview', 'Users', 'Roles & permissions', 'Audit log', 'Security', 'System', 'Usage', 'Settings', 'Mail Templates', 'Suppliers', 'Companies', 'Manage apps', 'Qualifications topology']
 
 /** Follows a link at the foot of the rail or sidebar, or under More on a phone, to the other app. */
 async function switchApp(linkName: string) {
@@ -3223,6 +3223,7 @@ test('phone and tablet: no screen scrolls sideways', async () => {
     ['Usage', 'Active people per day'],
     ['Settings', 'Invite link'],
     ['Manage apps', 'Scan SIMs'],
+    ['Qualifications topology', 'Pipefitter'],
   ] as const) {
     // The same Main navigation, now a bottom tab bar.
     await openTab(tab)
@@ -3421,6 +3422,7 @@ test('phone and tablet: no screen scrolls sideways', async () => {
       ['Usage', 'Active people per day'],
       ['Settings', 'Invite link'],
       ['Manage apps', 'Scan SIMs'],
+      ['Qualifications topology', 'Pipefitter'],
     ] as const) {
       await openTab(tab)
       await expect(page.getByRole('main').getByText(content).filter({ visible: true }).first()).toBeVisible()
@@ -3759,10 +3761,14 @@ test('Users: an administrator adds, edits, deactivates and resets a user', async
   await expect(other.getByRole('heading', { name: 'Manager Dashboard' })).toBeVisible()
   await expect(nav.getByRole('link', { name: 'Item Catalogue' })).toBeVisible()
   await expect(nav.getByRole('link', { name: 'Users' })).toHaveCount(0)
-  // No way to Administration: a manager's roles open none of its screens.
-  await expect(other.getByRole('link', { name: 'Administration' })).toHaveCount(0)
+  // Administration opens only the qualifications topology to a manager (See the qualifications
+  // topology, WARE-79), read-only, never the Overview.
+  await expect(other.getByRole('link', { name: 'Administration' })).not.toHaveCount(0)
   await other.goto(webURL + '/admin/')
-  await expect(other.getByRole('heading', { name: 'Administration is for administrators' })).toBeVisible()
+  await expect(other.getByRole('heading', { name: 'Qualifications topology', level: 1 })).toBeVisible()
+  await expect(other.getByText('Read-only', { exact: true })).toBeVisible()
+  await expect(other.getByRole('heading', { name: 'Outline' })).toBeVisible()
+  await expect(other.getByRole('link', { name: 'Overview' })).toHaveCount(0)
   await other.goto(webURL + '/')
   await expect(other.getByRole('heading', { name: 'Manager Dashboard' })).toBeVisible()
   // Items, prices and purchasing: the price change made earlier, the unpriced helmet,
