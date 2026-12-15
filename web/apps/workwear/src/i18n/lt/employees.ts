@@ -136,6 +136,13 @@ export const employees: EmployeesText = {
         : plural(n, { one: '# įmonės turtas, grąžintas', few: '# įmonės turto vienetai, grąžinti', other: '# įmonės turto vienetų, grąžinti' }),
     photos: (n: number) => plural(n, { one: '# nuotrauka', few: '# nuotraukos', other: '# nuotraukų' }),
     employments: (n: number) => plural(n, { one: '# įdarbinimas', few: '# įdarbinimai', other: '# įdarbinimų' }),
+    qualifications: (n: number) => plural(n, { one: '# kvalifikacija', few: '# kvalifikacijos', other: '# kvalifikacijų' }),
+    qualificationsStay: (n: number) =>
+      plural(n, {
+        one: '# kvalifikacija lieka šalinamame įraše: paliekamas įrašas turi savų',
+        few: '# kvalifikacijos lieka šalinamame įraše: paliekamas įrašas turi savų',
+        other: '# kvalifikacijų lieka šalinamame įraše: paliekamas įrašas turi savų',
+      }),
     history: 'Pakeitimai',
     nothingMoves: 'Daugiau niekas nepereina: įrašas neturi užsakymų, įmonės turto ar nuotraukų.',
     snapshotsKept: 'Kvituose ir pasirašytose formose lieka vardas, su kuriuo jie pasirašyti.',
@@ -214,6 +221,7 @@ export const employees: EmployeesText = {
       overview: 'Apžvalga',
       person: 'Asmuo',
       employment: 'Įdarbinimas',
+      qualifications: 'Kvalifikacijos',
       workwear: 'Darbo drabužiai',
       assets: 'Įmonės turtas',
       documents: 'Dokumentai',

@@ -143,11 +143,15 @@ func contentsOf(ctx context.Context, q querier, keepID, removeID uuid.UUID) (Mer
 	}
 	err = q.QueryRow(ctx, `SELECT
 			(SELECT count(*) FROM asset_assignments WHERE employee_id = $2 AND returned_date IS NULL),
+			(SELECT count(*) FROM competence.person_tags WHERE employee_id = $2
+				AND NOT EXISTS (SELECT FROM competence.person_tags WHERE employee_id = $1)),
+			(SELECT count(*) FROM competence.person_tags WHERE employee_id = $2
+				AND EXISTS (SELECT FROM competence.person_tags WHERE employee_id = $1)),
 			EXISTS (SELECT FROM vault.people WHERE employee_id = $1),
 			EXISTS (SELECT FROM vault.people WHERE employee_id = $2),
 			EXISTS (SELECT FROM employments WHERE employee_id = $1 AND ended_on IS NULL AND deleted_at IS NULL)
 				AND EXISTS (SELECT FROM employments WHERE employee_id = $2 AND ended_on IS NULL AND deleted_at IS NULL)`, keepID, removeID).
-		Scan(&c.OpenAssignments, &c.KeepHasDocuments, &c.RemoveHasDocuments, &c.BothEmployed)
+		Scan(&c.OpenAssignments, &c.Qualifications, &c.QualificationsStaying, &c.KeepHasDocuments, &c.RemoveHasDocuments, &c.BothEmployed)
 	return c, err
 }
 
@@ -230,6 +234,9 @@ func (r *PostgresRepository) Merge(ctx context.Context, keepID, removeID uuid.UU
 		if err := moveDocumentLinks(ctx, tx, keepID, removeID, next.FullName()); err != nil {
 			return err
 		}
+		if err := moveQualifications(ctx, tx, keepID, removeID, c.Qualifications); err != nil {
+			return err
+		}
 		if err := audit.InsertAll(ctx, tx, evs); err != nil {
 			return err
 		}
@@ -237,6 +244,27 @@ func (r *PostgresRepository) Merge(ctx context.Context, keepID, removeID uuid.UU
 		return err
 	})
 	return out, translate(err)
+}
+
+// moveQualifications gives the removed record's qualifications (the
+// Competence context's rows, by employee_id as the shared kernel allows) to
+// the record kept when it has none (ADR 0011 decision 16): its tags and its
+// card row, an empty card of the one kept giving way. When the one kept has
+// any, the removed record's stay with it, out of sight.
+func moveQualifications(ctx context.Context, tx pgx.Tx, keepID, removeID uuid.UUID, moving int) error {
+	if moving == 0 {
+		return nil
+	}
+	for _, sql := range []string{
+		`DELETE FROM competence.person_cards WHERE employee_id = $1 AND EXISTS (SELECT FROM competence.person_cards WHERE employee_id = $2)`,
+		`UPDATE competence.person_cards SET employee_id = $1 WHERE employee_id = $2`,
+		`UPDATE competence.person_tags SET employee_id = $1 WHERE employee_id = $2`,
+	} {
+		if _, err := tx.Exec(ctx, sql, keepID, removeID); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // moveDocumentLinks gives the Document Vault's links to the removed record to

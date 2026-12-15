@@ -174,11 +174,14 @@ function HelpTooltip({
   children: ReactElement
 }) {
   const id = useId()
+  const trigger = useRef<HTMLButtonElement>(null)
+  // Inside a FormSheet's modal <dialog> the card opens in it, or it would be beneath it, as HelpPopover's does.
+  const [container, setContainer] = useState<HTMLElement | null>(null)
   return (
     <>
-      <Tooltip>
-        <TooltipTrigger render={children} aria-describedby={id} />
-        <TooltipContent aria-hidden side={side}>
+      <Tooltip onOpenChange={(open) => open && setContainer(trigger.current?.closest('dialog') ?? null)}>
+        <TooltipTrigger ref={trigger} render={children} aria-describedby={id} />
+        <TooltipContent aria-hidden side={side} container={container ?? undefined}>
           <HelpContent title={title} help={help} />
         </TooltipContent>
       </Tooltip>

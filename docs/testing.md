@@ -488,6 +488,21 @@ are decided twice, in Go and in `@ppe/topology`, and both run `testdata/topology
 | The newest published version for See qualifications or See the topology; versions for See the topology; not for the Employee role | `cmd/api/qualification-routes.go`, migration 0091 (Manager's permissions) | `TestRoutePolicy`, `TestSeededRolesKeepPolicy`, `TestPostgresQualificationTopologyHTTP` |
 | Competence imports no other context | `internal/competence` | `TestCompetenceImportsNoContext` |
 
+## A person's qualifications (slice Q2)
+
+[qualification-service.md](specs/qualification-service.md).
+
+| Rule | Where it is decided | Covered by |
+| --- | --- | --- |
+| A save is checked against the newest published version: a problem refuses it with its findings (400), a warning does not; a retired tag held before may stay; the same choices again record nothing | `qualification.Service.Save`, `topology.Validate` | `TestSave`, `TestNewerVersions`, `TestPostgresQualificationsHTTP` |
+| A rule tightened since the card was saved keeps its values, shows on the card and in Needs attention, and is asked to be fixed at the next save | `Service.Get`, `needsAttention` | `TestNewerVersions`; `employee-page.test.ts`; `qualifications.test.tsx` |
+| Rows a save keeps keep when they were added; a role change is a change; a person not live is 404; a stranger as actor is 401 | `PostgresRepository.Update` | `TestPostgresCards` |
+| `competence.qualifications_changed` records the choices removed and added, shown on Changes only to readers of qualifications | `qualification.changedEvent`, `employee.Changes` | `TestPostgresQualificationsHTTP`, `TestEveryDomainEventIsKnown` |
+| Merge Employees moves the removed record's qualifications only when the record kept holds none | `employee` `moveQualifications` | `TestPostgresQualificationsHTTP` |
+| Edit Qualifications…: a position shows only its groups, Work Type before Level; removing Steel Fitter or Tack Welding takes only what is under it; a group of one replaces its choice; Main moves; a record's choices go with it; a new empty record asks for Process and Scope; the compact line as the handoff writes it | `@ppe/topology` `card-model.ts` | `card-model.test.ts` |
+| A long press of 500 ms shows a tag's description and does not toggle it | `@ppe/ui` `long-press.ts` | `long-press.test.ts` |
+| The Qualifications tab after Employment, for See qualifications | `visibleTabs` | `employee-page.test.ts` |
+
 ## Identity documents (docs-import, phase 1)
 
 `docs/apps/docs-import-plan.md` (FR-4 to FR-7, NFR-5, NFR-7). The parser is `@ppe/mrz`; its cases are

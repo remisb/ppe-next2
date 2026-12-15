@@ -32,6 +32,7 @@ import (
 	"github.com/remisb/foundation/launcher"
 	"github.com/remisb/foundation/launcher/launchertest"
 	"github.com/remisb/ppe-next2/internal/audit"
+	"github.com/remisb/ppe-next2/internal/competence/qualification"
 	"github.com/remisb/ppe-next2/internal/competence/topology"
 	"github.com/remisb/ppe-next2/internal/domain/asset"
 	"github.com/remisb/ppe-next2/internal/domain/backup"
@@ -788,6 +789,7 @@ func newTestAPIWith(t *testing.T, cfg config) *testAPI {
 	if err := svc.topology.EnsureSeeded(context.Background()); err != nil {
 		t.Fatal(err)
 	}
+	svc.qualifications = qualification.NewService(stubQualifications{}, svc.topology)
 	svc.vault = vaultdoc.NewService(stubVault{}, vaultSubjects{})
 	svc.shares = share.NewService(nil)
 	svc.ai = newTestAI()
@@ -1233,6 +1235,8 @@ var policy = map[string]rule{
 	"GET /api/v1/vault/documents/{id}/verify":                                   {"", "documents"},
 	"GET /api/v1/document-templates":                                            {role.DocumentTemplatesManage, "admins"},
 	"GET /api/v1/qualifications/topology":                                       {"", "managers"},
+	"GET /api/v1/qualifications/employees/{id}":                                 {role.QualificationsRead, "managers"},
+	"PUT /api/v1/qualifications/employees/{id}":                                 {role.QualificationsManage, "managers"},
 	"GET /api/v1/qualifications/topology/versions":                              {role.TopologyRead, "managers"},
 	"GET /api/v1/qualifications/topology/versions/{n}":                          {role.TopologyRead, "managers"},
 	"GET /api/v1/document-templates/fields":                                     {role.DocumentTemplatesManage, "admins"},
@@ -1284,6 +1288,16 @@ func (s *stubTopology) Seed(_ context.Context, v topology.Version) (bool, error)
 	}
 	s.versions = append(s.versions, v)
 	return true, nil
+}
+
+// stubQualifications knows no person.
+type stubQualifications struct{}
+
+func (stubQualifications) Get(context.Context, uuid.UUID) (qualification.Card, error) {
+	return qualification.Card{}, qualification.ErrNotFound
+}
+func (stubQualifications) Update(context.Context, uuid.UUID, qualification.Mutation) (qualification.Card, error) {
+	return qualification.Card{}, qualification.ErrNotFound
 }
 
 type stubDocTemplates struct{}

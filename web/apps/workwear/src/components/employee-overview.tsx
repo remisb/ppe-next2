@@ -47,7 +47,13 @@ export type OverviewData = ReturnType<typeof useOverviewData>
 /** Needs attention for the employee, from the page's data and the Overview's (needsAttention). */
 export function attentionFor(
   e: Pick<Employee, 'status' | 'migris'>,
-  page: { due: readonly Due[]; ordered: readonly EmployeeItem[]; missing: { clothing: boolean; shoes: boolean } | null; today: string },
+  page: {
+    due: readonly Due[]
+    ordered: readonly EmployeeItem[]
+    missing: { clothing: boolean; shoes: boolean } | null
+    today: string
+    qualificationProblems?: number | undefined
+  },
   data: OverviewData,
 ): Attention[] {
   return needsAttention({ status: e.status, migris: e.migris, ...page, held: data.held, validity: data.readsIdentity ? data.validity : undefined })
@@ -67,6 +73,7 @@ export function EmployeeOverview({
   onReorder,
   onEditSizes,
   onSubmitMigris,
+  onEditQualifications,
   navigate,
 }: {
   employee: Employee
@@ -85,6 +92,8 @@ export function EmployeeOverview({
   onEditSizes: (() => void) | undefined
   /** Submit for Migris…, for whoever manages profiles (a permit ending). */
   onSubmitMigris: (() => void) | undefined
+  /** Edit Qualifications…, for whoever manages qualifications (a rule tightened since they were saved). */
+  onEditQualifications?: (() => void) | undefined
   navigate: (to: Route) => void
 }) {
   const { client } = useApi()
@@ -103,7 +112,17 @@ export function EmployeeOverview({
 
   return (
     <div className="grid gap-8">
-      <AttentionList rows={rows} timeZone={timeZone} tabs={tabs} onTab={onTab} onReorder={onReorder} onEditSizes={onEditSizes} onSubmitMigris={onSubmitMigris} navigate={navigate} />
+      <AttentionList
+        rows={rows}
+        timeZone={timeZone}
+        tabs={tabs}
+        onTab={onTab}
+        onReorder={onReorder}
+        onEditSizes={onEditSizes}
+        onSubmitMigris={onSubmitMigris}
+        onEditQualifications={onEditQualifications}
+        navigate={navigate}
+      />
 
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-3">
         <AreaCard icon={<Briefcase />} title={t.employees.page.tabs.employment} figure={t.employment.status[e.status]} onOpen={has('employment') ? () => onTab('employment') : undefined}>
@@ -184,6 +203,7 @@ function AttentionList({
   onReorder,
   onEditSizes,
   onSubmitMigris,
+  onEditQualifications,
   navigate,
 }: {
   rows: readonly Attention[]
@@ -193,6 +213,7 @@ function AttentionList({
   onReorder: (due: readonly Due[]) => void
   onEditSizes: (() => void) | undefined
   onSubmitMigris: (() => void) | undefined
+  onEditQualifications: (() => void) | undefined
   navigate: (to: Route) => void
 }) {
   const open = (tab: EmployeeTab) =>
@@ -248,6 +269,18 @@ function AttentionList({
               {t.migris.submit}
             </Button>
           ) : null,
+        }
+      case 'qualifications':
+        return {
+          text: t.qualifications.needsFixing,
+          detail: t.qualifications.needsFixingHint,
+          action: onEditQualifications ? (
+            <Button size="sm" variant="outline" onClick={onEditQualifications}>
+              {t.qualifications.edit}
+            </Button>
+          ) : (
+            open('qualifications')
+          ),
         }
       case 'idExpired':
         return {

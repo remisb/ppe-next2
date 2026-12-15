@@ -10,7 +10,7 @@ import { seesVaultDocuments } from './vault'
  * their order. Overview first; each other tab holds the parts the page drew
  * before (docs/ux/employee-page.md, "As built (WARE-65)").
  */
-export const employeeTabs = ['overview', 'person', 'employment', 'workwear', 'assets', 'documents', 'changes'] as const
+export const employeeTabs = ['overview', 'person', 'employment', 'qualifications', 'workwear', 'assets', 'documents', 'changes'] as const
 export type EmployeeTab = (typeof employeeTabs)[number]
 
 export function isEmployeeTab(v: string | null | undefined): v is EmployeeTab {
@@ -22,14 +22,16 @@ export function isEmployeeTab(v: string | null | undefined): v is EmployeeTab {
  * Employment, Workwear and Changes show to anyone who may open the employee;
  * Person takes See employee profiles (details, notes, photos) or Personnel
  * Documents (Identity), while the line of an ID document's validity that
- * anyone may read is on Overview; Company assets either register; Documents
- * the vault's readers (seesVaultDocuments).
+ * anyone may read is on Overview; Qualifications See qualifications (ADR 0011);
+ * Company assets either register; Documents the vault's readers (seesVaultDocuments).
  */
 export function visibleTabs(can: (p: Permission) => boolean): EmployeeTab[] {
   return employeeTabs.filter((tab) => {
     switch (tab) {
       case 'person':
         return can('employee.profile.read') || can('personnel.document.read')
+      case 'qualifications':
+        return can('competence.qualification.read')
       case 'assets':
         return can('asset.sim.read') || can('asset.equipment.read')
       case 'documents':
@@ -63,6 +65,8 @@ export type Attention =
   | { kind: 'idExpired'; tone: Tone; document: DocumentValidity }
   /** The Migris permit ends within 60 days or has ended, not submitted again since (WARE-73): Submit for Migris…. */
   | { kind: 'migrisPermit'; tone: Tone; validUntil: string; ended: boolean }
+  /** The qualifications break a rule tightened since they were saved (ADR 0011 decision 10): Edit Qualifications…. */
+  | { kind: 'qualifications'; tone: Tone; problems: number }
 
 /** Where each row is put right. */
 export const attentionTab: Record<Attention['kind'], EmployeeTab> = {
@@ -73,6 +77,7 @@ export const attentionTab: Record<Attention['kind'], EmployeeTab> = {
   heldAfterLeaving: 'assets',
   idExpired: 'person',
   migrisPermit: 'person',
+  qualifications: 'qualifications',
 }
 
 export interface AttentionInput {
@@ -89,6 +94,8 @@ export interface AttentionInput {
   validity?: readonly DocumentValidity[] | undefined
   /** Migris, for a reader of the profile (null otherwise, as the API answers it). */
   migris?: Migris | null | undefined
+  /** How many problems the newest topology finds in the person's qualifications, for a reader of them. */
+  qualificationProblems?: number | undefined
   /** YYYY-MM-DD in the organisation's time zone. */
   today: string
 }
@@ -123,6 +130,7 @@ export function needsAttention(i: AttentionInput): Attention[] {
   }
   const migris = migrisView({ status: i.status, migris: i.migris ?? null }, i.today)
   if (migris?.kind === 'ending') out.push({ kind: 'migrisPermit', tone: migris.ended ? 'danger' : 'warning', validUntil: migris.validUntil, ended: migris.ended })
+  if (i.qualificationProblems) out.push({ kind: 'qualifications', tone: 'warning', problems: i.qualificationProblems })
   return out.sort((a, b) => rank[a.tone] - rank[b.tone])
 }
 

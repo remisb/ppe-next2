@@ -92,6 +92,12 @@ topology.ErrNotFound 404 {"error":"topology version not found","code":"topology.
 topology.ErrNotFound 404 {"error":"topology version not found: x","code":"topology.not_found"}
 topology.ErrNonePublished 404 {"error":"no topology version is published","code":"topology.none_published"}
 topology.ErrNonePublished 404 {"error":"no topology version is published: x","code":"topology.none_published"}
+qualification.ErrNotFound 404 {"error":"person not found","code":"qualification.person_not_found"}
+qualification.ErrNotFound 404 {"error":"person not found: x","code":"qualification.person_not_found"}
+qualification.ErrInvalid 400 {"error":"the qualifications break the topology's rules","code":"qualification.invalid"}
+qualification.ErrInvalid 400 {"error":"the qualifications break the topology's rules: x","code":"qualification.invalid"}
+qualification.ErrActorNotFound 401 {"error":"unauthenticated"}
+qualification.ErrActorNotFound 401 {"error":"unauthenticated"}
 vaultdoc.ErrSubjectNotFound 404 {"error":"linked record not found","code":"vault_document.subject_not_found"}
 vaultdoc.ErrSubjectNotFound 404 {"error":"linked record not found: x","code":"vault_document.subject_not_found"}
 share.ErrNotFound 404 {"error":"shared link not found","code":"share.not_found"}

@@ -65,6 +65,12 @@ Manager's permissions), version 1 seeded by 0092 and put back at start-up (`Ensu
 `GET /api/v1/qualifications/topology[/versions[/{n}]]` (`cmd/api/qualification-routes.go`, `wire_competence.go`); permissions
 `competence.qualification.*`, `competence.topology.*` (group Qualifications). `@ppe/topology` (`web/packages/topology`) is the rules'
 TypeScript twin; both read `testdata/topology/vectors.json`.
+**A person's qualifications** (slice Q2, WARE-77, spec `docs/specs/qualification-service.md`): `internal/competence/qualification`
+(migration 0093: `competence.person_tags`, one row per held tag by path, and `person_cards`, the version each card was saved
+against), `GET`/`PUT /api/v1/qualifications/employees/{id}`, `competence.qualifications_changed` on the person's Changes (field
+group `qualification`), Merge Employees' `moveQualifications`; the staff app's Qualifications tab and Edit Qualifications…
+(`ww/components/qualifications.tsx` over `@ppe/topology`'s `card-model.ts`), Needs attention's `qualifications` row, and
+`@ppe/ui`'s `useLongPress`.
 **Document Vault**, phase 1 (ADR 0008, migration 0061, spec `docs/specs/vault-service.md`): `internal/vault` (types fixed in code,
 `vault.Types()`) and `internal/vault/document` (upload, versions, links, search), schema `vault` with `unaccent`, `pg_trgm` and the
 search configuration `vault.ppe`; routes `cmd/api/vault-routes.go`, adapters `cmd/api/wire_vault.go` (the vault imports no domain:

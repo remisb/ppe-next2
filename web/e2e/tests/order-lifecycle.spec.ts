@@ -3503,7 +3503,7 @@ test("the employee's page: the list opens her beside it, every other link her pa
   await expect(page.getByRole('button', { name: 'Open page' })).toHaveCount(0)
   // Tabs (WARE-65): Overview first, then each area the Administrator may see; Workwear open, its parts shown open.
   const tabs = page.getByRole('tablist', { name: 'Parts of the record' })
-  await expect(tabs.getByRole('tab')).toHaveText([/^Overview/, /^Person/, /^Employment/, /^Workwear/, /^Company assets/, /^Documents/, /^Changes/])
+  await expect(tabs.getByRole('tab')).toHaveText([/^Overview/, /^Person/, /^Employment/, /^Qualifications/, /^Workwear/, /^Company assets/, /^Documents/, /^Changes/])
   await expect(tabs.getByRole('tab', { name: /^Workwear/ })).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByRole('heading', { name: 'Sizes', exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: /^Items given/ })).toBeVisible()

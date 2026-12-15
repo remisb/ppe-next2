@@ -34,6 +34,7 @@ import (
 	"github.com/remisb/foundation/links/linkspg"
 	"github.com/remisb/ppe-next2/internal/aiusage"
 	"github.com/remisb/ppe-next2/internal/audit"
+	"github.com/remisb/ppe-next2/internal/competence/qualification"
 	"github.com/remisb/ppe-next2/internal/competence/topology"
 	"github.com/remisb/ppe-next2/internal/db"
 	"github.com/remisb/ppe-next2/internal/domain/asset"
@@ -227,6 +228,7 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 	svc.shares = share.NewService(share.NewPostgresRepository(pool))
 	svc.outbox = outbox.NewQueue(pool)
 	svc.topology = newTopology(pool)
+	svc.qualifications = newQualifications(pool, svc.topology)
 	// The built-in roles, put back should the roles have been emptied, and
 	// Administrator's permissions kept the code's.
 	if err := role.EnsureBuiltins(ctx, acc); err != nil {
@@ -386,8 +388,10 @@ type services struct {
 	// docTemplates are the Document Vault's document templates; run sets them
 	// (templates are the mail templates).
 	docTemplates *vaulttemplate.Service
-	// topology is the qualifications topology (ADR 0011); run sets it.
-	topology *topology.Service
+	// topology is the qualifications topology and qualifications people's
+	// qualifications chosen from it (ADR 0011); run sets them.
+	topology       *topology.Service
+	qualifications *qualification.Service
 	// shares are shared links (WARE-51); run sets them.
 	shares *share.Service
 	// outbox is the queue of jobs the worker runs (ADR 0008 decision 9): System's Worker card, the upkeep's purge.
@@ -488,7 +492,7 @@ func buildRouter(cfg config, svc services, clock kit.Clock) *router {
 	registerPersonnelScanRoutes(rt, svc.scans)
 	registerVaultRoutes(rt, svc.vault, sensitive)
 	registerDocumentTemplateRoutes(rt, svc.docTemplates, svc.vault)
-	registerQualificationRoutes(rt, svc.topology)
+	registerQualificationRoutes(rt, svc.topology, svc.qualifications)
 	registerAIRoutes(rt, svc.ai, sensitive)
 	registerDashboardRoutes(rt, svc.dashboard)
 	registerSettingsRoutes(rt, svc.settings, cfg.OrgTimezone)

@@ -14,6 +14,8 @@ export class ApiError extends Error {
   readonly conflict: string | undefined
   /** On a 400 for an identity document, its MRZ's problems, as codes and fields. */
   readonly problems: { code: string; field?: string }[] | undefined
+  /** On a 400 for a person's qualifications, what the topology's rules found (ADR 0011). */
+  readonly findings: { code: string; path?: string; tag?: string; record?: string }[] | undefined
   /**
    * The error's stable name, the body's `code` (such as `supplier.code_taken` or
    * `order.price_missing`), to tell refusals apart without reading the message.
@@ -27,7 +29,12 @@ export class ApiError extends Error {
     reference?: string,
     existingId?: string,
     index?: number,
-    details: { conflict?: string; problems?: { code: string; field?: string }[]; code?: string } = {},
+    details: {
+      conflict?: string
+      problems?: { code: string; field?: string }[]
+      findings?: { code: string; path?: string; tag?: string; record?: string }[]
+      code?: string
+    } = {},
   ) {
     super(message)
     this.name = 'ApiError'
@@ -37,6 +44,7 @@ export class ApiError extends Error {
     this.index = index
     this.conflict = details.conflict
     this.problems = details.problems
+    this.findings = details.findings
     this.code = details.code
   }
 

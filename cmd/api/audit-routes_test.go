@@ -7,6 +7,7 @@ import (
 	"github.com/remisb/foundation/launcher"
 	"github.com/remisb/ppe-next2/internal/aiusage"
 	"github.com/remisb/ppe-next2/internal/audit"
+	"github.com/remisb/ppe-next2/internal/competence/qualification"
 	"github.com/remisb/ppe-next2/internal/domain/asset"
 	"github.com/remisb/ppe-next2/internal/domain/catalogue"
 	"github.com/remisb/ppe-next2/internal/domain/company"
@@ -41,6 +42,7 @@ func TestEveryDomainEventIsKnown(t *testing.T) {
 		employee.EventMerged, employee.EventMergedAway, employee.EventMarkedDistinct,
 		employee.EventEmployed, employee.EventEmploymentChanged, employee.EventEmploymentEnded, employee.EventEmploymentRemoved,
 		employee.EventMigrisSubmitted, employee.EventMigrisUpdated,
+		qualification.EventChanged,
 		employeephoto.EventAdded, employeephoto.EventUsesChanged, employeephoto.EventDefaultChanged, employeephoto.EventRemoved, employeephoto.EventEdited,
 		document.EventRecorded, document.EventSuperseded, document.EventUpdated, document.EventShown, document.EventRemoved,
 		document.EventEmploymentEnded, document.EventEmploymentCleared, document.EventHoldSet, document.EventHoldCleared, document.EventFileShredded,
