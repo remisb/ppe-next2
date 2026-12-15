@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -127,5 +128,165 @@ func TestPostgresQualificationsHTTP(t *testing.T) {
 	rec = api.do(t, "GET", "/api/v1/qualifications/employees", mgr, nil)
 	if list := decode[[]qualification.Holdings](t, rec.Body.Bytes()); len(list) != 1 || list[0].EmployeeID.String() != keep {
 		t.Errorf("list after the merge = %s", rec.Body)
+	}
+}
+
+// TestPostgresQualificationTopologyDraftHTTP is the draft through the API as
+// ppe_app (slice Q5a, WARE-80) and the handoff's acceptance checks for it:
+// Edit draft for Manage the topology alone; Material made one, Plastic
+// retired and Grinding added, with their effects; a published item never
+// deleted; Publish only of the draft as last read; after it a card holding
+// two Materials keeps them and is asked to fix them, Plastic stays held and
+// in the filters' list, marked retired; a later draft restores it.
+func TestPostgresQualificationTopologyDraftHTTP(t *testing.T) {
+	api, owner := newPostgresAPI(t)
+	_, admin := api.userWith(t, role.KeyAdmin)
+	_, mgr := api.userWith(t, role.KeyManager)
+	add := func(first string) string {
+		rec := api.do(t, "POST", "/api/v1/employees", mgr, map[string]any{"first_name": first, "last_name": "Petraitis"})
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("add = %d %s", rec.Code, rec.Body)
+		}
+		return decode[map[string]any](t, rec.Body.Bytes())["id"].(string)
+	}
+	welder := func(materials ...string) []map[string]any {
+		hs := []map[string]any{
+			{"path": "positions", "tag": "welder", "role": "main"},
+			{"path": "welding/process", "tag": "tig", "record": "6f1c2a4e-0000-4000-8000-000000000001"},
+			{"path": "welding/scope", "tag": "pipe", "record": "6f1c2a4e-0000-4000-8000-000000000001"},
+		}
+		for _, m := range materials {
+			hs = append(hs, map[string]any{"path": "welding/material", "tag": m, "record": "6f1c2a4e-0000-4000-8000-000000000001"})
+		}
+		return hs
+	}
+	two, plastic := add("Jonas"), add("Ivan")
+	for id, hs := range map[string][]map[string]any{two: welder("black", "stainless"), plastic: welder("plastic")} {
+		if rec := api.do(t, "PUT", "/api/v1/qualifications/employees/"+id, mgr, map[string]any{"holdings": hs}); rec.Code != http.StatusOK {
+			t.Fatalf("save = %d %s", rec.Code, rec.Body)
+		}
+	}
+
+	const draft = "/api/v1/qualifications/topology/draft"
+	if rec := api.do(t, "POST", draft, mgr, nil); rec.Code != http.StatusForbidden {
+		t.Errorf("a manager's Edit draft = %d", rec.Code)
+	}
+	if rec := api.do(t, "GET", draft, admin, nil); rec.Code != http.StatusNotFound {
+		t.Errorf("no draft = %d %s", rec.Code, rec.Body)
+	}
+	rec := api.do(t, "POST", draft, admin, nil)
+	d := decode[topology.DraftView](t, rec.Body.Bytes())
+	if rec.Code != http.StatusOK || d.Number != 2 || d.Base != 1 {
+		t.Fatalf("Edit draft = %d %s", rec.Code, rec.Body)
+	}
+	material, _ := d.Body.Group("material")
+	material.Choice = topology.One
+	if rec := api.do(t, "PUT", draft+"/groups/material", admin, material); rec.Code != http.StatusOK {
+		t.Fatalf("Material one = %d %s", rec.Code, rec.Body)
+	}
+	if rec := api.do(t, "PUT", draft+"/groups/scope", admin, material); rec.Code != http.StatusBadRequest {
+		t.Errorf("a body for another code = %d", rec.Code)
+	}
+	tag, _ := d.Body.Tag("plastic")
+	tag.Retired = true
+	if rec := api.do(t, "PUT", draft+"/tags/plastic", admin, tag); rec.Code != http.StatusOK {
+		t.Fatalf("retire Plastic = %d %s", rec.Code, rec.Body)
+	}
+	if rec := api.do(t, "PUT", draft+"/tags/grinding", admin, topology.Tag{Code: "grinding", Labels: topology.Labels{EN: "Grinding"}}); rec.Code != http.StatusOK {
+		t.Fatalf("Grinding = %d %s", rec.Code, rec.Body)
+	}
+	cutting, _ := d.Body.Group("cutting")
+	cutting.Tags = append(cutting.Tags, "grinding")
+	rec = api.do(t, "PUT", draft+"/groups/cutting", admin, cutting)
+	d = decode[topology.DraftView](t, rec.Body.Bytes())
+	if rec.Code != http.StatusOK || len(d.Problems) != 0 || d.CardsToFix == nil || *d.CardsToFix != 1 {
+		t.Fatalf("draft = %d %s", rec.Code, rec.Body)
+	}
+	if !strings.Contains(rec.Body.String(), `{"kind":"rule","item":"group:material","fields":["choice"],"affected":1}`) ||
+		!strings.Contains(rec.Body.String(), `{"kind":"retired","item":"tag:plastic","holders":1}`) {
+		t.Errorf("changes = %s", rec.Body)
+	}
+	if rec := api.do(t, "DELETE", draft+"/tags/plastic", admin, nil); rec.Code != http.StatusConflict {
+		t.Errorf("delete a published tag = %d %s", rec.Code, rec.Body)
+	}
+	if rec := api.do(t, "POST", draft+"/publish", admin, map[string]any{"seen": d.UpdatedAt.Add(-time.Second)}); rec.Code != http.StatusConflict {
+		t.Errorf("stale Publish = %d %s", rec.Code, rec.Body)
+	}
+	if rec := api.do(t, "POST", draft+"/publish", admin, map[string]any{"seen": d.UpdatedAt}); rec.Code != http.StatusOK {
+		t.Fatalf("Publish = %d %s", rec.Code, rec.Body)
+	}
+
+	// Publishing rewrote nobody's choices (decision 10).
+	rec = api.do(t, "GET", "/api/v1/qualifications/employees/"+two, mgr, nil)
+	v := decode[qualification.View](t, rec.Body.Bytes())
+	if len(v.Holdings) != 5 || v.LatestVersion != 2 || len(v.Problems) == 0 || v.Problems[0].Code != topology.FindingTooMany {
+		t.Errorf("two Materials after Publish = %s", rec.Body)
+	}
+	rec = api.do(t, "GET", "/api/v1/qualifications/employees", mgr, nil)
+	if !strings.Contains(rec.Body.String(), `"tag":"plastic"`) {
+		t.Errorf("Plastic left the list the filters read: %s", rec.Body)
+	}
+	rec = api.do(t, "GET", "/api/v1/qualifications/employees/"+plastic, mgr, nil)
+	if v := decode[qualification.View](t, rec.Body.Bytes()); len(v.Problems) != 0 {
+		t.Errorf("a retired tag held before stays without a problem: %s", rec.Body)
+	}
+
+	// A later draft restores Plastic.
+	rec = api.do(t, "POST", draft, admin, nil)
+	d = decode[topology.DraftView](t, rec.Body.Bytes())
+	tag, _ = d.Body.Tag("plastic")
+	tag.Retired = false
+	rec = api.do(t, "PUT", draft+"/tags/plastic", admin, tag)
+	d = decode[topology.DraftView](t, rec.Body.Bytes())
+	if rec := api.do(t, "POST", draft+"/publish", admin, map[string]any{"seen": d.UpdatedAt}); rec.Code != http.StatusOK {
+		t.Fatalf("Publish 3 = %d %s", rec.Code, rec.Body)
+	}
+	rec = api.do(t, "GET", "/api/v1/qualifications/topology", mgr, nil)
+	if latest := decode[topology.Version](t, rec.Body.Bytes()); latest.Number != 3 {
+		t.Errorf("latest = %d", latest.Number)
+	} else if got, _ := latest.Body.Tag("plastic"); got.Retired {
+		t.Error("Plastic is still retired")
+	}
+
+	// A link taken away: Pipefitter no longer opens Level. The card holding a Level
+	// under it is counted, keeps it after Publish (unknown_path), and saves without it.
+	fitter := add("Petras")
+	fitterCard := "/api/v1/qualifications/employees/" + fitter
+	held := []map[string]any{{"path": "positions", "tag": "pipefitter", "role": "main"}, {"path": "positions/pipefitter/level", "tag": "l1"}}
+	if rec := api.do(t, "PUT", fitterCard, mgr, map[string]any{"holdings": held}); rec.Code != http.StatusOK {
+		t.Fatalf("save the fitter = %d %s", rec.Code, rec.Body)
+	}
+	rec = api.do(t, "POST", draft, admin, nil)
+	d = decode[topology.DraftView](t, rec.Body.Bytes())
+	pf, _ := d.Body.Tag("pipefitter")
+	pf.Opens = []string{"pf_skills"}
+	rec = api.do(t, "PUT", draft+"/tags/pipefitter", admin, pf)
+	d = decode[topology.DraftView](t, rec.Body.Bytes())
+	if !strings.Contains(rec.Body.String(), `{"kind":"links","item":"tag:pipefitter","fields":["opens"],"affected":1}`) {
+		t.Errorf("the link's effect = %s", rec.Body)
+	}
+	if rec := api.do(t, "POST", draft+"/publish", admin, map[string]any{"seen": d.UpdatedAt}); rec.Code != http.StatusOK {
+		t.Fatalf("Publish 4 = %d %s", rec.Code, rec.Body)
+	}
+	rec = api.do(t, "GET", fitterCard, mgr, nil)
+	if v := decode[qualification.View](t, rec.Body.Bytes()); len(v.Holdings) != 2 || len(v.Problems) != 1 || v.Problems[0].Code != topology.FindingUnknownPath {
+		t.Errorf("the fitter after Publish = %s", rec.Body)
+	}
+	if rec := api.do(t, "PUT", fitterCard, mgr, map[string]any{"holdings": held[:1]}); rec.Code != http.StatusOK {
+		t.Errorf("save without the Level taken away = %d %s", rec.Code, rec.Body)
+	}
+
+	// Discard draft, and the events.
+	if rec := api.do(t, "POST", draft, admin, nil); rec.Code != http.StatusOK {
+		t.Fatal(rec.Code)
+	}
+	if rec := api.do(t, "DELETE", draft, admin, nil); rec.Code != http.StatusNoContent {
+		t.Errorf("Discard draft = %d %s", rec.Code, rec.Body)
+	}
+	var published, discarded int
+	if err := owner.QueryRow(t.Context(), `SELECT count(*) FILTER (WHERE event = $1), count(*) FILTER (WHERE event = $2)
+		FROM audit_events WHERE entity_type = $3`, topology.EventPublished, topology.EventDraftDiscarded, topology.Entity).Scan(&published, &discarded); err != nil ||
+		published != 3 || discarded != 1 {
+		t.Errorf("events: %d published, %d discarded, %v", published, discarded, err)
 	}
 }

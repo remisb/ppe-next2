@@ -14,7 +14,7 @@ const (
 	AreaOrders    Area = "orders"
 	AreaAssets    Area = "assets"   // Company Assets
 	AreaVault     Area = "vault"    // Document Vault's documents and templates
-	AreaSettings  Area = "settings" // Settings, AI settings, companies, mail templates and App Launcher's tiles
+	AreaSettings  Area = "settings" // Settings, AI settings, companies, mail templates, App Launcher's tiles and the qualifications topology
 	AreaSecurity  Area = "security" // the access review
 	AreaAudit     Area = "audit"    // the Audit log's own exports and purges
 )
@@ -44,7 +44,7 @@ var areas = []struct {
 	{AreaOrders, []string{"order"}},
 	{AreaAssets, []string{"asset"}},
 	{AreaVault, []string{"vault_document", "document_template"}},
-	{AreaSettings, []string{"settings", "company", "mail_template", "app", "launcher.app"}},
+	{AreaSettings, []string{"settings", "company", "mail_template", "app", "launcher.app", "qualifications_topology"}},
 	{AreaSecurity, []string{"access_review"}},
 	{AreaAudit, []string{EntityLog}},
 }
@@ -63,7 +63,7 @@ var events = []string{
 	"employee.merged", "employee.merged_away", "employee.marked_distinct",
 	"employee.employed", "employee.employment_changed", "employee.employment_ended", "employee.employment_removed",
 	"employee.migris_submitted", "employee.migris_updated",
-	"competence.qualifications_changed",
+	"competence.qualifications_changed", "competence.topology_published", "competence.topology_draft_discarded",
 	"employee.photo_added", "employee.photo_uses_changed", "employee.photo_default_changed", "employee.photo_removed", "employee.photo_edited",
 	"personnel.document_recorded", "personnel.document_superseded", "personnel.document_updated", "personnel.document_shown",
 	"personnel.document_removed", "personnel.employment_ended", "personnel.employment_end_cleared",

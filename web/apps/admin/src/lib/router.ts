@@ -75,8 +75,11 @@ export type Route =
   | { name: 'system'; tab: SystemTab; error?: string }
   /** Manage apps: App Launcher's apps and shortcuts; app is the one open beside the list (/apps/<slug>). */
   | { name: 'apps'; app?: string }
-  /** The qualifications topology, read-only (ADR 0011): version is the one shown (/qualifications/<n>), else the newest published. */
-  | { name: 'qualifications'; version?: number }
+  /**
+   * The qualifications topology (ADR 0011): version is the one shown (/qualifications/<n>), else the
+   * newest published; draft is the draft's editor (/qualifications/draft, Manage the topology).
+   */
+  | { name: 'qualifications'; version?: number; draft?: true }
 
 export type Screen = Exclude<Route['name'], 'home'>
 
@@ -156,6 +159,7 @@ export function parsePath(pathname: string, search = ''): Route {
     const role = query.get('role')
     return { name: 'users', ...(status === 'active' || status === 'inactive' ? { status } : {}), ...(role ? { role } : {}) }
   }
+  if (path === '/qualifications/draft') return { name: 'qualifications', draft: true }
   const qualifications = /^\/qualifications(?:\/([1-9][0-9]{0,8}))?$/.exec(path)
   if (qualifications) return qualifications[1] ? { name: 'qualifications', version: Number(qualifications[1]) } : { name: 'qualifications' }
   const apps = /^\/apps(?:\/([^/]+))?$/.exec(path)
@@ -191,7 +195,7 @@ export function pathOf(route: Route): string {
   if (route.name === 'mailTemplates') return route.key ? `/mail-templates/${encodeURIComponent(route.key)}` : '/mail-templates'
   if (route.name === 'documentTemplates') return route.id ? `/document-templates/${encodeURIComponent(route.id)}` : '/document-templates'
   if (route.name === 'apps') return route.app ? `/apps/${encodeURIComponent(route.app)}` : '/apps'
-  if (route.name === 'qualifications') return route.version ? `/qualifications/${route.version}` : '/qualifications'
+  if (route.name === 'qualifications') return route.draft ? '/qualifications/draft' : route.version ? `/qualifications/${route.version}` : '/qualifications'
   if (route.name === 'users') {
     const query = new URLSearchParams()
     if (route.status) query.set('status', route.status)

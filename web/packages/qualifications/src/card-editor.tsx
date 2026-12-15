@@ -167,6 +167,19 @@ function GroupView({ node, depth, ...p }: DraftProps & { node: GroupNode; depth:
   )
 }
 
+/** The findings of a choice the card cannot draw: its place or tag is gone, or what opened it is no longer held. */
+const STALE: readonly TopologyFinding['code'][] = ['unknown_path', 'unknown_tag', 'not_opened']
+
+/** A stale choice in words: its path's groups and tags by their labels where the version still has them, then the tag. */
+function staleText(t: Topology, h: TopologyHolding): string {
+  const name = (code: string) => {
+    const g = t.groups.find((x) => x.code === code)
+    const x = t.tags.find((y) => y.code === code)
+    return g ? labelIn(g.labels, lang()) : x ? labelIn(x.labels, lang()) : code
+  }
+  return [...h.path.split('/'), h.tag].map(name).join(' › ')
+}
+
 export interface CardEditorProps {
   /** The version the card is built from. */
   topology: Topology
@@ -196,8 +209,37 @@ export function CardEditor({ topology, holdings, records, problems, warnings, sh
   const w = cardText()
   const card = buildCard(topology, holdings, records)
   const positionProblems = shown ? findingsAt(problems, 'positions').filter((f) => !f.tag) : []
+  // Choices a newer version took away: drawn nowhere else, so listed here, whether or not problems are shown yet.
+  const stale = holdings.filter((h) =>
+    problems.some((f) => STALE.includes(f.code) && f.path === h.path && f.tag === h.tag && (f.record ?? '') === (h.record ?? '')),
+  )
   return (
     <>
+      {stale.length > 0 ? (
+        <section aria-label={w.staleTitle} className="grid gap-2 rounded-lg border border-destructive/50 p-3">
+          <h3 className="text-base font-semibold">{w.staleTitle}</h3>
+          <p className="text-sm text-muted-foreground">{w.staleHint}</p>
+          <ul className="grid gap-2">
+            {stale.map((h) => {
+              const choice = staleText(topology, h)
+              return (
+                <li key={`${h.path}|${h.record ?? ''}|${h.tag}`} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <span>{choice}</span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    aria-label={w.takeAwayOf(choice)}
+                    onClick={() => onChange(holdings.filter((x) => x !== h))}
+                  >
+                    {w.takeAway}
+                  </Button>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      ) : null}
       {card.map((top) => {
         const name = labelIn(top.group.labels, lang())
         if (top.group.code === 'positions' && top.node) {

@@ -1071,6 +1071,8 @@ export type AuditEntityType =
   | 'personnel_scan'
   | 'vault_document'
   | 'document_template'
+  /** The qualifications topology (ADR 0011): its Publish and Discard draft. */
+  | 'qualifications_topology'
   | 'audit_log'
 
 /** Where a change was made, by a name the apps word themselves. */
@@ -2677,6 +2679,56 @@ export interface TopologySummary {
 
 export interface TopologyVersion extends TopologySummary {
   body: Topology
+}
+
+/**
+ * What Check draft finds (slice Q5a): the topology's rules (@ppe/topology's
+ * check codes) and `published_removed`, an item of the published version the
+ * draft no longer has. The item is "group:<code>" or "tag:<code>".
+ */
+export interface TopologyProblem {
+  code:
+    | 'format'
+    | 'bad_code'
+    | 'duplicate_code'
+    | 'no_label'
+    | 'bad_rule'
+    | 'unknown_group'
+    | 'unknown_tag'
+    | 'ambiguous'
+    | 'top_referenced'
+    | 'record_rule'
+    | 'positions_required'
+    | 'empty_group'
+    | 'loop'
+    | 'too_deep'
+    | 'unreachable'
+    | 'published_removed'
+  item?: string
+}
+
+/**
+ * One change a draft makes to the published version, for the Publish dialog:
+ * its kind and item, what changed, and its effect on people: how many hold a
+ * retired tag, how many cards the change breaks (they keep their values until
+ * next saved).
+ */
+export interface TopologyChange {
+  kind: 'new' | 'retired' | 'restored' | 'edited' | 'rule' | 'links'
+  item: string
+  fields?: ('labels' | 'description' | 'choice' | 'min' | 'top' | 'record' | 'tags' | 'groups' | 'opens')[]
+  holders?: number
+  affected?: number
+}
+
+/** The draft as its editors read it (GET /qualifications/topology/draft, Manage the topology). */
+export interface TopologyDraft extends TopologyVersion {
+  /** The published version it is compared with. */
+  base: number
+  problems: TopologyProblem[]
+  changes: TopologyChange[]
+  /** How many cards publishing it leaves needing a fix. */
+  cards_to_fix: number | null
 }
 
 /** One tag a person holds: the path of its group, the tag, its record, Main or Additional for a position. */

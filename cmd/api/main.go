@@ -227,8 +227,7 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 	svc.vault = newVault(svc, vaultdoc.NewPostgresRepository(pool), store, vaultKeys, loc)
 	svc.shares = share.NewService(share.NewPostgresRepository(pool))
 	svc.outbox = outbox.NewQueue(pool)
-	svc.topology = newTopology(pool)
-	svc.qualifications = newQualifications(pool, svc.topology)
+	svc.topology, svc.qualifications = newCompetence(pool)
 	// The built-in roles, put back should the roles have been emptied, and
 	// Administrator's permissions kept the code's.
 	if err := role.EnsureBuiltins(ctx, acc); err != nil {

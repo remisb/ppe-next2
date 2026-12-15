@@ -59,7 +59,7 @@ attention's rows are `ww/lib/employee-page.ts`; the Overview is `ww/components/e
 the two sheets are `ww/components/migris.tsx`, the actions under Actions ▾'s Person; the Employees list's rows show the tag too, and its People and Migris tabs (WARE-72) are `ww/routes/employees.tsx` over `ww/lib/migris.ts`; the waiting weeks, the
 indicative decision and the permit's valid until day (WARE-73, migration 0090 `migris_valid_until`) are `lib/migris.ts`' `migrisView`.
 **Qualifications topology** (ADR 0011, WARE-76, the Competence context's first module; spec `docs/specs/qualification-topology-service.md`;
-slices Q1 to Q4 built, Q5 and Q6 to come): `internal/competence/topology` (the body `ppe.topology.v1`, `Check`, the card's rules `Validate`, the
+slices Q1 to Q5a built, Q5b and Q6 to come): `internal/competence/topology` (the body `ppe.topology.v1`, `Check`, the card's rules `Validate`, the
 embedded `seed.json`), schema `competence` (migration 0091: `topology_versions`, published ones guarded by a trigger, one draft; the
 Manager's permissions), version 1 seeded by 0092 and put back at start-up (`EnsureSeeded`) after `TRUNCATE users CASCADE`; reads
 `GET /api/v1/qualifications/topology[/versions[/{n}]]` (`cmd/api/qualification-routes.go`, `wire_competence.go`); permissions
@@ -79,6 +79,11 @@ OR, the Welding Capability tags inside one record) and Export's Qualifications c
 (`apps/admin/src/routes/qualifications.tsx`): a version picker, the outline (`@ppe/topology`'s `outline.ts`) and the card preview
 (`@ppe/qualifications`' `CardEditor`, unsaved). See the qualifications topology opens it and is in `ADMINISTRATION_PERMISSIONS` and the
 Administration tile's audience, so a Manager has Administration with this screen alone (the Overview is not theirs).
+**The topology's draft** (slice Q5a, WARE-80): `internal/competence/topology`'s `edit.go` (item saves, `CheckDraft`), `diff.go`
+(the changes), `effects.go` (the cards they break, over the port `People`, wired in `cmd/api/wire_competence.go`'s `newCompetence`);
+the draft routes under `/api/v1/qualifications/topology/draft`; events `competence.topology_published` and
+`competence.topology_draft_discarded` (entity `qualifications_topology`); Administration's editor at `/admin/qualifications/draft`
+(`routes/qualifications-draft.tsx`, `lib/topology-draft.ts`); the card's Take away for choices a version took away (`@ppe/qualifications`).
 **Document Vault**, phase 1 (ADR 0008, migration 0061, spec `docs/specs/vault-service.md`): `internal/vault` (types fixed in code,
 `vault.Types()`) and `internal/vault/document` (upload, versions, links, search), schema `vault` with `unaccent`, `pg_trgm` and the
 search configuration `vault.ppe`; routes `cmd/api/vault-routes.go`, adapters `cmd/api/wire_vault.go` (the vault imports no domain:

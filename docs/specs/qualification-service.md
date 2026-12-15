@@ -91,7 +91,9 @@ They sit under `/qualifications/` because the API's router cannot have
   by a long press (`@ppe/ui`'s `useLongPress`, 500 ms, which does not toggle the tag). No notes.
   Retired tags show only where held, marked **Retired**. Save shows the problems beside their
   groups (`draftFindings`: `validate`'s, and a record just added with nothing chosen) and stops;
-  the API's `findings` are shown the same way.
+  the API's `findings` are shown the same way. A choice a newer version took away (`unknown_path`,
+  `unknown_tag`, `not_opened`: drawn in no group) is listed under **No longer in the qualifications
+  topology**, each with **Take away** (Q5a, WARE-80).
 
 ## The Employees list (Q3)
 

@@ -16,6 +16,8 @@ export class ApiError extends Error {
   readonly problems: { code: string; field?: string }[] | undefined
   /** On a 400 for a person's qualifications, what the topology's rules found (ADR 0011). */
   readonly findings: { code: string; path?: string; tag?: string; record?: string }[] | undefined
+  /** On a refused Publish of the qualifications topology's draft, what Check draft found (slice Q5a). */
+  readonly topologyProblems: { code: string; item?: string }[] | undefined
   /**
    * The error's stable name, the body's `code` (such as `supplier.code_taken` or
    * `order.price_missing`), to tell refusals apart without reading the message.
@@ -33,6 +35,7 @@ export class ApiError extends Error {
       conflict?: string
       problems?: { code: string; field?: string }[]
       findings?: { code: string; path?: string; tag?: string; record?: string }[]
+      topologyProblems?: { code: string; item?: string }[]
       code?: string
     } = {},
   ) {
@@ -45,6 +48,7 @@ export class ApiError extends Error {
     this.conflict = details.conflict
     this.problems = details.problems
     this.findings = details.findings
+    this.topologyProblems = details.topologyProblems
     this.code = details.code
   }
 

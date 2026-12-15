@@ -15,8 +15,8 @@ const seed = seedJSON as Topology
 let held: TopologyHolding[] = []
 
 /** The editor as a screen holds it: the choices and the added records kept, the problems shown. */
-function Harness() {
-  const [holdings, setHoldings] = useState<TopologyHolding[]>([])
+function Harness({ start = [] }: { start?: TopologyHolding[] }) {
+  const [holdings, setHoldings] = useState<TopologyHolding[]>(start)
   const [records, setRecords] = useState<string[]>([])
   const found = draftFindings(seed, holdings, [], records)
   held = holdings
@@ -35,10 +35,10 @@ function Harness() {
 }
 
 let unmount = () => {}
-function render() {
+function render(start: TopologyHolding[] = []) {
   const container = document.body.appendChild(document.createElement('div'))
   const root = createRoot(container)
-  act(() => root.render(<Harness />))
+  act(() => root.render(<Harness start={start} />))
   unmount = () => {
     act(() => root.unmount())
     container.remove()
@@ -101,6 +101,16 @@ describe('CardEditor', () => {
     click(button(root, 'Remove record 1'))
     expect(root.textContent).not.toContain('Record 1')
     expect(root.textContent).toContain('None recorded.')
+  })
+
+  it('lists a choice a newer version took away, which only taking away fixes', () => {
+    const gone: TopologyHolding = { path: 'welding/finish', tag: 'polished', record: 'r1' }
+    const root = render([{ path: 'other/systems', tag: 'hydraulics' }, gone])
+    const box = root.querySelector('[aria-label="No longer in the qualifications topology"]')
+    expect(box?.textContent).toContain('Welding Capability › finish › polished')
+    click(button(root, 'Take away Welding Capability › finish › polished'))
+    expect(held).toEqual([{ path: 'other/systems', tag: 'hydraulics' }])
+    expect(root.querySelector('[aria-label="No longer in the qualifications topology"]')).toBeNull()
   })
 
   it('speaks Lithuanian, a label with no translation in English', () => {

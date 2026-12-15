@@ -102,6 +102,8 @@ describe('router', () => {
     expect(parsePath('/qualifications/3')).toEqual({ name: 'qualifications', version: 3 })
     expect(pathOf({ name: 'qualifications', version: 3 })).toBe('/qualifications/3')
     expect(pathOf({ name: 'qualifications' })).toBe('/qualifications')
+    expect(parsePath('/qualifications/draft')).toEqual({ name: 'qualifications', draft: true })
+    expect(pathOf({ name: 'qualifications', draft: true })).toBe('/qualifications/draft')
     for (const bad of ['/qualifications/0', '/qualifications/x', '/qualifications/3/4']) expect(parsePath(bad)).toEqual({ name: 'home' })
   })
 })

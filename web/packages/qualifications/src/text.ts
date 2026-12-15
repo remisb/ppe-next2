@@ -40,6 +40,11 @@ const en = {
     no_position: 'No position recorded. You can still save.',
     welder_without_welding: 'A Welder has no Welding Capability recorded. You can still save.',
   },
+  // Choices a newer version took away (unknown_path, unknown_tag, not_opened): only taking them away saves the card.
+  staleTitle: 'No longer in the qualifications topology',
+  staleHint: 'A newer version took these choices away. Take them away to save the card.',
+  takeAway: 'Take away',
+  takeAwayOf: (choice: string) => `Take away ${choice}`,
   fixBeforeSaving: 'Fix the choices marked in red before saving.',
 }
 
@@ -79,6 +84,10 @@ const lt: CardText = {
     no_position: 'Pozicijos neįrašytos. Išsaugoti vis tiek galima.',
     welder_without_welding: 'Suvirintojui neįrašytas suvirinimo gebėjimas. Išsaugoti vis tiek galima.',
   },
+  staleTitle: 'Kvalifikacijų topologijoje nebėra',
+  staleHint: 'Naujesnė versija šiuos pasirinkimus panaikino. Pašalinkite juos, kad galėtumėte išsaugoti kortelę.',
+  takeAway: 'Pašalinti',
+  takeAwayOf: (choice) => `Pašalinti: ${choice}`,
   fixBeforeSaving: 'Prieš išsaugodami pataisykite raudonai pažymėtus pasirinkimus.',
 }
 
@@ -116,6 +125,10 @@ const ru: CardText = {
     no_position: 'Позиции не записаны. Сохранить всё равно можно.',
     welder_without_welding: 'У сварщика не записан сварочный навык. Сохранить всё равно можно.',
   },
+  staleTitle: 'Больше нет в топологии квалификаций',
+  staleHint: 'Более новая версия убрала этот выбор. Снимите его, чтобы сохранить карточку.',
+  takeAway: 'Снять',
+  takeAwayOf: (choice) => `Снять: ${choice}`,
   fixBeforeSaving: 'Перед сохранением исправьте выбор, отмеченный красным.',
 }
 

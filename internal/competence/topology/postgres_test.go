@@ -4,15 +4,23 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/remisb/ppe-next2/internal/db/dbtest"
 )
 
 func newTestPool(t *testing.T) *pgxpool.Pool {
+	t.Helper()
+	pool, _ := newTestPoolDSN(t)
+	return pool
+}
+
+func newTestPoolDSN(t *testing.T) (*pgxpool.Pool, string) {
 	t.Helper()
 	dsn := dbtest.DSN(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -22,7 +30,7 @@ func newTestPool(t *testing.T) *pgxpool.Pool {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	return pool
+	return pool, dsn
 }
 
 // TestPostgresTopology runs on the migrated database: version 1 as 0092
@@ -86,5 +94,98 @@ func TestPostgresTopology(t *testing.T) {
 	}
 	if _, err := pool.Exec(ctx, draft, 4, []byte(`{"format":"ppe.topology.v0"}`)); err == nil {
 		t.Error("a body of another format was taken")
+	}
+}
+
+// TestPostgresTopologyDraft runs the draft's life as the API's role ppe_app:
+// two Edit drafts at once make one draft, an edit, Publish (the draft
+// becomes published and then never changes) with its event, a later draft
+// discarded with its event, and an unknown actor refused.
+func TestPostgresTopologyDraft(t *testing.T) {
+	owner, dsn := newTestPoolDSN(t)
+	ctx := context.Background()
+	if _, err := owner.Exec(ctx, `SET LOCAL ppe.allow_truncate = on; SET LOCAL identity.allow_truncate = on;
+		TRUNCATE identity.users, identity.auth_events, users, audit_events, audit_seals, audit_purges CASCADE`); err != nil {
+		t.Fatalf("truncate: %v", err)
+	}
+	actor := uuid.New()
+	if _, err := owner.Exec(ctx, `INSERT INTO users (id, name, created_at, updated_at, created_by_user_id, updated_by_user_id)
+		VALUES ($1, 'Actor', now(), now(), $1, $1)`, actor); err != nil {
+		t.Fatal(err)
+	}
+	app := dbtest.AppPool(t, owner, dsn)
+	svc := NewService(NewPostgresRepository(app))
+	if err := svc.EnsureSeeded(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	var wg sync.WaitGroup
+	errs := make([]error, 2)
+	for i := range errs {
+		wg.Go(func() { _, errs[i] = svc.StartDraft(ctx, actor) })
+	}
+	wg.Wait()
+	if errs[0] != nil || errs[1] != nil {
+		t.Fatalf("two Edit drafts: %v", errs)
+	}
+	d, err := svc.Draft(ctx)
+	if err != nil || d.Number != 2 || d.CreatedByUserID == nil || *d.CreatedByUserID != actor {
+		t.Fatalf("draft = %+v, %v", d.Summary, err)
+	}
+	var drafts int
+	if err := owner.QueryRow(ctx, `SELECT count(*) FROM competence.topology_versions WHERE state = 'draft'`).Scan(&drafts); err != nil || drafts != 1 {
+		t.Fatalf("drafts = %d, %v", drafts, err)
+	}
+
+	tag, _ := d.Body.Tag("plastic")
+	tag.Retired = true
+	if d, err = svc.SaveTag(ctx, tag, actor); err != nil || len(d.Changes) != 1 {
+		t.Fatalf("retire Plastic: %+v, %v", d.Changes, err)
+	}
+	if _, err := svc.SaveTag(ctx, tag, uuid.New()); !errors.Is(err, ErrActorNotFound) {
+		t.Errorf("unknown actor: %v", err)
+	}
+	v, err := svc.Publish(ctx, d.UpdatedAt, actor)
+	if err != nil || v.State != Published {
+		t.Fatalf("publish: %+v, %v", v.Summary, err)
+	}
+	latest, err := svc.Latest(ctx)
+	if err != nil || latest.Number != 2 || latest.PublishedAt == nil {
+		t.Fatalf("latest = %+v, %v", latest.Summary, err)
+	}
+	if got, _ := latest.Body.Tag("plastic"); !got.Retired {
+		t.Error("version 2 does not retire Plastic")
+	}
+	if _, err := app.Exec(ctx, `UPDATE competence.topology_versions SET note = 'x' WHERE number = 2`); err == nil {
+		t.Error("the published version 2 was changed")
+	}
+
+	if _, err := svc.StartDraft(ctx, actor); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.Discard(ctx, actor); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Draft(ctx); !errors.Is(err, ErrNoDraft) {
+		t.Errorf("after Discard: %v", err)
+	}
+	rows, err := owner.Query(ctx, `SELECT event, entity_type, entity_id FROM audit_events ORDER BY occurred_at`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for rows.Next() {
+		var ev, typ string
+		var id uuid.UUID
+		if err := rows.Scan(&ev, &typ, &id); err != nil {
+			t.Fatal(err)
+		}
+		if typ != Entity || id != AuditEntityID {
+			t.Errorf("%s on %s %s", ev, typ, id)
+		}
+		got = append(got, ev)
+	}
+	if len(got) != 2 || got[0] != EventPublished || got[1] != EventDraftDiscarded {
+		t.Errorf("events = %v", got)
 	}
 }

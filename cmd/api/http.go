@@ -118,6 +118,11 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 		if errors.As(err, &findings) {
 			body.Findings = findings.QualificationProblems()
 		}
+		// A Publish Check draft refuses lists its problems, each with its item.
+		var check interface{ TopologyProblems() []topology.Problem }
+		if errors.As(err, &check) {
+			body.TopologyProblems = check.TopologyProblems()
+		}
 		// A refused row of a batch is named by its index.
 		var row interface{ RowIndex() int }
 		if errors.As(err, &row) {
@@ -159,6 +164,8 @@ type errorBody struct {
 	Problems []mrz.Issue `json:"problems,omitempty"`
 	// Findings are the qualifications topology's, refusing a person's card (ADR 0011).
 	Findings []topology.Finding `json:"findings,omitempty"`
+	// TopologyProblems are Check draft's, refusing a Publish (ADR 0011 decision 13).
+	TopologyProblems []topology.Problem `json:"topology_problems,omitempty"`
 }
 
 // parseUUIDPath reads path wildcard key as a UUID; a malformed one is a 400.

@@ -518,6 +518,22 @@ are decided twice, in Go and in `@ppe/topology`, and both run `testdata/topology
 | See the qualifications topology opens Administration with this screen (a Manager), never the Overview; the version is in the address | `ADMINISTRATION_PERMISSIONS`, `cmd/api/launcher.go` `administration`, Administration's `screens`, `parsePath` | `TestAdministrationIsTheWebsList`, `router.test.ts`, e2e "Users: an administrator adds, edits, deactivates and resets a user" (the manager's Administration) |
 | The screen fits a phone, tablet and desktop without scrolling sideways | `routes/qualifications.tsx` | e2e "phone and tablet: no screen scrolls sideways" |
 
+## The qualifications topology's draft (slice Q5a)
+
+[qualification-topology-service.md](specs/qualification-topology-service.md), "The draft (Q5a)".
+
+| Rule | Where it is decided | Covered by |
+| --- | --- | --- |
+| One shared draft: Edit draft twice, or by two editors at once, opens the same one; only Manage the qualifications topology reaches it | `topology.Service.StartDraft`, `PostgresRepository.StartDraft`, the unique index | `TestServiceDraft`, `TestPostgresTopologyDraft`, `TestPostgresQualificationTopologyDraftHTTP`, `TestRoutePolicy` |
+| A group or tag is saved whole by its code under the draft's lock; a bad code, choice or minimum, an item listed twice, or a label or description too long, is refused; only an item new in the draft is deleted (out of every list naming it), a published one is retired | `PutGroup`, `PutTag`, `DeleteGroup`, `DeleteTag`, `Service.DeleteGroup/Tag` | `TestEdits`, `TestServiceDraft`, `TestPostgresQualificationTopologyDraftHTTP` |
+| Check draft is Check and every published item still there | `CheckDraft` | `TestEdits`, `TestServiceDraft` |
+| The changes (new, retired, restored, edited, rule, links) with their effects: a retired tag's holders, the cards a change breaks, the cards to fix | `Diff`, `effects` | `TestServiceDraft`, `TestPostgresQualificationTopologyDraftHTTP`, `lib/topology-draft.test.ts` (the outline's marks) |
+| Publish only of the draft as last read, passing Check draft and changing something, checked again under its lock; the published version then never changes; people's choices are not rewritten (a group made one keeps a two-tag card until it is saved, which then asks for a fix) | `Service.Publish`, the guard | `TestServiceDraft`, `TestPostgresTopologyDraft`, `TestPostgresQualificationTopologyDraftHTTP` |
+| A retired tag stays held and in the filters' list; a later draft restores it | `Diff`, `qualification.Service.List` | `TestPostgresQualificationTopologyDraftHTTP` |
+| A link taken away (a tag no longer opening a group) counts the cards it breaks; after Publish such a card reports `unknown_path` and saves without the choice | `effects`, `topology.Validate` | `TestPostgresQualificationTopologyDraftHTTP` |
+| Publish and Discard draft are recorded (entity `qualifications_topology`); edits are not | `Service.Publish`, `Service.Discard` | `TestPostgresTopologyDraft`, `TestEveryDomainEventIsKnown`, `@ppe/audit` `describe.test.ts` |
+| The card lists a choice a newer version took away, with Take away | `@ppe/qualifications` `CardEditor` | `card-editor.test.tsx` |
+
 ## Identity documents (docs-import, phase 1)
 
 `docs/apps/docs-import-plan.md` (FR-4 to FR-7, NFR-5, NFR-7). The parser is `@ppe/mrz`; its cases are

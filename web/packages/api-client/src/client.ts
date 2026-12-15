@@ -122,8 +122,12 @@ import type {
   DocumentTemplate,
   QualificationHoldings,
   QualificationsView,
+  TopologyDraft,
   TopologyFinding,
+  TopologyGroup,
   TopologyHolding,
+  TopologyProblem,
+  TopologyTag,
   TopologySummary,
   TopologyVersion,
   GenerateInput,
@@ -848,6 +852,24 @@ export function createClient(options: ClientOptions) {
        */
       saveCard: (employeeId: string, holdings: TopologyHolding[]) =>
         request<QualificationsView>('PUT', `/api/v1/qualifications/employees/${seg(employeeId)}`, { holdings }),
+      /**
+       * The one draft (slice Q5a, Manage the qualifications topology): read, Edit draft
+       * (started from the newest published version when there is none), Discard draft.
+       */
+      draft: () => request<TopologyDraft>('GET', '/api/v1/qualifications/topology/draft'),
+      startDraft: () => request<TopologyDraft>('POST', '/api/v1/qualifications/topology/draft'),
+      discardDraft: () => request<void>('DELETE', '/api/v1/qualifications/topology/draft'),
+      /** A group or tag saved whole in the draft, a new one when its code is new. */
+      saveGroup: (g: TopologyGroup) => request<TopologyDraft>('PUT', `/api/v1/qualifications/topology/draft/groups/${seg(g.code)}`, g),
+      saveTag: (x: TopologyTag) => request<TopologyDraft>('PUT', `/api/v1/qualifications/topology/draft/tags/${seg(x.code)}`, x),
+      /** Only an item new in the draft; a published one is retired (409 `topology.published_item`). */
+      deleteGroup: (code: string) => request<TopologyDraft>('DELETE', `/api/v1/qualifications/topology/draft/groups/${seg(code)}`),
+      deleteTag: (code: string) => request<TopologyDraft>('DELETE', `/api/v1/qualifications/topology/draft/tags/${seg(code)}`),
+      /**
+       * Publish the draft as last read (`seen`, its updated_at): 409 `topology.draft_changed`
+       * when it changed since; 400 `topology.not_publishable` with `topologyProblems`.
+       */
+      publish: (seen: string) => request<TopologyVersion>('POST', '/api/v1/qualifications/topology/draft/publish', { seen }),
     },
 
     /** Document templates (Administration, document_templates.manage). */
@@ -961,10 +983,11 @@ function errorField(text: string, key: 'reference' | 'existing_id'): string | un
 }
 
 /** An error's stable code, and a refused identity document's conflict (document_on_file, other_employee) and MRZ problems. */
-function errorDetails(text: string): { conflict?: string; problems?: MrzIssue[]; findings?: TopologyFinding[]; code?: string } {
+function errorDetails(text: string): { conflict?: string; problems?: MrzIssue[]; findings?: TopologyFinding[]; topologyProblems?: TopologyProblem[]; code?: string } {
   try {
-    const parsed = JSON.parse(text) as { conflict?: unknown; problems?: unknown; findings?: unknown; code?: unknown }
-    const out: { conflict?: string; problems?: MrzIssue[]; findings?: TopologyFinding[]; code?: string } = {}
+    const parsed = JSON.parse(text) as { conflict?: unknown; problems?: unknown; findings?: unknown; topology_problems?: unknown; code?: unknown }
+    const out: { conflict?: string; problems?: MrzIssue[]; findings?: TopologyFinding[]; topologyProblems?: TopologyProblem[]; code?: string } = {}
+    if (Array.isArray(parsed.topology_problems)) out.topologyProblems = parsed.topology_problems as TopologyProblem[]
     if (typeof parsed.code === 'string' && parsed.code !== '') out.code = parsed.code
     if (typeof parsed.conflict === 'string') out.conflict = parsed.conflict
     if (Array.isArray(parsed.problems)) out.problems = parsed.problems as MrzIssue[]

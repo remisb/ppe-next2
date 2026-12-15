@@ -148,11 +148,10 @@ func newPostgresAPI(t *testing.T) (*testAPI, *pgxpool.Pool) {
 	}
 	// The qualifications topology's version 1, which the truncation emptied
 	// through the versions' actor keys.
-	svc.topology = newTopology(pool)
+	svc.topology, svc.qualifications = newCompetence(pool)
 	if err := svc.topology.EnsureSeeded(ctx); err != nil {
 		t.Fatal(err)
 	}
-	svc.qualifications = newQualifications(pool, svc.topology)
 	svc.ready = dbReadiness{pool: pool, want: db.Migrations()}
 	appsPort.svc, svc.appCodes = svc.launcher, appCodes
 	return &testAPI{handler: routes(cfg, svc, kit.SystemClock(), testLogger), svc: svc, admin: admin, files: vaultFiles, pool: owner}, owner

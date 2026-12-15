@@ -92,6 +92,22 @@ topology.ErrNotFound 404 {"error":"topology version not found","code":"topology.
 topology.ErrNotFound 404 {"error":"topology version not found: x","code":"topology.not_found"}
 topology.ErrNonePublished 404 {"error":"no topology version is published","code":"topology.none_published"}
 topology.ErrNonePublished 404 {"error":"no topology version is published: x","code":"topology.none_published"}
+topology.ErrNoDraft 404 {"error":"there is no draft of the qualifications topology","code":"topology.no_draft"}
+topology.ErrNoDraft 404 {"error":"there is no draft of the qualifications topology: x","code":"topology.no_draft"}
+topology.ErrItemNotFound 404 {"error":"no such group or tag in the draft","code":"topology.item_not_found"}
+topology.ErrItemNotFound 404 {"error":"no such group or tag in the draft: x","code":"topology.item_not_found"}
+topology.ErrInvalidItem 400 {"error":"the group or tag is not valid","code":"topology.invalid_item"}
+topology.ErrInvalidItem 400 {"error":"the group or tag is not valid: x","code":"topology.invalid_item"}
+topology.ErrPublishedItem 409 {"error":"a published group or tag is retired, never deleted","code":"topology.published_item"}
+topology.ErrPublishedItem 409 {"error":"a published group or tag is retired, never deleted: x","code":"topology.published_item"}
+topology.ErrDraftChanged 409 {"error":"the draft changed since you last read it","code":"topology.draft_changed"}
+topology.ErrDraftChanged 409 {"error":"the draft changed since you last read it: x","code":"topology.draft_changed"}
+topology.ErrNotPublishable 400 {"error":"the draft does not pass Check draft","code":"topology.not_publishable"}
+topology.ErrNotPublishable 400 {"error":"the draft does not pass Check draft: x","code":"topology.not_publishable"}
+topology.ErrNoChanges 400 {"error":"the draft changes nothing","code":"topology.no_changes"}
+topology.ErrNoChanges 400 {"error":"the draft changes nothing: x","code":"topology.no_changes"}
+topology.ErrActorNotFound 401 {"error":"unauthenticated"}
+topology.ErrActorNotFound 401 {"error":"unauthenticated"}
 qualification.ErrNotFound 404 {"error":"person not found","code":"qualification.person_not_found"}
 qualification.ErrNotFound 404 {"error":"person not found: x","code":"qualification.person_not_found"}
 qualification.ErrInvalid 400 {"error":"the qualifications break the topology's rules","code":"qualification.invalid"}

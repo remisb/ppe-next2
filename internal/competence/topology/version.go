@@ -34,3 +34,16 @@ type Version struct {
 	Summary
 	Body Topology `json:"body"`
 }
+
+// DraftView is the draft as its editors read it: the version, the published
+// version it is compared with, what Check draft finds (Check, and every
+// published item still there), its changes and their effects, and how many
+// people's cards publishing it would leave needing a fix (nil when whose
+// cards there are is not known).
+type DraftView struct {
+	Version
+	Base       int       `json:"base"`
+	Problems   []Problem `json:"problems"`
+	Changes    []Change  `json:"changes"`
+	CardsToFix *int      `json:"cards_to_fix"`
+}
