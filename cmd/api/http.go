@@ -13,6 +13,7 @@ import (
 
 	"github.com/remisb/foundation/kit/apperr"
 	"github.com/remisb/ppe-next2/internal/audit"
+	"github.com/remisb/ppe-next2/internal/competence/topology"
 	"github.com/remisb/ppe-next2/internal/personnel/mrz"
 	"github.com/remisb/ppe-next2/internal/platform/errtext"
 )
@@ -112,6 +113,11 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 		if errors.As(err, &problems) {
 			body.Problems = problems.MRZProblems()
 		}
+		// A person's qualifications the topology refuses list its rules' findings.
+		var findings interface{ QualificationProblems() []topology.Finding }
+		if errors.As(err, &findings) {
+			body.Findings = findings.QualificationProblems()
+		}
 		// A refused row of a batch is named by its index.
 		var row interface{ RowIndex() int }
 		if errors.As(err, &row) {
@@ -151,6 +157,8 @@ type errorBody struct {
 	// other_employee); Problems are an MRZ's, as codes and fields.
 	Conflict string      `json:"conflict,omitempty"`
 	Problems []mrz.Issue `json:"problems,omitempty"`
+	// Findings are the qualifications topology's, refusing a person's card (ADR 0011).
+	Findings []topology.Finding `json:"findings,omitempty"`
 }
 
 // parseUUIDPath reads path wildcard key as a UUID; a malformed one is a 400.

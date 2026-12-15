@@ -17,6 +17,7 @@ import (
 	"github.com/remisb/foundation/launcher"
 	"github.com/remisb/ppe-next2/internal/aiusage"
 	"github.com/remisb/ppe-next2/internal/audit"
+	"github.com/remisb/ppe-next2/internal/competence/qualification"
 	"github.com/remisb/ppe-next2/internal/competence/topology"
 	"github.com/remisb/ppe-next2/internal/domain/asset"
 	"github.com/remisb/ppe-next2/internal/domain/catalogue"
@@ -97,6 +98,9 @@ var errorStatusCases = []struct {
 	{"vaulttemplate.ErrNotFound", vaulttemplate.ErrNotFound, http.StatusNotFound},
 	{"topology.ErrNotFound", topology.ErrNotFound, http.StatusNotFound},
 	{"topology.ErrNonePublished", topology.ErrNonePublished, http.StatusNotFound},
+	{"qualification.ErrNotFound", qualification.ErrNotFound, http.StatusNotFound},
+	{"qualification.ErrInvalid", qualification.ErrInvalid, http.StatusBadRequest},
+	{"qualification.ErrActorNotFound", qualification.ErrActorNotFound, http.StatusUnauthorized},
 	{"vaultdoc.ErrSubjectNotFound", vaultdoc.ErrSubjectNotFound, http.StatusNotFound},
 	{"share.ErrNotFound", share.ErrNotFound, http.StatusNotFound},
 	{"company.ErrNotFound", company.ErrNotFound, http.StatusNotFound},

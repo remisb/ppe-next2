@@ -26,6 +26,7 @@ import { IdentitySection } from '@/components/identity-section'
 import { DocumentsSection } from '@/components/documents-section'
 import { EmploymentSection, StatusBadge, useEmploymentSheets } from '@/components/employment-section'
 import { MigrisTag, useMigrisSheets } from '@/components/migris'
+import { QualificationsSection, useQualificationsSheet } from '@/components/qualifications'
 import { migrisView } from '@/lib/migris'
 import { useFileDrop } from '@/lib/photo-drop'
 import { employeeRecordActions } from '@/lib/employee-actions'
@@ -104,6 +105,14 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
   const seesProfile = session.can('employee.profile.read')
   const managesSizes = session.can('employee.size.write')
   const managesProfile = session.can('employee.profile.write')
+  // Qualifications (ADR 0011, WARE-77): the card and the topology it is built from.
+  const seesQualifications = session.can('competence.qualification.read')
+  const managesQualifications = session.can('competence.qualification.write')
+  const qualifications = useLoad(async () => {
+    if (!seesQualifications) return undefined
+    const [card, topology] = await Promise.all([client.qualifications.card(id), client.qualifications.topology()])
+    return { card, topology: topology.body }
+  }, [id, seesQualifications])
   const employee = useLoad(() => client.employees.get(id), [id])
   const orders = useLoad(() => loadAllOrders(client, { employee_id: id }), [id])
   const settings = useLoad(() => client.settings())
@@ -204,7 +213,11 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
   const tab = place.page ? openTab(place.tab, tabs) : 'overview'
   const overview = useOverviewData(id, place.page, heldAll.data)
   const attention = e
-    ? attentionFor(e, { due, ordered: items.ordered, missing: seesSizes ? missing : null, today: todayIn(tz) }, overview)
+    ? attentionFor(
+        e,
+        { due, ordered: items.ordered, missing: seesSizes ? missing : null, today: todayIn(tz), qualificationProblems: qualifications.data?.card.problems.length },
+        overview,
+      )
     : []
   // Edit Sizes from Overview or Add sizes opens the fields at the size that is missing.
   const firstMissing: SizeField = missing.clothing ? 'clothing' : missing.shoes ? 'shoe' : 'height'
@@ -249,6 +262,11 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
     employee.reload()
     // The list beside it shows the tag too.
     onChanged()
+  })
+  // Edit Qualifications… (WARE-77), opened from the section and Needs attention.
+  const qualificationsSheet = useQualificationsSheet(e, qualifications.data, (_card, m) => {
+    setNotice(m)
+    qualifications.reload()
   })
   const holder = e ? { id: e.id, full_name: e.full_name, code: e.code } : undefined
   const assetSheets = useAssetSheets(holder, tz, settings.data?.sim_providers, (m) => {
@@ -463,6 +481,9 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
       <div className={cn('mb-6 border-y border-border text-sm transition-colors sm:max-w-2xl', inPlace && 'border-ring', className)}>{children}</div>
     )
     const employmentPart = <EmploymentSection employee={e} onOpen={employmentSheets.open} onChanged={reload} />
+    const qualificationsPart = seesQualifications ? (
+      <QualificationsSection data={qualifications.data} error={qualifications.error} onEdit={managesQualifications ? qualificationsSheet.open : undefined} />
+    ) : null
     const photosPart = seesProfile ? <EmployeePhotos employee={e} state={photos} rememberAs={photosKey} /> : null
     const identityPart = <IdentitySection employeeId={e.id} timeZone={tz} />
     const documentsPart = <DocumentsSection kind="employee" id={e.id} label={e.full_name} timeZone={tz} navigate={navigate} employments={e.employments} />
@@ -538,6 +559,7 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
             </>,
           ) : null}
           {employmentPart}
+          {qualificationsPart}
           {duePart}
           {errorPart}
           {photosPart}
@@ -575,6 +597,7 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
               : undefined
           }
           onSubmitMigris={managesProfile && seesProfile ? () => migrisSheets.open('submit') : undefined}
+          onEditQualifications={managesQualifications && qualifications.data ? qualificationsSheet.open : undefined}
           navigate={navigate}
         />
       ),
@@ -587,6 +610,7 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
         </>
       ),
       employment: employmentPart,
+      qualifications: qualificationsPart,
       workwear: (
         <>
           {seesSizes ? ruled(sizesPart, 'border-t-0') : null}
@@ -683,6 +707,7 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
             {photos.editor}
             {employmentSheets.element}
             {migrisSheets.element}
+            {qualificationsSheet.element}
             {assetSheets.element}
             <input
               ref={photoInput}

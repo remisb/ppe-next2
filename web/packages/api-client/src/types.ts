@@ -318,6 +318,10 @@ export interface EmployeeMergePreview {
     photos: string[]
     /** Its employments, which move too. */
     employments: string[]
+    /** How many of its qualifications move: all when the record kept has none, else none (ADR 0011). */
+    qualifications: number
+    /** How many of its qualifications stay with it, because the record kept holds its own. */
+    qualifications_staying: number
     /** Both are employed now: the merge is refused until one employment ends. */
     both_employed: boolean
     keep_has_documents: boolean
@@ -2683,3 +2687,41 @@ export interface TopologyHolding {
   role?: 'main' | 'additional'
 }
 
+/** A finding of the topology's rules on a person's choices: a problem refuses a save, a warning does not. */
+export interface TopologyFinding {
+  code:
+    | 'unknown_path'
+    | 'unknown_tag'
+    | 'retired'
+    | 'not_opened'
+    | 'duplicate'
+    | 'record_missing'
+    | 'record_unexpected'
+    | 'role_missing'
+    | 'role_unexpected'
+    | 'main_missing'
+    | 'main_twice'
+    | 'too_many'
+    | 'too_few'
+    | 'no_position'
+    | 'welder_without_welding'
+  path?: string
+  tag?: string
+  record?: string
+}
+
+/**
+ * A person's qualifications (GET/PUT /qualifications/employees/{id}, WARE-77): the
+ * choices as last saved, the version they were saved against (0 before the
+ * first save), and what the newest published version finds in them.
+ */
+export interface QualificationsView {
+  employee_id: string
+  holdings: TopologyHolding[]
+  topology_version: number
+  updated_at: string | null
+  updated_by_user_id: string | null
+  latest_version: number
+  problems: TopologyFinding[]
+  warnings: TopologyFinding[]
+}

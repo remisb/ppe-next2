@@ -549,6 +549,9 @@ importers:
       '@ppe/routing':
         specifier: workspace:*
         version: link:../../packages/routing
+      '@ppe/topology':
+        specifier: workspace:*
+        version: link:../../packages/topology
       '@ppe/ui':
         specifier: workspace:*
         version: link:../../packages/ui

@@ -1666,7 +1666,16 @@ Documents sections); sealed types, templates, the worker and moving the records 
 - **Detail:** having no position is allowed and warned of; a Welder with no Welding Capability is
   warned of. A position shows only the groups it opens (Pipefitter: Level, Pipefitter Skills).
 - **Code:** `topology.PositionsGroup` (`positions`), `RoleMain`, `RoleAdditional`. **UI:**
-  Positions, Main, Additional.
+  Positions, Main, Additional, Not held.
+
+### Edit Qualifications…
+- **Brief:** changing a person's qualifications on their Qualifications tab.
+- **Detail:** the card is built from the newest published topology; a problem (no Main among
+  held positions, a required group left empty) stops Save, a warning (no position, a Welder
+  without Welding Capability) does not. A tag's description shows on hover, by its ⓘ and by a
+  long press.
+- **Code:** `components/qualifications.tsx`, `PUT /api/v1/qualifications/employees/{id}`. **UI:**
+  Qualifications (tab), Edit Qualifications…, Add Welding Capability.
 
 ### Welding Capability
 - **Brief:** one combination a person can weld: **Process** (one, required), **Scope** (Plate,
@@ -1900,7 +1909,8 @@ Document Vault (decided, not built; ADR 0008):
 | Qualifications / Qualifications topology | Kvalifikacijos / Kvalifikacijų topologija | Квалификации / Топология квалификаций |
 | Tag group / Tag / Retired (tag) | Žymų grupė / Žyma / Nebenaudojama | Группа меток / Метка / Выведена |
 | One / Many / Required (a group's rule) | Viena / Kelios / Privaloma | Одна / Несколько / Обязательно |
-| Positions / Main / Additional | Pozicijos / Pagrindinė / Papildoma | Позиции / Основная / Дополнительная |
+| Positions / Main / Additional / Not held | Pozicijos / Pagrindinė / Papildoma / Nėra | Позиции / Основная / Дополнительная / Нет |
+| Edit Qualifications… | Keisti kvalifikacijas… | Изменить квалификации… |
 | Welding Capability / Process / Scope / Material | Suvirinimo gebėjimas / Procesas / Apimtis / Medžiaga | Сварочный навык / Процесс / Область / Материал |
 | Other Skills / Level | Kiti įgūdžiai / Lygis | Другие навыки / Уровень |
 | Document / Documents (also the employee page's section) | Dokumentas / Dokumentai | Документ / Документы |

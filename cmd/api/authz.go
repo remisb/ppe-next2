@@ -22,6 +22,8 @@ func authorization() role.AccessOption {
 		employee.ResourceType: {
 			employee.FieldProfile: kit.Action(role.EmployeeProfilesRead),
 			employee.FieldSizes:   kit.Action(role.EmployeeSizesRead),
+			// A person's qualifications (ADR 0011): their events on the person's Changes.
+			employee.FieldQualifications: kit.Action(role.QualificationsRead),
 		},
 	}, vaultdoc.LabelActions())
 }

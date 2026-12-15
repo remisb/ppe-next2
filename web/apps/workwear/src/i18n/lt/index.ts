@@ -10,8 +10,9 @@ import { history } from './history'
 import { identity } from './identity'
 import { migris } from './migris'
 import { order } from './order'
+import { qualifications } from './qualifications'
 import { shares } from './shares'
 import { shell } from './shell'
 import { vault } from './vault'
 
-export const lt = { common, shell, order, history, dashboard, employees, employment, catalogue, account, backups, assets, identity, migris, shares, vault }
+export const lt = { common, shell, order, history, dashboard, employees, employment, catalogue, account, backups, assets, identity, migris, qualifications, shares, vault }
