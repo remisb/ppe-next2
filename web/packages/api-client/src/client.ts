@@ -120,6 +120,7 @@ import type {
   VaultDetails,
   AskedField,
   DocumentTemplate,
+  QualificationHoldings,
   QualificationsView,
   TopologyFinding,
   TopologyHolding,
@@ -837,6 +838,8 @@ export function createClient(options: ClientOptions) {
       versions: () => request<TopologySummary[]>('GET', '/api/v1/qualifications/topology/versions'),
       /** Version n (See the topology); 404 for none. */
       version: (n: number) => request<TopologyVersion>('GET', `/api/v1/qualifications/topology/versions/${n}`),
+      /** Every live person's held tags, people with none left out (See qualifications): the Employees list's compact line and filters. */
+      people: () => request<QualificationHoldings[]>('GET', '/api/v1/qualifications/employees'),
       /** A person's card, with what the newest version finds in it (See qualifications). */
       card: (employeeId: string) => request<QualificationsView>('GET', `/api/v1/qualifications/employees/${seg(employeeId)}`),
       /**

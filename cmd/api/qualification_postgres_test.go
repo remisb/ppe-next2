@@ -99,6 +99,15 @@ func TestPostgresQualificationsHTTP(t *testing.T) {
 		t.Errorf("employee role: Changes = %d, with %s: %s", rec.Code, qualification.EventChanged, rec.Body)
 	}
 
+	// The Employees list's read: the person with their tags; the other, holding none, left out.
+	rec = api.do(t, "GET", "/api/v1/qualifications/employees", mgr, nil)
+	if list := decode[[]qualification.Holdings](t, rec.Body.Bytes()); rec.Code != http.StatusOK || len(list) != 1 || list[0].EmployeeID.String() != remove || len(list[0].Holdings) != 2 {
+		t.Fatalf("list = %d %s", rec.Code, rec.Body)
+	}
+	if rec := api.do(t, "GET", "/api/v1/qualifications/employees", staff, nil); rec.Code != http.StatusForbidden {
+		t.Errorf("employee role: list = %d", rec.Code)
+	}
+
 	// The record kept has none, so the removed one's move to it.
 	path := "/api/v1/employees/" + keep + "/merge/" + remove
 	rec = api.do(t, "GET", path, mgr, nil)
@@ -114,5 +123,9 @@ func TestPostgresQualificationsHTTP(t *testing.T) {
 	}
 	if rec := api.do(t, "GET", card, mgr, nil); rec.Code != http.StatusNotFound {
 		t.Errorf("the removed record's card = %d", rec.Code)
+	}
+	rec = api.do(t, "GET", "/api/v1/qualifications/employees", mgr, nil)
+	if list := decode[[]qualification.Holdings](t, rec.Body.Bytes()); len(list) != 1 || list[0].EmployeeID.String() != keep {
+		t.Errorf("list after the merge = %s", rec.Body)
 	}
 }

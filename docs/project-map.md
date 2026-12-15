@@ -71,6 +71,9 @@ against), `GET`/`PUT /api/v1/qualifications/employees/{id}`, `competence.qualifi
 group `qualification`), Merge Employees' `moveQualifications`; the staff app's Qualifications tab and Edit Qualifications…
 (`ww/components/qualifications.tsx` over `@ppe/topology`'s `card-model.ts`), Needs attention's `qualifications` row, and
 `@ppe/ui`'s `useLongPress`.
+**The Employees list's qualifications** (slice Q3, WARE-78): `GET /api/v1/qualifications/employees` (every live person's tags), the
+compact line under each name, the Qualifications filter (`ww/components/qualifications-filter.tsx` over `@ppe/topology`'s `filter.ts`:
+OR, the Welding Capability tags inside one record) and Export's Qualifications column (`ww/routes/employees.tsx`, `lib/employee-export.ts`).
 **Document Vault**, phase 1 (ADR 0008, migration 0061, spec `docs/specs/vault-service.md`): `internal/vault` (types fixed in code,
 `vault.Types()`) and `internal/vault/document` (upload, versions, links, search), schema `vault` with `unaccent`, `pg_trgm` and the
 search configuration `vault.ppe`; routes `cmd/api/vault-routes.go`, adapters `cmd/api/wire_vault.go` (the vault imports no domain:

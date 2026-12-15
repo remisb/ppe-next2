@@ -6,9 +6,9 @@ by path, checked against the newest published version when saved. Decisions in
 and its rules (`Check`, `Validate`, the findings' codes) in
 [qualification-topology-service.md](qualification-topology-service.md).
 
-**Status: slice Q2 built** (WARE-77): storage, the API, Merge Employees, the staff app's
-Qualifications tab and Edit Qualifications…. To come: the Employees list's compact line and
-filters (Q3).
+**Status: slices Q2 and Q3 built** (WARE-77, WARE-78): storage, the API, Merge Employees, the
+staff app's Qualifications tab and Edit Qualifications…; the Employees list's compact line,
+Qualifications filter and Export column.
 
 - **Package:** `internal/competence/qualification` (`qualification.go`: `Card`, `View`, the
   event; `service.go`: `Get`, `Save`; `postgres.go`; `errors.go`: `InvalidError`).
@@ -66,6 +66,7 @@ saved it last. `TRUNCATE users CASCADE` empties both.
 
 | Route | Access | Kind |
 | --- | --- | --- |
+| `GET /api/v1/qualifications/employees` | `competence.qualification.read` | every live person's held tags, `[{employee_id, holdings}]`, people with none left out (a merged-away record's too): the Employees list's read (Q3) |
 | `GET /api/v1/qualifications/employees/{id}` | `competence.qualification.read` | the card with `latest_version`, `problems`, `warnings`; 404 for a person not live |
 | `PUT /api/v1/qualifications/employees/{id}` | `competence.qualification.write` | Edit Qualifications…: `{holdings}`, every choice; answers as GET; 400 with `findings` |
 
@@ -91,6 +92,27 @@ They sit under `/qualifications/` because the API's router cannot have
   groups (`draftFindings`: `validate`'s, and a record just added with nothing chosen) and stops;
   the API's `findings` are shown the same way.
 
+## The Employees list (Q3)
+
+For readers of qualifications, the list loads every person's held tags and the topology once
+(`GET /qualifications/employees`, `GET /qualifications/topology`) and does the rest in the
+browser, as its tabs do:
+
+- **Compact line** under each name, one line per position (Main first), per Welding Capability
+  record and for Other Skills (`compactLines`), wrapping rather than cut short; on a phone, a
+  row of the card.
+- **Qualifications** filter (`components/qualifications-filter.tsx`, rules `@ppe/topology`'s
+  `filter.ts`): a button with how many tags are chosen, opening a sheet of each top-level
+  group's tags at any depth (`filterSections`), retired tags kept and marked. Chosen tags
+  combine with OR, each matched wherever it is held (MIG/MAG under Methods finds tack welders
+  and welding records alike); the tags chosen under Welding Capability form one condition, met
+  by one record holding them all (TIG + Stainless: only a person with one record holding both),
+  OR'd with the rest; when every one of those is a shared tag, holding them anywhere meets it
+  too (ADR 0011 decision 17). **Clear** empties it; it applies on every tab with the search and
+  the company.
+- **Export**: a **Qualifications** column, the lines joined by "; ", offered to readers of
+  qualifications only, not shown at first.
+
 ## Tests
 
 - `internal/competence/qualification`: `service_test.go` (a save and its event, the same choices
@@ -101,6 +123,10 @@ They sit under `/qualifications/` because the API's router cannot have
 - `cmd/api`: `TestPostgresQualificationsHTTP` (as `ppe_app`: the empty card's warning, 400 with
   `findings`, a save, the employee role kept out, the event on Changes, the merge moving the
   card), `routes_test.go`, `http_errors_test.go`, `audit-routes_test.go`.
+- Q3: `@ppe/topology` `filter.test.ts` (no filter, MIG/MAG anywhere, TIG + Stainless in one
+  record, Hydraulics OR'd in, shared welding tags under Methods, a retired tag, the sections);
+  the staff app's `employee-export.test.ts`; `TestPostgresQualificationsHTTP` (the list, the
+  employee role kept out, a merged-away record left out).
 - `@ppe/topology`: `card-model.test.ts` (a Level per position, removing Steel Fitter or Tack
   Welding, a group of one, Main moving, records, the card's tree, the compact line as the handoff
   writes it); `@ppe/ui` `long-press.test.ts`; the staff app's `employee-page.test.ts` (the tab,

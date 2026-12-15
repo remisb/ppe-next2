@@ -9,7 +9,11 @@ import { languages, t } from '@/i18n'
  * identity details See employee profiles, which the API blanks without).
  * The screen's own columns start ticked.
  */
-export function employeeExportColumns(can: { sizes: boolean; profile: boolean }): ExportColumn<Employee>[] {
+export function employeeExportColumns(
+  can: { sizes: boolean; profile: boolean },
+  /** A person's compact lines joined, for a reader of qualifications (WARE-78); undefined leaves the column out. */
+  qualifications?: (e: Employee) => string | null,
+): ExportColumn<Employee>[] {
   const columns: (ExportColumn<Employee> & { needs?: 'sizes' | 'profile' })[] = [
     { key: 'name', label: t.employees.name, value: (e) => e.full_name, shown: true },
     { key: 'first_name', label: t.employees.firstName, value: (e) => e.first_name },
@@ -29,6 +33,7 @@ export function employeeExportColumns(can: { sizes: boolean; profile: boolean })
     { key: 'sex', label: t.employees.exportColumns.sex, value: (e) => e.sex, needs: 'profile' },
     { key: 'added', label: t.employees.exportColumns.added, value: (e) => e.created_at.slice(0, 10) },
   ]
+  if (qualifications) columns.push({ key: 'qualifications', label: t.qualifications.exportColumn, value: qualifications })
   return columns.filter((c) => !c.needs || can[c.needs]).map(({ needs: _, ...c }) => c)
 }
 

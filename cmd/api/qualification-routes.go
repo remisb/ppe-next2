@@ -26,8 +26,19 @@ func registerQualificationRoutes(rt *router, topo *topology.Service, cards *qual
 	rt.restricted("GET /api/v1/qualifications/topology/versions", h.versions, role.TopologyRead)
 	rt.restricted("GET /api/v1/qualifications/topology/versions/{n}", h.version, role.TopologyRead)
 	q := &qualificationHandler{cards: cards}
+	rt.restricted("GET /api/v1/qualifications/employees", q.list, role.QualificationsRead)
 	rt.restricted("GET /api/v1/qualifications/employees/{id}", q.get, role.QualificationsRead)
 	rt.restricted("PUT /api/v1/qualifications/employees/{id}", q.save, role.QualificationsManage)
+}
+
+// list is every live person's held tags: the Employees list's compact line and filters (WARE-78).
+func (h *qualificationHandler) list(w http.ResponseWriter, r *http.Request) {
+	list, err := h.cards.List(r.Context())
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, list)
 }
 
 func (h *qualificationHandler) get(w http.ResponseWriter, r *http.Request) {

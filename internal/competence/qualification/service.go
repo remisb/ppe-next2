@@ -59,6 +59,19 @@ func (s *Service) Get(ctx context.Context, employeeID uuid.UUID) (View, error) {
 	return view(c, v), nil
 }
 
+// List is every live person's held tags, for the Employees list (Q3):
+// people who hold none are left out, a merged-away record's rows too.
+func (s *Service) List(ctx context.Context) ([]Holdings, error) {
+	list, err := s.repo.List(ctx)
+	if list == nil && err == nil {
+		list = []Holdings{}
+	}
+	for i := range list {
+		list[i].Holdings = sorted(list[i].Holdings)
+	}
+	return list, err
+}
+
 // Save replaces a person's choices with holdings (Edit Qualifications…),
 // refused with an InvalidError when the newest published version finds a
 // problem in them; warnings do not stop it. A choice held before may stay

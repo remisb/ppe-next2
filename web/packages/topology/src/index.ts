@@ -13,3 +13,13 @@ export {
   type TopNode,
   toggle,
 } from './card-model.ts'
+export {
+  type FilterGroup,
+  type FilterSection,
+  filterSections,
+  isFiltering,
+  matchesFilter,
+  noFilter,
+  type QualificationFilter,
+  sharedOutsideRecords,
+} from './filter.ts'
