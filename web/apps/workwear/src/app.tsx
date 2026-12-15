@@ -4,7 +4,7 @@ import { setAppNames } from '@ppe/audit'
 import { appName, appNames, hasSeveralApps, launcherText, useLauncher } from '@ppe/launcher'
 import { adminHref, launcherHref } from '@ppe/routing'
 import { FormSheet } from '@ppe/ui/components/form-sheet'
-import { Brand, moreIcon, moreItem, moreSubList, navIcon, navItem, navSubItem, navSubList, railTip } from '@ppe/ui/components/main-nav'
+import { Brand, NavFlyout, NavNarrowContext, NavTip, moreIcon, moreItem, moreSubList, navFlyoutItem, navIcon, navItem, navSubItem, navSubList, railLabel, railTip } from '@ppe/ui/components/main-nav'
 import { Loading } from '@ppe/ui/components/states'
 import { useRememberedOpen } from '@ppe/ui/lib/remembered-open'
 import { useLoad } from '@ppe/ui/lib/use-load'
@@ -13,7 +13,7 @@ import { SidebarSwitch, SidebarSwitchContext } from '@ppe/ui/components/sidebar-
 import { linkVariants } from '@ppe/ui/components/link'
 import { Kbd } from '@ppe/ui/components/kbd'
 import { BookOpen, Boxes, ChevronDown, ClipboardList, Ellipsis, Grip, History as HistoryIcon, Keyboard, FileText, LayoutDashboard, Link2, LogOut, Package, Plus, RotateCcw, Search, ShieldCheck, Shirt, UserRound, Users } from 'lucide-react'
-import { Fragment, Suspense, lazy, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, type ReactNode, Suspense, lazy, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 
 import { CommandPalette, type PaletteApp, type PaletteSection } from '@/components/command-palette'
 import { t } from '@/i18n'
@@ -297,6 +297,11 @@ export function App() {
           tab={tab}
           current={screen ? 'section' : current}
           link={link}
+          flyout={tab.screens?.map((s) => (
+            <a key={s.route.name} {...link(s.route)} aria-current={s === screen ? 'page' : undefined} className={navFlyoutItem}>
+              {s.label}
+            </a>
+          ))}
           {...props}
           className={cn(props.className, (workwear.includes(tab) || tab.screens || tab === movedDown) && 'sidebar:hidden')}
         />
@@ -339,7 +344,7 @@ export function App() {
 
   // No grid in print: the navigation is hidden there, and the page would fall into its narrow column.
   return (
-    <div className="min-h-dvh md:grid md:grid-cols-[5.5rem_minmax(0,1fr)] sidebar:grid-cols-[15rem_minmax(0,1fr)] print:block">
+    <div className="min-h-dvh md:grid md:grid-cols-[5.5rem_minmax(0,1fr)] sidebar:grid-cols-[15rem_minmax(0,1fr)] narrow:grid-cols-[4rem_minmax(0,1fr)] print:block">
       <a
         href="#main"
         className="sr-only z-50 rounded-md bg-background px-4 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:ring-2 focus:ring-ring"
@@ -353,192 +358,209 @@ export function App() {
         </div>
       </header>
 
-      <aside className="print:hidden md:sticky md:top-0 md:flex md:h-dvh md:flex-col md:border-r md:border-border md:bg-sidebar">
-        <div className="hidden h-16 shrink-0 items-center justify-center px-3 md:flex sidebar:justify-start sidebar:px-5">
-          <Brand name={t.common.appName} to={launcherLink} />
-        </div>
-        {/* The palette's way in for the mouse: an icon in the rail, a search field look in the sidebar. */}
-        <div className="hidden px-2 pb-1 md:block sidebar:px-3">
-          <button
-            type="button"
-            onClick={() => setPaletteOpen(true)}
+      {/* Collapsed (WARE-75), the sidebar's icons name themselves in tooltips (NavTip, NavFlyout). */}
+      <NavNarrowContext value={navWidth === 'narrow'}>
+        <aside className="print:hidden md:sticky md:top-0 md:flex md:h-dvh md:flex-col md:border-r md:border-border md:bg-sidebar">
+          <div className="hidden h-16 shrink-0 items-center justify-center px-3 md:flex sidebar:justify-start sidebar:px-5">
+            <Brand name={t.common.appName} to={launcherLink} />
+          </div>
+          {/* The palette's way in for the mouse: an icon in the rail, a search field look in the sidebar. */}
+          <div className="hidden px-2 pb-1 md:block sidebar:px-3">
+            <NavTip label={t.common.search}>
+              <button
+                type="button"
+                onClick={() => setPaletteOpen(true)}
+                className={cn(
+                  navItem,
+                  'w-full cursor-pointer sidebar:justify-between sidebar:border sidebar:border-border sidebar:bg-background sidebar:py-2 sidebar:text-muted-foreground sidebar:hover:bg-background',
+                )}
+              >
+                <span className={navIcon}>
+                  <Search aria-hidden className="size-5 md:size-4" />
+                </span>
+                <span className="sidebar:hidden narrow:hidden">{t.common.search}</span>
+                <span className="hidden flex-1 text-left sidebar:inline">{t.shell.searchEllipsis}</span>
+                <Kbd size="tiny" className="hidden sidebar:inline">⌘K</Kbd>
+              </button>
+            </NavTip>
+          </div>
+          {/* A phone's More panel dims the page, a screen's stuck header (z-40) too; a tap outside closes it. */}
+          {moreOpen ? <div aria-hidden className="fixed inset-0 z-[41] bg-black/30 md:hidden" onClick={() => setMoreOpen(false)} /> : null}
+          <nav
+            aria-label={t.shell.mainNav}
             className={cn(
-              navItem,
-              'w-full cursor-pointer sidebar:justify-between sidebar:border sidebar:border-border sidebar:bg-background sidebar:py-2 sidebar:text-muted-foreground sidebar:hover:bg-background',
+              'fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur supports-[backdrop-filter]:bg-background/80',
+              // A long press on a tab neither selects its label nor opens a link preview, as in a phone's own apps.
+              'max-md:select-none max-md:[-webkit-touch-callout:none]',
+              // Above the dimmed page while More is open (cn keeps the later z).
+              moreOpen && 'z-[42]',
+              // On a short window the sections scroll, so the foot (Help, Account, Sign out) stays in reach.
+              'md:static md:flex md:min-h-0 md:flex-col md:gap-0.5 md:overflow-y-auto sidebar:gap-1 md:border-0 md:bg-transparent md:p-2 md:backdrop-blur-none sidebar:p-3',
             )}
           >
-            <span className={navIcon}>
-              <Search aria-hidden className="size-5 md:size-4" />
-            </span>
-            <span className="sidebar:hidden">{t.common.search}</span>
-            <span className="hidden flex-1 text-left sidebar:inline">{t.shell.searchEllipsis}</span>
-            <Kbd size="tiny" className="hidden sidebar:inline">⌘K</Kbd>
-          </button>
-        </div>
-        {/* A phone's More panel dims the page, a screen's stuck header (z-40) too; a tap outside closes it. */}
-        {moreOpen ? <div aria-hidden className="fixed inset-0 z-[41] bg-black/30 md:hidden" onClick={() => setMoreOpen(false)} /> : null}
-        <nav
-          aria-label={t.shell.mainNav}
-          className={cn(
-            'fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur supports-[backdrop-filter]:bg-background/80',
-            // A long press on a tab neither selects its label nor opens a link preview, as in a phone's own apps.
-            'max-md:select-none max-md:[-webkit-touch-callout:none]',
-            // Above the dimmed page while More is open (cn keeps the later z).
-            moreOpen && 'z-[42]',
-            // On a short window the sections scroll, so the foot (Help, Account, Sign out) stays in reach.
-            'md:static md:flex md:min-h-0 md:flex-col md:gap-0.5 md:overflow-y-auto sidebar:gap-1 md:border-0 md:bg-transparent md:p-2 md:backdrop-blur-none sidebar:p-3',
-          )}
-        >
-          {/* The rail and sidebar's New order, above Dashboard; on a phone it is the raised button in the middle of the bar. */}
-          <NavLink
-            tab={{ route: { name: 'createOrder' }, label: t.shell.newOrderButton, short: t.shell.newOrderButton, icon: Plus }}
-            current={route.name === 'createOrder'}
-            link={link}
-            className="max-md:hidden"
-          />
-          {primary.map((tab) =>
-            tab.route.name === 'createOrder' ? (
-              <NewOrderLink key={tab.route.name} tab={tab} current={isCurrent(route.name, tab.route.name)} link={link} draftLines={draftLines} />
-            ) : (
-              section(tab, { badge: tab.route.name === 'history' ? waiting : 0, className: phoneOrder[placed++] })
-            ),
-          )}
-          <button
-            type="button"
-            aria-expanded={moreOpen}
-            aria-controls="more-sections"
-            data-active={moreOpen || moreCurrent}
-            onClick={() => setMoreOpen((o) => !o)}
-            className={cn(navItem, 'cursor-pointer max-md:order-5 md:hidden')}
-          >
-            <span className={navIcon}>
-              <Ellipsis aria-hidden className="size-5" />
-            </span>
-            {t.shell.more}
-          </button>
-          {/*
-            The rest of the sections: a panel above the tab bar on a phone,
-            opened by More; from md they flow on in the rail and sidebar.
-          */}
-          <div
-            id="more-sections"
-            ref={morePanel}
-            className={cn(
-              moreOpen
-                ? 'fixed inset-x-0 bottom-[var(--bottom-nav)] z-30 flex max-h-[70dvh] flex-col gap-1 overflow-y-auto rounded-t-2xl border-t border-border bg-background p-2 shadow-lg'
-                : 'hidden',
-              'md:contents',
+            {/* The rail and sidebar's New order, above Dashboard; on a phone it is the raised button in the middle of the bar. */}
+            <NavLink
+              tab={{ route: { name: 'createOrder' }, label: t.shell.newOrderButton, short: t.shell.newOrderButton, icon: Plus }}
+              current={route.name === 'createOrder'}
+              link={link}
+              className="max-md:hidden"
+            />
+            {primary.map((tab) =>
+              tab.route.name === 'createOrder' ? (
+                <NewOrderLink key={tab.route.name} tab={tab} current={isCurrent(route.name, tab.route.name)} link={link} draftLines={draftLines} />
+              ) : (
+                section(tab, { badge: tab.route.name === 'history' ? waiting : 0, className: phoneOrder[placed++] })
+              ),
             )}
-          >
             <button
               type="button"
-              onClick={() => {
-                setMoreOpen(false)
-                setPaletteOpen(true)
-              }}
-              className={cn(moreItem, 'w-full cursor-pointer md:hidden')}
+              aria-expanded={moreOpen}
+              aria-controls="more-sections"
+              data-active={moreOpen || moreCurrent}
+              onClick={() => setMoreOpen((o) => !o)}
+              className={cn(navItem, 'cursor-pointer max-md:order-5 md:hidden')}
             >
-              <span className={moreIcon}>
-                <Search aria-hidden className="size-5" />
+              <span className={navIcon}>
+                <Ellipsis aria-hidden className="size-5" />
               </span>
-              {t.common.search}
+              {t.shell.more}
             </button>
-            {more.map((tab) => section(tab, { item: moreItem, icon: moreIcon }, moreSubList))}
-            {/* The rail and sidebar show the account and Sign out at their foot instead. */}
-            <div className="mt-1 flex flex-col gap-1 border-t border-border pt-1 md:hidden">
-              {severalApps ? (
-                <a href={launcherHref('/')} className={moreItem}>
-                  <span className={moreIcon}>
-                    <Grip aria-hidden className="size-5" />
-                  </span>
-                  {launcherText().apps}
-                </a>
-              ) : null}
-              {administration ? (
-                <a href={adminHref('/')} className={moreItem}>
-                  <span className={moreIcon}>
-                    <ShieldCheck aria-hidden className="size-5" />
-                  </span>
-                  {t.shell.administration}
-                </a>
-              ) : null}
-              <a {...link({ name: 'help' })} aria-current={route.name === 'help' ? 'page' : undefined} className={moreItem}>
+            {/*
+              The rest of the sections: a panel above the tab bar on a phone,
+              opened by More; from md they flow on in the rail and sidebar.
+            */}
+            <div
+              id="more-sections"
+              ref={morePanel}
+              className={cn(
+                moreOpen
+                  ? 'fixed inset-x-0 bottom-[var(--bottom-nav)] z-30 flex max-h-[70dvh] flex-col gap-1 overflow-y-auto rounded-t-2xl border-t border-border bg-background p-2 shadow-lg'
+                  : 'hidden',
+                'md:contents',
+              )}
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreOpen(false)
+                  setPaletteOpen(true)
+                }}
+                className={cn(moreItem, 'w-full cursor-pointer md:hidden')}
+              >
                 <span className={moreIcon}>
-                  <BookOpen aria-hidden className="size-5" />
+                  <Search aria-hidden className="size-5" />
                 </span>
-                {t.shell.help}
-              </a>
-              <a {...link({ name: 'account' })} aria-current={route.name === 'account' ? 'page' : undefined} className={moreItem}>
-                <span className={moreIcon}>
-                  <UserRound aria-hidden className="size-5" />
-                </span>
-                <span className="flex min-w-0 flex-col items-start leading-tight">
-                  <span className="truncate">{session.name}</span>
-                  <span className="text-xs font-normal text-muted-foreground">{t.shell.accountAndPassword}</span>
-                </span>
-              </a>
-              <button type="button" onClick={signOut} className={cn(moreItem, 'w-full cursor-pointer')}>
-                <span className={moreIcon}>
-                  <LogOut aria-hidden className="size-5" />
-                </span>
-                {t.shell.signOut}
+                {t.common.search}
               </button>
+              {more.map((tab) => section(tab, { item: moreItem, icon: moreIcon }, moreSubList))}
+              {/* The rail and sidebar show the account and Sign out at their foot instead. */}
+              <div className="mt-1 flex flex-col gap-1 border-t border-border pt-1 md:hidden">
+                {severalApps ? (
+                  <a href={launcherHref('/')} className={moreItem}>
+                    <span className={moreIcon}>
+                      <Grip aria-hidden className="size-5" />
+                    </span>
+                    {launcherText().apps}
+                  </a>
+                ) : null}
+                {administration ? (
+                  <a href={adminHref('/')} className={moreItem}>
+                    <span className={moreIcon}>
+                      <ShieldCheck aria-hidden className="size-5" />
+                    </span>
+                    {t.shell.administration}
+                  </a>
+                ) : null}
+                <a {...link({ name: 'help' })} aria-current={route.name === 'help' ? 'page' : undefined} className={moreItem}>
+                  <span className={moreIcon}>
+                    <BookOpen aria-hidden className="size-5" />
+                  </span>
+                  {t.shell.help}
+                </a>
+                <a {...link({ name: 'account' })} aria-current={route.name === 'account' ? 'page' : undefined} className={moreItem}>
+                  <span className={moreIcon}>
+                    <UserRound aria-hidden className="size-5" />
+                  </span>
+                  <span className="flex min-w-0 flex-col items-start leading-tight">
+                    <span className="truncate">{session.name}</span>
+                    <span className="text-xs font-normal text-muted-foreground">{t.shell.accountAndPassword}</span>
+                  </span>
+                </a>
+                <button type="button" onClick={signOut} className={cn(moreItem, 'w-full cursor-pointer')}>
+                  <span className={moreIcon}>
+                    <LogOut aria-hidden className="size-5" />
+                  </span>
+                  {t.shell.signOut}
+                </button>
+              </div>
             </div>
+          </nav>
+          <div className="mt-auto hidden flex-col gap-0.5 border-t border-border p-2 md:flex sidebar:gap-1 sidebar:p-3">
+            {severalApps ? (
+              <NavTip label={launcherText().apps}>
+                <a href={launcherHref('/')} title={launcherText().apps} className={navItem}>
+                  <span className={navIcon}>
+                    <Grip aria-hidden className="size-5 md:size-4" />
+                  </span>
+                  <span className={railTip}>{launcherText().apps}</span>
+                </a>
+              </NavTip>
+            ) : null}
+            {administration ? (
+              <NavTip label={t.shell.administration}>
+                <a href={adminHref('/')} title={t.shell.administration} className={navItem}>
+                  <span className={navIcon}>
+                    <ShieldCheck aria-hidden className="size-5 md:size-4" />
+                  </span>
+                  <span aria-hidden className={cn(railTip, 'sidebar:hidden')}>
+                    {t.shell.shortAdministration}
+                  </span>
+                  <span className="sr-only sidebar:not-sr-only">{t.shell.administration}</span>
+                </a>
+              </NavTip>
+            ) : null}
+            <NavTip label={t.shell.help}>
+              <a {...link({ name: 'help' })} aria-current={route.name === 'help' ? 'page' : undefined} title={t.shell.userGuide} className={navItem}>
+                <span className={navIcon}>
+                  <BookOpen aria-hidden className="size-5 md:size-4" />
+                </span>
+                <span className={railTip}>{t.shell.help}</span>
+              </a>
+            </NavTip>
+            <NavTip label={t.shell.keyboardShortcuts}>
+              <button type="button" onClick={() => setHelpOpen(true)} className={cn(navItem, 'w-full cursor-pointer pointer-coarse:hidden')}>
+                <span className={navIcon}>
+                  <Keyboard aria-hidden className="size-5 md:size-4" />
+                </span>
+                <span className={cn(railTip, 'sidebar:hidden')}>{t.shell.shortKeys}</span>
+                <span className="hidden sidebar:inline">{t.shell.keyboardShortcuts}</span>
+              </button>
+            </NavTip>
+            <NavTip label={t.shell.accountAndPassword}>
+              <a
+                {...link({ name: 'account' })}
+                aria-current={route.name === 'account' ? 'page' : undefined}
+                title={t.shell.accountAndPassword}
+                className={navItem}
+              >
+                <span className={navIcon}>
+                  <UserRound aria-hidden className="size-5 md:size-4" />
+                </span>
+                <span className={cn(railTip, 'sidebar:hidden')}>{t.shell.shortAccount}</span>
+                <span className="hidden truncate sidebar:inline">{session.name}</span>
+              </a>
+            </NavTip>
+            <NavTip label={t.shell.signOut}>
+              <button type="button" onClick={signOut} className={cn(navItem, 'w-full cursor-pointer')}>
+                <span className={navIcon}>
+                  <LogOut aria-hidden className="size-5 md:size-4" />
+                </span>
+                <span className={railTip}>{t.shell.signOut}</span>
+              </button>
+            </NavTip>
           </div>
-        </nav>
-        <div className="mt-auto hidden flex-col gap-0.5 border-t border-border p-2 md:flex sidebar:gap-1 sidebar:p-3">
-          {severalApps ? (
-            <a href={launcherHref('/')} title={launcherText().apps} className={navItem}>
-              <span className={navIcon}>
-                <Grip aria-hidden className="size-5 md:size-4" />
-              </span>
-              <span className={railTip}>{launcherText().apps}</span>
-            </a>
-          ) : null}
-          {administration ? (
-            <a href={adminHref('/')} title={t.shell.administration} className={navItem}>
-              <span className={navIcon}>
-                <ShieldCheck aria-hidden className="size-5 md:size-4" />
-              </span>
-              <span aria-hidden className={cn(railTip, 'sidebar:hidden')}>
-                {t.shell.shortAdministration}
-              </span>
-              <span className="sr-only sidebar:not-sr-only">{t.shell.administration}</span>
-            </a>
-          ) : null}
-          <a {...link({ name: 'help' })} aria-current={route.name === 'help' ? 'page' : undefined} title={t.shell.userGuide} className={navItem}>
-            <span className={navIcon}>
-              <BookOpen aria-hidden className="size-5 md:size-4" />
-            </span>
-            <span className={railTip}>{t.shell.help}</span>
-          </a>
-          <button type="button" onClick={() => setHelpOpen(true)} className={cn(navItem, 'w-full cursor-pointer pointer-coarse:hidden')}>
-            <span className={navIcon}>
-              <Keyboard aria-hidden className="size-5 md:size-4" />
-            </span>
-            <span className={cn(railTip, 'sidebar:hidden')}>{t.shell.shortKeys}</span>
-            <span className="hidden sidebar:inline">{t.shell.keyboardShortcuts}</span>
-          </button>
-          <a
-            {...link({ name: 'account' })}
-            aria-current={route.name === 'account' ? 'page' : undefined}
-            title={t.shell.accountAndPassword}
-            className={navItem}
-          >
-            <span className={navIcon}>
-              <UserRound aria-hidden className="size-5 md:size-4" />
-            </span>
-            <span className={cn(railTip, 'sidebar:hidden')}>{t.shell.shortAccount}</span>
-            <span className="hidden truncate sidebar:inline">{session.name}</span>
-          </a>
-          <button type="button" onClick={signOut} className={cn(navItem, 'w-full cursor-pointer')}>
-            <span className={navIcon}>
-              <LogOut aria-hidden className="size-5 md:size-4" />
-            </span>
-            <span className={railTip}>{t.shell.signOut}</span>
-          </button>
-        </div>
-      </aside>
+        </aside>
+      </NavNarrowContext>
 
       <main
         id="main"
@@ -550,59 +572,59 @@ export function App() {
       >
         {/* Each screen's header starts with Collapse sidebar / Expand sidebar, from xl (WARE-75). */}
         <SidebarSwitchContext value={sidebarSwitch}>
-        {route.name === 'dashboard' ? <Dashboard navigate={navigate} /> : null}
-        {route.name === 'managerDashboard' ? <ManagerDashboard navigate={navigate} /> : null}
-        {route.name === 'employeeDashboard' ? <EmployeeDashboard navigate={navigate} /> : null}
-        {route.name === 'createOrder' ? <CreateOrder prefill={route.prefill} navigate={navigate} /> : null}
-        {/* One element for the list and an open employee, so the list keeps its search and tab behind her. */}
-        {route.name === 'employees' || route.name === 'employee' ? (
-          <Employees missing={route.name === 'employees' && (route.missing ?? false)} selected={route.name === 'employee' ? route.id : undefined} navigate={navigate} />
-        ) : null}
-        {route.name === 'employeePage' ? <EmployeeDetail key={route.id} id={route.id} place={employeePage(route)} navigate={navigate} /> : null}
-        {route.name === 'simCards' || route.name === 'equipment' ? (
-          // startRoute has already sent anyone from a register they may not see (equipment.read, sim_cards.read).
-          <Assets
-            key={`${route.name}-${route.tile ?? 'all'}`}
-            kind={route.name === 'equipment' ? 'EQUIPMENT' : 'SIM'}
-            tile={route.tile}
-            asset={route.asset}
-            navigate={navigate}
-          />
-        ) : null}
-        {route.name === 'asset' ? (
-          <AssetPage key={route.id} id={route.id} navigate={navigate} onBack={(kind) => back({ name: kind === 'EQUIPMENT' ? 'equipment' : 'simCards' })()} />
-        ) : null}
-        {route.name === 'assetForm' ? (
-          <AssetFormPage
-            id={route.id}
-            assignment={route.assignment}
-            draft={route.draft}
-            autoPrint={route.print ?? false}
-            onBack={back({ name: 'asset', id: route.id })}
-          />
-        ) : null}
-        {route.name === 'catalogue' ? <Catalogue item={route.item} status={route.status} navigate={navigate} /> : null}
-        {route.name === 'itemSets' ? <ItemSets navigate={navigate} /> : null}
-        {route.name === 'vault' ? <Vault selected={route.document} navigate={navigate} /> : null}
-        {route.name === 'replacements' ? <Replacements navigate={navigate} onBack={back({ name: 'home' })} /> : null}
-        {route.name === 'sharedLinks' ? <SharedLinks navigate={navigate} /> : null}
-        {route.name === 'account' ? <Account onSignOut={signOut} /> : null}
-        {route.name === 'help' ? (
-          <Suspense fallback={<Loading />}>
-            <Help />
-          </Suspense>
-        ) : null}
-        {route.name === 'history' ? (
-          <History
-            selected={route.order}
-            status={route.status}
-            navigate={navigate}
-            onOpenRecord={(id, print) => navigate({ name: 'record', id, print })}
-          />
-        ) : null}
-        {route.name === 'record' ? (
-          <RecordPage id={route.id} autoPrint={route.print ?? false} onBack={back({ name: 'history' })} />
-        ) : null}
+          {route.name === 'dashboard' ? <Dashboard navigate={navigate} /> : null}
+          {route.name === 'managerDashboard' ? <ManagerDashboard navigate={navigate} /> : null}
+          {route.name === 'employeeDashboard' ? <EmployeeDashboard navigate={navigate} /> : null}
+          {route.name === 'createOrder' ? <CreateOrder prefill={route.prefill} navigate={navigate} /> : null}
+          {/* One element for the list and an open employee, so the list keeps its search and tab behind her. */}
+          {route.name === 'employees' || route.name === 'employee' ? (
+            <Employees missing={route.name === 'employees' && (route.missing ?? false)} selected={route.name === 'employee' ? route.id : undefined} navigate={navigate} />
+          ) : null}
+          {route.name === 'employeePage' ? <EmployeeDetail key={route.id} id={route.id} place={employeePage(route)} navigate={navigate} /> : null}
+          {route.name === 'simCards' || route.name === 'equipment' ? (
+            // startRoute has already sent anyone from a register they may not see (equipment.read, sim_cards.read).
+            <Assets
+              key={`${route.name}-${route.tile ?? 'all'}`}
+              kind={route.name === 'equipment' ? 'EQUIPMENT' : 'SIM'}
+              tile={route.tile}
+              asset={route.asset}
+              navigate={navigate}
+            />
+          ) : null}
+          {route.name === 'asset' ? (
+            <AssetPage key={route.id} id={route.id} navigate={navigate} onBack={(kind) => back({ name: kind === 'EQUIPMENT' ? 'equipment' : 'simCards' })()} />
+          ) : null}
+          {route.name === 'assetForm' ? (
+            <AssetFormPage
+              id={route.id}
+              assignment={route.assignment}
+              draft={route.draft}
+              autoPrint={route.print ?? false}
+              onBack={back({ name: 'asset', id: route.id })}
+            />
+          ) : null}
+          {route.name === 'catalogue' ? <Catalogue item={route.item} status={route.status} navigate={navigate} /> : null}
+          {route.name === 'itemSets' ? <ItemSets navigate={navigate} /> : null}
+          {route.name === 'vault' ? <Vault selected={route.document} navigate={navigate} /> : null}
+          {route.name === 'replacements' ? <Replacements navigate={navigate} onBack={back({ name: 'home' })} /> : null}
+          {route.name === 'sharedLinks' ? <SharedLinks navigate={navigate} /> : null}
+          {route.name === 'account' ? <Account onSignOut={signOut} /> : null}
+          {route.name === 'help' ? (
+            <Suspense fallback={<Loading />}>
+              <Help />
+            </Suspense>
+          ) : null}
+          {route.name === 'history' ? (
+            <History
+              selected={route.order}
+              status={route.status}
+              navigate={navigate}
+              onOpenRecord={(id, print) => navigate({ name: 'record', id, print })}
+            />
+          ) : null}
+          {route.name === 'record' ? (
+            <RecordPage id={route.id} autoPrint={route.print ?? false} onBack={back({ name: 'history' })} />
+          ) : null}
         </SidebarSwitchContext>
       </main>
       <ConfirmPassword prompt={passwordPrompt} />
@@ -650,6 +672,7 @@ function NavLink({
   item = navItem,
   icon = navIcon,
   className,
+  flyout,
 }: {
   tab: Tab
   /** section: the page is one of the screens listed under it. */
@@ -661,15 +684,17 @@ function NavLink({
   icon?: string
   /** Placement, such as the phone bar's order. */
   className?: string | undefined
+  /** A section's own screens' links, the collapsed sidebar's flyout beside it. */
+  flyout?: ReactNode
 }) {
-  return (
+  const anchor = (
     <a {...link(r)} aria-current={current === 'section' ? 'true' : current ? 'page' : undefined} className={cn(item, className)}>
       <span className={cn(icon, 'relative')}>
         <Icon aria-hidden className="size-5 md:size-4" />
         {/* On the icon in the tab bar and rail; at the end of the row in the sidebar. */}
         {badge > 0 ? <Count n={badge} className="absolute -top-1 left-[calc(50%+0.25rem)] sidebar:hidden" /> : null}
       </span>
-      <span aria-hidden className={cn('max-w-full truncate px-0.5 sidebar:hidden', item === moreItem && 'max-md:hidden')}>
+      <span aria-hidden className={cn(railLabel, item === moreItem && 'max-md:hidden')}>
         {short}
       </span>
       <span className={cn('sr-only sidebar:not-sr-only', item === moreItem && 'max-md:not-sr-only')}>{label}</span>
@@ -680,6 +705,13 @@ function NavLink({
         </>
       ) : null}
     </a>
+  )
+  return flyout ? (
+    <NavFlyout label={label} screens={flyout}>
+      {anchor}
+    </NavFlyout>
+  ) : (
+    <NavTip label={label}>{anchor}</NavTip>
   )
 }
 

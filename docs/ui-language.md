@@ -117,8 +117,9 @@ Rules:
     are listed under **Workwear** there, and Employees comes below Company Assets. A click on Workwear or Company Assets shows or
     hides its list (a chevron says which), remembered per user on the device; closed,
     Workwear shows Orders' count of orders waiting for confirmation. **Collapse sidebar**,
-    an icon at the start of the page header, before the screen's title, makes it the rail for
-    more room beside it, and **Expand sidebar** there brings it back, remembered per user on
+    an icon at the start of the page header, before the screen's title, makes it a narrow
+    column of icons alone for more room beside it (each item's name a tooltip; Company
+    Assets' screens a flyout beside its icon), and **Expand sidebar** there brings it back, remembered per user on
     the device, in Administration too (WARE-75).
   - **Foot links**: at the foot of the rail and sidebar, and in More: Help, Keyboard
     shortcuts, the other app, Account, Sign out.

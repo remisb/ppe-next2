@@ -1,4 +1,8 @@
+import { PreviewCard } from '@base-ui/react/preview-card'
+import { type ReactElement, type ReactNode, createContext, useContext } from 'react'
+
 import { GavortEmblem } from './gavort-logo.tsx'
+import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip.tsx'
 import { cn } from '../lib/utils.ts'
 
 /*
@@ -9,10 +13,13 @@ import { cn } from '../lib/utils.ts'
  *                  with the other sections, the account and Sign out
  *   tablet (md)    a 5.5rem side rail: icon over a short label. It stays up to
  *                  xl so a landscape tablet (1024px) keeps room for tables
- *   desktop (xl)   a 15rem sidebar: icon beside the full label, or the rail
- *                  again while the user has collapsed it (WARE-75, SidebarSwitch in the page header)
- * So the classes say `sidebar:` and `rail:` (styles.css), never `xl:` and
- * `md:max-xl:`: the two follow the user's choice as well as the window.
+ *   desktop (xl)   a 15rem sidebar: icon beside the full label; or, collapsed
+ *                  (WARE-75, SidebarSwitch in the page header), a 4rem column
+ *                  of icons alone, each name a tooltip beside it (NavTip), a
+ *                  section's own screens a flyout (NavFlyout)
+ * So the classes say `sidebar:`, `rail:` (the tablet's rail and the collapsed
+ * sidebar) and `narrow:` (the collapsed sidebar alone; styles.css), never `xl:`
+ * and `md:max-xl:`: they follow the user's choice as well as the window.
  * The link's accessible name is always the full label, from its (visually
  * hidden) text rather than aria-label, which would also turn up in label
  * lookups such as a field's "Item Set".
@@ -34,13 +41,15 @@ export const navIcon = cn(
   'sidebar:group-hover:bg-transparent sidebar:group-aria-[current=page]:bg-transparent sidebar:group-aria-[current=true]:bg-transparent',
 )
 /**
- * A label the rail leaves out until the pointer (or the keyboard) reaches its item: a tooltip beside
- * the icon in the rail (from md to xl, and from xl while the sidebar is collapsed). The sidebar and the phone's panel show it as ordinary text.
+ * A label the tablet's rail leaves out until the pointer (or the keyboard) reaches its item: a tooltip
+ * beside the icon. The collapsed sidebar wraps the item in NavTip instead. The sidebar and the phone's panel show it as ordinary text.
  */
 export const railTip = cn(
   'rail:pointer-events-none rail:absolute rail:top-1/2 rail:left-full rail:z-50 rail:ml-2 rail:-translate-y-1/2',
   'rail:rounded-md rail:bg-foreground rail:px-2 rail:py-1 rail:text-xs rail:whitespace-nowrap rail:text-background',
   'rail:opacity-0 rail:transition-opacity rail:group-hover:opacity-100 rail:group-focus-visible:opacity-100',
+  // The collapsed sidebar names its items with NavTip instead; the words stay the item's name.
+  'narrow:sr-only',
 )
 /** A section under More: a full-width row in the phone's panel, a normal item in the rail and sidebar. */
 export const moreItem = cn(
@@ -53,6 +62,9 @@ export const moreIcon = cn(
   navIcon,
   'max-md:h-auto max-md:w-auto max-md:group-aria-[current=page]:bg-transparent max-md:group-aria-[current=true]:bg-transparent max-md:group-hover:bg-transparent',
 )
+/** A short label under the icon: the tablet's rail and the phone's bar show it, the sidebar and the collapsed sidebar do not. */
+export const railLabel = 'max-w-full truncate px-0.5 sidebar:hidden narrow:hidden'
+
 /**
  * A section's own screens, listed under it: in the desktop sidebar on a line
  * from the section's icon; in the rail as short centred links under the
@@ -61,6 +73,8 @@ export const moreIcon = cn(
 export const navSubList = cn(
   'ml-5 hidden flex-col gap-0.5 border-l border-border pl-2 md:flex',
   'rail:ml-0 rail:border-l-0 rail:pl-0',
+  // The collapsed sidebar shows them in the section's flyout (NavFlyout); the keyboard still reaches them here, shown while one has focus.
+  'narrow:not-focus-within:sr-only',
 )
 /** The same under a section in the phone's More panel, which has the room. */
 export const moreSubList = cn(navSubList, 'max-md:ml-[1.375rem] max-md:flex')
@@ -96,3 +110,63 @@ export function Brand({ name, to }: { name: string; to?: { href: string; label: 
   )
 }
 
+
+/** A screen's link in a NavFlyout: the sidebar's row, not the rail's centred words. */
+export const navFlyoutItem = cn(
+  'flex items-center rounded-md px-3 py-2 text-sm font-medium text-muted-foreground outline-none transition-colors',
+  'hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-accent aria-[current=page]:text-foreground',
+)
+
+/**
+ * Whether the sidebar is collapsed (WARE-75): the app gives it around its navigation, from @ppe/app-shell's
+ * useNavWidth, so NavTip and NavFlyout know to show anything. They show only from xl, so a tablet's rail is
+ * as it was whatever is saved.
+ */
+export const NavNarrowContext = createContext(false)
+
+/**
+ * An item's name beside it while the sidebar is collapsed, where the item is an icon alone: Base UI's tooltip,
+ * portalled, so the navigation's scroll does not clip it. The item keeps its own (visually hidden) name.
+ */
+export function NavTip({ label, children }: { label: string; children: ReactElement }) {
+  if (!useContext(NavNarrowContext)) return children
+  return (
+    <Tooltip>
+      <TooltipTrigger delay={0} render={children} />
+      <TooltipContent aria-hidden side="right" sideOffset={6} className="px-2 py-1 text-xs max-xl:hidden">
+        {label}
+      </TooltipContent>
+    </Tooltip>
+  )
+}
+
+/**
+ * A section with screens of its own while the sidebar is collapsed (Company Assets): its link still opens the
+ * first screen, and pointing at it (or focus) shows a flyout beside it with the section's name and its screens,
+ * the screens' links (navSubItem). Base UI's preview card, portalled, as NavTip's. The keyboard reaches the same
+ * screens in the list under the section (navSubList).
+ */
+export function NavFlyout({ label, screens, children }: { label: string; screens: ReactNode; children: ReactElement }) {
+  if (!useContext(NavNarrowContext)) return children
+  return (
+    <PreviewCard.Root>
+      <PreviewCard.Trigger delay={0} render={children} />
+      <PreviewCard.Portal>
+        <PreviewCard.Positioner className="isolate z-50 max-xl:hidden" side="right" align="start" sideOffset={6}>
+          <PreviewCard.Popup
+            data-slot="nav-flyout"
+            className={cn(
+              'flex w-48 flex-col gap-0.5 rounded-lg bg-popover p-1.5 text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none',
+              'data-[open]:animate-in data-[open]:fade-in-0 data-[closed]:animate-out data-[closed]:fade-out-0 motion-reduce:animate-none',
+            )}
+          >
+            <p aria-hidden className="px-3 pt-1 pb-1.5 text-xs font-medium text-muted-foreground">
+              {label}
+            </p>
+            {screens}
+          </PreviewCard.Popup>
+        </PreviewCard.Positioner>
+      </PreviewCard.Portal>
+    </PreviewCard.Root>
+  )
+}

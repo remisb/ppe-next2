@@ -45,10 +45,12 @@
 }
 
 /*
- * The Main nav's two desktop shapes (components/main-nav.tsx). `sidebar:` is the
- * labelled sidebar: from `xl`, unless the user switched it to narrow (WARE-75,
- * @ppe/app-shell's nav-width, <html data-nav="narrow">). `rail:` is the icon
- * rail: from `md` up to `xl`, and from `xl` when narrow. Use them, not `xl:` and
+ * The Main nav's shapes from `md` (components/main-nav.tsx). `sidebar:` is the
+ * labelled sidebar: from `xl`, unless the user collapsed it (WARE-75,
+ * @ppe/app-shell's nav-width, <html data-nav="narrow">). `rail:` is a column of
+ * icons: the tablet's rail (`md` to `xl`, a short label under each icon) and
+ * the collapsed sidebar. `narrow:` is the collapsed sidebar alone (`xl`,
+ * collapsed): icons only, their names as tooltips. Use them, not `xl:` and
  * `md:max-xl:`, for the navigation only; a screen's own layout follows the window.
  */
 @custom-variant sidebar {
@@ -62,6 +64,14 @@
   @media (48rem <= width < 80rem) {
     @slot;
   }
+  @media (width >= 80rem) {
+    &:where(:root[data-nav=narrow], :root[data-nav=narrow] *) {
+      @slot;
+    }
+  }
+}
+/* After rail:, so the collapsed sidebar's own classes win over the rail's. */
+@custom-variant narrow {
   @media (width >= 80rem) {
     &:where(:root[data-nav=narrow], :root[data-nav=narrow] *) {
       @slot;
