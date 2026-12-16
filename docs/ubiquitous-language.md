@@ -238,14 +238,15 @@ Rules for using it:
 ### People (screen)
 - **Brief:** the list of everyone the app keeps, employees, candidates and former employees,
   and the navigation's link to it (WARE-83; it was **Employees**).
-- **Detail:** its tabs are **All** (everyone; it was People), **Employees** (employed now),
-  **Migris**, **Candidates** and **Former**. Its address is `/people` (an employee beside it
-  `/people/<id>`, the page `/people/<id>/page`); the old `/employees` addresses still open the
-  same screens. Only the screen and its link are People: a record is still an
+- **Detail:** its tabs are **All** (everyone; it was People), **Employed** (employed now; it was
+  Employees), **Candidates**, **Former** and **Migris**, in that order (WARE-85). Its address is
+  `/people` (an employee beside it `/people/<id>`, the page `/people/<id>/page`); the old
+  `/employees` addresses still open the same screens. Only the screen and its link are People: a record is still an
   [employee](#employee) (**Add New Employee**, **Merge Employees**), and a shared link's kind
   is still Employees. Not "Persons", not "Staff".
 - **Code:** the route `employees` (`ww/lib/router.ts`), `routes/employees.tsx`, i18n
-  `t.shell.employees`, `t.employees.title`, `t.employment.tabs.people` (All).
+  `t.shell.employees`, `t.employees.title`, `t.employment.tabs.people` (All),
+  `t.employment.tabs.employee` (Employed).
   **UI:** People / Žmonės / Люди.
 
 ### Company
@@ -1752,7 +1753,7 @@ confirmation page, hand-over mode and the Items Given Record stay English / Russ
 | Clear order | Išvalyti užsakymą | Очистить заказ |
 | Orders | Užsakymai | Заказы |
 | People (the screen; was Employees) | Žmonės | Люди |
-| Employees / Candidates / Former (tabs) | Darbuotojai / Kandidatai / Buvę | Сотрудники / Кандидаты / Бывшие |
+| Employed / Candidates / Former (tabs) | Dirbantys / Kandidatai / Buvę | Работающие / Кандидаты / Бывшие |
 | All (tab: everyone) / Migris (tab) / Most urgent first | Visi / Migris / Skubiausi pirmi | Все / Migris / Сначала самые срочные |
 | Waiting (time) / Indicative decision / Late / wk | Laukimo trukmė / Orientacinė sprendimo data / Vėluojama / sav. | Время ожидания / Ориентировочная дата решения / Опоздание / нед. |
 | Valid until / Migris: ends … / Migris: ended … | Galioja iki / Migris: baigiasi … / Migris: baigėsi … | Действует до / Migris: истекает … / Migris: истекло … |
@@ -1997,7 +1998,7 @@ Document Vault (decided, not built; ADR 0008):
 | SIM card, SIM Card (in the UI), SIM kortelė, SIM-карта | **SIM**, **SIMs** | Since 2026-10-10 the screens say SIM; the code and these docs may still say SIM card. |
 | ICCID (on screen) | **SIM No.** | The code checks an ICCID; people know the number on the card. |
 | "employee" for a user | **user**, **staff member**, **the employee role** | An Employee receives workwear and never signs in. |
-| Employees (for the screen or its link), the Employees list | **People**, the People list | Since WARE-83 the screen lists everyone, candidates and former employees too; **Employees** is its tab of those employed now. |
+| Employees (for the screen or its link), the Employees list | **People**, the People list | Since WARE-83 the screen lists everyone, candidates and former employees too; its tab of those employed now is **Employed** (WARE-85). |
 | applicant, recruit, prospect | **candidate** | The record of a person not employed yet; "applicant" suggests a hiring process the app does not have. |
 | competency, skill matrix, skill tag (for the lists) | **qualifications**, **tag**, **tag group** | One word each: the lists are the qualifications topology, a choice is a tag. A certificate is a paper with an expiry, a later step. |
 | employer, organisation, legal entity (for the employing company) | **company** | A supplier is a company too: say **supplier** for one items are bought from. |

@@ -3,7 +3,7 @@ import type { EmploymentText } from '../en/employment'
 /** Трудоустройство: компании, в которых работает человек, и его статус. */
 export const employment: EmploymentText = {
   status: { employee: 'Сотрудник', candidate: 'Кандидат', former: 'Бывший сотрудник' },
-  tabs: { people: 'Все', employee: 'Сотрудники', candidate: 'Кандидаты', former: 'Бывшие' },
+  tabs: { people: 'Все', employee: 'Работающие', candidate: 'Кандидаты', former: 'Бывшие' },
   tabHelp: {
     people: { body: 'Все: сотрудники, кандидаты и бывшие сотрудники.', note: 'Удалённые сотрудники не показаны; их прошлые заказы сохраняются.' },
     employee: { body: 'Люди, которые сейчас работают в одной из компаний.', note: 'Удалённые сотрудники не показаны; их прошлые заказы сохраняются.' },

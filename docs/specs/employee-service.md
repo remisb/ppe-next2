@@ -152,8 +152,9 @@ Events, on the employee (each names the period, `employment_id`, and its company
 | `employee.employment_ended` | after: the period with its `ended_on` |
 | `employee.employment_removed` | before: the period |
 
-On screen: the Employees list's tabs **People** (everyone, where the list opens; WARE-72), **Employees**,
-**Migris** (Migris, above), **Candidates** and **Former** (with counts, each status's badge on a row
+On screen: the People list's tabs **All** (everyone, where the list opens; WARE-72, People until WARE-83),
+**Employed** (Employees until WARE-85), **Candidates**, **Former** and **Migris** (Migris, above; after Former
+since WARE-85) (with counts, each status's badge on a row
 where statuses mix;
 **Missing a size** counts anyone not a former employee), a **Company** column and filter when
 there is more than one company (not on Candidates and Former), and Status and Company in Export
@@ -212,7 +213,7 @@ WARE-71's candidates only of the day before).
   Update Migris… once submitted. The Employees list shows the same tag after each name, by the same rules; there
   the row opens the record on a click, so the tag tells the rest on pointing or keyboard focus
   only (a tooltip, as a row's status badges do), and a tap opens the record.
-- The Employees list's **Migris** tab (WARE-72), after **Employees**, to a reader of the profile, lists
+- The People list's **Migris** tab (WARE-72), after **Former** (WARE-85), to a reader of the profile, lists
   everyone waiting, whose answer is not in (until Update Migris… records **Approved** or
   **Rejected** *and* the day Migris answered; approved without a day stays), and, since WARE-73,
   everyone whose permit is ending or has ended (`onMigrisList`). It opens with the most urgent first
