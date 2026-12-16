@@ -450,7 +450,7 @@ Lithuanian or Russian label wraps rather than overflow.
 ### Header action, row action, task button
 - **Header action**: an action in a screen's toolbar; the primary is its main one
   ("+ Add Item").
-- **Row action**: the one everyday action shown on a list row or card (Edit Sizes, Edit,
+- **Row action**: the one everyday action shown on a list row or card (Edit,
   Give SIM, Reorder); the rest under ⋯. A row that opens a page or pane shows no buttons
   while stacked: its actions are on that page.
 - **Task button**: the one button on a Needs you row that does the task (Send link,

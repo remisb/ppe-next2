@@ -6,7 +6,6 @@ import { useApi, useSession } from '@ppe/app-shell'
 import { IssueBadge } from '@ppe/ui/components/issue-badge'
 import { Button } from '@ppe/ui/components/button'
 import { Field, Input, Select, controlProps } from '@ppe/ui/components/field'
-import { FormSheet, FormSheetActions } from '@ppe/ui/components/form-sheet'
 import { RowActions } from '@ppe/ui/components/action-menu'
 import { SortMenu, SortableHead } from '@ppe/ui/components/sortable'
 import { ActionError, Loaded, PageHeader } from '@ppe/ui/components/states'
@@ -30,7 +29,7 @@ import { EmployeeForm } from '@/components/employee-form'
 import { MergeEmployeesSheet } from '@/components/merge-employees-sheet'
 import { t } from '@/i18n'
 import { QualificationsFilter } from '@/components/qualifications-filter'
-import { isMissingASize, missingSizes } from '@/lib/missing-sizes'
+import { isMissingASize } from '@/lib/missing-sizes'
 import { cn } from '@ppe/ui/lib/utils'
 import { EmployeeAvatar } from '@/components/employee-photo'
 import { addPhotos, photoRefusal, useRowFileDrop } from '@/lib/photo-drop'
@@ -43,25 +42,23 @@ import { todayIn } from '@/lib/assets'
 import { migrisView, mostUrgentFirst, onMigrisList } from '@/lib/migris'
 import { employeeFacts, missingLabel } from '@/lib/records'
 import { type NavigateOptions, type Route, linkOpening } from '@/lib/router'
-import { clothingBandValue, clothingBands, clothingSizeLabel, formatSize } from '@/lib/utils'
+import { clothingBandValue, clothingBands } from '@/lib/utils'
 
 /** An employee's key in the selection; a module constant, so the hook's memos hold. */
 const employeeId = (e: Employee) => e.id
 
-type EmployeeSort = 'name' | 'company' | 'code' | 'height' | 'clothing' | 'shoes'
+// The sizes are not columns (WARE-84): they are on the employee's page, and a missing one is flagged beside the name.
+type EmployeeSort = 'name' | 'company' | 'code'
 
 /** Fixed column widths; the name takes the rest. */
-// The company only where the table has the room (72rem): beside the sizes it would squeeze the names.
-const employeeWidths: Partial<Record<EmployeeSort, string>> = { company: 'hidden w-44 @6xl/table:table-cell', code: 'w-32', height: 'w-24', clothing: 'w-40', shoes: 'w-32' }
+// The company only where the table has the room (72rem): narrower, it would squeeze the names and their qualifications.
+const employeeWidths: Partial<Record<EmployeeSort, string>> = { company: 'hidden w-44 @6xl/table:table-cell', code: 'w-32' }
 
 // A function, so the labels are read in the language in use.
 const employeeColumns = (): SortColumn<EmployeeSort>[] => [
   { key: 'name', label: t.employees.name, kind: 'text' },
   { key: 'company', label: t.employment.company, kind: 'text' },
   { key: 'code', label: t.employees.code, kind: 'text' },
-  { key: 'height', label: t.employees.height, kind: 'number' },
-  { key: 'clothing', label: t.employees.clothing, kind: 'size' },
-  { key: 'shoes', label: t.employees.shoes, kind: 'size' },
 ]
 
 export function Employees({
@@ -97,7 +94,6 @@ export function Employees({
     },
     onManage: () => navigate({ name: 'sharedLinks' }),
   }
-  const managesSizes = session.can('employee.size.write')
   const managesProfile = session.can('employee.profile.write')
   const merges = session.can('employee.employee.merge')
   const employees = useLoad(() => client.employees.list())
@@ -138,10 +134,9 @@ export function Employees({
   const [company, setCompany] = useState('')
   const companyShown = severalCompanies && tab !== 'candidate' && tab !== 'former'
   const columns = employeeColumns().filter((c) =>
-    c.key === 'company' ? severalCompanies && tab !== 'candidate' && tab !== 'former' : c.key === 'code' ? seesProfile : c.key === 'name' || seesSizes,
+    c.key === 'company' ? severalCompanies && tab !== 'candidate' && tab !== 'former' : c.key !== 'code' || seesProfile,
   )
   const [editing, setEditing] = useState<Employee | 'new' | null>(null)
-  const [sizing, setSizing] = useState<Employee | null>(null)
   const action = useAction()
   // Newest first until a column is sorted (WARE-55); a third click on it returns there.
   const [sort, setSort] = useState<SortState<EmployeeSort> | null>(null)
@@ -157,7 +152,7 @@ export function Employees({
         (!isFiltering(qualificationFilter) ||
           (!!qualifications.data && matchesFilter(qualifications.data.topology, qualifications.data.held.get(e.id) ?? [], qualificationFilter))),
     )
-    // Clothing (EU) and shoe sizes are numbers, so they sort as numbers. Migris opens with the most urgent first.
+    // Migris opens with the most urgent first.
     return sortRows(tab === 'migris' ? mostUrgentFirst(matching, today) : newestFirst(matching), sort, (e, key) => {
       switch (key) {
         case 'name':
@@ -166,12 +161,6 @@ export function Employees({
           return e.company?.name ?? null
         case 'code':
           return e.code
-        case 'height':
-          return e.height_cm
-        case 'clothing':
-          return e.clothing_size
-        case 'shoes':
-          return e.shoe_size ? Number(e.shoe_size) : null
       }
     })
   }, [employees.data, filter, tab, onlyMissing, company, companyShown, sort, today, qualificationFilter, qualifications.data])
@@ -341,7 +330,7 @@ export function Employees({
             name (a missing size flagged beside it), then code and saved sizes,
             then the note, if any, on a third line.
             A row opens the employee, whose page holds Edit Sizes, New order and
-            Delete; the table keeps Edit Sizes and ⋯ on each row.
+            Delete; the table keeps ⋯ on each row (WARE-84: no size columns, no Edit Sizes).
           */
           <Table stack="list" fixed stickyHead sortControl={<SortMenu columns={columns} {...sortProps} {...(tab === 'migris' ? { noneLabel: t.migris.mostUrgentFirst } : {})} />}>
             <TableHeader>
@@ -355,12 +344,11 @@ export function Employees({
                 {columns.map((c) => (
                   <SortableHead key={c.key} column={c} className={employeeWidths[c.key]} {...sortProps} />
                 ))}
-                <TableHead className="w-44 text-right">{selection.active ? null : t.employees.actions}</TableHead>
+                <TableHead className="w-24 text-right">{selection.active ? null : t.employees.actions}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {shown.map((e) => {
-                const missing = seesSizes ? missingSizes(e) : { clothing: false, shoes: false }
                 const flag = seesSizes ? missingLabel(e) : undefined
                 return (
                   <TableRow
@@ -407,6 +395,10 @@ export function Employees({
                             {mixed ? <StatusBadge status={e.status} className="ml-2 align-middle stacked:ml-0" /> : null}
                             {/* Migris, as on the record (lib/migris.ts), to a reader of the profile. */}
                             {seesProfile ? <MigrisTag migris={e.migris} view={migrisView(e, today)} className="ml-2 align-middle stacked:ml-0" /> : null}
+                            {/* A missing size, in the table, where its column used to flag it (WARE-84). */}
+                            {flag ? (
+                              <IssueBadge label={flag} variant="destructive" issues={[t.employees.missingTitle]} className="ml-2 align-middle stacked:hidden" />
+                            ) : null}
                           </span>
                           {/* The company under the name where its column has no room. */}
                           {e.company && columns.some((c) => c.key === 'company') ? (
@@ -426,7 +418,7 @@ export function Employees({
                           ))}
                         </div>
                       </div>
-                      {/* Stacked, the sizes Create Order will ask for; the table flags them in their columns. */}
+                      {/* Stacked, the sizes Create Order will ask for at the end of the line; the table flags them beside the name. */}
                       {flag ? (
                         <IssueBadge label={flag} variant="destructive" issues={[t.employees.missingTitle]} className="hidden shrink-0 stacked:inline-flex" />
                       ) : null}
@@ -452,27 +444,12 @@ export function Employees({
                     ) : null}
                     {columns.some((c) => c.key === 'company') ? <TableCell className="hidden truncate @6xl/table:table-cell stacked:hidden">{e.company?.name ?? '–'}</TableCell> : null}
                     {seesProfile ? <TableCell className="stacked:hidden">{e.code ?? '–'}</TableCell> : null}
-                    {seesSizes ? (
-                      <>
-                        {/* A height alone is not needed once the clothing size is saved, so then its badge is grey. */}
-                        <TableCell className="stacked:hidden">{e.height_cm ? t.employees.heightCm(e.height_cm) : <MissingBadge optional={!missing.clothing} />}</TableCell>
-                        <TableCell className="stacked:hidden">{missing.clothing ? <MissingBadge /> : clothingSizeLabel(bands, e.clothing_size)}</TableCell>
-                        <TableCell className="stacked:hidden">{missing.shoes ? <MissingBadge /> : formatSize(e.shoe_size)}</TableCell>
-                      </>
-                    ) : null}
                     <TableCell aria-hidden className="hidden stacked:col-start-3 stacked:flex stacked:[grid-row:1/span_3]">
                       <ChevronRight className="size-4 text-muted-foreground" />
                     </TableCell>
                     <TableCell className="text-right whitespace-nowrap stacked:hidden">
-                      {/* In select mode the row's own actions step aside: a click ticks the row. */}
-                      {selection.active ? null : managesSizes ? (
-                        <>
-                          <Button size="sm" variant="outline" onClick={() => setSizing(e)}>
-                            {t.employees.editSizes}
-                          </Button>{' '}
-                        </>
-                      ) : null}
-                      {/* The employee's own actions, as the employee's page has them (employeeActions). */}
+                      {/* The employee's own actions, as the employee's page has them (employeeActions);
+                          in select mode they step aside: a click ticks the row. */}
                       {selection.active ? null : (
                         <RowActions
                           label={t.common.moreActions(e.full_name)}
@@ -528,21 +505,6 @@ export function Employees({
           setPaneVersion((v) => v + 1)
         }}
       />
-      <EditSizes
-        employee={sizing}
-        sizes={sizes.data}
-        onClose={() => setSizing(null)}
-        onSaved={() => {
-          const saved = sizing
-          setSizing(null)
-          employees.reload()
-          // Edit Sizes from the list is a correction too: the employee opens (WARE-56).
-          if (saved) {
-            open(saved.id)
-            setPaneVersion((v) => v + 1)
-          }
-        }}
-      />
     </ListDetail>
   )
 }
@@ -556,8 +518,8 @@ export function MissingBadge({ optional = false }: { optional?: boolean }) {
 }
 
 /**
- * The sizes being edited for `employee` (null: none), reset whenever it changes. Shared by the
- * Edit Sizes sheet and the employee page, which edits them in place.
+ * The sizes being edited for `employee` (null: none), reset whenever it changes. The employee
+ * page's Edit Sizes, which edits them in place (the list's sheet went with WARE-84).
  */
 export function useSizesDraft(employee: Employee | null, onSaved: () => void) {
   const { client } = useApi()
@@ -646,36 +608,6 @@ export function SizeFields({ draft, sizes, autoFocus }: { draft: SizesDraft; siz
         )}
       </Field>
     </>
-  )
-}
-
-/** Edit Sizes: changes defaults for future resolutions only. */
-export function EditSizes({
-  employee,
-  sizes,
-  onClose,
-  onSaved,
-}: {
-  employee: Employee | null
-  sizes: Sizes | undefined
-  onClose: () => void
-  onSaved: () => void
-}) {
-  const draft = useSizesDraft(employee, onSaved)
-
-  return (
-    <FormSheet
-      open={employee !== null}
-      onClose={onClose}
-      title={t.employees.editSizesTitle(employee?.full_name ?? '')}
-      description={t.employees.futureOnly}
-footer={<FormSheetActions form="sizes-form" onCancel={onClose} busy={draft.busy} />}
-    >
-      <form id="sizes-form" onSubmit={draft.submit} className="grid gap-4 sm:grid-cols-3">
-        <SizeFields draft={draft} sizes={sizes} />
-        {draft.error ? <p role="alert" className="text-sm text-destructive sm:col-span-3">{draft.error}</p> : null}
-      </form>
-    </FormSheet>
   )
 }
 

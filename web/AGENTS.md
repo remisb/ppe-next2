@@ -429,8 +429,8 @@ The workwear app is the reference.
   field (⌘K / Ctrl+K excepted) or while a dialog is open. A screen's main search field
   carries `data-shortcut="search"` so `/` reaches it. Every shortcut has a visible way to do
   the same with a pointer; the ⌘K palette also opens from Search in the sidebar and More.
-- **Row actions**: one visible everyday action per row or card at most (Edit Sizes,
-  Edit), the rest in a ⋯ menu (`RowActions` from the record's action model where it has
+- **Row actions**: one visible everyday action per row or card at most (Edit,
+  Give SIM), the rest in a ⋯ menu (`RowActions` from the record's action model where it has
   one, `docs/ux/record-actions.md`; else `MoreActions`), destructive ones last and asking first
   (Delete, Deactivate, and Reset password on Users; Delete order in Orders' order pane,
   for the manager role only). A record with its own page (an
