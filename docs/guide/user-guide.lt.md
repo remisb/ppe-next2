@@ -153,11 +153,11 @@ Datos įraše ir Įmonės turto atspausdintuose bei PDF išdavimo aktuose rašom
 
 ![Dvikalbis išdavimo įrašas](../../web/apps/workwear/public/help-img/lt/desktop/record.png)
 
-## 9. Darbuotojai
+## 9. Žmonės
 
-Sąraše matyti kiekvieno darbuotojo dydžiai ir pastabos. Darbuotojai, kuriems trūksta dydžio, pažymėti. Ilga pastaba sutrumpinama iki vienos eilutės; visą ją matysite užvedę žymeklį arba atidarę darbuotoją. Kai kuriam nors trūksta dydžio, **Visi** ir **Trūksta dydžio** virš sąrašo pasirenka, kas rodoma; užvedę žymeklį ant vieno, matysite, ką jis rodo. Pirmiausia rodomi naujausiai pridėti darbuotojai. Norėdami rikiuoti pagal kitą stulpelį, pasirinkite jo antraštę arba rikiavimo mygtuką virš sąrašo, kai antraštės paslėptos; trečią kartą pasirinkus tą pačią antraštę grįžtama į **Naujausi pirmiau**.
+Sąraše matyti visi programoje esantys žmonės, kiekvieno įmonė, kodas ir pastabos; tie, kuriems trūksta dydžio, pažymėti šalia vardo, o jų dydžiai – jų įraše. Ilga pastaba sutrumpinama iki vienos eilutės; visą ją matysite užvedę žymeklį arba atidarę darbuotoją. Skirtukai virš sąrašo pasirenka, kas rodoma: **Visi**, **Dirbantys**, **Kandidatai**, **Buvę**, **Migris** ir, kai kuriam nors trūksta dydžio, **Trūksta dydžio**; užvedę žymeklį ant skirtuko, matysite, ką jis rodo. Pirmiausia rodomi naujausiai pridėti žmonės. Norėdami rikiuoti pagal kitą stulpelį, pasirinkite jo antraštę arba rikiavimo mygtuką virš sąrašo, kai antraštės paslėptos; trečią kartą pasirinkus tą pačią antraštę grįžtama į **Naujausi pirmiau**.
 
-Iš sąrašo **Darbuotojai** darbuotojas atidaromas šalia jo: `J` ir `K` pereina prie kito ar ankstesnio, `Esc` uždaro. Iš bet kur kitur, pavyzdžiui, iš užsakymo, jo turimos SIM ar daikto, **Reikia pakeisti**, suvestinės ar **Paieška** rezultatų, atsiveria **darbuotojo puslapis**: tas pats įrašas per visą ekrano plotį, kairėje – kas jam išduota ir ką jis turi, dešinėje – jo dydžiai, nuotraukos ir dokumentai. Nuoroda virš vardo, pavyzdžiui, **← WE-000010**, grąžina ten, iš kur atėjote. Šalia sąrašo jo puslapį atveria ir **Atidaryti puslapį**, taip pat sąraše esantis vardas, atidarytas naujame skirtuke.
+Iš sąrašo **Žmonės** darbuotojas atidaromas šalia jo: `J` ir `K` pereina prie kito ar ankstesnio, `Esc` uždaro. Iš bet kur kitur, pavyzdžiui, iš užsakymo, jo turimos SIM ar daikto, **Reikia pakeisti**, suvestinės ar **Paieška** rezultatų, atsiveria **darbuotojo puslapis**: tas pats įrašas per visą ekrano plotį, kairėje – kas jam išduota ir ką jis turi, dešinėje – jo dydžiai, nuotraukos ir dokumentai. Nuoroda virš vardo, pavyzdžiui, **← WE-000010**, grąžina ten, iš kur atėjote. Šalia sąrašo jo puslapį atveria ir **Atidaryti puslapį**, taip pat sąraše esantis vardas, atidarytas naujame skirtuke.
 
 Prie kiekvieno darbuotojo rodoma:
 
@@ -170,6 +170,12 @@ Prie kiekvieno darbuotojo rodoma:
 Skiltys po dydžiais iš pradžių suskleistos, o jų pavadinimuose nurodyta, kiek jose įrašų; pasirinkite pavadinimą, kad skiltį atidarytumėte ar suskleistumėte.
 
 **Redaguoti** prie **Dydžiai** paverčia dydžius laukais tiesiog čia: **Išsaugoti** išsaugo juos būsimiems užsakymams, **Atšaukti** palieka, kaip buvo. Raudonas **Trūksta** atidaro to dydžio lauką. Pageidaujama kalba keičiama taip pat.
+
+Žyma **Migris** šalia vardo rodo, kaip sekasi su žmogaus dokumentais Migris, Lietuvos migracijos informacinėje sistemoje. Dar nepateiktas kandidatas turi pilką **Migris**. Laukiant atsakymo ji rodo savaites nuo pateikimo pusės savaitės žingsniu, pvz., **Migris 2,5 sav.**: iki 4 savaičių žalia, nuo 4 iki 4,5 geltona, nuo 5 raudona. Gavus atsakymą žyma dingsta, kol iki leidimo pabaigos lieka 60 dienų: tada ji rodo **Migris: baigiasi** ir dieną, o praėjus – **Migris: baigėsi**. Užveskite žymeklį ant žymos arba bakstelėkite ją: matysite pateikimo dieną, laukimo trukmę, **Orientacinę sprendimo datą** (pateikimas plius 28 dienos) arba, jai praėjus, kiek **Vėluojama**, atsakymą, dieną **Galioja iki** ir pastabas. Sąraše **Žmonės** ta pati žyma rodoma po vardo.
+
+Meniu **Veiksmai** pasirinkus **Pateikti į Migris…** įrašoma diena, kai dokumentai pateikti, bet kuriam žmogui: kandidatui arba darbuotojui, kurio leidimas baigiasi ir kuris prašo jį pratęsti. Būsena tampa **Laukiama**. Tada **Atnaujinti Migris…** įrašo Migris atsakymą: būseną, atsakymo dieną (pasirinkus atsakymą įrašoma šiandiena) ir pastabas, o su **Patvirtinta** – leidimo dieną **Galioja iki**. Pateikus dar kartą viskas pradedama iš naujo: būsena vėl **Laukiama**, atsakymas ir pastabos išvalomi, bet leidimo diena **Galioja iki** išlieka iki naujo patvirtinimo. Leidimas, kuris baigiasi per 60 dienų, rodomas ir skiltyje **Reikia dėmesio** su **Pateikti į Migris…**.
+
+Sąrašas **Žmonės** atsidaro skirtuke **Visi**: visi – darbuotojai, kandidatai ir buvę darbuotojai, kandidatai ir buvę darbuotojai pažymėti. **Dirbantys** rodo šiuo metu dirbančius. **Migris**, po **Buvę**, rodo laukiančius Migris atsakymo ir tuos, kurių leidimas baigiasi ar baigėsi; skubiausi pirmi. Žmogus iš jo dingsta, kai **Atnaujinti Migris…** įrašo **Patvirtinta** arba **Atmesta** ir Migris atsakymo dieną, o leidimas galioja ilgiau nei 60 dienų.
 
 *Tik administratoriams ir vadovams:*
 
@@ -189,7 +195,7 @@ Prieš pridėdama žmogų, programa patikrina, ar jo jau nėra: tas pats vardas 
 
 *Tik administratoriams ir vadovams:*
 
-Kai vienas žmogus turi du įrašus, ekrane **Darbuotojai** virš sąrašo rodoma, kurie du darbuotojai gali būti tas pats žmogus. **Peržiūrėti** atveria jiems langą **Sujungti darbuotojus**; **Ne tas pats žmogus** nustoja apie šiuos du klausti. Taip pat galite pasirinkti **Sujungti su…** po **⋯** darbuotojo puslapyje.
+Kai vienas žmogus turi du įrašus, ekrane **Žmonės** virš sąrašo rodoma, kurie du darbuotojai gali būti tas pats žmogus. **Peržiūrėti** atveria jiems langą **Sujungti darbuotojus**; **Ne tas pats žmogus** nustoja apie šiuos du klausti. Taip pat galite pasirinkti **Sujungti su…** po **⋯** darbuotojo puslapyje.
 
 1. Eilutėje **Palikti įrašą** pasirinkite, kurį įrašą palikti. Kitas pašalinamas.
 2. Kiekvienoje eilutėje pasirinkite, kurią reikšmę palikti: vardą, kodą, ūgį, dydžius ir pageidaujamą kalbą. Paliekamos abiejų įrašų pastabos.
@@ -200,7 +206,7 @@ Kai vienas žmogus turi du įrašus, ekrane **Darbuotojai** virš sąrašo rodom
 
 ![Langas „Sujungti darbuotojus“: paliekamas įrašas ir kiekvienos eilutės reikšmė](../../web/apps/workwear/public/help-img/lt/desktop/merge-employees.png)
 
-![Darbuotojų sąrašas](../../web/apps/workwear/public/help-img/lt/desktop/employees.png)
+![Žmonių sąrašas](../../web/apps/workwear/public/help-img/lt/desktop/employees.png)
 ![Iš darbuotojų sąrašo atidarytas darbuotojas su išduotomis prekėmis](../../web/apps/workwear/public/help-img/lt/desktop/employee.png)
 
 ![Darbuotojo puslapis: išduotos prekės šalia jo dydžių, nuotraukų ir dokumentų](../../web/apps/workwear/public/help-img/lt/desktop/employee-page.png)
@@ -228,11 +234,11 @@ Languose **Pridėti prekę** ir **Redaguoti prekę** pasirinkite **Tiekėją** i
 
 ## 11. Sąrašo eksportas
 
-**Eksportuoti** išsaugo sąrašą kaip failą skaičiuoklei: **Excel (.xlsx)** arba **CSV**. Šis mygtukas yra ekranų **Užsakymai**, **Darbuotojai**, **Prekių katalogas**, **SIM kortelės** ir **Įranga** viršuje. Ekranuose **Prekių rinkiniai**, **Reikia pakeisti** ir darbuotojo **Išduotos prekės** jis iš karto atveria langą **Eksportuoti** su visomis eilutėmis.
+**Eksportuoti** išsaugo sąrašą kaip failą skaičiuoklei: **Excel (.xlsx)** arba **CSV**. Šis mygtukas yra ekranų **Užsakymai**, **Žmonės**, **Prekių katalogas**, **SIM kortelės** ir **Įranga** viršuje. Ekranuose **Prekių rinkiniai**, **Reikia pakeisti** ir darbuotojo **Išduotos prekės** jis iš karto atveria langą **Eksportuoti** su visomis eilutėmis.
 
 **Eksportuoti** rodomas tik tada, kai bent viena jūsų rolė turi teisę **Eksportuoti duomenis**. Ją turi **Administratorius**, **Vadovas** ir **Darbuotojas**, o administratorius gali ją suteikti kitoms rolėms ekrane **Rolės ir teisės**. Be jos jokiame sąraše **Eksportuoti** nėra.
 
-Sąrašo viršuje pasirinkite **Eksportuoti**. Šalia eilučių atsiranda žymimieji langeliai, o juosta virš sąrašo nurodo, ką darote ir kiek eilučių pažymėta, pavyzdžiui, **Eksportuoti: Darbuotojai · Pažymėta 3**. Kol ji rodoma, spustelėjus eilutę ji pažymima, o ne atidaroma, o pačios eilutės mygtukai paslepiami. Langelis stulpelio viršuje pažymi visas rodomas eilutes.
+Sąrašo viršuje pasirinkite **Eksportuoti**. Šalia eilučių atsiranda žymimieji langeliai, o juosta virš sąrašo nurodo, ką darote ir kiek eilučių pažymėta, pavyzdžiui, **Eksportuoti: Žmonės · Pažymėta 3**. Kol ji rodoma, spustelėjus eilutę ji pažymima, o ne atidaroma, o pačios eilutės mygtukai paslepiami. Langelis stulpelio viršuje pažymi visas rodomas eilutes.
 
 - **Eksportuoti 3…** eksportuoja jūsų pažymėtas eilutes.
 - **Eksportuoti visas 142…** eksportuoja visas eilutes, kurias palieka skirtukas ir paieška. Ekranuose **Užsakymai**, **SIM kortelės** ir **Įranga**, kurie rodo po puslapį, tai **Eksportuoti visas 70 atitinkančias…**: visi puslapiai, atitinkantys filtrus.
@@ -240,7 +246,7 @@ Sąrašo viršuje pasirinkite **Eksportuoti**. Šalia eilučių atsiranda žymim
 
 Išeiti galima ir `Esc`.
 
-Lange **Eksportuoti** nurodytos jūsų pasirinktos eilutės, pavyzdžiui, **Pažymėta: 3**; **Keisti** grąžina į sąrašą pasirinkti iš naujo. Pažymėkite norimus stulpelius (ekrane rodomi jau pažymėti), pasirinkite **Excel (.xlsx)** arba **CSV**, tada **Eksportuoti (3)**. Failas, pavyzdžiui, `Darbuotojai 2026-11-20.xlsx`, atsisiunčiamas su eilutėmis sąrašo tvarka ir stulpelių pavadinimais jūsų kalba. Jame tik tai, ką matote ekrane.
+Lange **Eksportuoti** nurodytos jūsų pasirinktos eilutės, pavyzdžiui, **Pažymėta: 3**; **Keisti** grąžina į sąrašą pasirinkti iš naujo. Pažymėkite norimus stulpelius (ekrane rodomi jau pažymėti), pasirinkite **Excel (.xlsx)** arba **CSV**, tada **Eksportuoti (3)**. Failas, pavyzdžiui, `Žmonės 2026-11-20.xlsx`, atsisiunčiamas su eilutėmis sąrašo tvarka ir stulpelių pavadinimais jūsų kalba. Jame tik tai, ką matote ekrane.
 
 *Tik administratoriams:*
 
@@ -248,9 +254,9 @@ Lange **Eksportuoti** nurodytos jūsų pasirinktos eilutės, pavyzdžiui, **Paž
 
 ## 12. Kelių darbuotojų bendrinimas
 
-Norėdami nusiųsti kelių žmonių duomenis kam nors už programos ribų, pavyzdžiui, tiekėjui, naudokite langą **Eksportuoti** ekrane **Darbuotojai**. Skiltyje **Kaip** šalia failų yra du būdai bendrinti iki 10 žmonių: **Kopijuoti kaip tekstą** ir **Bendrinimo nuoroda**.
+Norėdami nusiųsti kelių žmonių duomenis kam nors už programos ribų, pavyzdžiui, tiekėjui, naudokite langą **Eksportuoti** ekrane **Žmonės**. Skiltyje **Kaip** šalia failų yra du būdai bendrinti iki 10 žmonių: **Kopijuoti kaip tekstą** ir **Bendrinimo nuoroda**.
 
-Ekrano **Darbuotojai** viršuje pasirinkite **Eksportuoti**, pažymėkite žmones, tada **Eksportuoti 3…**. Pažymėkite stulpelius, kuriuos norite nusiųsti, ir pasirinkite būdą.
+Ekrano **Žmonės** viršuje pasirinkite **Eksportuoti**, pažymėkite žmones, tada **Eksportuoti 3…**. Pažymėkite stulpelius, kuriuos norite nusiųsti, ir pasirinkite būdą.
 
 - **Kopijuoti kaip tekstą** nukopijuoja žmones kaip paprastą tekstą, vieną po kito, su eilute kiekvienam stulpeliui, pavyzdžiui, **Avalynės dydis: 43**. Įklijuokite jį į el. laišką arba WhatsApp pokalbį. Programoje niekas neišsaugoma. Jei naršyklė nenukopijuoja, tekstas parodomas pažymėtas, kad nukopijuotumėte patys.
 - **Bendrinimo nuoroda** sukuria nuorodą, kurią gali atverti kiekvienas ją turintis, neprisijungęs. Suteikite jai **Pavadinimą**, kurį matote tik jūs, pasirinkite, kiek ji galioja (**1 diena**, **7 dienos** arba **30 dienų**), tada **Sukurti nuorodą (3)**. Pasirinkite **Kopijuoti nuorodą** ir ją nusiųskite. Nuoroda parodoma tik šį kartą.
@@ -261,9 +267,9 @@ Nuoroda rodo žmones tokius, kokie jie buvo bendrinant, tik su jūsų pažymėta
 
 ![Bendrinimo nuoroda, atverta telefone](../../web/apps/workwear/public/help-img/lt/phone/shared-page.png)
 
-Bendrinti galima iki 10 žmonių; pažymėjus daugiau, langas tai pasako. Bendrinti gali visi. Tas, kurio rolės neleidžia **Eksportuoti duomenis**, ekrano **Darbuotojai** viršuje mato **Bendrinti**, o ne **Eksportuoti**, ir langas siūlo tik du bendrinimo būdus.
+Bendrinti galima iki 10 žmonių; pažymėjus daugiau, langas tai pasako. Bendrinti gali visi. Tas, kurio rolės neleidžia **Eksportuoti duomenis**, ekrano **Žmonės** viršuje mato **Bendrinti**, o ne **Eksportuoti**, ir langas siūlo tik du bendrinimo būdus.
 
-**Bendrinimo nuorodos** rodo jūsų bendrintas dar galiojančias nuorodas: pavadinimą, kiek žmonių, kada bendrinote ir iki kada jos galioja. Atidarykite jas per **⋯** ekrano **Darbuotojai** viršuje arba per **Paiešką**. **Atšaukti** iškart uždaro nuorodą (prieš tai paklausus) ir ištrina joje buvusius duomenis. Pasibaigus laikui nuoroda užsidaro ir pati, o jos duomenys tada ištrinami.
+**Bendrinimo nuorodos** rodo jūsų bendrintas dar galiojančias nuorodas: pavadinimą, kiek žmonių, kada bendrinote ir iki kada jos galioja. Atidarykite jas per **⋯** ekrano **Žmonės** viršuje arba per **Paiešką**. **Atšaukti** iškart uždaro nuorodą (prieš tai paklausus) ir ištrina joje buvusius duomenis. Pasibaigus laikui nuoroda užsidaro ir pati, o jos duomenys tada ištrinami.
 
 ![Bendrinimo nuorodos su mygtuku „Atšaukti“](../../web/apps/workwear/public/help-img/lt/desktop/shared-links.png)
 
@@ -610,7 +616,7 @@ Arba rašykite jį Word: **⋯ → Įkelti DOCX šabloną…** padaro Word dokum
 
 1. Atidarykite **workwear.gavort.nl** naršyklėje **Chrome** ir prisijunkite.
 2. Atidarykite savo paskyrą ir pasirinkite **Įdiegti programą**, tada **Įdiegti**. Jei **Įdiegti programą** nėra, atidarykite Chrome meniu **⋮** ir pasirinkite pridėjimą prie pradžios ekrano.
-3. Palaikykite paspaudę piktogramą **Workwear**: atsiras **Užsakyti**, **Užsakymai**, **Darbuotojai** ir **Programos**.
+3. Palaikykite paspaudę piktogramą **Workwear**: atsiras **Užsakyti**, **Užsakymai**, **Žmonės** ir **Programos**.
 
 **iPhone arba iPad**, naršyklėje Safari:
 
@@ -630,7 +636,7 @@ Kompiuteryje ją taip pat galima įdiegti naršyklėmis Chrome ir Edge: paskyroj
 | --- | --- |
 | `⌘K` / `Ctrl K` | Ieško įrašų numerių, darbuotojų, prekių, įmonės turto, dokumentų ir ekranų. Pavyzdžiui, įveskite vardą ir pasirinkite **Naujas užsakymas: …**. |
 | `/` | Pereina į paieškos arba „Pridėti prekę“ lauką. |
-| `G`, tada `D` `O` `H` `E` `A` `C` `S` `U` | Pereina į Suvestinę, Kurti užsakymą, Užsakymus, Darbuotojus, Įmonės turtą, Katalogą, Prekių rinkinius arba Naudotojus (Administravime). |
+| `G`, tada `D` `O` `H` `E` `A` `C` `S` `U` | Pereina į Suvestinę, Kurti užsakymą, Užsakymus, Žmones, Įmonės turtą, Katalogą, Prekių rinkinius arba Naudotojus (Administravime). |
 | `J` / `K`, `Esc` | Pereina per Užsakymus, SIM korteles, Įrangą ar Prekių katalogą arba uždaro atidarytą įrašą. `Esc` taip pat išeina iš Eksportuoti ir Keisti būseną… nieko nepadarius. |
 | `⌘/Ctrl` `Enter` | Ekrane „Kurti užsakymą“ atidaro užsakymo peržiūrą. |
 | `?` | Rodo visus sparčiuosius klavišus. |

@@ -30,7 +30,7 @@ export const en: Guide = {
             },
           ],
         },
-        { p: 'The bar at the bottom holds **Home**, **Orders**, **New order** and **Employees**. **More** holds the rest: the other sections, **Search**, **Help**, your account and **Sign out**.', devices: ['phone'] },
+        { p: 'The bar at the bottom holds **Home**, **Orders**, **New order** and **People**. **More** holds the rest: the other sections, **Search**, **Help**, your account and **Sign out**.', devices: ['phone'] },
         { p: 'The rail on the left holds every section, with **Search** at the top. **Help**, your account and **Sign out** are at its foot.', devices: ['tablet'] },
         { p: 'The sidebar holds every section and **Search…** (`⌘K`). **Orders**, **Item Catalogue** and **Item Sets** are listed under **Workwear**. Choose **Workwear** to hide or show them; while they are hidden, it shows the number of orders waiting for confirmation. **Help**, **Keyboard shortcuts**, your account and **Sign out** are at its foot.', devices: ['desktop'] },
         { p: "On every screen, the bar at the top with the screen's name and its buttons stays in view as you scroll. **⋯** in it holds the screen's less common actions and, on a phone, the buttons that do not fit." },
@@ -208,16 +208,16 @@ export const en: Guide = {
     },
     {
       id: 'employees',
-      title: 'Employees',
+      title: 'People',
       blocks: [
-        { p: 'The list shows each employee\'s sizes and note, and marks anyone missing a size. A long note is cut to one line; open the employee to read it all. When someone is missing a size, **All** and **Missing a size** above the list choose who is shown. The employees added most recently come first. To sort by another column, choose its heading, or the sort button above the list where headings are hidden; choosing the same heading a third time goes back to **Newest first**.', devices: ['phone', 'tablet'] },
-        { p: "The list shows each employee's sizes and note, and marks anyone missing a size. A long note is cut to one line; point at it to read it all, or open the employee. When someone is missing a size, **All** and **Missing a size** above the list choose who is shown; point at one to see what it lists. The employees added most recently come first. To sort by another column, choose its heading, or the sort button above the list where headings are hidden; choosing the same heading a third time goes back to **Newest first**.", devices: ['desktop'] },
+        { p: 'The list shows everyone the app keeps, each with their sizes and note, and marks anyone missing a size. A long note is cut to one line; open the employee to read it all. The tabs above the list choose who is shown: **All**, **Employed**, **Candidates**, **Former**, **Migris**, and **Missing a size** when someone is missing one. The people added most recently come first. To sort by another column, choose its heading, or the sort button above the list where headings are hidden; choosing the same heading a third time goes back to **Newest first**.', devices: ['phone', 'tablet'] },
+        { p: "The list shows everyone the app keeps, each with their company, code and note, and marks anyone missing a size beside the name; their sizes are on their record. A long note is cut to one line; point at it to read it all, or open the employee. The tabs above the list choose who is shown: **All**, **Employed**, **Candidates**, **Former**, **Migris**, and **Missing a size** when someone is missing one; point at a tab to see what it lists. The people added most recently come first. To sort by another column, choose its heading, or the sort button above the list where headings are hidden; choosing the same heading a third time goes back to **Newest first**.", devices: ['desktop'] },
         {
-          p: "From the **Employees** list, an employee opens beside it: `J` and `K` move to the next or previous one, and `Esc` closes it. From anywhere else, such as an order, a SIM or an item they hold, **Replacements due**, a dashboard or **Search**, the **employee's page** opens instead: the same record the width of the screen, with what they were given and hold on the left and their sizes, photos and documents on the right. The link above its name, such as **← WE-000010**, takes you back where you came from. Beside the list, **Open page** opens their page too, and so does a name in the list opened in a new tab.",
+          p: "From the **People** list, an employee opens beside it: `J` and `K` move to the next or previous one, and `Esc` closes it. From anywhere else, such as an order, a SIM or an item they hold, **Replacements due**, a dashboard or **Search**, the **employee's page** opens instead: the same record the width of the screen, with what they were given and hold on the left and their sizes, photos and documents on the right. The link above its name, such as **← WE-000010**, takes you back where you came from. Beside the list, **Open page** opens their page too, and so does a name in the list opened in a new tab.",
           devices: ['desktop'],
         },
         {
-          p: "From the **Employees** list, an employee opens in place of the list, and the arrow **←** at the top takes you back to it. From anywhere else, such as an order, a SIM or an item they hold, **Replacements due**, a dashboard or **Search**, the **employee's page** opens, and its **←** takes you back where you came from.",
+          p: "From the **People** list, an employee opens in place of the list, and the arrow **←** at the top takes you back to it. From anywhere else, such as an order, a SIM or an item they hold, **Replacements due**, a dashboard or **Search**, the **employee's page** opens, and its **←** takes you back where you came from.",
           devices: ['phone', 'tablet'],
         },
         { p: 'Each employee shows:' },
@@ -225,13 +225,13 @@ export const en: Guide = {
         { p: 'The sections below the sizes are closed at first, each title counting what it holds; choose a title to open or close it.' },
         { p: "**Edit** beside **Sizes** turns them into their fields right there: **Save** keeps them for future orders, **Cancel** leaves them as they were. A red **Missing** opens that size's field. The preferred language is changed the same way." },
         {
-          p: "A **Migris** tag beside a name shows where the person's documents stand in Migris, Lithuania's migration information system. A candidate not yet submitted has a grey **Migris**. While waiting for the answer, it shows the weeks since the submission in half weeks, such as **Migris 2.5 wk**: green under 4 weeks, yellow at 4 to 4.5, red from 5. Once the answer is in, the tag goes, until the permit is within 60 days of its end: then it says **Migris: ends** and the day, and **Migris: ended** once past. Point at the tag, or tap it, to see the submission day, the waiting time, the **Indicative decision** (the submission plus 28 days) or, once that has passed, how **Late** it is, the answer, the **Valid until** day and the notes. The **Employees** list shows the same tag after the name.",
+          p: "A **Migris** tag beside a name shows where the person's documents stand in Migris, Lithuania's migration information system. A candidate not yet submitted has a grey **Migris**. While waiting for the answer, it shows the weeks since the submission in half weeks, such as **Migris 2.5 wk**: green under 4 weeks, yellow at 4 to 4.5, red from 5. Once the answer is in, the tag goes, until the permit is within 60 days of its end: then it says **Migris: ends** and the day, and **Migris: ended** once past. Point at the tag, or tap it, to see the submission day, the waiting time, the **Indicative decision** (the submission plus 28 days) or, once that has passed, how **Late** it is, the answer, the **Valid until** day and the notes. The **People** list shows the same tag after the name.",
         },
         {
           p: "Under **Actions**, **Submit for Migris…** records the day the documents were submitted, for anyone: a candidate, or an employee whose permit is ending and who applies for an extension. The status becomes **Waiting**. **Update Migris…** then records Migris's answer: the status, the day it came (choosing an answer fills in today) and notes, and with **Approved** the permit's **Valid until** day. Submitting again starts over: the status is **Waiting** again and the answer and notes are cleared, but the permit's **Valid until** day stays until a new approval. A permit ending within 60 days is also listed under **Needs attention**, with **Submit for Migris…**.",
         },
         {
-          p: "The **Employees** list opens on **People**, everyone: employees, candidates and former employees, each candidate and former employee marked so. **Migris**, after **Employees**, lists those waiting for Migris's answer and those whose permit is ending or has ended, the most urgent first. A person leaves it once **Update Migris…** records **Approved** or **Rejected** and the day Migris answered, with a permit valid for more than 60 days.",
+          p: "The **People** list opens on **All**, everyone: employees, candidates and former employees, each candidate and former employee marked so. **Employed** lists those employed now. **Migris**, after **Former**, lists those waiting for Migris's answer and those whose permit is ending or has ended, the most urgent first. A person leaves it once **Update Migris…** records **Approved** or **Rejected** and the day Migris answered, with a permit valid for more than 60 days.",
         },
         { p: 'At the top, **New order** starts an order for them. The pencil, **Edit details**, changes their name, code and notes; **⋯** holds **Merge with…** and **Delete employee…**.', roles: ['admin', 'manager'] },
         { p: '**New order**, at the top, starts an order for them.', roles: ['employee'] },
@@ -241,7 +241,7 @@ export const en: Guide = {
         },
         { shots: [{ name: 'duplicate-warning', alt: 'Add New Employee warning that the person may already be an employee' }] },
         {
-          p: "When one person has two records, **Employees** shows above the list which two employees may be the same person. **Review** opens **Merge Employees** for them; **Not the Same Person** stops the app asking about those two. You can also choose **Merge with…** under **⋯** on an employee's page.",
+          p: "When one person has two records, **People** shows above the list which two employees may be the same person. **Review** opens **Merge Employees** for them; **Not the Same Person** stops the app asking about those two. You can also choose **Merge with…** under **⋯** on an employee's page.",
           roles: ['admin', 'manager'],
         },
         {
@@ -260,8 +260,8 @@ export const en: Guide = {
         { shots: [{ name: 'merge-employees', alt: 'Merge Employees: the record kept and the value kept in each row' }], roles: ['admin', 'manager'] },
         {
           shots: [
-            { name: 'employees', alt: 'The Employees list' },
-            { name: 'employee', alt: 'An employee opened from the Employees list, with the items given' },
+            { name: 'employees', alt: 'The People list' },
+            { name: 'employee', alt: 'An employee opened from the People list, with the items given' },
           ],
         },
         { shots: [{ name: 'employee-page', alt: "The employee's page: the items given beside their sizes, photos and documents" }], devices: ['desktop'] },
@@ -300,13 +300,13 @@ export const en: Guide = {
       title: 'Export a list',
       blocks: [
         {
-          p: '**Export** saves a list as a file for a spreadsheet: **Excel (.xlsx)** or **CSV**. It is at the top of **Orders**, **Employees**, **Item Catalogue**, **SIM Cards** and **Equipment**. On **Item Sets**, **Replacements due** and an employee\'s **Items given** it opens the **Export** window straight away, with every row.',
+          p: '**Export** saves a list as a file for a spreadsheet: **Excel (.xlsx)** or **CSV**. It is at the top of **Orders**, **People**, **Item Catalogue**, **SIM Cards** and **Equipment**. On **Item Sets**, **Replacements due** and an employee\'s **Items given** it opens the **Export** window straight away, with every row.',
         },
         {
           p: '**Export** is there only if one of your roles allows **Export data**. **Administrator**, **Manager** and **Employee** allow it, and an administrator can give it to other roles on **Roles & permissions**. Without it, no list shows **Export**.',
         },
         {
-          p: 'Choose **Export** at the top of the list. Checkboxes appear beside the rows, and a bar above the list says what you are doing and how many rows are ticked, such as **Export Employees · 3 selected**. While it is there, clicking a row ticks it instead of opening it, and the row\'s own buttons are hidden. The box at the top of the column ticks every row shown.',
+          p: 'Choose **Export** at the top of the list. Checkboxes appear beside the rows, and a bar above the list says what you are doing and how many rows are ticked, such as **Export People · 3 selected**. While it is there, clicking a row ticks it instead of opening it, and the row\'s own buttons are hidden. The box at the top of the column ticks every row shown.',
           devices: ['tablet', 'desktop'],
         },
         {
@@ -322,7 +322,7 @@ export const en: Guide = {
         },
         { p: '`Esc` leaves too.', devices: ['desktop'] },
         {
-          p: 'The **Export** window names the rows you picked, such as **3 selected**; **Change** takes you back to the list to pick again. Tick the columns you want (those the screen shows are ticked already), choose **Excel (.xlsx)** or **CSV**, then **Export (3)**. The file, such as `Employees 2026-11-20.xlsx`, downloads with the rows in the list\'s order and the column names in your language. It holds only what you can see on the screen.',
+          p: 'The **Export** window names the rows you picked, such as **3 selected**; **Change** takes you back to the list to pick again. Tick the columns you want (those the screen shows are ticked already), choose **Excel (.xlsx)** or **CSV**, then **Export (3)**. The file, such as `People 2026-11-20.xlsx`, downloads with the rows in the list\'s order and the column names in your language. It holds only what you can see on the screen.',
         },
         { p: 'In **Administration** the same **Export** is on **Users**, **Roles & permissions**, **Suppliers**, **Companies**, **Manage apps**, and on **Security**\'s **Signed-in devices** and **System**\'s **Errors**.', roles: ['admin'] },
       ],
@@ -332,14 +332,14 @@ export const en: Guide = {
       title: 'Share a few employees',
       blocks: [
         {
-          p: 'To send a few people\'s details to someone outside the app, such as a supplier, use the **Export** window on **Employees**. Under **How**, beside the files, are two ways to share up to 10 people: **Copy as Text** and **Share Link**.',
+          p: 'To send a few people\'s details to someone outside the app, such as a supplier, use the **Export** window on **People**. Under **How**, beside the files, are two ways to share up to 10 people: **Copy as Text** and **Share Link**.',
         },
         {
-          p: 'Choose **Export** at the top of **Employees**, tick the people, then **Export 3…**. Tick the columns to send, then choose how.',
+          p: 'Choose **Export** at the top of **People**, tick the people, then **Export 3…**. Tick the columns to send, then choose how.',
           devices: ['tablet', 'desktop'],
         },
         {
-          p: 'Open **⋯** at the top of **Employees**, choose **Export**, tick the people, then **Export 3…**. Tick the columns to send, then choose how.',
+          p: 'Open **⋯** at the top of **People**, choose **Export**, tick the people, then **Export 3…**. Tick the columns to send, then choose how.',
           devices: ['phone'],
         },
         {
@@ -354,10 +354,10 @@ export const en: Guide = {
         },
         { shots: [{ name: 'shared-page', alt: 'A shared link opened on a phone', phone: true }] },
         {
-          p: 'Sharing takes up to 10 people; with more ticked, the window says so. Anyone can share. Someone whose roles do not allow **Export data** sees **Share** at the top of **Employees** instead of **Export**, and the window offers only the two ways to share.',
+          p: 'Sharing takes up to 10 people; with more ticked, the window says so. Anyone can share. Someone whose roles do not allow **Export data** sees **Share** at the top of **People** instead of **Export**, and the window offers only the two ways to share.',
         },
         {
-          p: '**Shared Links** lists the links you have shared that are still open, with their name, how many people, when you shared them and until when they open. Open it from **⋯** at the top of **Employees**, or with **Search**. **Revoke** closes a link at once, after asking, and deletes the details it held. A link also closes by itself when its time is up, and its details are deleted then.',
+          p: '**Shared Links** lists the links you have shared that are still open, with their name, how many people, when you shared them and until when they open. Open it from **⋯** at the top of **People**, or with **Search**. **Revoke** closes a link at once, after asking, and deletes the details it held. A link also closes by itself when its time is up, and its details are deleted then.',
         },
         { shots: [{ name: 'shared-links', alt: 'Shared Links, with Revoke' }] },
         { p: 'Each link made and revoked is on the **Audit log**.', roles: ['admin'] },
@@ -831,7 +831,7 @@ export const en: Guide = {
           ol: [
             'Open **workwear.gavort.nl** in **Chrome** and sign in.',
             "Open your account and choose **Install app**, then **Install**. If **Install app** is not there, open Chrome's **⋮** menu and choose **Add to Home screen**.",
-            'Touch and hold the **Workwear** icon for **New order**, **Orders**, **Employees** and **Apps**.',
+            'Touch and hold the **Workwear** icon for **New order**, **Orders**, **People** and **Apps**.',
           ],
         },
         { p: '**iPhone or iPad**, in Safari:' },
@@ -863,7 +863,7 @@ export const en: Guide = {
           keys: [
             ['`⌘K` / `Ctrl K`', 'Search record numbers, employees, items, company assets, documents and screens. For example, type a name, then choose **New order for …**.'],
             ['`/`', 'Go to the search or Add Item field.'],
-            ['`G` then `D` `O` `H` `E` `A` `C` `S` `U`', 'Go to Dashboard, Create Order, Orders, Employees, Company Assets, Catalogue, Item Sets or Users (in Administration).'],
+            ['`G` then `D` `O` `H` `E` `A` `C` `S` `U`', 'Go to Dashboard, Create Order, Orders, People, Company Assets, Catalogue, Item Sets or Users (in Administration).'],
             ['`J` / `K`, `Esc`', 'Move through Orders, SIM Cards, Equipment or the Item Catalogue, or close the one open. `Esc` also leaves Export and Change Status… without doing anything.'],
             ['`⌘/Ctrl` `Enter`', 'On Create Order, review the order.'],
             ['`?`', 'Show all shortcuts.'],

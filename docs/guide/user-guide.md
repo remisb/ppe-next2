@@ -153,11 +153,11 @@ Dates on the record, and on the printed and PDF assignment forms of Company Asse
 
 ![The bilingual Items Given Record](../../web/apps/workwear/public/help-img/en/desktop/record.png)
 
-## 9. Employees
+## 9. People
 
-The list shows each employee's sizes and note, and marks anyone missing a size. A long note is cut to one line; point at it to read it all, or open the employee. When someone is missing a size, **All** and **Missing a size** above the list choose who is shown; point at one to see what it lists. The employees added most recently come first. To sort by another column, choose its heading, or the sort button above the list where headings are hidden; choosing the same heading a third time goes back to **Newest first**.
+The list shows everyone the app keeps, each with their company, code and note, and marks anyone missing a size beside the name; their sizes are on their record. A long note is cut to one line; point at it to read it all, or open the employee. The tabs above the list choose who is shown: **All**, **Employed**, **Candidates**, **Former**, **Migris**, and **Missing a size** when someone is missing one; point at a tab to see what it lists. The people added most recently come first. To sort by another column, choose its heading, or the sort button above the list where headings are hidden; choosing the same heading a third time goes back to **Newest first**.
 
-From the **Employees** list, an employee opens beside it: `J` and `K` move to the next or previous one, and `Esc` closes it. From anywhere else, such as an order, a SIM or an item they hold, **Replacements due**, a dashboard or **Search**, the **employee's page** opens instead: the same record the width of the screen, with what they were given and hold on the left and their sizes, photos and documents on the right. The link above its name, such as **← WE-000010**, takes you back where you came from. Beside the list, **Open page** opens their page too, and so does a name in the list opened in a new tab.
+From the **People** list, an employee opens beside it: `J` and `K` move to the next or previous one, and `Esc` closes it. From anywhere else, such as an order, a SIM or an item they hold, **Replacements due**, a dashboard or **Search**, the **employee's page** opens instead: the same record the width of the screen, with what they were given and hold on the left and their sizes, photos and documents on the right. The link above its name, such as **← WE-000010**, takes you back where you came from. Beside the list, **Open page** opens their page too, and so does a name in the list opened in a new tab.
 
 Each employee shows:
 
@@ -170,6 +170,12 @@ Each employee shows:
 The sections below the sizes are closed at first, each title counting what it holds; choose a title to open or close it.
 
 **Edit** beside **Sizes** turns them into their fields right there: **Save** keeps them for future orders, **Cancel** leaves them as they were. A red **Missing** opens that size's field. The preferred language is changed the same way.
+
+A **Migris** tag beside a name shows where the person's documents stand in Migris, Lithuania's migration information system. A candidate not yet submitted has a grey **Migris**. While waiting for the answer, it shows the weeks since the submission in half weeks, such as **Migris 2.5 wk**: green under 4 weeks, yellow at 4 to 4.5, red from 5. Once the answer is in, the tag goes, until the permit is within 60 days of its end: then it says **Migris: ends** and the day, and **Migris: ended** once past. Point at the tag, or tap it, to see the submission day, the waiting time, the **Indicative decision** (the submission plus 28 days) or, once that has passed, how **Late** it is, the answer, the **Valid until** day and the notes. The **People** list shows the same tag after the name.
+
+Under **Actions**, **Submit for Migris…** records the day the documents were submitted, for anyone: a candidate, or an employee whose permit is ending and who applies for an extension. The status becomes **Waiting**. **Update Migris…** then records Migris's answer: the status, the day it came (choosing an answer fills in today) and notes, and with **Approved** the permit's **Valid until** day. Submitting again starts over: the status is **Waiting** again and the answer and notes are cleared, but the permit's **Valid until** day stays until a new approval. A permit ending within 60 days is also listed under **Needs attention**, with **Submit for Migris…**.
+
+The **People** list opens on **All**, everyone: employees, candidates and former employees, each candidate and former employee marked so. **Employed** lists those employed now. **Migris**, after **Former**, lists those waiting for Migris's answer and those whose permit is ending or has ended, the most urgent first. A person leaves it once **Update Migris…** records **Approved** or **Rejected** and the day Migris answered, with a permit valid for more than 60 days.
 
 *Administrators and managers only:*
 
@@ -189,7 +195,7 @@ Before adding someone, the app checks whether they may already be here: the same
 
 *Administrators and managers only:*
 
-When one person has two records, **Employees** shows above the list which two employees may be the same person. **Review** opens **Merge Employees** for them; **Not the Same Person** stops the app asking about those two. You can also choose **Merge with…** under **⋯** on an employee's page.
+When one person has two records, **People** shows above the list which two employees may be the same person. **Review** opens **Merge Employees** for them; **Not the Same Person** stops the app asking about those two. You can also choose **Merge with…** under **⋯** on an employee's page.
 
 1. In **Keep record**, choose the record to keep. The other one is removed.
 2. In each row, choose the value to keep: the name, code, height, sizes and preferred language. Both notes are kept.
@@ -200,8 +206,8 @@ A record with identity documents is always the one kept. Links to the removed re
 
 ![Merge Employees: the record kept and the value kept in each row](../../web/apps/workwear/public/help-img/en/desktop/merge-employees.png)
 
-![The Employees list](../../web/apps/workwear/public/help-img/en/desktop/employees.png)
-![An employee opened from the Employees list, with the items given](../../web/apps/workwear/public/help-img/en/desktop/employee.png)
+![The People list](../../web/apps/workwear/public/help-img/en/desktop/employees.png)
+![An employee opened from the People list, with the items given](../../web/apps/workwear/public/help-img/en/desktop/employee.png)
 
 ![The employee's page: the items given beside their sizes, photos and documents](../../web/apps/workwear/public/help-img/en/desktop/employee-page.png)
 
@@ -228,11 +234,11 @@ On **Add Item** and **Edit Item**, choose the **Supplier** from the list adminis
 
 ## 11. Export a list
 
-**Export** saves a list as a file for a spreadsheet: **Excel (.xlsx)** or **CSV**. It is at the top of **Orders**, **Employees**, **Item Catalogue**, **SIM Cards** and **Equipment**. On **Item Sets**, **Replacements due** and an employee's **Items given** it opens the **Export** window straight away, with every row.
+**Export** saves a list as a file for a spreadsheet: **Excel (.xlsx)** or **CSV**. It is at the top of **Orders**, **People**, **Item Catalogue**, **SIM Cards** and **Equipment**. On **Item Sets**, **Replacements due** and an employee's **Items given** it opens the **Export** window straight away, with every row.
 
 **Export** is there only if one of your roles allows **Export data**. **Administrator**, **Manager** and **Employee** allow it, and an administrator can give it to other roles on **Roles & permissions**. Without it, no list shows **Export**.
 
-Choose **Export** at the top of the list. Checkboxes appear beside the rows, and a bar above the list says what you are doing and how many rows are ticked, such as **Export Employees · 3 selected**. While it is there, clicking a row ticks it instead of opening it, and the row's own buttons are hidden. The box at the top of the column ticks every row shown.
+Choose **Export** at the top of the list. Checkboxes appear beside the rows, and a bar above the list says what you are doing and how many rows are ticked, such as **Export People · 3 selected**. While it is there, clicking a row ticks it instead of opening it, and the row's own buttons are hidden. The box at the top of the column ticks every row shown.
 
 - **Export 3…** exports the rows you ticked.
 - **Export all 142…** exports every row the tab and search show. On **Orders**, **SIM Cards** and **Equipment**, which show a page at a time, it is **Export all 70 matching…**: every page that matches the filters.
@@ -240,7 +246,7 @@ Choose **Export** at the top of the list. Checkboxes appear beside the rows, and
 
 `Esc` leaves too.
 
-The **Export** window names the rows you picked, such as **3 selected**; **Change** takes you back to the list to pick again. Tick the columns you want (those the screen shows are ticked already), choose **Excel (.xlsx)** or **CSV**, then **Export (3)**. The file, such as `Employees 2026-11-20.xlsx`, downloads with the rows in the list's order and the column names in your language. It holds only what you can see on the screen.
+The **Export** window names the rows you picked, such as **3 selected**; **Change** takes you back to the list to pick again. Tick the columns you want (those the screen shows are ticked already), choose **Excel (.xlsx)** or **CSV**, then **Export (3)**. The file, such as `People 2026-11-20.xlsx`, downloads with the rows in the list's order and the column names in your language. It holds only what you can see on the screen.
 
 *Administrators only:*
 
@@ -248,9 +254,9 @@ In **Administration** the same **Export** is on **Users**, **Roles & permissions
 
 ## 12. Share a few employees
 
-To send a few people's details to someone outside the app, such as a supplier, use the **Export** window on **Employees**. Under **How**, beside the files, are two ways to share up to 10 people: **Copy as Text** and **Share Link**.
+To send a few people's details to someone outside the app, such as a supplier, use the **Export** window on **People**. Under **How**, beside the files, are two ways to share up to 10 people: **Copy as Text** and **Share Link**.
 
-Choose **Export** at the top of **Employees**, tick the people, then **Export 3…**. Tick the columns to send, then choose how.
+Choose **Export** at the top of **People**, tick the people, then **Export 3…**. Tick the columns to send, then choose how.
 
 - **Copy as Text** copies the people as plain text, one after another, with a line for each column, such as **Shoe size: 43**. Paste it into an e-mail or a WhatsApp chat. Nothing is kept in the app. If your browser will not copy, the text is shown selected, for you to copy yourself.
 - **Share Link** makes a link that anyone who has it can open, without signing in. Give it a **Name**, which only you see, choose how long it stays open (**1 day**, **7 days** or **30 days**), then **Create Link (3)**. Choose **Copy Link** and send it. The link is shown only this once.
@@ -261,9 +267,9 @@ A link shows the people as they were when you shared them, with only the columns
 
 ![A shared link opened on a phone](../../web/apps/workwear/public/help-img/en/phone/shared-page.png)
 
-Sharing takes up to 10 people; with more ticked, the window says so. Anyone can share. Someone whose roles do not allow **Export data** sees **Share** at the top of **Employees** instead of **Export**, and the window offers only the two ways to share.
+Sharing takes up to 10 people; with more ticked, the window says so. Anyone can share. Someone whose roles do not allow **Export data** sees **Share** at the top of **People** instead of **Export**, and the window offers only the two ways to share.
 
-**Shared Links** lists the links you have shared that are still open, with their name, how many people, when you shared them and until when they open. Open it from **⋯** at the top of **Employees**, or with **Search**. **Revoke** closes a link at once, after asking, and deletes the details it held. A link also closes by itself when its time is up, and its details are deleted then.
+**Shared Links** lists the links you have shared that are still open, with their name, how many people, when you shared them and until when they open. Open it from **⋯** at the top of **People**, or with **Search**. **Revoke** closes a link at once, after asking, and deletes the details it held. A link also closes by itself when its time is up, and its details are deleted then.
 
 ![Shared Links, with Revoke](../../web/apps/workwear/public/help-img/en/desktop/shared-links.png)
 
@@ -610,7 +616,7 @@ Add the app to your phone's home screen to open it like any other app: in a wind
 
 1. Open **workwear.gavort.nl** in **Chrome** and sign in.
 2. Open your account and choose **Install app**, then **Install**. If **Install app** is not there, open Chrome's **⋮** menu and choose **Add to Home screen**.
-3. Touch and hold the **Workwear** icon for **New order**, **Orders**, **Employees** and **Apps**.
+3. Touch and hold the **Workwear** icon for **New order**, **Orders**, **People** and **Apps**.
 
 **iPhone or iPad**, in Safari:
 
@@ -630,7 +636,7 @@ On a computer, Chrome and Edge can install it too: choose **Install app** on you
 | --- | --- |
 | `⌘K` / `Ctrl K` | Search record numbers, employees, items, company assets, documents and screens. For example, type a name, then choose **New order for …**. |
 | `/` | Go to the search or Add Item field. |
-| `G` then `D` `O` `H` `E` `A` `C` `S` `U` | Go to Dashboard, Create Order, Orders, Employees, Company Assets, Catalogue, Item Sets or Users (in Administration). |
+| `G` then `D` `O` `H` `E` `A` `C` `S` `U` | Go to Dashboard, Create Order, Orders, People, Company Assets, Catalogue, Item Sets or Users (in Administration). |
 | `J` / `K`, `Esc` | Move through Orders, SIM Cards, Equipment or the Item Catalogue, or close the one open. `Esc` also leaves Export and Change Status… without doing anything. |
 | `⌘/Ctrl` `Enter` | On Create Order, review the order. |
 | `?` | Show all shortcuts. |
