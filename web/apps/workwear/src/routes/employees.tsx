@@ -124,8 +124,8 @@ export function Employees({
     const words = roleWords()
     return new Map([...q.held].map(([id, hs]) => [id, compactLines(q.topology, hs, lang, words)]))
   }, [qualifications.data, lang])
-  // The tab (WARE-72): People (everyone, where the list opens), Employees, Migris (waiting for its answer),
-  // Candidates or Former; or Missing a size (anyone not a former employee).
+  // The tab (WARE-72): All (everyone, where the list opens), Employed, Candidates, Former or Migris (waiting
+  // for its answer); or Missing a size (anyone not a former employee).
   const [tab, setTab] = useState<EmployeeStatus | 'people' | 'migris' | 'missing'>(missing && seesSizes ? 'missing' : 'people')
   const onlyMissing = tab === 'missing'
   // Where people of several statuses are listed, each row says a candidate's or a former employee's.
@@ -255,15 +255,15 @@ export function Employees({
       />
       {/* As on every list: the tabs first, then the search. */}
       <div data-slot="filter-bar" className="mb-4 flex flex-col gap-3">
-        {/* The same tabs as Orders, each with its tooltip: the status, then Missing a size when anyone is; on a phone they scroll sideways. */}
+        {/* The same tabs as Orders, each with its tooltip: the statuses, then Migris, then Missing a size when anyone is (WARE-85); on a phone they scroll sideways. */}
         <Segmented
           layout="scroll"
           label={t.employees.show}
           options={[
             { value: 'people' as const, label: t.employment.tabs.people, help: t.employment.tabHelp.people, count: employees.data?.length ?? 0 },
             { value: 'employee' as const, label: t.employment.tabs.employee, help: t.employment.tabHelp.employee, count: counts.employee },
-            ...(seesProfile ? [{ value: 'migris' as const, label: t.migris.tag, help: t.migris.tabHelp, count: migrisCount }] : []),
             ...STATUSES.filter((s) => s !== 'employee').map((s) => ({ value: s, label: t.employment.tabs[s], help: t.employment.tabHelp[s], count: counts[s] })),
+            ...(seesProfile ? [{ value: 'migris' as const, label: t.migris.tag, help: t.migris.tabHelp, count: migrisCount }] : []),
             ...(missingCount > 0 || onlyMissing ? [{ value: 'missing' as const, label: t.employees.missingTab, help: t.employees.tabHelp.missing, count: missingCount }] : []),
           ]}
           value={tab}

@@ -1856,7 +1856,7 @@ test('People: the Missing sizes tile\'s address opens the list filtered', async 
   await missingTab.hover()
   await expect(page.locator('[data-slot=tooltip-content]')).toContainText('Add the sizes with Edit Sizes')
   await page.mouse.move(0, 0)
-  await expect(page.getByRole('button', { name: /^Employees/ })).toHaveAccessibleDescription(/^People employed by one of the companies now/)
+  await expect(page.getByRole('button', { name: /^Employed/ })).toHaveAccessibleDescription(/^People employed by one of the companies now/)
   await page.getByRole('button', { name: /^Missing a size/ }).click()
   await expect(page.getByRole('row', { name: /Ona Kazlauskienė/ })).toBeVisible()
 })
@@ -2185,9 +2185,10 @@ test('People: a possible duplicate is caught on Add and merged', async () => {
 test('People: a candidate is employed, moved to another company and their employment ended; the tabs follow', async () => {
   await openTab('People')
   const tabs = page.getByRole('group', { name: 'Show' })
-  // The list opens on All, everyone (WARE-72; People was its name before WARE-83); Employees and Migris follow it.
+  // The list opens on All, everyone (WARE-72; People was its name before WARE-83); the statuses follow it, Employed
+  // first (Employees before WARE-85), then Migris.
   await expect(tabs.getByRole('button', { name: /^All/ })).toHaveAttribute('aria-pressed', 'true')
-  for (const [i, name] of [/^All/, /^Employees/, /^Migris/, /^Candidates/, /^Former/].entries()) await expect(tabs.getByRole('button').nth(i)).toHaveText(name)
+  for (const [i, name] of [/^All/, /^Employed/, /^Candidates/, /^Former/, /^Migris/].entries()) await expect(tabs.getByRole('button').nth(i)).toHaveText(name)
 
   // Add New Employee chooses the default company first; a candidate needs none.
   await page.getByRole('button', { name: 'Add New Employee' }).click()
@@ -2202,7 +2203,7 @@ test('People: a candidate is employed, moved to another company and their employ
   const row = page.getByRole('row', { name: /Lukas Kandidatas/ })
   // All lists him with the others, saying he is a candidate; Employees does not.
   await expect(row).toContainText('Candidate')
-  await tabs.getByRole('button', { name: /^Employees/ }).click()
+  await tabs.getByRole('button', { name: /^Employed/ }).click()
   await expect(row).toHaveCount(0)
   await tabs.getByRole('button', { name: /^Candidates/ }).click()
   await row.getByRole('link', { name: 'Lukas Kandidatas' }).click()
@@ -2293,7 +2294,7 @@ test('People: a candidate is employed, moved to another company and their employ
   await expect(tag).toHaveCount(0)
   await expect(row).toHaveCount(0)
   await expect(page.getByText('No one is waiting for Migris, and no permit is ending.')).toBeVisible()
-  await tabs.getByRole('button', { name: /^Employees/ }).click()
+  await tabs.getByRole('button', { name: /^Employed/ }).click()
 
   // Move to Another Company: the current employment ends the day the next starts.
   await employment.getByRole('button', { name: 'Move to Another Company…' }).click()
@@ -2314,7 +2315,7 @@ test('People: a candidate is employed, moved to another company and their employ
   await expect(pane.getByText('Former employee', { exact: true })).toBeVisible()
   await tabs.getByRole('button', { name: /^Former/ }).click()
   await expect(row).toBeVisible()
-  await tabs.getByRole('button', { name: /^Employees/ }).click()
+  await tabs.getByRole('button', { name: /^Employed/ }).click()
   await expect(row).toHaveCount(0)
   // An employee not submitted has no Migris tag.
   await expect(page.getByRole('row', { name: /Ona Kazlauskienė/ })).toBeVisible()
@@ -2341,7 +2342,7 @@ test('People: ticks are kept and counted when a search or tab hides them, so peo
   await expect(bar).toContainText('2 selected')
   // Back on Employees with no search, she is still ticked; Export takes both.
   await search.fill('')
-  await tabs.getByRole('button', { name: /^Employees/ }).click()
+  await tabs.getByRole('button', { name: /^Employed/ }).click()
   await expect(ona.getByRole('checkbox', { name: 'Select Ona Kazlauskienė' })).toBeChecked()
   await expect(bar).toContainText('2 selected')
   await bar.getByRole('button', { name: 'Export 2…' }).click()

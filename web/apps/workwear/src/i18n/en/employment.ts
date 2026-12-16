@@ -1,8 +1,8 @@
 /** Employment: the companies a person is employed by, and their status (lib/employment.ts, components/employment-section.tsx). */
 export const employment = {
   status: { employee: 'Employee', candidate: 'Candidate', former: 'Former employee' },
-  // The Employees screen's status tabs.
-  tabs: { people: 'All', employee: 'Employees', candidate: 'Candidates', former: 'Former' },
+  // The People screen's status tabs (the employee's is Employed, WARE-85).
+  tabs: { people: 'All', employee: 'Employed', candidate: 'Candidates', former: 'Former' },
   tabHelp: {
     people: { body: 'Everyone: employees, candidates and former employees.', note: 'Deleted employees are left out; their past orders are kept.' },
     employee: { body: 'People employed by one of the companies now.', note: 'Deleted employees are left out; their past orders are kept.' },
