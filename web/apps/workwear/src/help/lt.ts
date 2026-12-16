@@ -30,7 +30,7 @@ export const lt: Guide = {
             },
           ],
         },
-        { p: 'Apatinėje juostoje yra **Pradžia**, **Užsakymai**, **Užsakyti** ir **Darbuotojai**. Mygtuke **Daugiau** – visa kita: kiti skyriai, **Paieška**, **Pagalba**, jūsų paskyra ir **Atsijungti**.', devices: ['phone'] },
+        { p: 'Apatinėje juostoje yra **Pradžia**, **Užsakymai**, **Užsakyti** ir **Žmonės**. Mygtuke **Daugiau** – visa kita: kiti skyriai, **Paieška**, **Pagalba**, jūsų paskyra ir **Atsijungti**.', devices: ['phone'] },
         { p: 'Juostoje kairėje yra visi skyriai, viršuje – **Paieška**. **Pagalba**, jūsų paskyra ir **Atsijungti** yra jos apačioje.', devices: ['tablet'] },
         { p: 'Šoninėje juostoje yra visi skyriai ir **Ieškoti…** (`⌘K`). **Užsakymai**, **Prekių katalogas** ir **Prekių rinkiniai** išvardyti po **Darbo drabužiai**. Pasirinkę **Darbo drabužiai**, juos paslėpsite arba parodysite; kol jie paslėpti, rodomas patvirtinimo laukiančių užsakymų skaičius. **Pagalba**, **Spartieji klavišai**, jūsų paskyra ir **Atsijungti** yra jos apačioje.', devices: ['desktop'] },
         { p: 'Kiekviename ekrane viršutinė juosta su ekrano pavadinimu ir mygtukais slenkant lieka matoma. Joje esantis **⋯** turi rečiau naudojamus ekrano veiksmus, o telefone – ir netilpusius mygtukus.' },
@@ -211,16 +211,16 @@ export const lt: Guide = {
     },
     {
       id: 'employees',
-      title: 'Darbuotojai',
+      title: 'Žmonės',
       blocks: [
-        { p: 'Sąraše matyti kiekvieno darbuotojo dydžiai ir pastabos. Darbuotojai, kuriems trūksta dydžio, pažymėti. Ilga pastaba sutrumpinama iki vienos eilutės; visą ją matysite atidarę darbuotoją. Kai kuriam nors trūksta dydžio, **Visi** ir **Trūksta dydžio** virš sąrašo pasirenka, kas rodoma. Pirmiausia rodomi naujausiai pridėti darbuotojai. Norėdami rikiuoti pagal kitą stulpelį, pasirinkite jo antraštę arba rikiavimo mygtuką virš sąrašo, kai antraštės paslėptos; trečią kartą pasirinkus tą pačią antraštę grįžtama į **Naujausi pirmiau**.', devices: ['phone', 'tablet'] },
-        { p: 'Sąraše matyti kiekvieno darbuotojo dydžiai ir pastabos. Darbuotojai, kuriems trūksta dydžio, pažymėti. Ilga pastaba sutrumpinama iki vienos eilutės; visą ją matysite užvedę žymeklį arba atidarę darbuotoją. Kai kuriam nors trūksta dydžio, **Visi** ir **Trūksta dydžio** virš sąrašo pasirenka, kas rodoma; užvedę žymeklį ant vieno, matysite, ką jis rodo. Pirmiausia rodomi naujausiai pridėti darbuotojai. Norėdami rikiuoti pagal kitą stulpelį, pasirinkite jo antraštę arba rikiavimo mygtuką virš sąrašo, kai antraštės paslėptos; trečią kartą pasirinkus tą pačią antraštę grįžtama į **Naujausi pirmiau**.', devices: ['desktop'] },
+        { p: 'Sąraše matyti visi programoje esantys žmonės, kiekvieno dydžiai ir pastabos; tie, kuriems trūksta dydžio, pažymėti. Ilga pastaba sutrumpinama iki vienos eilutės; visą ją matysite atidarę darbuotoją. Skirtukai virš sąrašo pasirenka, kas rodoma: **Visi**, **Dirbantys**, **Kandidatai**, **Buvę**, **Migris** ir, kai kuriam nors trūksta dydžio, **Trūksta dydžio**. Pirmiausia rodomi naujausiai pridėti žmonės. Norėdami rikiuoti pagal kitą stulpelį, pasirinkite jo antraštę arba rikiavimo mygtuką virš sąrašo, kai antraštės paslėptos; trečią kartą pasirinkus tą pačią antraštę grįžtama į **Naujausi pirmiau**.', devices: ['phone', 'tablet'] },
+        { p: 'Sąraše matyti visi programoje esantys žmonės, kiekvieno įmonė, kodas ir pastabos; tie, kuriems trūksta dydžio, pažymėti šalia vardo, o jų dydžiai – jų įraše. Ilga pastaba sutrumpinama iki vienos eilutės; visą ją matysite užvedę žymeklį arba atidarę darbuotoją. Skirtukai virš sąrašo pasirenka, kas rodoma: **Visi**, **Dirbantys**, **Kandidatai**, **Buvę**, **Migris** ir, kai kuriam nors trūksta dydžio, **Trūksta dydžio**; užvedę žymeklį ant skirtuko, matysite, ką jis rodo. Pirmiausia rodomi naujausiai pridėti žmonės. Norėdami rikiuoti pagal kitą stulpelį, pasirinkite jo antraštę arba rikiavimo mygtuką virš sąrašo, kai antraštės paslėptos; trečią kartą pasirinkus tą pačią antraštę grįžtama į **Naujausi pirmiau**.', devices: ['desktop'] },
         {
-          p: 'Iš sąrašo **Darbuotojai** darbuotojas atidaromas šalia jo: `J` ir `K` pereina prie kito ar ankstesnio, `Esc` uždaro. Iš bet kur kitur, pavyzdžiui, iš užsakymo, jo turimos SIM ar daikto, **Reikia pakeisti**, suvestinės ar **Paieška** rezultatų, atsiveria **darbuotojo puslapis**: tas pats įrašas per visą ekrano plotį, kairėje – kas jam išduota ir ką jis turi, dešinėje – jo dydžiai, nuotraukos ir dokumentai. Nuoroda virš vardo, pavyzdžiui, **← WE-000010**, grąžina ten, iš kur atėjote. Šalia sąrašo jo puslapį atveria ir **Atidaryti puslapį**, taip pat sąraše esantis vardas, atidarytas naujame skirtuke.',
+          p: 'Iš sąrašo **Žmonės** darbuotojas atidaromas šalia jo: `J` ir `K` pereina prie kito ar ankstesnio, `Esc` uždaro. Iš bet kur kitur, pavyzdžiui, iš užsakymo, jo turimos SIM ar daikto, **Reikia pakeisti**, suvestinės ar **Paieška** rezultatų, atsiveria **darbuotojo puslapis**: tas pats įrašas per visą ekrano plotį, kairėje – kas jam išduota ir ką jis turi, dešinėje – jo dydžiai, nuotraukos ir dokumentai. Nuoroda virš vardo, pavyzdžiui, **← WE-000010**, grąžina ten, iš kur atėjote. Šalia sąrašo jo puslapį atveria ir **Atidaryti puslapį**, taip pat sąraše esantis vardas, atidarytas naujame skirtuke.',
           devices: ['desktop'],
         },
         {
-          p: 'Iš sąrašo **Darbuotojai** darbuotojas atidaromas vietoje sąrašo, o rodyklė **←** viršuje grąžina į sąrašą. Iš bet kur kitur, pavyzdžiui, iš užsakymo, jo turimos SIM ar daikto, **Reikia pakeisti**, suvestinės ar **Paieška** rezultatų, atsiveria **darbuotojo puslapis**, o jo **←** grąžina ten, iš kur atėjote.',
+          p: 'Iš sąrašo **Žmonės** darbuotojas atidaromas vietoje sąrašo, o rodyklė **←** viršuje grąžina į sąrašą. Iš bet kur kitur, pavyzdžiui, iš užsakymo, jo turimos SIM ar daikto, **Reikia pakeisti**, suvestinės ar **Paieška** rezultatų, atsiveria **darbuotojo puslapis**, o jo **←** grąžina ten, iš kur atėjote.',
           devices: ['phone', 'tablet'],
         },
         { p: 'Prie kiekvieno darbuotojo rodoma:' },
@@ -228,13 +228,13 @@ export const lt: Guide = {
         { p: 'Skiltys po dydžiais iš pradžių suskleistos, o jų pavadinimuose nurodyta, kiek jose įrašų; pasirinkite pavadinimą, kad skiltį atidarytumėte ar suskleistumėte.' },
         { p: '**Redaguoti** prie **Dydžiai** paverčia dydžius laukais tiesiog čia: **Išsaugoti** išsaugo juos būsimiems užsakymams, **Atšaukti** palieka, kaip buvo. Raudonas **Trūksta** atidaro to dydžio lauką. Pageidaujama kalba keičiama taip pat.' },
         {
-          p: 'Žyma **Migris** šalia vardo rodo, kaip sekasi su žmogaus dokumentais Migris, Lietuvos migracijos informacinėje sistemoje. Dar nepateiktas kandidatas turi pilką **Migris**. Laukiant atsakymo ji rodo savaites nuo pateikimo pusės savaitės žingsniu, pvz., **Migris 2,5 sav.**: iki 4 savaičių žalia, nuo 4 iki 4,5 geltona, nuo 5 raudona. Gavus atsakymą žyma dingsta, kol iki leidimo pabaigos lieka 60 dienų: tada ji rodo **Migris: baigiasi** ir dieną, o praėjus – **Migris: baigėsi**. Užveskite žymeklį ant žymos arba bakstelėkite ją: matysite pateikimo dieną, laukimo trukmę, **Orientacinę sprendimo datą** (pateikimas plius 28 dienos) arba, jai praėjus, kiek **Vėluojama**, atsakymą, dieną **Galioja iki** ir pastabas. Sąraše **Darbuotojai** ta pati žyma rodoma po vardo.',
+          p: 'Žyma **Migris** šalia vardo rodo, kaip sekasi su žmogaus dokumentais Migris, Lietuvos migracijos informacinėje sistemoje. Dar nepateiktas kandidatas turi pilką **Migris**. Laukiant atsakymo ji rodo savaites nuo pateikimo pusės savaitės žingsniu, pvz., **Migris 2,5 sav.**: iki 4 savaičių žalia, nuo 4 iki 4,5 geltona, nuo 5 raudona. Gavus atsakymą žyma dingsta, kol iki leidimo pabaigos lieka 60 dienų: tada ji rodo **Migris: baigiasi** ir dieną, o praėjus – **Migris: baigėsi**. Užveskite žymeklį ant žymos arba bakstelėkite ją: matysite pateikimo dieną, laukimo trukmę, **Orientacinę sprendimo datą** (pateikimas plius 28 dienos) arba, jai praėjus, kiek **Vėluojama**, atsakymą, dieną **Galioja iki** ir pastabas. Sąraše **Žmonės** ta pati žyma rodoma po vardo.',
         },
         {
           p: 'Meniu **Veiksmai** pasirinkus **Pateikti į Migris…** įrašoma diena, kai dokumentai pateikti, bet kuriam žmogui: kandidatui arba darbuotojui, kurio leidimas baigiasi ir kuris prašo jį pratęsti. Būsena tampa **Laukiama**. Tada **Atnaujinti Migris…** įrašo Migris atsakymą: būseną, atsakymo dieną (pasirinkus atsakymą įrašoma šiandiena) ir pastabas, o su **Patvirtinta** – leidimo dieną **Galioja iki**. Pateikus dar kartą viskas pradedama iš naujo: būsena vėl **Laukiama**, atsakymas ir pastabos išvalomi, bet leidimo diena **Galioja iki** išlieka iki naujo patvirtinimo. Leidimas, kuris baigiasi per 60 dienų, rodomas ir skiltyje **Reikia dėmesio** su **Pateikti į Migris…**.',
         },
         {
-          p: 'Sąrašas **Darbuotojai** atsidaro skirtuke **Žmonės**: visi – darbuotojai, kandidatai ir buvę darbuotojai, kandidatai ir buvę darbuotojai pažymėti. **Migris**, po **Darbuotojai**, rodo laukiančius Migris atsakymo ir tuos, kurių leidimas baigiasi ar baigėsi; skubiausi pirmi. Žmogus iš jo dingsta, kai **Atnaujinti Migris…** įrašo **Patvirtinta** arba **Atmesta** ir Migris atsakymo dieną, o leidimas galioja ilgiau nei 60 dienų.',
+          p: 'Sąrašas **Žmonės** atsidaro skirtuke **Visi**: visi – darbuotojai, kandidatai ir buvę darbuotojai, kandidatai ir buvę darbuotojai pažymėti. **Dirbantys** rodo šiuo metu dirbančius. **Migris**, po **Buvę**, rodo laukiančius Migris atsakymo ir tuos, kurių leidimas baigiasi ar baigėsi; skubiausi pirmi. Žmogus iš jo dingsta, kai **Atnaujinti Migris…** įrašo **Patvirtinta** arba **Atmesta** ir Migris atsakymo dieną, o leidimas galioja ilgiau nei 60 dienų.',
         },
         { p: 'Viršuje **Naujas užsakymas** pradeda užsakymą šiam darbuotojui. Pieštukas, **Redaguoti duomenis**, keičia jo vardą, kodą ir pastabas; po **⋯** yra **Sujungti su…** ir **Ištrinti darbuotoją…**.', roles: ['admin', 'manager'] },
         { p: '**Naujas užsakymas** viršuje pradeda užsakymą šiam darbuotojui.', roles: ['employee'] },
@@ -244,7 +244,7 @@ export const lt: Guide = {
         },
         { shots: [{ name: 'duplicate-warning', alt: 'Lange „Pridėti darbuotoją“ įspėjama, kad žmogus galbūt jau yra darbuotojas' }] },
         {
-          p: 'Kai vienas žmogus turi du įrašus, ekrane **Darbuotojai** virš sąrašo rodoma, kurie du darbuotojai gali būti tas pats žmogus. **Peržiūrėti** atveria jiems langą **Sujungti darbuotojus**; **Ne tas pats žmogus** nustoja apie šiuos du klausti. Taip pat galite pasirinkti **Sujungti su…** po **⋯** darbuotojo puslapyje.',
+          p: 'Kai vienas žmogus turi du įrašus, ekrane **Žmonės** virš sąrašo rodoma, kurie du darbuotojai gali būti tas pats žmogus. **Peržiūrėti** atveria jiems langą **Sujungti darbuotojus**; **Ne tas pats žmogus** nustoja apie šiuos du klausti. Taip pat galite pasirinkti **Sujungti su…** po **⋯** darbuotojo puslapyje.',
           roles: ['admin', 'manager'],
         },
         {
@@ -263,7 +263,7 @@ export const lt: Guide = {
         { shots: [{ name: 'merge-employees', alt: 'Langas „Sujungti darbuotojus“: paliekamas įrašas ir kiekvienos eilutės reikšmė' }], roles: ['admin', 'manager'] },
         {
           shots: [
-            { name: 'employees', alt: 'Darbuotojų sąrašas' },
+            { name: 'employees', alt: 'Žmonių sąrašas' },
             { name: 'employee', alt: 'Iš darbuotojų sąrašo atidarytas darbuotojas su išduotomis prekėmis' },
           ],
         },
@@ -303,13 +303,13 @@ export const lt: Guide = {
       title: 'Sąrašo eksportas',
       blocks: [
         {
-          p: '**Eksportuoti** išsaugo sąrašą kaip failą skaičiuoklei: **Excel (.xlsx)** arba **CSV**. Šis mygtukas yra ekranų **Užsakymai**, **Darbuotojai**, **Prekių katalogas**, **SIM kortelės** ir **Įranga** viršuje. Ekranuose **Prekių rinkiniai**, **Reikia pakeisti** ir darbuotojo **Išduotos prekės** jis iš karto atveria langą **Eksportuoti** su visomis eilutėmis.',
+          p: '**Eksportuoti** išsaugo sąrašą kaip failą skaičiuoklei: **Excel (.xlsx)** arba **CSV**. Šis mygtukas yra ekranų **Užsakymai**, **Žmonės**, **Prekių katalogas**, **SIM kortelės** ir **Įranga** viršuje. Ekranuose **Prekių rinkiniai**, **Reikia pakeisti** ir darbuotojo **Išduotos prekės** jis iš karto atveria langą **Eksportuoti** su visomis eilutėmis.',
         },
         {
           p: '**Eksportuoti** rodomas tik tada, kai bent viena jūsų rolė turi teisę **Eksportuoti duomenis**. Ją turi **Administratorius**, **Vadovas** ir **Darbuotojas**, o administratorius gali ją suteikti kitoms rolėms ekrane **Rolės ir teisės**. Be jos jokiame sąraše **Eksportuoti** nėra.',
         },
         {
-          p: 'Sąrašo viršuje pasirinkite **Eksportuoti**. Šalia eilučių atsiranda žymimieji langeliai, o juosta virš sąrašo nurodo, ką darote ir kiek eilučių pažymėta, pavyzdžiui, **Eksportuoti: Darbuotojai · Pažymėta 3**. Kol ji rodoma, spustelėjus eilutę ji pažymima, o ne atidaroma, o pačios eilutės mygtukai paslepiami. Langelis stulpelio viršuje pažymi visas rodomas eilutes.',
+          p: 'Sąrašo viršuje pasirinkite **Eksportuoti**. Šalia eilučių atsiranda žymimieji langeliai, o juosta virš sąrašo nurodo, ką darote ir kiek eilučių pažymėta, pavyzdžiui, **Eksportuoti: Žmonės · Pažymėta 3**. Kol ji rodoma, spustelėjus eilutę ji pažymima, o ne atidaroma, o pačios eilutės mygtukai paslepiami. Langelis stulpelio viršuje pažymi visas rodomas eilutes.',
           devices: ['tablet', 'desktop'],
         },
         {
@@ -325,7 +325,7 @@ export const lt: Guide = {
         },
         { p: 'Išeiti galima ir `Esc`.', devices: ['desktop'] },
         {
-          p: 'Lange **Eksportuoti** nurodytos jūsų pasirinktos eilutės, pavyzdžiui, **Pažymėta: 3**; **Keisti** grąžina į sąrašą pasirinkti iš naujo. Pažymėkite norimus stulpelius (ekrane rodomi jau pažymėti), pasirinkite **Excel (.xlsx)** arba **CSV**, tada **Eksportuoti (3)**. Failas, pavyzdžiui, `Darbuotojai 2026-11-20.xlsx`, atsisiunčiamas su eilutėmis sąrašo tvarka ir stulpelių pavadinimais jūsų kalba. Jame tik tai, ką matote ekrane.',
+          p: 'Lange **Eksportuoti** nurodytos jūsų pasirinktos eilutės, pavyzdžiui, **Pažymėta: 3**; **Keisti** grąžina į sąrašą pasirinkti iš naujo. Pažymėkite norimus stulpelius (ekrane rodomi jau pažymėti), pasirinkite **Excel (.xlsx)** arba **CSV**, tada **Eksportuoti (3)**. Failas, pavyzdžiui, `Žmonės 2026-11-20.xlsx`, atsisiunčiamas su eilutėmis sąrašo tvarka ir stulpelių pavadinimais jūsų kalba. Jame tik tai, ką matote ekrane.',
         },
         { p: '**Administravime** tas pats **Eksportuoti** yra ekranuose **Naudotojai**, **Rolės ir teisės**, **Tiekėjai**, **Įmonės**, **Programų tvarkymas**, taip pat **Saugos** skirtuke **Prisijungę įrenginiai** ir **Sistemos** skirtuke **Klaidos**.', roles: ['admin'] },
       ],
@@ -335,14 +335,14 @@ export const lt: Guide = {
       title: 'Kelių darbuotojų bendrinimas',
       blocks: [
         {
-          p: 'Norėdami nusiųsti kelių žmonių duomenis kam nors už programos ribų, pavyzdžiui, tiekėjui, naudokite langą **Eksportuoti** ekrane **Darbuotojai**. Skiltyje **Kaip** šalia failų yra du būdai bendrinti iki 10 žmonių: **Kopijuoti kaip tekstą** ir **Bendrinimo nuoroda**.',
+          p: 'Norėdami nusiųsti kelių žmonių duomenis kam nors už programos ribų, pavyzdžiui, tiekėjui, naudokite langą **Eksportuoti** ekrane **Žmonės**. Skiltyje **Kaip** šalia failų yra du būdai bendrinti iki 10 žmonių: **Kopijuoti kaip tekstą** ir **Bendrinimo nuoroda**.',
         },
         {
-          p: 'Ekrano **Darbuotojai** viršuje pasirinkite **Eksportuoti**, pažymėkite žmones, tada **Eksportuoti 3…**. Pažymėkite stulpelius, kuriuos norite nusiųsti, ir pasirinkite būdą.',
+          p: 'Ekrano **Žmonės** viršuje pasirinkite **Eksportuoti**, pažymėkite žmones, tada **Eksportuoti 3…**. Pažymėkite stulpelius, kuriuos norite nusiųsti, ir pasirinkite būdą.',
           devices: ['tablet', 'desktop'],
         },
         {
-          p: 'Ekrano **Darbuotojai** viršuje atidarykite **⋯**, pasirinkite **Eksportuoti**, pažymėkite žmones, tada **Eksportuoti 3…**. Pažymėkite stulpelius, kuriuos norite nusiųsti, ir pasirinkite būdą.',
+          p: 'Ekrano **Žmonės** viršuje atidarykite **⋯**, pasirinkite **Eksportuoti**, pažymėkite žmones, tada **Eksportuoti 3…**. Pažymėkite stulpelius, kuriuos norite nusiųsti, ir pasirinkite būdą.',
           devices: ['phone'],
         },
         {
@@ -357,10 +357,10 @@ export const lt: Guide = {
         },
         { shots: [{ name: 'shared-page', alt: 'Bendrinimo nuoroda, atverta telefone', phone: true }] },
         {
-          p: 'Bendrinti galima iki 10 žmonių; pažymėjus daugiau, langas tai pasako. Bendrinti gali visi. Tas, kurio rolės neleidžia **Eksportuoti duomenis**, ekrano **Darbuotojai** viršuje mato **Bendrinti**, o ne **Eksportuoti**, ir langas siūlo tik du bendrinimo būdus.',
+          p: 'Bendrinti galima iki 10 žmonių; pažymėjus daugiau, langas tai pasako. Bendrinti gali visi. Tas, kurio rolės neleidžia **Eksportuoti duomenis**, ekrano **Žmonės** viršuje mato **Bendrinti**, o ne **Eksportuoti**, ir langas siūlo tik du bendrinimo būdus.',
         },
         {
-          p: '**Bendrinimo nuorodos** rodo jūsų bendrintas dar galiojančias nuorodas: pavadinimą, kiek žmonių, kada bendrinote ir iki kada jos galioja. Atidarykite jas per **⋯** ekrano **Darbuotojai** viršuje arba per **Paiešką**. **Atšaukti** iškart uždaro nuorodą (prieš tai paklausus) ir ištrina joje buvusius duomenis. Pasibaigus laikui nuoroda užsidaro ir pati, o jos duomenys tada ištrinami.',
+          p: '**Bendrinimo nuorodos** rodo jūsų bendrintas dar galiojančias nuorodas: pavadinimą, kiek žmonių, kada bendrinote ir iki kada jos galioja. Atidarykite jas per **⋯** ekrano **Žmonės** viršuje arba per **Paiešką**. **Atšaukti** iškart uždaro nuorodą (prieš tai paklausus) ir ištrina joje buvusius duomenis. Pasibaigus laikui nuoroda užsidaro ir pati, o jos duomenys tada ištrinami.',
         },
         { shots: [{ name: 'shared-links', alt: 'Bendrinimo nuorodos su mygtuku „Atšaukti“' }] },
         { p: 'Kiekviena sukurta ir atšaukta nuoroda matoma **Audito žurnale**.', roles: ['admin'] },
@@ -798,7 +798,7 @@ export const lt: Guide = {
           ol: [
             'Atidarykite **workwear.gavort.nl** naršyklėje **Chrome** ir prisijunkite.',
             'Atidarykite savo paskyrą ir pasirinkite **Įdiegti programą**, tada **Įdiegti**. Jei **Įdiegti programą** nėra, atidarykite Chrome meniu **⋮** ir pasirinkite pridėjimą prie pradžios ekrano.',
-            'Palaikykite paspaudę piktogramą **Workwear**: atsiras **Užsakyti**, **Užsakymai**, **Darbuotojai** ir **Programos**.',
+            'Palaikykite paspaudę piktogramą **Workwear**: atsiras **Užsakyti**, **Užsakymai**, **Žmonės** ir **Programos**.',
           ],
         },
         { p: '**iPhone arba iPad**, naršyklėje Safari:' },
@@ -830,7 +830,7 @@ export const lt: Guide = {
           keys: [
             ['`⌘K` / `Ctrl K`', 'Ieško įrašų numerių, darbuotojų, prekių, įmonės turto, dokumentų ir ekranų. Pavyzdžiui, įveskite vardą ir pasirinkite **Naujas užsakymas: …**.'],
             ['`/`', 'Pereina į paieškos arba „Pridėti prekę“ lauką.'],
-            ['`G`, tada `D` `O` `H` `E` `A` `C` `S` `U`', 'Pereina į Suvestinę, Kurti užsakymą, Užsakymus, Darbuotojus, Įmonės turtą, Katalogą, Prekių rinkinius arba Naudotojus (Administravime).'],
+            ['`G`, tada `D` `O` `H` `E` `A` `C` `S` `U`', 'Pereina į Suvestinę, Kurti užsakymą, Užsakymus, Žmones, Įmonės turtą, Katalogą, Prekių rinkinius arba Naudotojus (Administravime).'],
             ['`J` / `K`, `Esc`', 'Pereina per Užsakymus, SIM korteles, Įrangą ar Prekių katalogą arba uždaro atidarytą įrašą. `Esc` taip pat išeina iš Eksportuoti ir Keisti būseną… nieko nepadarius.'],
             ['`⌘/Ctrl` `Enter`', 'Ekrane „Kurti užsakymą“ atidaro užsakymo peržiūrą.'],
             ['`?`', 'Rodo visus sparčiuosius klavišus.'],

@@ -166,7 +166,13 @@ test('employees, catalogue, item sets, users, roles, settings, backups', async (
   // Her page, the width of the screen, from Open page beside the list: a desktop's alone, as a phone and a tablet show
   // the page as they show her opened from the list (docs/ux/employee-page.md).
   if (device === 'desktop') {
-    await page.getByRole('button', { name: T.employees.openPage }).click()
+    // Open page is a tool beside the name, or under Actions ▾ when the language's words leave it no room (WARE-66).
+    const openPage = page.getByRole('button', { name: T.employees.openPage })
+    if (await openPage.isVisible()) await openPage.click()
+    else {
+      await page.getByRole('button', { name: T.employees.recordActions.menu, exact: true }).click()
+      await page.getByRole('option', { name: T.employees.openPage }).click()
+    }
     await expect(page.getByRole('heading', { level: 1, name: 'Jonas Petraitis' })).toBeVisible()
     await shot('employee-page')
   }
@@ -433,13 +439,13 @@ test('possible duplicates: Add New Employee warns, Merge Employees makes one rec
   await add.getByRole('button', { name: T.employees.duplicates.addAsNew }).click()
   await expect(add).toBeHidden()
 
-  // From Jonas Petraitis's page: ⋯, Merge with…, the record with a name like his.
+  // From Jonas Petraitis's page: Actions ▾, Merge with…, the record with a name like his.
   await page.goto('/employees')
   await page.getByRole('link', { name: 'Jonas Petraitis' }).click()
   await expect(page.getByRole('heading', { name: 'Jonas Petraitis' })).toBeVisible()
-  // Beside the list (desktop) the row has one too; either opens the same Merge with….
-  await page.getByRole('button', { name: T.common.moreActions('Jonas Petraitis') }).filter({ visible: true }).first().click()
-  await page.getByRole('menuitem', { name: T.employees.merge.action }).click()
+  // The record's Actions ▾ (WARE-66) holds Merge with…, beside the list (desktop) as on its own.
+  await page.getByRole('button', { name: T.employees.recordActions.menu, exact: true }).filter({ visible: true }).first().click()
+  await page.getByRole('option', { name: T.employees.merge.action }).click()
   const merge = page.getByRole('dialog', { name: T.employees.merge.title })
   await merge.getByRole('listitem').filter({ hasText: 'PETRAITIS JONAS' }).getByRole('button', { name: T.employees.merge.pickOther }).click()
   await expect(merge.getByText(T.employees.merge.movesTo('Jonas Petraitis'))).toBeVisible()

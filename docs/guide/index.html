@@ -83,7 +83,7 @@ footer{color:var(--muted); font-size:14px; max-width:68ch}
     <li><a href="#confirm"><b>6</b>The employee confirms</a></li>
     <li><a href="#orders"><b>7</b>Orders</a></li>
     <li><a href="#record"><b>8</b>Items Given Record</a></li>
-    <li><a href="#employees"><b>9</b>Employees</a></li>
+    <li><a href="#employees"><b>9</b>People</a></li>
     <li><a href="#catalogue"><b>10</b>Item Catalogue and Item Sets</a></li>
     <li><a href="#export"><b>11</b>Export a list</a></li>
     <li><a href="#share"><b>12</b>Share a few employees</a></li>
@@ -263,9 +263,9 @@ footer{color:var(--muted); font-size:14px; max-width:68ch}
 </section>
 
 <section id="employees">
-  <h2><span class="n">9</span>Employees</h2>
-    <p>The list shows each employee's sizes and note, and marks anyone missing a size. A long note is cut to one line; point at it to read it all, or open the employee. When someone is missing a size, <b>All</b> and <b>Missing a size</b> above the list choose who is shown; point at one to see what it lists. The employees added most recently come first. To sort by another column, choose its heading, or the sort button above the list where headings are hidden; choosing the same heading a third time goes back to <b>Newest first</b>.</p>
-    <p>From the <b>Employees</b> list, an employee opens beside it: <kbd>J</kbd> and <kbd>K</kbd> move to the next or previous one, and <kbd>Esc</kbd> closes it. From anywhere else, such as an order, a SIM or an item they hold, <b>Replacements due</b>, a dashboard or <b>Search</b>, the <b>employee's page</b> opens instead: the same record the width of the screen, with what they were given and hold on the left and their sizes, photos and documents on the right. The link above its name, such as <b>← WE-000010</b>, takes you back where you came from. Beside the list, <b>Open page</b> opens their page too, and so does a name in the list opened in a new tab.</p>
+  <h2><span class="n">9</span>People</h2>
+    <p>The list shows everyone the app keeps, each with their company, code and note, and marks anyone missing a size beside the name; their sizes are on their record. A long note is cut to one line; point at it to read it all, or open the employee. The tabs above the list choose who is shown: <b>All</b>, <b>Employed</b>, <b>Candidates</b>, <b>Former</b>, <b>Migris</b>, and <b>Missing a size</b> when someone is missing one; point at a tab to see what it lists. The people added most recently come first. To sort by another column, choose its heading, or the sort button above the list where headings are hidden; choosing the same heading a third time goes back to <b>Newest first</b>.</p>
+    <p>From the <b>People</b> list, an employee opens beside it: <kbd>J</kbd> and <kbd>K</kbd> move to the next or previous one, and <kbd>Esc</kbd> closes it. From anywhere else, such as an order, a SIM or an item they hold, <b>Replacements due</b>, a dashboard or <b>Search</b>, the <b>employee's page</b> opens instead: the same record the width of the screen, with what they were given and hold on the left and their sizes, photos and documents on the right. The link above its name, such as <b>← WE-000010</b>, takes you back where you came from. Beside the list, <b>Open page</b> opens their page too, and so does a name in the list opened in a new tab.</p>
     <p>Each employee shows:</p>
     <ul>
       <li><b>Sizes</b> and <b>Preferred language</b>, each with its own <b>Edit</b>;</li>
@@ -276,6 +276,9 @@ footer{color:var(--muted); font-size:14px; max-width:68ch}
     </ul>
     <p>The sections below the sizes are closed at first, each title counting what it holds; choose a title to open or close it.</p>
     <p><b>Edit</b> beside <b>Sizes</b> turns them into their fields right there: <b>Save</b> keeps them for future orders, <b>Cancel</b> leaves them as they were. A red <b>Missing</b> opens that size's field. The preferred language is changed the same way.</p>
+    <p>A <b>Migris</b> tag beside a name shows where the person's documents stand in Migris, Lithuania's migration information system. A candidate not yet submitted has a grey <b>Migris</b>. While waiting for the answer, it shows the weeks since the submission in half weeks, such as <b>Migris 2.5 wk</b>: green under 4 weeks, yellow at 4 to 4.5, red from 5. Once the answer is in, the tag goes, until the permit is within 60 days of its end: then it says <b>Migris: ends</b> and the day, and <b>Migris: ended</b> once past. Point at the tag, or tap it, to see the submission day, the waiting time, the <b>Indicative decision</b> (the submission plus 28 days) or, once that has passed, how <b>Late</b> it is, the answer, the <b>Valid until</b> day and the notes. The <b>People</b> list shows the same tag after the name.</p>
+    <p>Under <b>Actions</b>, <b>Submit for Migris…</b> records the day the documents were submitted, for anyone: a candidate, or an employee whose permit is ending and who applies for an extension. The status becomes <b>Waiting</b>. <b>Update Migris…</b> then records Migris's answer: the status, the day it came (choosing an answer fills in today) and notes, and with <b>Approved</b> the permit's <b>Valid until</b> day. Submitting again starts over: the status is <b>Waiting</b> again and the answer and notes are cleared, but the permit's <b>Valid until</b> day stays until a new approval. A permit ending within 60 days is also listed under <b>Needs attention</b>, with <b>Submit for Migris…</b>.</p>
+    <p>The <b>People</b> list opens on <b>All</b>, everyone: employees, candidates and former employees, each candidate and former employee marked so. <b>Employed</b> lists those employed now. <b>Migris</b>, after <b>Former</b>, lists those waiting for Migris's answer and those whose permit is ending or has ended, the most urgent first. A person leaves it once <b>Update Migris…</b> records <b>Approved</b> or <b>Rejected</b> and the day Migris answered, with a permit valid for more than 60 days.</p>
     <p class="who">Administrators and managers only</p>
     <p>At the top, <b>New order</b> starts an order for them. The pencil, <b>Edit details</b>, changes their name, code and notes; <b>⋯</b> holds <b>Merge with…</b> and <b>Delete employee…</b>.</p>
     <p class="who">The employee role only</p>
@@ -287,7 +290,7 @@ footer{color:var(--muted); font-size:14px; max-width:68ch}
       <figure><img src="../../web/apps/workwear/public/help-img/en/desktop/duplicate-warning.png" alt="Add New Employee warning that the person may already be an employee" loading="lazy"></figure>
     </div>
     <p class="who">Administrators and managers only</p>
-    <p>When one person has two records, <b>Employees</b> shows above the list which two employees may be the same person. <b>Review</b> opens <b>Merge Employees</b> for them; <b>Not the Same Person</b> stops the app asking about those two. You can also choose <b>Merge with…</b> under <b>⋯</b> on an employee's page.</p>
+    <p>When one person has two records, <b>People</b> shows above the list which two employees may be the same person. <b>Review</b> opens <b>Merge Employees</b> for them; <b>Not the Same Person</b> stops the app asking about those two. You can also choose <b>Merge with…</b> under <b>⋯</b> on an employee's page.</p>
     <ol>
       <li>In <b>Keep record</b>, choose the record to keep. The other one is removed.</li>
       <li>In each row, choose the value to keep: the name, code, height, sizes and preferred language. Both notes are kept.</li>
@@ -299,8 +302,8 @@ footer{color:var(--muted); font-size:14px; max-width:68ch}
       <figure><img src="../../web/apps/workwear/public/help-img/en/desktop/merge-employees.png" alt="Merge Employees: the record kept and the value kept in each row" loading="lazy"></figure>
     </div>
     <div class="pair">
-      <figure><img src="../../web/apps/workwear/public/help-img/en/desktop/employees.png" alt="The Employees list" loading="lazy"></figure>
-      <figure><img src="../../web/apps/workwear/public/help-img/en/desktop/employee.png" alt="An employee opened from the Employees list, with the items given" loading="lazy"></figure>
+      <figure><img src="../../web/apps/workwear/public/help-img/en/desktop/employees.png" alt="The People list" loading="lazy"></figure>
+      <figure><img src="../../web/apps/workwear/public/help-img/en/desktop/employee.png" alt="An employee opened from the People list, with the items given" loading="lazy"></figure>
     </div>
     <div class="shots">
       <figure><img src="../../web/apps/workwear/public/help-img/en/desktop/employee-page.png" alt="The employee's page: the items given beside their sizes, photos and documents" loading="lazy"></figure>
@@ -325,24 +328,24 @@ footer{color:var(--muted); font-size:14px; max-width:68ch}
 
 <section id="export">
   <h2><span class="n">11</span>Export a list</h2>
-    <p><b>Export</b> saves a list as a file for a spreadsheet: <b>Excel (.xlsx)</b> or <b>CSV</b>. It is at the top of <b>Orders</b>, <b>Employees</b>, <b>Item Catalogue</b>, <b>SIM Cards</b> and <b>Equipment</b>. On <b>Item Sets</b>, <b>Replacements due</b> and an employee's <b>Items given</b> it opens the <b>Export</b> window straight away, with every row.</p>
+    <p><b>Export</b> saves a list as a file for a spreadsheet: <b>Excel (.xlsx)</b> or <b>CSV</b>. It is at the top of <b>Orders</b>, <b>People</b>, <b>Item Catalogue</b>, <b>SIM Cards</b> and <b>Equipment</b>. On <b>Item Sets</b>, <b>Replacements due</b> and an employee's <b>Items given</b> it opens the <b>Export</b> window straight away, with every row.</p>
     <p><b>Export</b> is there only if one of your roles allows <b>Export data</b>. <b>Administrator</b>, <b>Manager</b> and <b>Employee</b> allow it, and an administrator can give it to other roles on <b>Roles &amp; permissions</b>. Without it, no list shows <b>Export</b>.</p>
-    <p>Choose <b>Export</b> at the top of the list. Checkboxes appear beside the rows, and a bar above the list says what you are doing and how many rows are ticked, such as <b>Export Employees · 3 selected</b>. While it is there, clicking a row ticks it instead of opening it, and the row's own buttons are hidden. The box at the top of the column ticks every row shown.</p>
+    <p>Choose <b>Export</b> at the top of the list. Checkboxes appear beside the rows, and a bar above the list says what you are doing and how many rows are ticked, such as <b>Export People · 3 selected</b>. While it is there, clicking a row ticks it instead of opening it, and the row's own buttons are hidden. The box at the top of the column ticks every row shown.</p>
     <ul>
       <li><b>Export 3…</b> exports the rows you ticked.</li>
       <li><b>Export all 142…</b> exports every row the tab and search show. On <b>Orders</b>, <b>SIM Cards</b> and <b>Equipment</b>, which show a page at a time, it is <b>Export all 70 matching…</b>: every page that matches the filters.</li>
       <li><b>Cancel</b> leaves without exporting, and the checkboxes go away.</li>
     </ul>
     <p><kbd>Esc</kbd> leaves too.</p>
-    <p>The <b>Export</b> window names the rows you picked, such as <b>3 selected</b>; <b>Change</b> takes you back to the list to pick again. Tick the columns you want (those the screen shows are ticked already), choose <b>Excel (.xlsx)</b> or <b>CSV</b>, then <b>Export (3)</b>. The file, such as <kbd>Employees 2026-11-20.xlsx</kbd>, downloads with the rows in the list's order and the column names in your language. It holds only what you can see on the screen.</p>
+    <p>The <b>Export</b> window names the rows you picked, such as <b>3 selected</b>; <b>Change</b> takes you back to the list to pick again. Tick the columns you want (those the screen shows are ticked already), choose <b>Excel (.xlsx)</b> or <b>CSV</b>, then <b>Export (3)</b>. The file, such as <kbd>People 2026-11-20.xlsx</kbd>, downloads with the rows in the list's order and the column names in your language. It holds only what you can see on the screen.</p>
     <p class="who">Administrators only</p>
     <p>In <b>Administration</b> the same <b>Export</b> is on <b>Users</b>, <b>Roles &amp; permissions</b>, <b>Suppliers</b>, <b>Companies</b>, <b>Manage apps</b>, and on <b>Security</b>'s <b>Signed-in devices</b> and <b>System</b>'s <b>Errors</b>.</p>
 </section>
 
 <section id="share">
   <h2><span class="n">12</span>Share a few employees</h2>
-    <p>To send a few people's details to someone outside the app, such as a supplier, use the <b>Export</b> window on <b>Employees</b>. Under <b>How</b>, beside the files, are two ways to share up to 10 people: <b>Copy as Text</b> and <b>Share Link</b>.</p>
-    <p>Choose <b>Export</b> at the top of <b>Employees</b>, tick the people, then <b>Export 3…</b>. Tick the columns to send, then choose how.</p>
+    <p>To send a few people's details to someone outside the app, such as a supplier, use the <b>Export</b> window on <b>People</b>. Under <b>How</b>, beside the files, are two ways to share up to 10 people: <b>Copy as Text</b> and <b>Share Link</b>.</p>
+    <p>Choose <b>Export</b> at the top of <b>People</b>, tick the people, then <b>Export 3…</b>. Tick the columns to send, then choose how.</p>
     <ul>
       <li><b>Copy as Text</b> copies the people as plain text, one after another, with a line for each column, such as <b>Shoe size: 43</b>. Paste it into an e-mail or a WhatsApp chat. Nothing is kept in the app. If your browser will not copy, the text is shown selected, for you to copy yourself.</li>
       <li><b>Share Link</b> makes a link that anyone who has it can open, without signing in. Give it a <b>Name</b>, which only you see, choose how long it stays open (<b>1 day</b>, <b>7 days</b> or <b>30 days</b>), then <b>Create Link (3)</b>. Choose <b>Copy Link</b> and send it. The link is shown only this once.</li>
@@ -354,8 +357,8 @@ footer{color:var(--muted); font-size:14px; max-width:68ch}
     <div class="shots">
       <figure class="phone"><img src="../../web/apps/workwear/public/help-img/en/phone/shared-page.png" alt="A shared link opened on a phone" loading="lazy"></figure>
     </div>
-    <p>Sharing takes up to 10 people; with more ticked, the window says so. Anyone can share. Someone whose roles do not allow <b>Export data</b> sees <b>Share</b> at the top of <b>Employees</b> instead of <b>Export</b>, and the window offers only the two ways to share.</p>
-    <p><b>Shared Links</b> lists the links you have shared that are still open, with their name, how many people, when you shared them and until when they open. Open it from <b>⋯</b> at the top of <b>Employees</b>, or with <b>Search</b>. <b>Revoke</b> closes a link at once, after asking, and deletes the details it held. A link also closes by itself when its time is up, and its details are deleted then.</p>
+    <p>Sharing takes up to 10 people; with more ticked, the window says so. Anyone can share. Someone whose roles do not allow <b>Export data</b> sees <b>Share</b> at the top of <b>People</b> instead of <b>Export</b>, and the window offers only the two ways to share.</p>
+    <p><b>Shared Links</b> lists the links you have shared that are still open, with their name, how many people, when you shared them and until when they open. Open it from <b>⋯</b> at the top of <b>People</b>, or with <b>Search</b>. <b>Revoke</b> closes a link at once, after asking, and deletes the details it held. A link also closes by itself when its time is up, and its details are deleted then.</p>
     <div class="shots">
       <figure><img src="../../web/apps/workwear/public/help-img/en/desktop/shared-links.png" alt="Shared Links, with Revoke" loading="lazy"></figure>
     </div>
@@ -675,7 +678,7 @@ footer{color:var(--muted); font-size:14px; max-width:68ch}
     <ol>
       <li>Open <b>workwear.gavort.nl</b> in <b>Chrome</b> and sign in.</li>
       <li>Open your account and choose <b>Install app</b>, then <b>Install</b>. If <b>Install app</b> is not there, open Chrome's <b>⋮</b> menu and choose <b>Add to Home screen</b>.</li>
-      <li>Touch and hold the <b>Workwear</b> icon for <b>New order</b>, <b>Orders</b>, <b>Employees</b> and <b>Apps</b>.</li>
+      <li>Touch and hold the <b>Workwear</b> icon for <b>New order</b>, <b>Orders</b>, <b>People</b> and <b>Apps</b>.</li>
     </ol>
     <p><b>iPhone or iPad</b>, in Safari:</p>
     <ol>
@@ -698,7 +701,7 @@ footer{color:var(--muted); font-size:14px; max-width:68ch}
       <tbody>
       <tr><td><kbd>⌘K</kbd> / <kbd>Ctrl K</kbd></td><td>Search record numbers, employees, items, company assets, documents and screens. For example, type a name, then choose <b>New order for …</b>.</td></tr>
       <tr><td><kbd>/</kbd></td><td>Go to the search or Add Item field.</td></tr>
-      <tr><td><kbd>G</kbd> then <kbd>D</kbd> <kbd>O</kbd> <kbd>H</kbd> <kbd>E</kbd> <kbd>A</kbd> <kbd>C</kbd> <kbd>S</kbd> <kbd>U</kbd></td><td>Go to Dashboard, Create Order, Orders, Employees, Company Assets, Catalogue, Item Sets or Users (in Administration).</td></tr>
+      <tr><td><kbd>G</kbd> then <kbd>D</kbd> <kbd>O</kbd> <kbd>H</kbd> <kbd>E</kbd> <kbd>A</kbd> <kbd>C</kbd> <kbd>S</kbd> <kbd>U</kbd></td><td>Go to Dashboard, Create Order, Orders, People, Company Assets, Catalogue, Item Sets or Users (in Administration).</td></tr>
       <tr><td><kbd>J</kbd> / <kbd>K</kbd>, <kbd>Esc</kbd></td><td>Move through Orders, SIM Cards, Equipment or the Item Catalogue, or close the one open. <kbd>Esc</kbd> also leaves Export and Change Status… without doing anything.</td></tr>
       <tr><td><kbd>⌘/Ctrl</kbd> <kbd>Enter</kbd></td><td>On Create Order, review the order.</td></tr>
       <tr><td><kbd>?</kbd></td><td>Show all shortcuts.</td></tr>
