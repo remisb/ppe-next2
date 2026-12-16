@@ -1876,7 +1876,7 @@ test('People: less frequent and destructive actions are under ⋯', async () => 
   await page.getByRole('menuitem', { name: 'Edit details' }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
   await expect(page).toHaveURL(/\/people$/)
-  // A note shows under her name in the list, on one line, and in full on hover.
+  // A note shows under her name in the list, two lines at most, and in full in a tooltip on hover (WARE-86).
   await page.getByRole('dialog').getByLabel('Notes').fill('Prefers Russian. Collects on Fridays.')
   // Her preferred language, from those the app speaks, each named in itself.
   const language = page.getByRole('dialog').getByLabel('Preferred language')
@@ -1889,7 +1889,11 @@ test('People: less frequent and destructive actions are under ⋯', async () => 
   await expect(page.getByRole('complementary', { name: 'Employee' })).toContainText('Ona Kazlauskienė')
   const note = row.getByText('Prefers Russian. Collects on Fridays.').filter({ visible: true })
   await expect(note).toBeVisible()
-  await expect(note).toHaveAttribute('title', 'Prefers Russian. Collects on Fridays.')
+  await expect(note).toHaveCSS('-webkit-line-clamp', '2')
+  await note.hover()
+  await expect(page.locator('[data-slot=tooltip-content]')).toContainText('Prefers Russian. Collects on Fridays.')
+  await page.mouse.move(0, 0)
+  await expect(page.locator('[data-slot=tooltip-content]')).toHaveCount(0)
 })
 
 test('People: Export starts select mode; the ticked employees, with the columns chosen, as an Excel file', async () => {

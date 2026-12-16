@@ -10,6 +10,7 @@ import { RowActions } from '@ppe/ui/components/action-menu'
 import { SortMenu, SortableHead } from '@ppe/ui/components/sortable'
 import { ActionError, Loaded, PageHeader } from '@ppe/ui/components/states'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@ppe/ui/components/table'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@ppe/ui/components/tooltip'
 import { type SortColumn, type SortState, newestFirst, sortRows } from '@ppe/ui/lib/sort'
 import { errorText, useLoad } from '@ppe/ui/lib/use-load'
 import { linkVariants } from '@ppe/ui/components/link'
@@ -328,7 +329,7 @@ export function Employees({
           /*
             Where the table is narrow the employees are one list of two-line rows:
             name (a missing size flagged beside it), then code and saved sizes,
-            then the note, if any, on a third line.
+            then the note, if any, on a third line (two lines at most, WARE-86).
             A row opens the employee, whose page holds Edit Sizes, New order and
             Delete; the table keeps ⋯ on each row (WARE-84: no size columns, no Edit Sizes).
           */
@@ -404,12 +405,8 @@ export function Employees({
                           {e.company && columns.some((c) => c.key === 'company') ? (
                             <p className="truncate text-xs font-normal text-muted-foreground stacked:hidden @6xl/table:hidden">{e.company.name}</p>
                           ) : null}
-                          {/* The note on one line under the name, in full on hover and on the employee's page. */}
-                          {e.notes ? (
-                            <p title={e.notes} className="max-w-xs truncate text-xs font-normal text-muted-foreground stacked:hidden">
-                              {e.notes}
-                            </p>
-                          ) : null}
+                          {/* The note under the name, two lines at most, in full on hover and on the employee's page. */}
+                          {e.notes ? <ListNote note={e.notes} className="max-w-xs stacked:hidden" /> : null}
                           {/* The compact line (WARE-78): one line per position, record and Other Skills, wrapping rather than cut short. */}
                           {qualificationLines.get(e.id)?.map((line) => (
                             <p key={line} className="max-w-md min-w-64 text-xs font-normal text-pretty text-muted-foreground stacked:hidden">
@@ -429,8 +426,8 @@ export function Employees({
                         .join(' · ')}
                     </TableCell>
                     {e.notes ? (
-                      <TableCell title={e.notes} className="hidden stacked:col-start-2 stacked:row-start-3 stacked:block stacked:truncate stacked:text-xs stacked:text-muted-foreground">
-                        {e.notes}
+                      <TableCell className="hidden stacked:col-start-2 stacked:row-start-3 stacked:block">
+                        <ListNote note={e.notes} />
                       </TableCell>
                     ) : null}
                     {qualificationLines.get(e.id)?.length ? (
@@ -506,6 +503,23 @@ export function Employees({
         }}
       />
     </ListDetail>
+  )
+}
+
+/**
+ * An employee's note in the list: two lines at most, a longer one cut with an
+ * ellipsis (WARE-86), and in full in a tooltip on hover. The clamp only hides
+ * the rest, so a screen reader reads the whole note and the tooltip is left out
+ * of the accessibility tree. A tap opens the employee, whose page shows it all.
+ */
+function ListNote({ note, className }: { note: string; className?: string }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger render={<p className={cn('line-clamp-2 text-xs font-normal break-words whitespace-normal text-muted-foreground', className)} />}>{note}</TooltipTrigger>
+      <TooltipContent aria-hidden side="bottom" align="start" className="break-words whitespace-pre-line">
+        {note}
+      </TooltipContent>
+    </Tooltip>
   )
 }
 
