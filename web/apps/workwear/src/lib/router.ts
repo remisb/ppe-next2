@@ -110,7 +110,7 @@ const fixed = {
   employeeDashboard: '/my-orders',
   createOrder: '/orders/new',
   history: '/orders',
-  employees: '/employees',
+  employees: '/people',
   simCards: '/assets/sim-cards',
   equipment: '/assets/equipment',
   catalogue: '/catalogue',
@@ -124,7 +124,8 @@ const fixed = {
 
 /** Unknown paths (stale bookmarks) land on the start screen, as the root does. */
 export function parsePath(pathname: string, search = ''): Route {
-  const path = pathname.replace(/\/+$/, '') || '/'
+  // People was Employees (WARE-83): its old addresses, in links sent and bookmarks, open the same screens.
+  const path = (pathname.replace(/\/+$/, '') || '/').replace(/^\/employees(?=\/|$)/, fixed.employees)
   const query = new URLSearchParams(search)
   if (path === fixed.createOrder) {
     const prefill = parsePrefill(query)
@@ -149,9 +150,9 @@ export function parsePath(pathname: string, search = ''): Route {
   }
   const order = /^\/orders\/([^/]+)$/.exec(path)
   if (order?.[1]) return { name: 'history', order: decodeURIComponent(order[1]) }
-  const employee = /^\/employees\/([^/]+)$/.exec(path)
+  const employee = /^\/people\/([^/]+)$/.exec(path)
   if (employee?.[1]) return { name: 'employee', id: decodeURIComponent(employee[1]) }
-  const employeePage = /^\/employees\/([^/]+)\/page$/.exec(path)
+  const employeePage = /^\/people\/([^/]+)\/page$/.exec(path)
   if (employeePage?.[1]) {
     const tab = query.get('tab')
     return {
@@ -232,14 +233,14 @@ export function pathOf(route: Route): string {
     case 'employees':
       return route.missing ? `${fixed.employees}?missing=1` : fixed.employees
     case 'employee':
-      return `/employees/${encodeURIComponent(route.id)}`
+      return `${fixed.employees}/${encodeURIComponent(route.id)}`
     case 'employeePage': {
       const tab = employeePageTab(route)
       const q = new URLSearchParams()
       if (tab && tab !== 'overview') q.set('tab', tab)
       if (route.edit) q.set('edit', route.edit)
       const search = q.toString() ? `?${q}` : ''
-      return `/employees/${encodeURIComponent(route.id)}/page${search}${route.section ? `#${route.section}` : ''}`
+      return `${fixed.employees}/${encodeURIComponent(route.id)}/page${search}${route.section ? `#${route.section}` : ''}`
     }
     case 'catalogue':
       if (route.item) return `${fixed.catalogue}/${encodeURIComponent(route.item)}`

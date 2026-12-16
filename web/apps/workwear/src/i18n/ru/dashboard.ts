@@ -101,7 +101,7 @@ export const dashboard: DashboardText = {
       other: '# сотрудника без размера',
     }),
   createOrderWillAsk: '«Создать заказ» будет запрашивать его в каждом заказе',
-  inEmployees: 'в разделе «Сотрудники»',
+  inEmployees: 'в разделе «Люди»',
   itemsTag: 'Предметы',
   itemsUnpriced: (n: number) =>
     plural(n, {
@@ -223,7 +223,7 @@ export const dashboard: DashboardText = {
   showInNeedsYou: 'Показать в разделе «Требует внимания»',
   yourOrdersItems: (o: number, i: number) => `ваши ${orders(o)}, ${items(i)}`,
   missingSizes: 'Нет размеров',
-  showInEmployees: 'Показать в разделе «Сотрудники»',
+  showInEmployees: 'Показать в разделе «Люди»',
   linkValidUntil: (date: string) => `ссылка действует до ${date}`,
   linkExpired: 'срок ссылки истёк',
   noLinkSent: 'ссылка не отправлена',

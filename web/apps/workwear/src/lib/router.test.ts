@@ -43,15 +43,15 @@ describe('router', () => {
     expect(parsePath('/assets/a1/form', '?employee=e1&date=9.10.2026')).toEqual({ name: 'assetForm', id: 'a1' })
     expect(parsePath(pathOf({ name: 'employee', id: 'a/b' }))).toEqual({ name: 'employee', id: 'a/b' })
     // The employee's page: its own address; where the link was is not in it.
-    expect(pathOf({ name: 'employeePage', id: 'e1', from: 'WE-000010' })).toBe('/employees/e1/page')
+    expect(pathOf({ name: 'employeePage', id: 'e1', from: 'WE-000010' })).toBe('/people/e1/page')
     expect(parsePath('/employees/e1/page')).toEqual({ name: 'employeePage', id: 'e1' })
     expect(parsePath(pathOf({ name: 'employeePage', id: 'a/b' }))).toEqual({ name: 'employeePage', id: 'a/b' })
     // An ID document from the Document Vault opens the page on Person, at its Identity section.
-    expect(pathOf({ name: 'employeePage', id: 'e1', section: 'identity' })).toBe('/employees/e1/page?tab=person#identity')
+    expect(pathOf({ name: 'employeePage', id: 'e1', section: 'identity' })).toBe('/people/e1/page?tab=person#identity')
     expect(parsePath('/employees/e1/page', '?tab=person')).toEqual({ name: 'employeePage', id: 'e1', tab: 'person' })
     // A tab is in the address, Overview by none; one it does not know opens Overview.
-    expect(pathOf({ name: 'employeePage', id: 'e1', tab: 'workwear', from: 'WE-000010' })).toBe('/employees/e1/page?tab=workwear')
-    expect(pathOf({ name: 'employeePage', id: 'e1', tab: 'overview' })).toBe('/employees/e1/page')
+    expect(pathOf({ name: 'employeePage', id: 'e1', tab: 'workwear', from: 'WE-000010' })).toBe('/people/e1/page?tab=workwear')
+    expect(pathOf({ name: 'employeePage', id: 'e1', tab: 'overview' })).toBe('/people/e1/page')
     expect(parsePath('/employees/e1/page', '?tab=assets')).toEqual({ name: 'employeePage', id: 'e1', tab: 'assets' })
     expect(parsePath('/employees/e1/page', '?tab=overview')).toEqual({ name: 'employeePage', id: 'e1' })
     expect(parsePath('/employees/e1/page', '?tab=nope')).toEqual({ name: 'employeePage', id: 'e1' })
@@ -61,7 +61,7 @@ describe('router', () => {
     expect(employeePageTab({ name: 'employeePage', id: 'e1', tab: 'assets', section: 'identity' })).toBe('assets')
     expect(employeePageTab({ name: 'employeePage', id: 'e1' })).toBeUndefined()
     // Add sizes: Workwear, Sizes in their fields.
-    expect(pathOf({ name: 'employeePage', id: 'e1', edit: 'sizes' })).toBe('/employees/e1/page?tab=workwear&edit=sizes')
+    expect(pathOf({ name: 'employeePage', id: 'e1', edit: 'sizes' })).toBe('/people/e1/page?tab=workwear&edit=sizes')
     expect(parsePath('/employees/e1/page', '?tab=workwear&edit=sizes')).toEqual({ name: 'employeePage', id: 'e1', tab: 'workwear', edit: 'sizes' })
     // An item open beside the Item Catalogue, at the address its own page had.
     expect(pathOf({ name: 'catalogue', item: 'x/y' })).toBe('/catalogue/x%2Fy')
@@ -94,7 +94,7 @@ describe('router', () => {
     expect(pathOf({ name: 'history', status: 'ORDERED' })).toBe('/orders?status=ORDERED')
     expect(parsePath('/orders', '?status=ORDERED')).toEqual({ name: 'history', status: 'ORDERED' })
     expect(parsePath('/orders', '?status=DRAFT')).toEqual({ name: 'history' })
-    expect(pathOf({ name: 'employees', missing: true })).toBe('/employees?missing=1')
+    expect(pathOf({ name: 'employees', missing: true })).toBe('/people?missing=1')
     expect(parsePath('/employees', '?missing=1')).toEqual({ name: 'employees', missing: true })
     expect(parsePath('/employees', '?missing=yes')).toEqual({ name: 'employees' })
   })
@@ -124,6 +124,17 @@ describe('router', () => {
     const [pathname, search] = path.split('?')
     expect(parsePath(pathname!, `?${search}`)).toEqual({ name: 'createOrder', prefill })
     expect(parsePath('/orders/new', '?other=1')).toEqual({ name: 'createOrder' })
+  })
+  it('opens People at /people, and its old /employees addresses still (WARE-83)', () => {
+    expect(pathOf({ name: 'employees' })).toBe('/people')
+    expect(parsePath('/people')).toEqual({ name: 'employees' })
+    expect(parsePath('/employees')).toEqual({ name: 'employees' })
+    expect(parsePath('/people/e1')).toEqual({ name: 'employee', id: 'e1' })
+    expect(parsePath('/employees/e1')).toEqual({ name: 'employee', id: 'e1' })
+    expect(parsePath('/people/e1/page', '?tab=person')).toEqual({ name: 'employeePage', id: 'e1', tab: 'person' })
+    expect(parsePath('/employees/e1/page', '?tab=person')).toEqual({ name: 'employeePage', id: 'e1', tab: 'person' })
+    // Only the whole first segment: a path that merely starts with the word is not it.
+    expect(parsePath('/employeesx')).toEqual({ name: 'home' })
   })
   it('sends unknown paths and the root to the start screen', () => {
     expect(parsePath('/')).toEqual({ name: 'home' })

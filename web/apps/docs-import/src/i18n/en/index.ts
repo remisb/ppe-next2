@@ -5,7 +5,7 @@ const shell = {
   appName: 'Import Documents',
   signInTagline: 'Part of Workwear & Equipment.',
   mainNav: 'Main',
-  employees: 'Employees',
+  employees: 'People',
   notForYouTitle: 'Import Documents is not for your role',
   notForYou: 'Reading identity documents needs the Personnel Documents role. Ask an administrator if you need it.',
   backToWorkwear: 'Back to Workwear & Equipment',

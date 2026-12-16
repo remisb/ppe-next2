@@ -303,7 +303,7 @@ function SavedLink({ scan }: { scan: Session }) {
   const employee = scan.employeeId ?? scan.saved?.employeeId
   if (!employee) return null
   return (
-    <a href={staffHref(`/employees/${employee}/page`)} className={buttonVariants({ variant: 'secondary', size: 'lg' })}>
+    <a href={staffHref(`/people/${employee}/page`)} className={buttonVariants({ variant: 'secondary', size: 'lg' })}>
       {t.details.openEmployee}
     </a>
   )

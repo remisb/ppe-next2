@@ -58,8 +58,8 @@
       ]
     },
     {
-      "name": "Employees",
-      "url": "/employees",
+      "name": "People",
+      "url": "/people",
       "icons": [
         {
           "src": "/icon-192.png",

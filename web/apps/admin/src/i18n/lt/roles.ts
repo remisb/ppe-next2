@@ -163,7 +163,7 @@ export const roles: RolesText = {
     },
     'competence.qualification.read': {
       label: 'Matyti kvalifikacijas',
-      grants: 'Asmens pozicijos, lygiai, suvirinimo gebėjimai ir kiti įgūdžiai bei kvalifikacijų filtrai sąraše „Darbuotojai“.',
+      grants: 'Asmens pozicijos, lygiai, suvirinimo gebėjimai ir kiti įgūdžiai bei kvalifikacijų filtrai sąraše „Žmonės“.',
     },
     'competence.qualification.write': {
       label: 'Tvarkyti kvalifikacijas',

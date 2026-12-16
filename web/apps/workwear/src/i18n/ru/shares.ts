@@ -16,8 +16,8 @@ export const shares: SharesText = {
   revokeQuestion: (name: string) => `Отозвать ссылку «${name}»? Она сразу перестанет открываться, а данные в ней будут удалены. Это нельзя отменить.`,
   revoked: (name: string) => `Ссылка «${name}» отозвана.`,
   none: 'Действующих ссылок нет',
-  noneHelp: 'Поделитесь несколькими сотрудниками в разделе «Сотрудники»: Экспорт (или Поделиться), затем Ссылка для просмотра.',
-  openEmployees: 'Открыть сотрудников',
+  noneHelp: 'Поделитесь несколькими сотрудниками в разделе «Люди»: Экспорт (или Поделиться), затем Ссылка для просмотра.',
+  openEmployees: 'Открыть «Люди»',
   // The name Share Link proposes for more than three people: the first two, and how many more.
   namesAndMore: (names: string, more: number) => `${names} ${plural(more, { one: 'и ещё #', few: 'и ещё #', many: 'и ещё #', other: 'и ещё #' })}`,
   pageSharedBy: (who: string, when: string) => `Отправил(а) ${who}, ${when}`,

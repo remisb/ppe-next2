@@ -59,7 +59,7 @@ export function SavedScreen({ id }: { id: string }) {
           {t.saved.scanNext}
         </Button>
         {employee ? (
-          <a href={staffHref(`/employees/${employee}/page`)} className={buttonVariants({ variant: 'secondary', size: 'lg' })}>
+          <a href={staffHref(`/people/${employee}/page`)} className={buttonVariants({ variant: 'secondary', size: 'lg' })}>
             <ExternalLink aria-hidden className="size-4" />
             {t.saved.openEmployee}
           </a>
