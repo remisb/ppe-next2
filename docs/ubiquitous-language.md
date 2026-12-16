@@ -330,8 +330,8 @@ Rules for using it:
   is deliberately no glove size. Seen with **See employee sizes** and changed with **Manage
   employee sizes** (`employee.size.read`/`.manage`, migration 0050); Create Order resolves
   from them either way.
-- **Code:** `size.Defaults`, `employee.SizesParams`. **UI:** **Edit Sizes** (a sheet from the People
-  list; on the employee page, the **Sizes** card's **Edit**, in place), "Affects future orders only."
+- **Code:** `size.Defaults`, `employee.SizesParams`. **UI:** **Edit Sizes** (on the employee page, the
+  **Sizes** card's **Edit**, in place; not on the People list since WARE-84), "Affects future orders only."
 
 ### Size group
 - **Brief:** which size dimension a catalogue item uses: Clothing, Shoes or No size.

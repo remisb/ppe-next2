@@ -1865,6 +1865,9 @@ test('People: less frequent and destructive actions are under ⋯', async () => 
   await openTab('People')
   const row = page.getByRole('row', { name: /Ona Kazlauskienė/ })
   await expect(row.getByRole('button', { name: 'Delete' })).toHaveCount(0)
+  // Her sizes are on her page, not in the list: no size columns, no Edit Sizes on the row (WARE-84).
+  for (const column of [/^Height/, /^Clothing/, /^Shoes/]) await expect(page.getByRole('columnheader', { name: column })).toHaveCount(0)
+  await expect(row.getByRole('button', { name: 'Edit Sizes' })).toHaveCount(0)
   await row.getByRole('button', { name: 'More actions for Ona Kazlauskienė' }).click()
   // The row's ⋯ reads her page's actions (employeeActions): New order first, Delete employee… last.
   await expect(page.getByRole('menuitem').first()).toHaveText('New order')
@@ -1898,8 +1901,8 @@ test('People: Export starts select mode; the ticked employees, with the columns 
   const bar = page.getByRole('region', { name: 'Export People' })
   await expect(bar).toContainText('0 selected')
   await expect(bar.getByRole('button', { name: 'Export…' })).toBeDisabled()
-  // In select mode a click on the row ticks it; it does not open the employee.
-  await row.getByRole('cell').nth(3).click()
+  // In select mode a click on the row ticks it; it does not open the employee. Cell 2: after the checkbox and the name.
+  await row.getByRole('cell').nth(2).click()
   await expect(page).toHaveURL(/\/people$/)
   await expect(row.getByRole('checkbox', { name: 'Select Ona Kazlauskienė' })).toBeChecked()
   await expect(bar).toContainText('1 selected')
@@ -1949,7 +1952,7 @@ test('People: Share copies a few as text, or makes a link anyone opens until it 
   const sheet = page.getByRole('dialog', { name: 'Export People' })
   const pick = async () => {
     await page.getByRole('button', { name: 'Export', exact: true }).click()
-    await page.getByRole('row', { name: /Ona Kazlauskienė/ }).getByRole('cell').nth(3).click()
+    await page.getByRole('row', { name: /Ona Kazlauskienė/ }).getByRole('cell').nth(2).click()
     await bar.getByRole('button', { name: 'Export 1…' }).click()
   }
 
@@ -2010,8 +2013,8 @@ test('People: Share copies a few as text, or makes a link anyone opens until it 
 
 test('People: a row opens the employee at its own address, with the items given and their receipts', async () => {
   await openTab('People')
-  // Anywhere on the row opens it, not only the name.
-  await page.getByRole('row', { name: /Ona Kazlauskienė/ }).getByRole('cell').nth(2).click()
+  // Anywhere on the row opens it, not only the name: here the cell after it.
+  await page.getByRole('row', { name: /Ona Kazlauskienė/ }).getByRole('cell').nth(1).click()
   await expect(page).toHaveURL(/\/people\/[0-9a-f-]{36}$/)
   const employeeURL = page.url()
   await expect(page.getByRole('heading', { name: 'Ona Kazlauskienė' })).toBeVisible()
@@ -2326,7 +2329,7 @@ test('People: ticks are kept and counted when a search or tab hides them, so peo
   const ona = page.getByRole('row', { name: /Ona Kazlauskienė/ })
   const lukas = page.getByRole('row', { name: /Lukas Kandidatas/ })
   await page.getByRole('button', { name: 'Export', exact: true }).click()
-  await ona.getByRole('cell').nth(3).click()
+  await ona.getByRole('cell').nth(2).click()
   await expect(bar).toContainText('1 selected')
   // A search that hides her keeps her ticked and counted.
   await search.fill('Lukas')
@@ -2334,7 +2337,7 @@ test('People: ticks are kept and counted when a search or tab hides them, so peo
   await expect(bar).toContainText('1 selected')
   // Another tab finds the next one, and the count grows.
   await tabs.getByRole('button', { name: /^Former/ }).click()
-  await lukas.getByRole('cell').nth(3).click()
+  await lukas.getByRole('cell').nth(2).click()
   await expect(bar).toContainText('2 selected')
   // Back on Employees with no search, she is still ticked; Export takes both.
   await search.fill('')
