@@ -43,7 +43,7 @@ function Screens({ session }: { session: UserSession }) {
     <SessionsProvider>
       <AppFrame
         name={t.shell.appName}
-        back={{ href: staffHref('/employees'), label: t.shell.employees }}
+        back={{ href: staffHref('/people'), label: t.shell.employees }}
         navLabel={t.shell.mainNav}
         tabs={[{ key: 'home', label: t.shell.scans, current: route.name === 'home', ...linkTo({ name: 'home' }, navigate) }]}
       >

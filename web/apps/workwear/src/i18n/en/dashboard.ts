@@ -88,7 +88,7 @@ export const dashboard = {
   sizesTag: 'Sizes',
   employeesMissingSize: (n: number) => plural(n, { one: '# employee missing a size', other: '# employees missing a size' }),
   createOrderWillAsk: 'Create Order will ask for it on every order',
-  inEmployees: 'in Employees',
+  inEmployees: 'in People',
   itemsTag: 'Items',
   itemsUnpriced: (n: number) =>
     plural(n, { one: '# item without a price or service period', other: '# items without a price or service period' }),
@@ -182,7 +182,7 @@ export const dashboard = {
   showInNeedsYou: 'Show them in Needs you',
   yourOrdersItems: (o: number, i: number) => `${orders(o)} of yours, ${items(i)}`,
   missingSizes: 'Missing sizes',
-  showInEmployees: 'Show them in Employees',
+  showInEmployees: 'Show them in People',
   linkValidUntil: (date: string) => `link valid until ${date}`,
   linkExpired: 'link expired',
   noLinkSent: 'no link sent',

@@ -5,7 +5,7 @@ export const shell = {
   // Section names: the navigation's full labels, and the palette's screens.
   createOrder: 'Create Order',
   history: 'Orders',
-  employees: 'Employees',
+  employees: 'People',
   companyAssets: 'Company Assets',
   /** The desktop sidebar's section over Orders, Item Catalogue and Item Sets. */
   workwear: 'Workwear',
@@ -19,7 +19,7 @@ export const shell = {
   // Short labels under the icons in the phone tab bar and tablet rail.
   shortOrder: 'Order',
   shortHistory: 'Orders',
-  shortEmployees: 'Employees',
+  shortEmployees: 'People',
   shortAssets: 'Assets',
   shortCatalogue: 'Catalogue',
   shortItemSets: 'Sets',
@@ -51,8 +51,8 @@ export const shell = {
     newOrder: 'New order',
     /** The key names stay; only the word between them is translated. */
     goToKeys: 'G then D, O, H, E, A, C, S, U',
-    goTo: 'Go to Dashboard, Create Order, Orders, Employees, Company Assets, Catalogue, Item Sets, Users',
-    nextPrevious: 'A list with a record open beside it (Orders, Employees, Item Catalogue, SIM Cards, Equipment): the next or previous one',
+    goTo: 'Go to Dashboard, Create Order, Orders, People, Company Assets, Catalogue, Item Sets, Users',
+    nextPrevious: 'A list with a record open beside it (Orders, People, Item Catalogue, SIM Cards, Equipment): the next or previous one',
     closeOrder: 'A list with a record open beside it: close the record',
     review: 'Create Order: review the order before Mark as Ordered',
     quantity: 'Create Order: one more or one fewer, in a quantity field',

@@ -2,7 +2,7 @@
 export const employment = {
   status: { employee: 'Employee', candidate: 'Candidate', former: 'Former employee' },
   // The Employees screen's status tabs.
-  tabs: { people: 'People', employee: 'Employees', candidate: 'Candidates', former: 'Former' },
+  tabs: { people: 'All', employee: 'Employees', candidate: 'Candidates', former: 'Former' },
   tabHelp: {
     people: { body: 'Everyone: employees, candidates and former employees.', note: 'Deleted employees are left out; their past orders are kept.' },
     employee: { body: 'People employed by one of the companies now.', note: 'Deleted employees are left out; their past orders are kept.' },

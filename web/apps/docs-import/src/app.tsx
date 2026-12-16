@@ -47,7 +47,7 @@ function Screens({ session }: { session: Session }) {
   return (
     <AppFrame
       name={t.shell.appName}
-      back={{ href: staffHref('/employees'), label: t.shell.employees }}
+      back={{ href: staffHref('/people'), label: t.shell.employees }}
       navLabel={t.shell.mainNav}
       tabs={tabs.map((x) => ({ key: x.route.name, label: x.label, current: route.name === x.route.name, ...linkTo(x.route, navigate) }))}
     >

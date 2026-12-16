@@ -18,7 +18,7 @@ export function DoneStep({ saved, onAnother }: { saved: IdentityDocument; onAnot
         </p>
         <p className="text-sm text-muted-foreground">{t.done.sealed}</p>
         <div className="flex flex-wrap gap-2">
-          <a href={staffHref(`/employees/${saved.employee_id}`)} className={buttonVariants({ variant: 'outline' })}>
+          <a href={staffHref(`/people/${saved.employee_id}`)} className={buttonVariants({ variant: 'outline' })}>
             {t.done.openEmployee}
           </a>
           <Button onClick={onAnother}>{t.done.another}</Button>

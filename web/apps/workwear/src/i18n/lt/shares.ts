@@ -16,8 +16,8 @@ export const shares: SharesText = {
   revokeQuestion: (name: string) => `Atšaukti nuorodą „${name}“? Ji iškart nebeatsivers, o joje buvę duomenys bus ištrinti. To atšaukti negalima.`,
   revoked: (name: string) => `Nuoroda „${name}“ atšaukta.`,
   none: 'Galiojančių bendrinimo nuorodų nėra',
-  noneHelp: 'Bendrinkite kelis darbuotojus skiltyje „Darbuotojai“: Eksportuoti (arba Bendrinti), tada Bendrinimo nuoroda.',
-  openEmployees: 'Atidaryti darbuotojus',
+  noneHelp: 'Bendrinkite kelis darbuotojus skiltyje „Žmonės“: Eksportuoti (arba Bendrinti), tada Bendrinimo nuoroda.',
+  openEmployees: 'Atidaryti „Žmonės“',
   // The name Share Link proposes for more than three people: the first two, and how many more.
   namesAndMore: (names: string, more: number) => `${names} ${plural(more, { one: 'ir dar #', few: 'ir dar #', many: 'ir dar #', other: 'ir dar #' })}`,
   pageSharedBy: (who: string, when: string) => `Bendrino ${who}, ${when}`,

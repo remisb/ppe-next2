@@ -59,9 +59,9 @@ import { MissingBadge, type SizeField, SizeFields, useSizesDraft } from './emplo
 
 /**
  * Where the employee is shown (docs/ux/employee-page.md): beside the Employees
- * list (/employees/<id>, from lg; instead of it on a narrow screen), whose
+ * list (/people/<id>, from lg; instead of it on a narrow screen), whose
  * way out is Close or Back to the list; or on the employee's page
- * (/employees/<id>/page), opened from anywhere else, whose way out goes back
+ * (/people/<id>/page), opened from anywhere else, whose way out goes back
  * where the person came from (back.label: "WE-000010"), else to Employees.
  */
 export type EmployeePlace =

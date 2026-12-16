@@ -376,7 +376,7 @@ function recordHref(e: AuditEntry, navigate: (to: Route) => void): { href: strin
   const id = encodeURIComponent(e.entity_id)
   switch (e.entity_type) {
     case 'employee':
-      return { href: staffHref(`/employees/${id}`) }
+      return { href: staffHref(`/people/${id}`) }
     case 'catalogue_item':
       return { href: staffHref(`/catalogue/${id}`) }
     case 'catalogue_picture':

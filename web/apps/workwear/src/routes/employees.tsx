@@ -70,7 +70,7 @@ export function Employees({
   navigate,
 }: {
   missing?: boolean
-  /** The employee open beside the list (/employees/<id>). */
+  /** The employee open beside the list (/people/<id>). */
   selected?: string | undefined
   navigate: (to: Route, options?: NavigateOptions) => void
 }) {

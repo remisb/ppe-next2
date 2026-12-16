@@ -13,7 +13,7 @@ catalogue, item sets, orders + snapshot lines, confirmations), `internal/audit`,
 `internal/domain/size` (vocabulary + resolution rules), entity types for all domains, and
 Slice 2 — employee and catalogue services with routes and audit events — and Slice 3:
 item sets, Create Order resolution (`order/resolve.go`, read-only), and the
-`web/apps/workwear` app (Create Order, Employees with a per-employee page of items given,
+`web/apps/workwear` app (Create Order, People (WARE-83, was Employees) with a per-employee page of items given,
 Item Catalogue with each item opened beside the list, Item Sets, and Users for admins) — and
 Slice 4: Mark as Ordered (`POST /api/v1/orders`, snapshot copy in one transaction) and
 Copy for WhatsApp — and Slice 5: History, the Orders screen at `/orders` (`GET /api/v1/orders`, query-parameter filters
@@ -49,14 +49,14 @@ Employ…, Move to Another Company…, End Employment… on the employee's page 
 `employee.profile.write`. The names stay `employee*` (the sealed audit trail's events included): People is ADR 0001's
 later step. Merge moves the periods and refuses two records employed now. `TRUNCATE users CASCADE` empties `companies`
 too, so a test that adds employees adds a company first (e2e's Companies step does).
-**The employee's page** (WARE-47, WARE-65; `docs/ux/employee-page.md`): the Employees list opens an employee beside it
-(`/employees/<id>`, one column of closed sections); every other link opens `/employees/<id>/page`, the same `EmployeeDetail`
+**The employee's page** (WARE-47, WARE-65; `docs/ux/employee-page.md`): the People list opens an employee beside it
+(`/people/<id>`, one column of closed sections; `/employees/…` still opens it); every other link opens `/people/<id>/page`, the same `EmployeeDetail`
 (`ww/routes/employee.tsx`) as an Overview and tabs (`?tab=`; `@ppe/ui`'s `tabs.tsx`). Which tabs a viewer sees and Needs
 attention's rows are `ww/lib/employee-page.ts`; the Overview is `ww/components/employee-overview.tsx`. Edit Photo (WARE-67, migration
 0088 `edited_from`, `POST /api/v1/employee-photos/{id}/{photo}/edits`): `ww/components/photo-editor.tsx` over `ww/lib/photo-edit.ts`.
 **Migris** (WARE-70, migration 0089 `employees.migris_*`, spec `employee-service.md` "Migris"): `internal/domain/employee/migris.go`
 (Submit for Migris, Update Migris, for anyone; part of the profile), `POST`/`PUT /api/v1/employees/{id}/migris`; the record header's tag and
-the two sheets are `ww/components/migris.tsx`, the actions under Actions ▾'s Person; the Employees list's rows show the tag too, and its People and Migris tabs (WARE-72) are `ww/routes/employees.tsx` over `ww/lib/migris.ts`; the waiting weeks, the
+the two sheets are `ww/components/migris.tsx`, the actions under Actions ▾'s Person; the People list's rows show the tag too, and its All (was People) and Migris tabs (WARE-72) are `ww/routes/employees.tsx` over `ww/lib/migris.ts`; the waiting weeks, the
 indicative decision and the permit's valid until day (WARE-73, migration 0090 `migris_valid_until`) are `lib/migris.ts`' `migrisView`.
 **Qualifications topology** (ADR 0011, WARE-76, the Competence context's first module; spec `docs/specs/qualification-topology-service.md`;
 slices Q1 to Q6 built): `internal/competence/topology` (the body `ppe.topology.v1`, `Check`, the card's rules `Validate`, the
@@ -72,7 +72,7 @@ group `qualification`), Merge Employees' `moveQualifications`; the staff app's Q
 (`ww/components/qualifications.tsx`, its editor `@ppe/qualifications`' `CardEditor` over `@ppe/topology`'s `card-model.ts`), Needs
 attention's `qualifications` row, and
 `@ppe/ui`'s `useLongPress`.
-**The Employees list's qualifications** (slice Q3, WARE-78): `GET /api/v1/qualifications/employees` (every live person's tags), the
+**The People list's qualifications** (slice Q3, WARE-78): `GET /api/v1/qualifications/employees` (every live person's tags), the
 compact line under each name, the Qualifications filter (`ww/components/qualifications-filter.tsx` over `@ppe/topology`'s `filter.ts`:
 OR, the Welding Capability tags inside one record) and Export's Qualifications column (`ww/routes/employees.tsx`, `lib/employee-export.ts`).
 **Administration's Qualifications topology** (slice Q4, WARE-79): read-only, `/admin/qualifications[/<n>]`
@@ -140,7 +140,7 @@ The decisions and sources: `docs/privacy/document-retention-policy.md`.
 Phase 7 (no migration): **ID documents beside a search**: a vault reader without `personnel.document.write` gets `identity` with a
 search about an employee (filtered by them, or words naming a linked employee; at most 10; first page): their current ID documents'
 kind, issuing state and expiry that the hits do not list, read from the vault's tables (`vault/document/identity.go`, `PostgresRepository.IdentityDocuments`).
-The Document Vault shows them above its list; the holder opens `/employees/<id>/page?tab=person#identity`. By-subject lists none.
+The Document Vault shows them above its list; the holder opens `/people/<id>/page?tab=person#identity`. By-subject lists none.
 **Identity documents into the vault** (ADR 0010, A16): A16-2 (migration 0085) added the vault's person scope, empty and hidden:
 `vault.people`, `vault.person_keys`, `vault.identity_details`, `vault.blind_indexes`, `vault.documents.person_id`, copy sides as
 `vault.files` roles, `vault.shred_person` and `vault.rewrap_person_key`; the types `identity.*` (`vault.PersonKey`, `NoText`,
@@ -244,7 +244,7 @@ Employees' names are everyone's; their profile (code, notes, language, photos, i
 size defaults are `employee.profile.read`/`.manage` and `employee.size.read`/`.manage` (migration 0050,
 the Authorizer's field mask blanks the API's answers and the employee's Changes, its write actions: Edit keeps the
 sizes without manage; Create Order still resolves from them). Delete employee refuses an
-employee who holds assets. **Export** (WARE-43, `docs/ux/list-export.html`): Employees' rows, ticked or all shown, with chosen columns as
+employee who holds assets. **Export** (WARE-43, `docs/ux/list-export.html`): People's rows, ticked or all shown, with chosen columns as
 Excel or CSV, built in the browser by `@ppe/ui`'s `table-export.ts` (no dependency: its own stored zip), `ExportSheet` and
 `SelectionBar`/`useSelection`; columns offered by permission (`lib/employee-export.ts`). WARE-44 gave every list the same
 (each list's columns in a `lib/*-export.ts`, Administration's in `apps/admin/src/lib/list-export.ts`): a list loaded page by page
@@ -255,15 +255,15 @@ Exports are not on the Audit log. Export (every list's: the header button, ⋯ o
 checkboxes while browsing; Export (`ExportMode`) and SIM Cards' Change Status… start a mode (`useSelection`'s `mode`, `SelectModeBar`:
 above the list from md, pinned above the tab bar on a phone) in which a row click ticks it (`selectRowProps`); Cancel, Esc or the
 finished action end it. **Share** (WARE-51, migration 0060, spec `docs/specs/share-service.md`, `internal/domain/share`,
-`cmd/api/share-routes.go`): Employees' Export sheet (`ExportSheet`'s `share`, `ShareOptions`) also offers, to everyone and up to
+`cmd/api/share-routes.go`): People's Export sheet (`ExportSheet`'s `share`, `ShareOptions`) also offers, to everyone and up to
 10 rows, **Copy as Text** (`exportText`, nothing stored) and **Share Link**: the rows as the sharer sees them (their field mask,
 the chosen columns' fields alone, `employeeShareFields`) kept 1, 7 or 30 days behind a hashed token, opened by anyone at
 `/shared/<token>` (`routes/shared.tsx`, before the sign-in gate; `POST /api/v1/shares/view`, public, rate limited, 410 once
-gone); **Shared Links** (`/shared-links`, Employees' ⋯) lists the user's own open links to Revoke; revoking, or the upkeep once
-expired, erases the rows (`shares.rows = '[]'`); events `share.created`, `share.revoked`. Without Export data Employees' button
+gone); **Shared Links** (`/shared-links`, People's ⋯) lists the user's own open links to Revoke; revoking, or the upkeep once
+expired, erases the rows (`shares.rows = '[]'`); events `share.created`, `share.revoked`. Without Export data People's button
 reads Share and the sheet offers no files. **Duplicates and merging** (migration 0052, spec "Duplicates and merging" in
 `employee-service.md`): Add New Employee warns of alike names (`employee.CompareNames`, `POST …/employees/similar`)
-with Use This Employee; Employees offers possible duplicates (Not the Same Person, `employee_distinct_pairs`) and
+with Use This Employee; People offers possible duplicates (Not the Same Person, `employee_distinct_pairs`) and
 **Merge Employees** (`employee.employee.merge`, Administrator and Manager): one transaction moves the removed record's orders,
 asset assignments (`asset_assignments_guard` allows it only under `SET LOCAL ppe.employee_merge = on`) and photos,
 and removes it with `merged_into_id` (its reads answer 404 with `existing_id`); a record with identity documents is kept. Company Assets is two screens, listed under it in the rail, the sidebar and a phone's More panel: SIM Cards
@@ -282,7 +282,7 @@ signed copies (slice 5, migration 0030: Upload Signed Form on an assignment, a P
 production, the folder `.files` in development; `components/signed-copies.tsx`). Employees have **photos**
 (`internal/domain/employeephoto`, migration 0037, routes under `/api/v1/employee-photos/{employee}`,
 spec "Photos" in `employee-service.md`): any number each in the files store, one the default
-(`Employee.default_photo_id`, the avatar in the Employees list), each with optional uses from a
+(`Employee.default_photo_id`, the avatar in the People list), each with optional uses from a
 fixed list (`PHOTO_USES`). **Scan SIMs** (ADR 0005, spec "Scan SIM cards" and "PIN and PUK"
 in `asset-service.md`) is a **trial app**, published at `/apps/sim-scan/` (`web/apps/sim-scan`, the third on the
 origin, reporting as `sim-scan`; its rules, readers, words and review list in

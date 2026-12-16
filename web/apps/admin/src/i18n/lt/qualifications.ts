@@ -27,7 +27,7 @@ export const qualifications: typeof en = {
   notReached: 'Jos nepasiekia jokia aukščiausio lygio grupė.',
   preview: 'Kortelės peržiūra',
   previewHint: '„Keisti kvalifikacijas“, kaip jas sudaro ši versija. Išbandykite: čia niekas neišsaugoma.',
-  compact: 'Eilutė po vardu darbuotojų sąraše',
+  compact: 'Eilutė po vardu sąraše „Žmonės“',
   compactNone: 'Kvalifikacijų neįrašyta.',
   clear: 'Išvalyti kortelę',
   showAs: 'Rodyti kaip',
@@ -84,7 +84,7 @@ export const qualifications: typeof en = {
   retireGroup: 'Nebenaudoti grupės',
   retireTag: 'Nebenaudoti žymos',
   restore: 'Grąžinti',
-  retiredNote: 'Nebenaudojama: ją turintys žmonės ją išlaiko, pažymėtą kaip nebenaudojamą. Jos nebėra pasirinkimuose, bet ji lieka darbuotojų filtruose; „Grąžinti“ ją sugrąžina.',
+  retiredNote: 'Nebenaudojama: ją turintys žmonės ją išlaiko, pažymėtą kaip nebenaudojamą. Jos nebėra pasirinkimuose, bet ji lieka sąrašo „Žmonės“ filtruose; „Grąžinti“ ją sugrąžina.',
   deleteItem: 'Ištrinti…',
   deleteQuestion: (x) => `Ištrinti ${x}? Tai nauja šiame juodraštyje, todėl niekas to neturi.`,
   leaveQuestion: (x) => `Išeiti iš ${x} neišsaugojus pakeitimų?`,
@@ -156,7 +156,7 @@ export const qualifications: typeof en = {
   },
   publishTitle: (n) => `Paskelbti juodraštį ${n} kaip ${n} versiją?`,
   publishDescription: (base) =>
-    `Darbuotojai ją matys kitoje atidarytoje kortelėje, kartu pasikeis ir darbuotojų filtrai. ${base} versija lieka matoma čia; paskelbta versija niekada nesikeičia.`,
+    `Darbuotojai ją matys kitoje atidarytoje kortelėje, kartu pasikeis ir sąrašo „Žmonės“ filtrai. ${base} versija lieka matoma čia; paskelbta versija niekada nesikeičia.`,
   cardsToFix: (n) =>
     n === 0 ? 'Jokio asmens kortelė nepažeidžia šio juodraščio taisyklių.' : `Žmonių, kurių kortelės pažeidžia šio juodraščio taisykles: ${n}. Jose niekas nesikeičia, kol bus išsaugotos, tada prašoma pataisyti.`,
   publishVersion: (n) => `Paskelbti ${n} versiją`,

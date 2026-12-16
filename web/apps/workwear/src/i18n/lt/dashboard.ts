@@ -91,7 +91,7 @@ export const dashboard: DashboardText = {
   employeesMissingSize: (n: number) =>
     plural(n, { one: '# darbuotojas be dydžio', few: '# darbuotojai be dydžio', other: '# darbuotojų be dydžio' }),
   createOrderWillAsk: 'Kuriant užsakymą jo bus klausiama kiekvieną kartą',
-  inEmployees: 'skiltyje „Darbuotojai“',
+  inEmployees: 'skiltyje „Žmonės“',
   itemsTag: 'Prekės',
   itemsUnpriced: (n: number) =>
     plural(n, {
@@ -208,7 +208,7 @@ export const dashboard: DashboardText = {
   showInNeedsYou: 'Rodyti skiltyje „Reikia jūsų dėmesio“',
   yourOrdersItems: (o: number, i: number) => `jūsų ${orders(o)}, ${items(i)}`,
   missingSizes: 'Trūksta dydžių',
-  showInEmployees: 'Rodyti skiltyje „Darbuotojai“',
+  showInEmployees: 'Rodyti skiltyje „Žmonės“',
   linkValidUntil: (date: string) => `nuoroda galioja iki ${date}`,
   linkExpired: 'nuorodos galiojimas baigėsi',
   noLinkSent: 'nuoroda neišsiųsta',
