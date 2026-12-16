@@ -307,7 +307,9 @@ Administration for whoever holds it.
   are timestamped and by which service (or that they are not), how many years changes are
   kept, and **Verify** to check now.
 - **Export** (with `audit.event.export`): a sheet with from and to (the filter's days, else the
-  last 30) and CSV or JSON lines; the file downloads, and the export is on the log.
+  last 30 ending today, chosen each time it opens in the organisation's calendar, as the API reads
+  days: `lib/audit-export.ts`, not the browser's, a day off around midnight) and CSV or JSON lines;
+  the file downloads, and the export is on the log.
 - **Filters**: area, change (narrowed to the area), person (with `identity.user.read`), from and to.
   They live in the address, so a filtered view can be bookmarked or sent.
 - **Record filter**: `entity_type` and `entity_id` narrow the list to one record. It is shown

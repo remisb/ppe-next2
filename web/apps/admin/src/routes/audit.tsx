@@ -25,9 +25,10 @@ import { StickyFilters } from '@ppe/ui/components/sticky-filters'
 import { useCloseFilteredOut, useListKeys, useMarkedRow } from '@ppe/ui/lib/list-keys'
 import { DetailPane, ListDetail, PaneBar } from '@ppe/ui/components/list-detail'
 import { Download, ExternalLink, ShieldAlert, ShieldCheck, X } from 'lucide-react'
-import { type FormEvent, type ReactNode, useMemo, useState } from 'react'
+import { type FormEvent, type ReactNode, useEffect, useMemo, useState } from 'react'
 
 import { t } from '@/i18n'
+import { exportDays } from '@/lib/audit-export'
 import { recordedPermissionLabel } from '@/lib/roles'
 import { type AuditFilter, type Route, linkTo } from '@/lib/router'
 import { roleName } from '@/lib/users'
@@ -156,7 +157,7 @@ export function AuditPage({ route, navigate }: { route: AuditRoute; navigate: (t
         />
 
         <Seals timeZone={tz} />
-        {session.can('audit.event.export') ? <ExportSheet open={exporting} onClose={() => setExporting(false)} filter={filter} /> : null}
+        {session.can('audit.event.export') ? <ExportSheet open={exporting} onClose={() => setExporting(false)} filter={filter} timeZone={tz} /> : null}
 
         <StickyFilters
           id="audit-filters"
@@ -566,22 +567,35 @@ function hostOf(url: string): string {
   }
 }
 
-/** Today, in the organisation's calendar as the browser has it, as YYYY-MM-DD. */
-function isoDay(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
-
 /**
  * Export: the changes the Audit log's filters select, between two days at
  * most a year apart (the filter's own days, else the last 30), as CSV or JSON
  * lines. The download is recorded on the log.
  */
-function ExportSheet({ open, onClose, filter }: { open: boolean; onClose: () => void; filter: AuditFilter }) {
+function ExportSheet({
+  open,
+  onClose,
+  filter,
+  timeZone,
+}: {
+  open: boolean
+  onClose: () => void
+  filter: AuditFilter
+  timeZone: string | undefined
+}) {
   const { client } = useApi()
-  const today = new Date()
   const [format, setFormat] = useState<'csv' | 'jsonl'>('csv')
-  const [from, setFrom] = useState(filter.from ?? isoDay(new Date(today.getTime() - 29 * 86_400_000)))
-  const [to, setTo] = useState(filter.to ?? isoDay(today))
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  // Chosen afresh each time it opens, in the organisation's calendar (the API's days), not the browser's:
+  // the sheet stays mounted, and a page left open past midnight would offer yesterday.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: on opening only
+  useEffect(() => {
+    if (!open) return
+    const days = exportDays(filter, new Date(), timeZone)
+    setFrom(days.from)
+    setTo(days.to)
+  }, [open, timeZone])
   const [notDate, setNotDate] = useState<{ from?: string | undefined; to?: string | undefined }>({})
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
