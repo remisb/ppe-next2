@@ -536,6 +536,7 @@ are decided twice, in Go and in `@ppe/topology`, and both run `testdata/topology
 | A link taken away (a tag no longer opening a group) counts the cards it breaks; after Publish such a card reports `unknown_path` and saves without the choice | `effects`, `topology.Validate` | `TestPostgresQualificationTopologyDraftHTTP` |
 | Publish and Discard draft are recorded (entity `qualifications_topology`); edits are not | `Service.Publish`, `Service.Discard` | `TestPostgresTopologyDraft`, `TestEveryDomainEventIsKnown`, `@ppe/audit` `describe.test.ts` |
 | The card lists a choice a newer version took away, with Take away | `@ppe/qualifications` `CardEditor` | `card-editor.test.tsx` |
+| Through the screens: Edit draft opens draft 2; a new tag in Positions (its code from the label) and a published tag's description saved item by item, each in Changes; an empty top-level group is named by Check draft and Publish… refuses, until it is deleted (new in the draft, after asking); Publish version 2, version 1 still readable as it was; the staff app's Edit Qualifications… offers the new position at once | `DraftEditor`, `Inspector`, `NewItemSheet`, `PublishSheet`, `CheckPanel` | e2e "Qualifications topology: an administrator edits a draft item by item, …" |
 
 ## The qualifications topology's canvas (slice Q5b)
 
