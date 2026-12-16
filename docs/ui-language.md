@@ -49,7 +49,7 @@ Rules:
 - **Code:** `app.tsx` in each app; `@ppe/app-shell`. **UI:** "Skip to content".
 
 ### Section
-- **Brief:** one entry of the Main navigation: Dashboard, Orders, Employees, Company Assets,
+- **Brief:** one entry of the Main navigation: Dashboard, Orders, People, Company Assets,
   Item Catalogue, Item Sets; in Administration, Overview, Users, Audit log….
 - **Detail:** a section opens one screen, or has **screens of its own** listed under it
   (Company Assets: SIM Cards, Equipment). The section stays marked as current while any of
@@ -59,10 +59,10 @@ Rules:
 ### Screen
 - **Brief:** what one address shows inside the shell, with a page header.
 - **Detail:** the reader word too ("the Orders screen"). Kinds:
-  - **List screen**: finds records (Orders, Employees, Item Catalogue, Users, Audit log). On
+  - **List screen**: finds records (Orders, People, Item Catalogue, Users, Audit log). On
     Company Assets the list screens are **registers** (SIM Cards, Equipment), the brief's word.
   - **Record page**: one record at its own address, the width of the screen (an asset at
-    `/assets/<id>`, an employee at `/employees/<id>/page`). Reader word **page** ("the
+    `/assets/<id>`, an employee at `/people/<id>/page`). Reader word **page** ("the
     employee's page"). Its register or list opens the record **beside** it instead; every
     other link (an order, a SIM card's Held by, Replacements due, a dashboard, ⌘K) opens the
     page, and an employee beside the list has **Open page** (`docs/ux/employee-page.md`).
@@ -114,7 +114,7 @@ Rules:
   - **Sidebar** (desktop, from `xl`): icons beside full labels, a section's screens listed
     under it, **Search…** at the top. In the rail and sidebar the staff app's first link is
     **New order** (a +), above Dashboard. In the staff app, Orders, Item Catalogue and Item Sets
-    are listed under **Workwear** there, and Employees comes below Company Assets. A click on Workwear or Company Assets shows or
+    are listed under **Workwear** there, and People comes below Company Assets. A click on Workwear or Company Assets shows or
     hides its list (a chevron says which), remembered per user on the device; closed,
     Workwear shows Orders' count of orders waiting for confirmation. **Collapse sidebar**,
     an icon at the start of the page header, before the screen's title, makes it a narrow
@@ -124,7 +124,7 @@ Rules:
   - **Foot links**: at the foot of the rail and sidebar, and in More: Help, Keyboard
     shortcuts, the other app, Account, Sign out.
 - **Code:** `@ppe/ui/components/main-nav` (`navItem`, `navSubList`, `moreSubList`…).
-  **UI:** short labels Home, Order, Orders, Employees, Assets, Catalogue, Sets, Keys, Account,
+  **UI:** short labels Home, Order, Orders, People, Assets, Catalogue, Sets, Keys, Account,
   Admin.
 
 ### More panel
@@ -180,8 +180,8 @@ Rules:
   `back`): nothing goes above a page header, which starts at the top of the window. The
   employee's page names where its link was ("← WE-000010", "← SIM-000001", "← Replacements
   due") and goes back there; opened directly or from ⌘K, which names no place, it says and
-  goes to Employees (its words and where it goes always agree; `cameFrom` in `@ppe/app-shell`).
-- **UI:** "← Employees", "← Audit log", "Item Catalogue", "← WE-000010". On a document: "← Back".
+  goes to People (its words and where it goes always agree; `cameFrom` in `@ppe/app-shell`).
+- **UI:** "← People", "← Audit log", "Item Catalogue", "← WE-000010". On a document: "← Back".
 
 ### Filter bar
 - **Brief:** the controls between the header and a list that choose what it shows: filter
@@ -571,7 +571,7 @@ Lithuanian or Russian label wraps rather than overflow.
   width).
 - **Detail:** three shapes:
   - **List rows** (`stack="list"`): one bordered list of short ruled rows, a title line and a
-    facts line, for lists people scan to find a record (Orders, Employees, Item Catalogue,
+    facts line, for lists people scan to find a record (Orders, People, Item Catalogue,
     Users, the registers, the Audit log).
   - **Labelled rows** (`stack`): each cell on its own line with its column's label, ruled
     from the next row, for lists people read rather than scan (order lines, Items given,
@@ -585,7 +585,7 @@ Lithuanian or Russian label wraps rather than overflow.
 
 ### Row opens
 - **Brief:** what tapping a row does, one of three:
-  - **opens beside** (a detail pane: Orders, Employees, the registers, Item Catalogue, the
+  - **opens beside** (a detail pane: Orders, People, the registers, Item Catalogue, the
     Audit log, System's Errors);
   - **opens its page** (a record page: an asset from the employee page or ⌘K);
   - nothing; the row's action is its button (Replacements due).
@@ -597,7 +597,7 @@ Lithuanian or Russian label wraps rather than overflow.
   way (WARE-45). The action's button starts the mode: **Export** (every list, with Export data), **Change
   Status…** (SIM Cards). There are no checkboxes while browsing.
 - **Detail:**
-  - The **mode bar** names the action and counts the ticked rows ("Export Employees · 3 selected"),
+  - The **mode bar** names the action and counts the ticked rows ("Export People · 3 selected"),
     then shows the action's buttons (**Export 3…**, **Export all 142…** or "…matching…" on a list loaded
     page by page; the status menu) and **Cancel**. It sits above the list from md, under the stuck
     header; on a phone it is pinned above the tab bar, with 44px buttons.
@@ -605,7 +605,7 @@ Lithuanian or Russian label wraps rather than overflow.
     link still opens it in a new tab. The row's own buttons are hidden, and a stacked row (a phone)
     shows its checkbox on the left.
   - The header checkbox ticks every row shown. Ticks are kept for rows a search or tab hides, and
-    across pages on a paged list. On Employees, Orders and Equipment (SIM Cards) those hidden ticks
+    across pages on a paged list. On People, Orders and Equipment (SIM Cards) those hidden ticks
     are also counted in the bar and exported or shared, so people found one search at a time add up
     (WARE-63; `useSelection`'s `acrossPages`). On the other lists only the ticked rows shown count, and
     the hidden ones come back ticked when shown again.
@@ -723,7 +723,7 @@ through the list as shown and Esc closes the
 record beside it (what is on top of it first). Closed, the list is where it was left, its row
 still marked (ui-ux-guidelines.md §2, "Closing a record"). A filter, search or tab that leaves the
 open record out of the list closes it, and nothing opens in its place ("When the list changes").
-Orders, Employees, SIM Cards, Equipment, Item Catalogue, the Audit log, System's Errors,
+Orders, People, SIM Cards, Equipment, Item Catalogue, the Audit log, System's Errors,
 Manage apps.
 - **Code:** `ListDetail` (`width` `md` 26rem, `lg` 30rem for an item or an employee),
   `DetailPane`, `PaneBar` (Back below `lg`, Close in the corner beside), `useListKeys`,

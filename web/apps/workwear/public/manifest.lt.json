@@ -58,8 +58,8 @@
       ]
     },
     {
-      "name": "Darbuotojai",
-      "url": "/employees",
+      "name": "Žmonės",
+      "url": "/people",
       "icons": [
         {
           "src": "/icon-192.png",

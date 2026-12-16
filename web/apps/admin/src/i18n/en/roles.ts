@@ -162,7 +162,7 @@ export const roles = {
     },
     'competence.qualification.read': {
       label: 'See qualifications',
-      grants: 'A person’s positions, levels, welding capabilities and other skills, and the qualifications filters on Employees.',
+      grants: 'A person’s positions, levels, welding capabilities and other skills, and the qualifications filters on People.',
     },
     'competence.qualification.write': {
       label: 'Manage qualifications',

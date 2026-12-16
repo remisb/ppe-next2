@@ -6,7 +6,7 @@ const shell: Messages['shell'] = {
   appName: 'Dokumentų importas',
   signInTagline: 'Sistemos „Darbo drabužiai ir įranga“ dalis.',
   mainNav: 'Pagrindinis',
-  employees: 'Darbuotojai',
+  employees: 'Žmonės',
   notForYouTitle: 'Dokumentų importas skirtas ne jūsų rolei',
   notForYou: 'Asmens dokumentams nuskaityti reikia rolės „Asmens dokumentai“. Jei jos reikia, kreipkitės į administratorių.',
   backToWorkwear: 'Grįžti į „Darbo drabužius ir įrangą“',

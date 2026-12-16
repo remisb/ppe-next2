@@ -1100,8 +1100,8 @@ test('Orders shows it ORDERED with the ORDERED actions', async () => {
   await expect(workwear).toHaveAccessibleName('Workwear')
   // The sidebar lists Employees below Company Assets (the bar and the rail keep it after Orders).
   const assets = await mainNav.getByText('Company Assets', { exact: true }).filter({ visible: true }).boundingBox()
-  const employees = await mainNav.getByRole('link', { name: 'Employees', exact: true }).boundingBox()
-  expect(employees!.y, 'Employees below Company Assets in the sidebar').toBeGreaterThan(assets!.y)
+  const employees = await mainNav.getByRole('link', { name: 'People', exact: true }).boundingBox()
+  expect(employees!.y, 'People below Company Assets in the sidebar').toBeGreaterThan(assets!.y)
   // The status tabs count what is waiting and what was given.
   await expect(page.getByRole('button', { name: 'Ordered 1' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Given 0' })).toBeVisible()
@@ -1845,7 +1845,8 @@ test('columns sort: Orders on the server across pages, other lists in place', as
   for (const group of ['Clothing', 'No size', 'Shoes']) await expect(page.getByRole('row', { name: group, exact: true })).toBeVisible()
 })
 
-test('Employees: the Missing sizes tile\'s address opens the list filtered', async () => {
+test('People: the Missing sizes tile\'s address opens the list filtered', async () => {
+  // An old /employees address (a bookmark, a link sent before WARE-83) still opens People.
   await page.goto('/employees?missing=1')
   await expect(page.getByRole('button', { name: /^Missing a size/ })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByText('Every employee has the sizes Create Order needs.')).toBeVisible()
@@ -1860,8 +1861,8 @@ test('Employees: the Missing sizes tile\'s address opens the list filtered', asy
   await expect(page.getByRole('row', { name: /Ona Kazlauskienė/ })).toBeVisible()
 })
 
-test('Employees: less frequent and destructive actions are under ⋯', async () => {
-  await openTab('Employees')
+test('People: less frequent and destructive actions are under ⋯', async () => {
+  await openTab('People')
   const row = page.getByRole('row', { name: /Ona Kazlauskienė/ })
   await expect(row.getByRole('button', { name: 'Delete' })).toHaveCount(0)
   // Her sizes are on her page, not in the list: no size columns, no Edit Sizes on the row (WARE-84).
@@ -1874,7 +1875,7 @@ test('Employees: less frequent and destructive actions are under ⋯', async () 
   // A menu item acts; it does not also open the row's employee.
   await page.getByRole('menuitem', { name: 'Edit details' }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
-  await expect(page).toHaveURL(/\/employees$/)
+  await expect(page).toHaveURL(/\/people$/)
   // A note shows under her name in the list, on one line, and in full on hover.
   await page.getByRole('dialog').getByLabel('Notes').fill('Prefers Russian. Collects on Fridays.')
   // Her preferred language, from those the app speaks, each named in itself.
@@ -1884,29 +1885,29 @@ test('Employees: less frequent and destructive actions are under ⋯', async () 
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('dialog')).toBeHidden()
   // Saved from the list, she opens beside it, so the change shows (WARE-56).
-  await expect(page).toHaveURL(/\/employees\/[^/]+$/)
+  await expect(page).toHaveURL(/\/people\/[^/]+$/)
   await expect(page.getByRole('complementary', { name: 'Employee' })).toContainText('Ona Kazlauskienė')
   const note = row.getByText('Prefers Russian. Collects on Fridays.').filter({ visible: true })
   await expect(note).toBeVisible()
   await expect(note).toHaveAttribute('title', 'Prefers Russian. Collects on Fridays.')
 })
 
-test('Employees: Export starts select mode; the ticked employees, with the columns chosen, as an Excel file', async () => {
-  await openTab('Employees')
+test('People: Export starts select mode; the ticked employees, with the columns chosen, as an Excel file', async () => {
+  await openTab('People')
   const row = page.getByRole('row', { name: /Ona Kazlauskienė/ })
   // Browsing: no checkboxes; a row opens its employee as ever.
   await expect(page.getByRole('checkbox', { name: 'Select Ona Kazlauskienė' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Export', exact: true }).click()
-  const bar = page.getByRole('region', { name: 'Export Employees' })
+  const bar = page.getByRole('region', { name: 'Export People' })
   await expect(bar).toContainText('0 selected')
   await expect(bar.getByRole('button', { name: 'Export…' })).toBeDisabled()
   // In select mode a click on the row ticks it; it does not open the employee. Cell 2: after the checkbox and the name.
   await row.getByRole('cell').nth(2).click()
-  await expect(page).toHaveURL(/\/employees$/)
+  await expect(page).toHaveURL(/\/people$/)
   await expect(row.getByRole('checkbox', { name: 'Select Ona Kazlauskienė' })).toBeChecked()
   await expect(bar).toContainText('1 selected')
   await bar.getByRole('button', { name: 'Export 1…' }).click()
-  const sheet = page.getByRole('dialog', { name: 'Export Employees' })
+  const sheet = page.getByRole('dialog', { name: 'Export People' })
   // The rows were picked on the list: said, not asked again.
   await expect(sheet.getByText('1 selected', { exact: true })).toBeVisible()
   await expect(sheet.getByRole('radio', { name: /^(Selected|All shown)/ })).toHaveCount(0)
@@ -1922,7 +1923,7 @@ test('Employees: Export starts select mode; the ticked employees, with the colum
   const downloading = page.waitForEvent('download')
   await sheet.getByRole('button', { name: 'Export (1)' }).click()
   const file = await downloading
-  expect(file.suggestedFilename()).toMatch(/^Employees \d{4}-\d{2}-\d{2}\.xlsx$/)
+  expect(file.suggestedFilename()).toMatch(/^People \d{4}-\d{2}-\d{2}\.xlsx$/)
   const bytes = new Uint8Array(await new Response((await file.createReadStream()) as unknown as ReadableStream).arrayBuffer())
   const sheetXml = unzipStored(bytes).get('xl/worksheets/sheet1.xml') ?? ''
   const cells = [...sheetXml.matchAll(/<t xml:space="preserve">([^<]*)<\/t>/g)].map((m) => m[1])
@@ -1945,10 +1946,10 @@ test('Employees: Export starts select mode; the ticked employees, with the colum
   await expect(bar).toBeHidden()
 })
 
-test('Employees: Share copies a few as text, or makes a link anyone opens until it is revoked on Shared Links', async ({ browser }) => {
-  await openTab('Employees')
-  const bar = page.getByRole('region', { name: 'Export Employees' })
-  const sheet = page.getByRole('dialog', { name: 'Export Employees' })
+test('People: Share copies a few as text, or makes a link anyone opens until it is revoked on Shared Links', async ({ browser }) => {
+  await openTab('People')
+  const bar = page.getByRole('region', { name: 'Export People' })
+  const sheet = page.getByRole('dialog', { name: 'Export People' })
   const pick = async () => {
     await page.getByRole('button', { name: 'Export', exact: true }).click()
     await page.getByRole('row', { name: /Ona Kazlauskienė/ }).getByRole('cell').nth(2).click()
@@ -1962,7 +1963,7 @@ test('Employees: Share copies a few as text, or makes a link anyone opens until 
   await sheet.getByRole('button', { name: 'Copy Text (1)' }).click()
   const copied = page.getByRole('dialog', { name: 'Copy as Text' })
   const text = await copied.getByRole('textbox', { name: 'Copy as Text' }).inputValue()
-  expect(text).toMatch(/^Employees \(1\)\n\nOna Kazlauskienė\nStatus: Employee\nCompany: UAB Gavort\n/)
+  expect(text).toMatch(/^People \(1\)\n\nOna Kazlauskienė\nStatus: Employee\nCompany: UAB Gavort\n/)
   // Her height and shoe size; no clothing size yet, so no such line.
   expect(text).toContain('Height (cm): 170\nShoe size: 42\n')
   expect(text).not.toContain('Clothing size')
@@ -1993,7 +1994,7 @@ test('Employees: Share copies a few as text, or makes a link anyone opens until 
   await expect(visitor.getByText('Prefers Russian. Collects on Fridays.')).toHaveCount(0)
 
   // Shared Links (Employees' ⋯): the user's open links; Revoke asks first, then the link stops opening.
-  await page.getByRole('button', { name: 'More actions for Employees' }).click()
+  await page.getByRole('button', { name: 'More actions for People' }).click()
   await page.getByRole('menuitem', { name: 'Shared Links' }).click()
   await expect(page.getByRole('heading', { name: 'Shared Links', level: 1 })).toBeVisible()
   const row = page.getByRole('row', { name: /Sizes for the supplier/ })
@@ -2010,14 +2011,14 @@ test('Employees: Share copies a few as text, or makes a link anyone opens until 
   await ctx.close()
 })
 
-test('Employees: a row opens the employee at its own address, with the items given and their receipts', async () => {
-  await openTab('Employees')
+test('People: a row opens the employee at its own address, with the items given and their receipts', async () => {
+  await openTab('People')
   // Anywhere on the row opens it, not only the name: here the cell after it.
   await page.getByRole('row', { name: /Ona Kazlauskienė/ }).getByRole('cell').nth(1).click()
-  await expect(page).toHaveURL(/\/employees\/[0-9a-f-]{36}$/)
+  await expect(page).toHaveURL(/\/people\/[0-9a-f-]{36}$/)
   const employeeURL = page.url()
   await expect(page.getByRole('heading', { name: 'Ona Kazlauskienė' })).toBeVisible()
-  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Employees' })).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'People' })).toHaveAttribute('aria-current', 'page')
   // Her facts at the top; her Changes further down name the field too.
   await expect(page.locator('dl').filter({ hasText: 'Preferred language' }).first()).toContainText('Русский')
   // Her Changes are closed at first and open to list what was recorded.
@@ -2110,15 +2111,15 @@ test('Employees: a row opens the employee at its own address, with the items giv
   // Items given stays open as she left it, on this device, for this user.
   await expect(page.getByRole('button', { name: /^Items given/ })).toHaveAttribute('aria-expanded', 'true')
   // Beside the list (S17): the list is still there, its row marked; Close leaves the list alone.
-  await expect(page.getByRole('heading', { name: 'Employees', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'People', level: 1 })).toBeVisible()
   await expect(page.getByRole('row', { name: /Ona Kazlauskienė/ })).toHaveAttribute('aria-current', 'true')
   await page.getByRole('button', { name: 'Close employee' }).click()
-  await expect(page).toHaveURL(/\/employees$/)
+  await expect(page).toHaveURL(/\/people$/)
   await expect(page.getByRole('heading', { name: 'Ona Kazlauskienė' })).toHaveCount(0)
 })
 
-test('Employees: a possible duplicate is caught on Add and merged', async () => {
-  await openTab('Employees')
+test('People: a possible duplicate is caught on Add and merged', async () => {
+  await openTab('People')
   // The same words in another order and without accents: Add New Employee warns first.
   await page.getByRole('button', { name: 'Add New Employee' }).click()
   const dialog = page.getByRole('dialog', { name: 'Add New Employee' })
@@ -2131,11 +2132,11 @@ test('Employees: a possible duplicate is caught on Add and merged', async () => 
   // Use This Employee opens the one already here.
   await warning.getByRole('button', { name: 'Use This Employee' }).click()
   await expect(dialog).toBeHidden()
-  await expect(page).toHaveURL(/\/employees\/[0-9a-f-]{36}$/)
+  await expect(page).toHaveURL(/\/people\/[0-9a-f-]{36}$/)
   await expect(page.getByRole('heading', { name: 'Ona Kazlauskienė' })).toBeVisible()
 
   // Added anyway, the Employees screen offers the pair to whoever may merge them.
-  await openTab('Employees')
+  await openTab('People')
   await page.getByRole('button', { name: 'Add New Employee' }).click()
   await dialog.getByLabel('First name').fill('ONA')
   await dialog.getByLabel('Last name').fill('KAZLAUSKIENE')
@@ -2181,12 +2182,12 @@ test('Employees: a possible duplicate is caught on Add and merged', async () => 
   await expect(edit).toBeHidden()
 })
 
-test('Employees: a candidate is employed, moved to another company and their employment ended; the tabs follow', async () => {
-  await openTab('Employees')
+test('People: a candidate is employed, moved to another company and their employment ended; the tabs follow', async () => {
+  await openTab('People')
   const tabs = page.getByRole('group', { name: 'Show' })
-  // The list opens on People, everyone (WARE-72); Employees and Migris follow it.
-  await expect(tabs.getByRole('button', { name: /^People/ })).toHaveAttribute('aria-pressed', 'true')
-  for (const [i, name] of [/^People/, /^Employees/, /^Migris/, /^Candidates/, /^Former/].entries()) await expect(tabs.getByRole('button').nth(i)).toHaveText(name)
+  // The list opens on All, everyone (WARE-72; People was its name before WARE-83); Employees and Migris follow it.
+  await expect(tabs.getByRole('button', { name: /^All/ })).toHaveAttribute('aria-pressed', 'true')
+  for (const [i, name] of [/^All/, /^Employees/, /^Migris/, /^Candidates/, /^Former/].entries()) await expect(tabs.getByRole('button').nth(i)).toHaveText(name)
 
   // Add New Employee chooses the default company first; a candidate needs none.
   await page.getByRole('button', { name: 'Add New Employee' }).click()
@@ -2199,7 +2200,7 @@ test('Employees: a candidate is employed, moved to another company and their emp
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(dialog).toBeHidden()
   const row = page.getByRole('row', { name: /Lukas Kandidatas/ })
-  // People lists him with the others, saying he is a candidate; Employees does not.
+  // All lists him with the others, saying he is a candidate; Employees does not.
   await expect(row).toContainText('Candidate')
   await tabs.getByRole('button', { name: /^Employees/ }).click()
   await expect(row).toHaveCount(0)
@@ -2320,11 +2321,11 @@ test('Employees: a candidate is employed, moved to another company and their emp
   await expect(page.getByRole('row', { name: /Ona Kazlauskienė/ }).locator('[data-slot=badge]').filter({ hasText: /^Migris/ })).toHaveCount(0)
 })
 
-test('Employees: ticks are kept and counted when a search or tab hides them, so people found one at a time add up (WARE-63)', async () => {
-  await openTab('Employees')
+test('People: ticks are kept and counted when a search or tab hides them, so people found one at a time add up (WARE-63)', async () => {
+  await openTab('People')
   const tabs = page.getByRole('group', { name: 'Show' })
   const search = page.getByRole('searchbox', { name: 'Search employees' })
-  const bar = page.getByRole('region', { name: 'Export Employees' })
+  const bar = page.getByRole('region', { name: 'Export People' })
   const ona = page.getByRole('row', { name: /Ona Kazlauskienė/ })
   const lukas = page.getByRole('row', { name: /Lukas Kandidatas/ })
   await page.getByRole('button', { name: 'Export', exact: true }).click()
@@ -2344,7 +2345,7 @@ test('Employees: ticks are kept and counted when a search or tab hides them, so 
   await expect(ona.getByRole('checkbox', { name: 'Select Ona Kazlauskienė' })).toBeChecked()
   await expect(bar).toContainText('2 selected')
   await bar.getByRole('button', { name: 'Export 2…' }).click()
-  const sheet = page.getByRole('dialog', { name: 'Export Employees' })
+  const sheet = page.getByRole('dialog', { name: 'Export People' })
   await expect(sheet.getByText('2 selected', { exact: true })).toBeVisible()
   await sheet.getByRole('button', { name: 'Cancel' }).click()
   await expect(sheet).toBeHidden()
@@ -2359,9 +2360,9 @@ test('Employees: ticks are kept and counted when a search or tab hides them, so 
 
 test('a reorder link starts the order with the item at the quantity given; the stepper changes it', async () => {
   // A dashboard's Reorder carries the employee, the item and the quantity given last time in the address.
-  await openTab('Employees')
+  await openTab('People')
   await page.getByRole('link', { name: 'Ona Kazlauskienė' }).click()
-  const employeeId = /\/employees\/([0-9a-f-]{36})$/.exec(page.url())![1]
+  const employeeId = /\/people\/([0-9a-f-]{36})$/.exec(page.url())![1]
   await openTab('Item Catalogue')
   await page.getByRole('link', { name: 'Protective gloves' }).click()
   const itemId = /\/catalogue\/([0-9a-f-]{36})$/.exec(page.url())![1]
@@ -2805,7 +2806,7 @@ test('Company Assets: give a SIM against its printed form, mark it not returned,
 
 test('Company Assets on the employee page, in ⌘K and on the Dashboard; a holder is not deleted', async () => {
   // Given SIM on her page: the card she held, returned (§18).
-  await openTab('Employees')
+  await openTab('People')
   await page.getByRole('link', { name: 'Ona Kazlauskienė', exact: true }).click()
   const givenSim = page.getByRole('region', { name: /^Given SIM/ })
   // Closed at first, with its count, what it is behind its ⓘ, and Give SIM beside it.
@@ -2876,7 +2877,7 @@ test('Company Assets on the employee page, in ⌘K and on the Dashboard; a holde
 
 test('Document Vault: a certificate uploaded on the employee page, found by her name typed without accents, its Changes recorded', async () => {
   // Documents on her page: Upload Document… links the certificate to her (ADR 0008).
-  await openTab('Employees')
+  await openTab('People')
   await page.getByRole('link', { name: 'Ona Kazlauskienė', exact: true }).click()
   const documents = page.getByRole('region', { name: /^Documents/ })
   await documents.getByRole('button', { name: 'Upload Document…' }).click()
@@ -3094,7 +3095,7 @@ test('Equipment & Furniture: one record per item, numbered by category; a comput
   await expect(page.getByText('Asset given to Ona Kazlauskienė.')).toBeVisible()
 
   // The laptop from her page: chosen among the items in the office, given against its printed form.
-  await openTab('Employees')
+  await openTab('People')
   await page.getByRole('link', { name: 'Ona Kazlauskienė', exact: true }).click()
   const equipment = page.getByRole('region', { name: /^Equipment/ })
   await openSection(/^Equipment/)
@@ -3143,7 +3144,7 @@ test('Equipment & Furniture: one record per item, numbered by category; a comput
 })
 
 test('⌘K finds an order by its record number, however it is typed', async () => {
-  await openTab('Employees')
+  await openTab('People')
   await page.keyboard.press('ControlOrMeta+k')
   const palette = page.getByRole('dialog', { name: 'Search or jump to' })
   // "WE-000001" typed as "we1": lower case, no dash, no leading zeros.
@@ -3158,7 +3159,7 @@ test('⌘K finds an order by its record number, however it is typed', async () =
 })
 
 test('⌘K finds an employee and starts an order for them; G then H and ? work from the keyboard', async () => {
-  await openTab('Employees')
+  await openTab('People')
   await page.keyboard.press('ControlOrMeta+k')
   const palette = page.getByRole('dialog', { name: 'Search or jump to' })
   await palette.getByRole('combobox').fill('Kazlausk')
@@ -3212,7 +3213,7 @@ test('phone and tablet: no screen scrolls sideways', async () => {
   for (const [tab, content] of [
     ['Dashboard', 'Spending by month'],
     ['Orders', recordNumber],
-    ['Employees', 'Ona Kazlauskienė'],
+    ['People', 'Ona Kazlauskienė'],
     ['Item Catalogue', 'Protective gloves'],
     ['Item Sets', 'Starter kit'],
     // A phone's SIM row leads with the phone number.
@@ -3258,7 +3259,7 @@ test('phone and tablet: no screen scrolls sideways', async () => {
       document.getElementById('e2e-spacer')?.remove()
       window.scrollTo(0, 0)
     })
-  await openTab('Employees')
+  await openTab('People')
   await scrolledFar()
   await expect(header).toHaveAttribute('data-stuck', '')
   expect((await header.boundingBox())!.y, 'the header at the top of a phone').toBe(0)
@@ -3334,11 +3335,11 @@ test('phone and tablet: no screen scrolls sideways', async () => {
   await expect(page.getByText(/Dates and times are shown in/)).toHaveCount(0)
   await page.getByRole('button', { name: /^Filters/ }).click()
   // Records lists on a phone: short rows that open the record, whose page holds the actions.
-  await openTab('Employees')
+  await openTab('People')
   const onaRow = page.getByRole('row', { name: /Ona Kazlauskienė/ })
   // Name, then code and sizes, then her note on a third line (a row without a note is two).
   await expect(onaRow.getByText('Prefers Russian. Collects on Fridays.').filter({ visible: true })).toBeVisible()
-  expect((await onaRow.boundingBox())!.height, 'an Employees row with a note on a phone').toBeLessThan(96)
+  expect((await onaRow.boundingBox())!.height, 'a People row with a note on a phone').toBeLessThan(96)
   await expect(onaRow.getByRole('button')).toHaveCount(0)
   await openTab('Item Catalogue')
   const helmetRow = page.getByRole('row', { name: /Safety helmet/ })
@@ -3362,7 +3363,7 @@ test('phone and tablet: no screen scrolls sideways', async () => {
   await page.keyboard.press('Escape')
   await openTab('Item Catalogue')
   expect((await page.getByRole('row', { name: /Safety shoes/ }).boundingBox())!.height, 'a Catalogue row on a phone').toBeLessThan(80)
-  await openTab('Employees')
+  await openTab('People')
   await page.getByRole('link', { name: 'Ona Kazlauskienė' }).click()
   await openSection(/^Items given/)
   await expect(page.getByRole('link', { name: `Receipt ${recordNumber}` }).first()).toBeVisible()
@@ -3412,7 +3413,7 @@ test('phone and tablet: no screen scrolls sideways', async () => {
       ['Dashboard', 'Spending by month'],
       ['Create Order', 'Assigned to'],
       ['Orders', recordNumber],
-      ['Employees', 'Ona Kazlauskienė'],
+      ['People', 'Ona Kazlauskienė'],
       ['Item Catalogue', 'Protective gloves'],
       // Eight columns beside the rail or sidebar: the headers wrap, the comment waits for 2xl.
       ['Company Assets', '+370 612 40118'],
@@ -3431,7 +3432,7 @@ test('phone and tablet: no screen scrolls sideways', async () => {
       await expect(page.getByRole('main').getByText(content).filter({ visible: true }).first()).toBeVisible()
       expect(await fits(), `${tab} scrolls sideways at ${width}px`).toBe(true)
     }
-    await openTab('Employees')
+    await openTab('People')
     await page.getByRole('link', { name: 'Ona Kazlauskienė' }).click()
     await openSection(/^Items given/)
     await expect(page.getByRole('link', { name: `Receipt ${recordNumber}` }).first()).toBeVisible()
@@ -3471,11 +3472,11 @@ test('phone and tablet: no screen scrolls sideways', async () => {
   await expect(page.getByRole('main').getByRole('button', { name: 'Preview PDF' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'More actions for SIM Cards' })).toBeHidden()
   // Scrolled, the header and the table's column heads stay in view; / brings the search back below the header.
-  await openTab('Employees')
+  await openTab('People')
   await scrolledFar()
   await expect(header).toHaveAttribute('data-stuck', '')
   expect((await header.boundingBox())!.y).toBe(0)
-  await page.getByRole('heading', { name: 'Employees', level: 1 }).click()
+  await page.getByRole('heading', { name: 'People', level: 1 }).click()
   await page.keyboard.press('/')
   const search = page.getByRole('searchbox', { name: /Search/ })
   await expect(search).toBeFocused()
@@ -3516,7 +3517,7 @@ test('record actions: the record row is one line, its title level with the scree
   // How each record opens from its list: the list's address, then the row's link.
   const records: [string, string, RegExp | string][] = [
     ['an order', '/orders', recordNumber],
-    ['an employee', '/employees', 'Ona Kazlauskienė'],
+    ['an employee', '/people', 'Ona Kazlauskienė'],
     ['an item', '/catalogue', 'Safety shoes'],
     ['a SIM card', '/assets/sim-cards', /^\+370 612 40118/],
   ]
@@ -3547,7 +3548,7 @@ test("the employee's page: the list opens her beside it, every other link her pa
   // docs/ux/employee-page.md, Option B with A.
   const before = page.viewportSize()!
   await page.setViewportSize({ width: 1440, height: 900 })
-  const employeesLink = page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Employees', exact: true })
+  const employeesLink = page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'People', exact: true })
 
   // From an order: the employee's name opens her page on Workwear, named by the order, in the Employees section.
   await page.goto('/orders')
@@ -3556,10 +3557,10 @@ test("the employee's page: the list opens her beside it, every other link her pa
   await expect(name).toHaveAttribute('href', /\/page\?tab=workwear$/)
   const who = (await name.textContent())!.trim()
   await name.click()
-  await expect(page).toHaveURL(/\/employees\/[0-9a-f-]{36}\/page\?tab=workwear$/)
+  await expect(page).toHaveURL(/\/people\/[0-9a-f-]{36}\/page\?tab=workwear$/)
   const pageURL = page.url().replace(/\?.*$/, '')
   await expect(page.getByRole('heading', { level: 1, name: who })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Employees', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'People', exact: true })).toHaveCount(0)
   await expect(employeesLink).toHaveAttribute('aria-current', /page|true/)
   // No pane: no Close, no Open page.
   await expect(page.getByRole('button', { name: 'Close employee' })).toHaveCount(0)
@@ -3640,26 +3641,26 @@ test("the employee's page: the list opens her beside it, every other link her pa
   await expect(order).toContainText(recordNumber)
 
   // From the list: a click opens her beside it; her name's address is her page (a new tab, a copied link).
-  await openTab('Employees')
+  await openTab('People')
   const listName = page.getByRole('main').getByRole('link', { name: who, exact: true })
   await expect(listName).toHaveAttribute('href', new URL(pageURL).pathname)
   await listName.click()
-  await expect(page).toHaveURL(/\/employees\/[0-9a-f-]{36}$/)
+  await expect(page).toHaveURL(/\/people\/[0-9a-f-]{36}$/)
   const pane = page.getByRole('complementary', { name: 'Employee' })
   await expect(pane.getByRole('heading', { level: 2, name: who })).toBeVisible()
   // Open page, a tool of the pane: the page, its way back Employees, to the list with her open.
   await pane.getByRole('button', { name: 'Open page' }).click()
   await expect(page).toHaveURL(pageURL)
   // The pane has no tabs: its parts are one column, closed at first.
-  await page.getByRole('button', { name: 'Employees', exact: true }).click()
-  await expect(page).toHaveURL(/\/employees\/[0-9a-f-]{36}$/)
+  await page.getByRole('button', { name: 'People', exact: true }).click()
+  await expect(page).toHaveURL(/\/people\/[0-9a-f-]{36}$/)
   await expect(pane.getByRole('heading', { level: 2, name: who })).toBeVisible()
 
   // Opened directly (a bookmark, a new tab): its way back is Employees, the list.
   await page.goto(pageURL)
   await expect(page.getByRole('heading', { level: 1, name: who })).toBeVisible()
-  await page.getByRole('button', { name: 'Employees', exact: true }).click()
-  await expect(page).toHaveURL(/\/employees$/)
+  await page.getByRole('button', { name: 'People', exact: true }).click()
+  await expect(page).toHaveURL(/\/people$/)
 
   // A phone: the page is the whole screen, its ← in the record row says the order and returns to it.
   await page.setViewportSize({ width: 375, height: 812 })
@@ -4201,7 +4202,7 @@ test('Language: Lithuanian or Russian on Account; the app and every later sign-i
     '/dashboard',
     '/orders/new',
     '/orders',
-    '/employees',
+    '/people',
     '/catalogue',
     '/item-sets',
     '/replacements',
@@ -4357,8 +4358,8 @@ test('a sign-in from before the session cookie signs in again, and a sign-in is 
   const reread = tab.waitForRequest((r) => r.method() === 'GET' && r.url().endsWith('/api/v1/auth/session'))
   await tab.clock.fastForward(5 * 60_000 + 1000)
   await reread
-  await tab.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Employees' }).click()
-  await expect(tab.getByRole('heading', { name: 'Employees' })).toBeVisible()
+  await tab.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'People' }).click()
+  await expect(tab.getByRole('heading', { name: 'People' })).toBeVisible()
 
   expect(sent.length).toBeGreaterThan(0)
   for (const r of sent) {
@@ -4848,7 +4849,7 @@ test('Import Documents: a passport and an ID card read from photos, checked and 
   await expect(page.getByText('ID card · LTU · valid until 2033-03-03')).toBeVisible()
 
   // The employee made from the card is on the staff app's Employees, with the name as typed.
-  await page.goto('/employees')
+  await page.goto('/people')
   await expect(page.getByRole('row', { name: /Eglė Pavyzdytė/ })).toBeVisible()
 
   // On the passport holder's page, Identity: the document, never its number until Show Document,
@@ -5053,7 +5054,7 @@ test('Import Documents, AI colour photo: Settings → AI with a key, a portrait 
     await expect(page.getByRole('heading', { name: 'Document saved' })).toBeVisible()
 
     // The staff app: the photo says it is AI-coloured, and is never the ID badge's.
-    await page.goto('/employees')
+    await page.goto('/people')
     await page.getByRole('row', { name: /Jürgen Müller/ }).click()
     await openSection(/^Photos/)
     await expect(page.getByRole('img', { name: 'AI-coloured photo of Jürgen Müller' })).toBeVisible()
@@ -5303,7 +5304,7 @@ test('Document Vault: Personnel Documents alone lists the ID documents, never th
     await expect(tab.getByRole('button', { name: /^Upload Document/ })).toHaveCount(0)
     // It opens on the holder's page, on Person, at the Identity section.
     await row.getByRole('link', { name: 'Passport' }).click()
-    await expect(tab).toHaveURL(/\/employees\/[0-9a-f-]{36}\/page\?tab=person#identity$/)
+    await expect(tab).toHaveURL(/\/people\/[0-9a-f-]{36}\/page\?tab=person#identity$/)
     await expect(tab.getByRole('tab', { name: /^Person/ })).toHaveAttribute('aria-selected', 'true')
     await expect(tab.locator('#identity')).toBeVisible()
   } finally {

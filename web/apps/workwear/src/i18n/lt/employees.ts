@@ -3,7 +3,7 @@ import { plural } from '@ppe/i18n'
 import type { EmployeesText } from '../en/employees'
 
 export const employees: EmployeesText = {
-  title: 'Darbuotojai',
+  title: 'Žmonės',
   employee: 'Darbuotojas',
   closeEmployee: 'Uždaryti darbuotoją',
   nextOrPrevious: 'kitas arba ankstesnis darbuotojas',

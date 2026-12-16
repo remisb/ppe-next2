@@ -2,7 +2,7 @@ import { plural } from '@ppe/i18n'
 
 /** Employees: the list, an employee's page, Add / Edit employee and Edit Sizes. */
 export const employees = {
-  title: 'Employees',
+  title: 'People',
   employee: 'Employee',
   closeEmployee: 'Close employee',
   nextOrPrevious: 'next or previous employee',

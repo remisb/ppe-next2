@@ -3,7 +3,7 @@ import type { EmploymentText } from '../en/employment'
 /** Įdarbinimas: įmonės, kuriose žmogus dirba, ir jo būsena. */
 export const employment: EmploymentText = {
   status: { employee: 'Darbuotojas', candidate: 'Kandidatas', former: 'Buvęs darbuotojas' },
-  tabs: { people: 'Žmonės', employee: 'Darbuotojai', candidate: 'Kandidatai', former: 'Buvę' },
+  tabs: { people: 'Visi', employee: 'Darbuotojai', candidate: 'Kandidatai', former: 'Buvę' },
   tabHelp: {
     people: { body: 'Visi: darbuotojai, kandidatai ir buvę darbuotojai.', note: 'Ištrinti darbuotojai nerodomi; jų ankstesni užsakymai išlieka.' },
     employee: { body: 'Žmonės, šiuo metu dirbantys vienoje iš įmonių.', note: 'Ištrinti darbuotojai nerodomi; jų ankstesni užsakymai išlieka.' },

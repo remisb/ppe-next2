@@ -318,7 +318,7 @@ function Quality({ r }: { r: UsageReport }) {
         <p className="text-sm text-muted-foreground">{t.usage.noSamples}</p>
       ) : (
         <div className="flex flex-col gap-4">
-          {trend(t.usage.missingSizes, staffHref('/employees?missing=1'), q.map((s) => s.employees_missing_sizes), last.employees_missing_sizes, last.employees)}
+          {trend(t.usage.missingSizes, staffHref('/people?missing=1'), q.map((s) => s.employees_missing_sizes), last.employees_missing_sizes, last.employees)}
           {trend(t.usage.unpriced, staffHref('/catalogue?status=incomplete'), q.map((s) => s.catalogue_unpriced), last.catalogue_unpriced, last.catalogue_active)}
         </div>
       )}

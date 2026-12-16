@@ -27,7 +27,7 @@ export const qualifications = {
   // The card preview.
   preview: 'Card preview',
   previewHint: 'Edit Qualifications as this version builds it. Try it: nothing here is saved.',
-  compact: 'The line under the name on the Employees list',
+  compact: 'The line under the name on the People list',
   compactNone: 'No qualifications recorded.',
   clear: 'Clear the card',
   // The canvas (slice Q5b, WARE-81).
@@ -87,7 +87,7 @@ export const qualifications = {
   retireGroup: 'Retire group',
   retireTag: 'Retire tag',
   restore: 'Restore',
-  retiredNote: 'Retired in this draft or before: people who hold it keep it, marked retired. It leaves the choices but stays in the Employees filters; Restore brings it back.',
+  retiredNote: 'Retired in this draft or before: people who hold it keep it, marked retired. It leaves the choices but stays in the People filters; Restore brings it back.',
   deleteItem: 'Delete…',
   deleteQuestion: (x: string) => `Delete ${x}? It is new in this draft, so nobody holds it.`,
   leaveQuestion: (x: string) => `Leave ${x} without saving your changes?`,
@@ -163,7 +163,7 @@ export const qualifications = {
   },
   publishTitle: (n: number) => `Publish draft ${n} as version ${n}?`,
   publishDescription: (base: number) =>
-    `Staff see it on the next card they open, and the filters on Employees change with it. Version ${base} stays readable here; a published version never changes.`,
+    `Staff see it on the next card they open, and the filters on People change with it. Version ${base} stays readable here; a published version never changes.`,
   cardsToFix: (n: number) =>
     n === 0 ? 'No person’s card breaks a rule of this draft.' : `${n === 1 ? '1 person’s card breaks' : `${n} people’s cards break`} a rule of this draft: nothing changes on them until they are next saved, which then asks for a fix.`,
   publishVersion: (n: number) => `Publish version ${n}`,

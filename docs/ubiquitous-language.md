@@ -139,7 +139,7 @@ Rules for using it:
   own labels, as iOS words them in each language). Opened from the home screen, the app runs
   in a window of its own and the card says so; a browser that can do neither shows no card.
   The app on the home screen is called **Workwear** under its icon, and a long press on the
-  icon (Android) offers **New order**, **Orders**, **Employees** and **Apps**. "Home screen"
+  icon (Android) offers **New order**, **Orders**, **People** and **Apps**. "Home screen"
   is the phone's own; it never names App Launcher (§13). EN Install app · LT Įdiegti
   programą · RU Установить приложение.
 - **Code:** `@ppe/app-shell` `home-screen.ts`, `InstallApp`; `public/manifest*.json`.
@@ -230,10 +230,23 @@ Rules for using it:
   The name is everyone's; the rest is the employee's **profile** (code, notes, language,
   photos, an identity document's details), with **See employee profiles** and **Manage
   employee profiles** (`employee.profile.read`/`.manage`, migration 0050).
-- **Code:** `internal/domain/employee`, table `employees`. **UI:** Employees, an employee
-  beside the list, the employee's page (`/employees/<id>/page`, from anywhere else, and **Open
+- **Code:** `internal/domain/employee`, table `employees`. **UI:** the [People](#people-screen)
+  list, an employee beside it, the employee's page (`/people/<id>/page`, from anywhere else, and **Open
   page** beside the list), **Add New Employee**, **Edit details**, **Merge with…**, **Delete
   employee…**.
+
+### People (screen)
+- **Brief:** the list of everyone the app keeps, employees, candidates and former employees,
+  and the navigation's link to it (WARE-83; it was **Employees**).
+- **Detail:** its tabs are **All** (everyone; it was People), **Employees** (employed now),
+  **Migris**, **Candidates** and **Former**. Its address is `/people` (an employee beside it
+  `/people/<id>`, the page `/people/<id>/page`); the old `/employees` addresses still open the
+  same screens. Only the screen and its link are People: a record is still an
+  [employee](#employee) (**Add New Employee**, **Merge Employees**), and a shared link's kind
+  is still Employees. Not "Persons", not "Staff".
+- **Code:** the route `employees` (`ww/lib/router.ts`), `routes/employees.tsx`, i18n
+  `t.shell.employees`, `t.employees.title`, `t.employment.tabs.people` (All).
+  **UI:** People / Žmonės / Люди.
 
 ### Company
 - **Brief:** one of the organisation's own companies, which employees are employed by.
@@ -272,7 +285,7 @@ Rules for using it:
   **Migris** tag: grey for a candidate not submitted; while waiting, the weeks since submitting in 0.5
   steps (**Migris 2.5 wk**: green under 4, yellow 4–4.5, red from 5) with the **Indicative decision**
   day (+28 days) or how **Late** it is; once answered nothing, unless the permit ends within 60 days
-  (**Migris: ends …**) or has ended. Pointing at it, or a tap, tells the rest. The Employees list
+  (**Migris: ends …**) or has ended. Pointing at it, or a tap, tells the rest. The People list
   shows it after each name too, and its **Migris** tab lists those waiting and the permits ending,
   **Most urgent first**. Dormantas's words: *laukimo trukmė* (waiting time), *orientacinė sprendimo
   data* (indicative decision day), *vėluojama* (late). Part of the profile. The temporary residence permit (Leidimas laikinai
@@ -298,7 +311,7 @@ Rules for using it:
 - **Detail:** **Same name** (the same words in any order, accents or script) or **Similar
   name** (at least two words alike, allowing a slip of a letter). Add New Employee warns of
   them (**This person may already be an employee**, **Use This Employee**, **Add as New
-  Employee**); the Employees screen lists the pairs with **Review** and **Not the Same
+  Employee**); the People screen lists the pairs with **Review** and **Not the Same
   Person**. Not "duplicate employee" in the UI: the app cannot know they are one person.
 - **Code:** `employee.CompareNames`, `MatchKind`, table `employee_distinct_pairs`.
 
@@ -318,7 +331,7 @@ Rules for using it:
   employee sizes** (`employee.size.read`/`.manage`, migration 0050); Create Order resolves
   from them either way.
 - **Code:** `size.Defaults`, `employee.SizesParams`. **UI:** **Edit Sizes** (on the employee page, the
-  **Sizes** card's **Edit**, in place; not on the Employees list since WARE-84), "Affects future orders only."
+  **Sizes** card's **Edit**, in place; not on the People list since WARE-84), "Affects future orders only."
 
 ### Size group
 - **Brief:** which size dimension a catalogue item uses: Clothing, Shoes or No size.
@@ -351,7 +364,7 @@ Rules for using it:
 - **Brief:** a line, or an employee, without a size Create Order needs.
 - **Detail:** not an error. The line shows an inline size picker, and the order cannot be
   marked as ordered until it is chosen. Employees missing a size are flagged on the
-  Employees list ("Missing a size") and the dashboards.
+  People list ("Missing a size") and the dashboards.
 - **UI:** Missing, **Add sizes**, "Select a size."
 
 ### Save as Employee Default
@@ -372,7 +385,7 @@ Rules for using it:
 - **Brief:** pictures of an employee; one of them is the **default photo**, and each may have
   **uses** saying what it is for.
 - **Detail:** an employee has any number of photos (JPEG or PNG, up to 10 MB). The first one
-  added becomes the default photo, the one shown as the employee's avatar in the Employees list;
+  added becomes the default photo, the one shown as the employee's avatar in the People list;
   **Make Default** moves it, and removing the default passes it to the oldest remaining photo.
   Uses are optional and chosen from a fixed list: **Profile**, **ID badge**, **Sizing**,
   **Receipt**; a photo may have several. Not to be confused with an **Employee Default**,
@@ -405,7 +418,7 @@ Rules for using it:
 - **Detail:** Overview lists **Needs attention** (what is wrong now, worst first, each with what
   puts it right), a card per area and the **Latest changes**. A tab shows only to someone who
   may see something in it, and a dot when something in it needs attention. The pane beside
-  the Employees list has no tabs. Not Administration's Overview, which is about the system.
+  the People list has no tabs. Not Administration's Overview, which is about the system.
   Person holds the profile (language, notes), Identity and Photos; it is not "Profile" in
   English, which is the permission's word (See employee profiles).
 - **Code:** `ww/lib/employee-page.ts` (`employeeTabs`, `needsAttention`),
@@ -891,7 +904,7 @@ Rules for using it:
   `docs/ux/list-export.html`.
   Only with [Export data](#export-data) (`workwear.data.export`).
 - **Code:** `@ppe/ui` `lib/table-export.ts`, `lib/use-selection.ts`, `components/export-sheet.tsx`,
-  `components/selection-bar.tsx`; Employees' columns `apps/workwear/src/lib/employee-export.ts`.
+  `components/selection-bar.tsx`; People's columns `apps/workwear/src/lib/employee-export.ts`.
   **UI:** Export (screen header, ⋯ on a phone), the selection bar's Export…, the Export sheet.
 
 ### Export data
@@ -926,7 +939,7 @@ Rules for using it:
 - **Brief:** the screen of the user's own links that are still open, to revoke them (WARE-49):
   EN "Shared Links", LT "Bendrinimo nuorodos", RU "Отправленные ссылки".
 - **Detail:** name, type, rows, when shared, open until, Revoke (asked first). Someone else's
-  links are never listed. Reached from Employees' ⋯, Link created and ⌘K.
+  links are never listed. Reached from People's ⋯, Link created and ⌘K.
 - **Code:** `apps/workwear/src/routes/shared-links.tsx`, `/shared-links`; `GET /api/v1/shares`.
 
 ### Select mode
@@ -1738,9 +1751,9 @@ confirmation page, hand-over mode and the Items Given Record stay English / Russ
 | Create Order | Kurti užsakymą | Создать заказ |
 | Clear order | Išvalyti užsakymą | Очистить заказ |
 | Orders | Užsakymai | Заказы |
-| Employees | Darbuotojai | Сотрудники |
+| People (the screen; was Employees) | Žmonės | Люди |
 | Employees / Candidates / Former (tabs) | Darbuotojai / Kandidatai / Buvę | Сотрудники / Кандидаты / Бывшие |
-| People (tab: everyone) / Migris (tab) / Most urgent first | Žmonės / Migris / Skubiausi pirmi | Люди / Migris / Сначала самые срочные |
+| All (tab: everyone) / Migris (tab) / Most urgent first | Visi / Migris / Skubiausi pirmi | Все / Migris / Сначала самые срочные |
 | Waiting (time) / Indicative decision / Late / wk | Laukimo trukmė / Orientacinė sprendimo data / Vėluojama / sav. | Время ожидания / Ориентировочная дата решения / Опоздание / нед. |
 | Valid until / Migris: ends … / Migris: ended … | Galioja iki / Migris: baigiasi … / Migris: baigėsi … | Действует до / Migris: истекает … / Migris: истекло … |
 | Candidate / Former employee | Kandidatas / Buvęs darbuotojas | Кандидат / Бывший сотрудник |
@@ -1984,6 +1997,7 @@ Document Vault (decided, not built; ADR 0008):
 | SIM card, SIM Card (in the UI), SIM kortelė, SIM-карта | **SIM**, **SIMs** | Since 2026-10-10 the screens say SIM; the code and these docs may still say SIM card. |
 | ICCID (on screen) | **SIM No.** | The code checks an ICCID; people know the number on the card. |
 | "employee" for a user | **user**, **staff member**, **the employee role** | An Employee receives workwear and never signs in. |
+| Employees (for the screen or its link), the Employees list | **People**, the People list | Since WARE-83 the screen lists everyone, candidates and former employees too; **Employees** is its tab of those employed now. |
 | applicant, recruit, prospect | **candidate** | The record of a person not employed yet; "applicant" suggests a hiring process the app does not have. |
 | competency, skill matrix, skill tag (for the lists) | **qualifications**, **tag**, **tag group** | One word each: the lists are the qualifications topology, a choice is a tag. A certificate is a paper with an expiry, a later step. |
 | employer, organisation, legal entity (for the employing company) | **company** | A supplier is a company too: say **supplier** for one items are bought from. |

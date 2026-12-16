@@ -247,7 +247,7 @@ The workwear app is the reference.
   sidebar alone groups Orders, Item Catalogue and Item Sets under **Workwear**
   (`workwearSections` in `app.tsx`), in Orders' place: the three are listed under it as
   `navSubItem`s (Orders with its count), and their own links are `xl:hidden`; the bar,
-  More and the rail keep them as sections. The sidebar also lists Employees below Company
+  More and the rail keep them as sections. The sidebar also lists People below Company
   Assets (`belowAssets`): an `xl`-only link there, its own link `xl:hidden`, so the focus
   order is the order on screen; the bar and the rail keep it after Orders. In the sidebar, Workwear and a section with
   screens are a `SidebarGroup`: its row is a button (`aria-expanded`, a chevron) that shows
@@ -277,7 +277,7 @@ The workwear app is the reference.
   (`sm:`, `md:`) has a `print:` value, the print root size is fixed in `index.css`, and the
   record keeps A4's printable width on paper. Never render a list twice (a table
   for desktop plus cards for phones). Lists people scan to find a record (Orders,
-  Employees, Item Catalogue, Users) use `stack="list"`: stacked, they are one bordered list
+  People, Item Catalogue, Users) use `stack="list"`: stacked, they are one bordered list
   of short rows, a title line and a facts line (a stacked row may lay its cells out on a
   `stacked:grid` so a picture or avatar spans both lines, hiding the table-only cells with
   `stacked:hidden`). A row that opens a page carries no buttons while stacked; its actions
@@ -290,7 +290,7 @@ The workwear app is the reference.
   the route `history`): it was renamed for users only, so `t.orders` never sits beside
   `t.order`. Its address is `/orders`.
 - **List and detail**: a row that has more to show opens it at its own address (Orders:
-  `/orders/<id>`; Employees: `/employees/<id>`; SIM Cards and Equipment: `/assets/sim-cards/<id>`,
+  `/orders/<id>`; People: `/people/<id>` (WARE-83; the old `/employees` addresses still open it); SIM Cards and Equipment: `/assets/sim-cards/<id>`,
   `/assets/equipment/<id>`; Item Catalogue: `/catalogue/<id>`; Administration's Audit log and
   System's Errors). From `lg` the detail sits beside the list; below it, it replaces the
   list, which keeps its filters and page behind it. Build it with `ListDetail`, `DetailPane`,
@@ -517,7 +517,7 @@ staff app's, Administration's and App Launcher's `index.html`, which also carry 
 - The manifest is one per language (`manifest.json` English, `manifest.lt.json`,
   `manifest.ru.json`), and the page links the user's (`localizeManifest`), so the app is
   installed named in it. Each has the icon's shortcuts (a long press on Android): New order,
-  Orders, Employees, Apps, which every user may open (`startRoute` sends anyone else to their
+  Orders, People, Apps, which every user may open (`startRoute` sends anyone else to their
   start screen). `src/manifest.test.ts` keeps the three alike and their words the app's.
 - **Install app** on Account (`InstallApp`) keeps the browser's own Install prompt
   (`beforeinstallprompt`, Chrome and Edge) for its button, says on an iPhone or iPad to tap
