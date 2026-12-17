@@ -1613,6 +1613,105 @@ test('Audit log: who changed a price, when and where; the item\'s Changes say th
   await expect(page.getByRole('row', { name: /Audit log exported/ })).toContainText(admin.name)
 })
 
+test('Qualifications topology: an administrator edits a draft item by item, Check draft holds back a problem, Publish makes version 2, and the staff card offers it', async () => {
+  // ADR 0011, WARE-80: one shared draft, changed item by item; published versions never change.
+  await openTab('Qualifications topology')
+  await expect(page.getByRole('heading', { name: 'Qualifications topology', level: 1 })).toBeVisible()
+  await expect(page.getByLabel('Version')).toHaveValue('1')
+  await page.getByRole('button', { name: 'Edit draft' }).click()
+  await expect(page.getByText('Draft 2', { exact: true })).toBeVisible()
+  await expect(page.getByText('Shared draft · 0 changes since version 1')).toBeVisible()
+  // Items are chosen in the outline here; the canvas is drawn in the manager's step.
+  await page.getByRole('group', { name: 'Show as' }).getByRole('button', { name: 'Outline', exact: true }).click()
+  const outline = page.getByRole('region', { name: 'Outline' })
+  const check = page.getByRole('region', { name: 'Check draft' })
+  const changes = page.getByRole('region', { name: /^Changes in this draft/ })
+  await expect(changes.getByRole('heading')).toHaveText('Changes in this draft (0)')
+
+  // A new tag in Positions: its code follows the English label; it is chosen at once, marked New.
+  await outline.getByRole('button', { name: 'Positions', exact: true }).click()
+  await page.getByRole('region', { name: 'Positions', exact: true }).getByRole('button', { name: 'New tag…' }).click()
+  const newTag = page.getByRole('dialog', { name: 'New tag in Positions' })
+  await newTag.getByLabel('English label').fill('Scaffolder')
+  await expect(newTag.getByLabel('Code')).toHaveValue('scaffolder')
+  await newTag.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(newTag).toHaveCount(0)
+  await expect(outline.getByRole('button', { name: 'Scaffolder', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(changes.getByRole('heading')).toHaveText('Changes in this draft (2)')
+  await expect(changes.getByRole('listitem').filter({ hasText: 'Scaffolder' })).toContainText('Shows on the card and in the filters; nobody holds it yet.')
+  // Positions lists it among its tags: a change of its own.
+  await expect(changes.getByRole('listitem').filter({ hasText: 'Positions' })).toContainText(/Links changed\s*Positions\s*tags/)
+
+  // A published tag changed: its description, saved in the draft as Edited.
+  await outline.getByRole('button', { name: 'Pipefitter', exact: true }).click()
+  const pipefitter = page.getByRole('region', { name: 'Pipefitter', exact: true })
+  await pipefitter.getByLabel('Description in English').fill('Fits and joins pipes from the drawings.')
+  await pipefitter.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(changes.getByRole('heading')).toHaveText('Changes in this draft (3)')
+  await expect(changes.getByRole('listitem').filter({ hasText: 'Pipefitter' })).toContainText(/Edited\s*Pipefitter\s*description/)
+  await expect(page.getByText('Shared draft · 3 changes since version 1')).toBeVisible()
+
+  // An empty top-level group is a problem Check draft names, and Publish… refuses until it is fixed.
+  await page.getByRole('button', { name: 'New top-level group…' }).click()
+  const newGroup = page.getByRole('dialog', { name: 'New group' })
+  await expect(newGroup).toContainText('Top level, always on the card')
+  await newGroup.getByLabel('English label').fill('Certificates')
+  await newGroup.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(newGroup).toHaveCount(0)
+  await expect(check.getByRole('alert')).toHaveText('Check draft finds 1 problem: fix it before publishing.')
+  await expect(check).toContainText('The group has neither tags nor groups.')
+  await page.getByRole('button', { name: 'Publish…' }).click()
+  let publish = page.getByRole('dialog', { name: 'Publish draft 2 as version 2?' })
+  await expect(publish.getByRole('alert')).toHaveText('Check draft finds problems: fix them first.')
+  await expect(publish.getByRole('button', { name: 'Publish version 2' })).toBeDisabled()
+  await publish.getByRole('button', { name: 'Cancel' }).click()
+  await expect(publish).toHaveCount(0)
+  // New in this draft, so nobody holds it: Delete…, after asking.
+  let asked = ''
+  page.once('dialog', (d) => {
+    asked = d.message()
+    void d.accept()
+  })
+  await page.getByRole('region', { name: 'Certificates', exact: true }).getByRole('button', { name: 'Delete…' }).click()
+  await expect.poll(() => asked).toBe('Delete Certificates? It is new in this draft, so nobody holds it.')
+  await expect(outline.getByRole('button', { name: 'Certificates', exact: true })).toHaveCount(0)
+  await expect(check).toContainText('Check draft finds nothing: the draft can be published.')
+
+  // Publish…: each change and what it does to people, then version 2.
+  await page.getByRole('button', { name: 'Publish…' }).click()
+  publish = page.getByRole('dialog', { name: 'Publish draft 2 as version 2?' })
+  await expect(publish.getByRole('listitem')).toHaveCount(3)
+  await expect(publish).toContainText('No person’s card breaks a rule of this draft.')
+  await publish.getByRole('button', { name: 'Publish version 2' }).click()
+  await expect(publish).toHaveCount(0)
+  await expect(page.getByRole('status').filter({ hasText: 'Version 2 published.' })).toBeVisible()
+  await page.getByRole('button', { name: 'Back to Versions' }).click()
+  await expect(page.getByLabel('Version')).toHaveValue('2')
+  const shown = page.getByRole('region', { name: 'Outline' })
+  await expect(shown.getByText('Scaffolder', { exact: true })).toBeVisible()
+  await expect(shown.getByText('Fits and joins pipes from the drawings.')).toBeVisible()
+  // Version 1 stays readable as it was.
+  await page.getByLabel('Version').selectOption('1')
+  await expect(page).toHaveURL(/\/admin\/qualifications\/1$/)
+  await expect(shown.getByText('Pipefitter', { exact: true })).toBeVisible()
+  await expect(shown.getByText('Scaffolder', { exact: true })).toHaveCount(0)
+  await expect(shown.getByText('Fits and joins pipes from the drawings.')).toHaveCount(0)
+  // Back to the canvas, which the view is kept as on this device: later steps measure the screen as a laptop opens it.
+  await page.getByRole('group', { name: 'Show as' }).getByRole('button', { name: 'Canvas', exact: true }).click()
+  await expect(page.getByRole('region', { name: 'Topology canvas' }).getByRole('button', { name: 'Pipefitter', exact: true })).toBeVisible()
+
+  // The staff app's Edit Qualifications… builds the card from version 2 at once.
+  await openTab('People')
+  await page.getByRole('link', { name: 'Ona Kazlauskienė' }).click()
+  await page.getByRole('button', { name: 'Open page' }).click()
+  await page.getByRole('tablist', { name: 'Parts of the record' }).getByRole('tab', { name: /^Qualifications/ }).click()
+  await page.getByRole('button', { name: 'Edit Qualifications…' }).click()
+  const card = page.getByRole('dialog', { name: 'Edit Qualifications: Ona Kazlauskienė' })
+  await expect(card.getByRole('group', { name: 'Scaffolder: not held, Main or Additional' })).toBeVisible()
+  await card.getByRole('button', { name: 'Cancel' }).click()
+  await expect(card).toHaveCount(0)
+})
+
 test('Security: a failed attempt and a sign-in elsewhere are recorded; an administrator signs that device out and reviews access', async ({ browser }) => {
   // The administrator signs in on a phone too, getting the password wrong first.
   const phone = await (
