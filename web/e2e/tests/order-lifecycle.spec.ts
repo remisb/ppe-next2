@@ -2408,6 +2408,9 @@ test('People: a candidate is employed, moved to another company and their employ
   await expect(move).toBeHidden()
   await expect(employment.getByRole('definition').first()).toHaveText('UAB Gavort')
   await expect(employment.getByRole('listitem')).toContainText(['UAB Statyba'])
+  // The header and the list name the company by its internal code, its name on pointing at it (WARE-87).
+  await expect(pane.getByTitle('UAB Gavort').first()).toHaveText('GV')
+  await expect(row.getByTitle('UAB Gavort').first()).toHaveText('GV')
 
   // End Employment: a former employee, the badge says so.
   await employment.getByRole('button', { name: 'End Employment…' }).click()

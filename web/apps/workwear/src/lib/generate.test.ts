@@ -8,6 +8,7 @@ const job = (id: string, started: string | null, ended: string | null): Employme
   employee_id: 'e1',
   company_id: 'c1',
   company_name: 'UAB',
+  company_internal_code: '',
   started_on: started,
   ended_on: ended,
   created_at: '',

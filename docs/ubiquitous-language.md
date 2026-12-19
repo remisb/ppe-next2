@@ -254,8 +254,11 @@ Rules for using it:
 - **Detail:** a name (required), an optional internal code (unique among live companies),
   company and VAT codes, an address and notes, managed on Administration's **Companies**
   (**Manage Companies**, `workwear.company.write`). Not a [supplier](#supplier), a company items are
-  bought from. One that employs anyone now, and the default, are not deleted.
-- **Code:** `internal/domain/company`, table `companies` (migration 0057). **UI:** Companies,
+  bought from. One that employs anyone now, and the default, are not deleted. The People
+  list, the employee's header and the Overview show a company by its internal code, the name
+  on pointing at it, and by its name when it has none (WARE-87).
+- **Code:** `internal/domain/company`, table `companies` (migration 0057); an employee's
+  `company.code`, a period's `company_internal_code`. **UI:** Companies,
   **Add Company**, **Edit**, **Make Default**, **Delete company…**.
 
 ### Default company

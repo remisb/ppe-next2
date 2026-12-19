@@ -25,6 +25,27 @@ export function defaultCompanyId(companies: readonly Pick<Company, 'id' | 'is_de
   return companies.find((c) => c.is_default)?.id ?? (companies.length === 1 ? companies[0]!.id : '')
 }
 
+/** A company as a list or a header names it: its name and its internal code ('' when it has none). */
+export type CompanyNamed = { name: string; code: string }
+
+/** A period's company, as CompanyNamed. */
+export function jobCompany(m: Pick<Employment, 'company_name' | 'company_internal_code'>): CompanyNamed {
+  return { name: m.company_name, code: m.company_internal_code }
+}
+
+/**
+ * What People, the employee's header and the Overview show for a company (WARE-87): its
+ * internal code, short, else its name.
+ */
+export function companyShort(c: CompanyNamed): string {
+  return c.code || c.name
+}
+
+/** The name, for pointing at a company shown by its code; none where the name is shown. */
+export function companyTitle(c: CompanyNamed): string | undefined {
+  return c.code ? c.name : undefined
+}
+
 /** A period's days: "from 10 Jan 2026", "10 Jan 2026 – 1 Mar 2026", "until 1 Mar 2026", or none recorded. */
 export function periodText(m: Pick<Employment, 'started_on' | 'ended_on'>): string {
   const from = m.started_on ? formatDay(m.started_on) : null

@@ -30,7 +30,7 @@ import { QualificationsSection, useQualificationsSheet } from '@/components/qual
 import { migrisView } from '@/lib/migris'
 import { useFileDrop } from '@/lib/photo-drop'
 import { employeeRecordActions } from '@/lib/employee-actions'
-import { openEmployment } from '@/lib/employment'
+import { companyShort, companyTitle, openEmployment } from '@/lib/employment'
 import { EmployeeForm } from '@/components/employee-form'
 import { MergeEmployeesSheet } from '@/components/merge-employees-sheet'
 import { HeldAssets, useAssetSheets } from '@/components/held-assets'
@@ -696,7 +696,8 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
               {/* Where the person stands: the company they work for, or a Candidate or Former employee badge; their Migris tag (WARE-70). */}
               <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                 <StatusBadge status={e.status} />
-                {e.company ? <span>{e.company.name}</span> : null}
+                {/* The company by its internal code, its name on pointing at it (WARE-87). */}
+                {e.company ? <span title={companyTitle(e.company)}>{companyShort(e.company)}</span> : null}
                 {e.code ? <span>{t.employees.codeIs(e.code)}</span> : null}
                 {/* Migris (lib/migris.ts): a candidate not submitted grey; waiting, its weeks (WARE-73); a permit ending. */}
                 {seesProfile ? <MigrisTag migris={e.migris} view={migrisView(e, todayIn(tz))} /> : null}

@@ -161,7 +161,7 @@ func (s *Service) Create(ctx context.Context, p Params, who kit.Principal, actor
 		if err != nil {
 			return Employee{}, err
 		}
-		e.Status, e.Company, e.Employments = StatusEmployee, &CompanyRef{ID: job.CompanyID, Name: job.CompanyName}, []Employment{job}
+		e.Status, e.Company, e.Employments = StatusEmployee, &CompanyRef{ID: job.CompanyID, Name: job.CompanyName, Code: job.CompanyCode}, []Employment{job}
 		evs = append(evs, ev)
 	}
 	if err := s.repo.Create(ctx, e, evs); err != nil {

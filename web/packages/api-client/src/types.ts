@@ -178,8 +178,8 @@ export interface Employee {
   migris: Migris | null
   /** Derived from the employments: one open is an employee, only ended ones a former employee, none a candidate. */
   status: EmployeeStatus
-  /** The open employment's company; null for a candidate or a former employee. */
-  company: { id: string; name: string } | null
+  /** The open employment's company, with its internal code ('' when it has none); null for a candidate or a former employee. */
+  company: { id: string; name: string; code: string } | null
   /** The periods at companies, open first, then newest; GET /employees/{id} and the employment routes send them, lists leave them out. */
   employments?: Employment[]
   created_at: string
@@ -230,6 +230,8 @@ export interface Employment {
   company_id: string
   /** The company's name now, deleted or not. */
   company_name: string
+  /** The company's internal code now, '' when it has none (not its registration number, `Company.company_code`). */
+  company_internal_code: string
   started_on: string | null
   ended_on: string | null
   created_at: string
