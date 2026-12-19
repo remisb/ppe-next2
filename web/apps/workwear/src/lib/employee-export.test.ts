@@ -23,6 +23,7 @@ const ruta: Employee = {
   updated_at: '2026-03-01T08:00:00Z',
   status: 'employee',
   company: null,
+  companies: [],
 }
 
 describe('employeeExportColumns', () => {

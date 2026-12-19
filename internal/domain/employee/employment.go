@@ -11,7 +11,7 @@ import (
 type Status string
 
 const (
-	// StatusEmployee: one employment is open (no end).
+	// StatusEmployee: an employment is open (no end), at one company or several.
 	StatusEmployee Status = "employee"
 	// StatusFormer: every employment has ended.
 	StatusFormer Status = "former"
@@ -24,7 +24,7 @@ func (s Status) Valid() bool {
 	return s == StatusEmployee || s == StatusFormer || s == StatusCandidate
 }
 
-// CompanyRef names a company: the employer of the open employment. Code is
+// CompanyRef names a company: the employer of an open employment. Code is
 // its internal code, empty when it has none; screens show it in place of the
 // name (WARE-87).
 type CompanyRef struct {
@@ -38,7 +38,9 @@ type CompanyRef struct {
 // employee's row lock. Dates are ISO (YYYY-MM-DD). A period runs from
 // StartedOn to EndedOn, the day the employee left, so the next may start that
 // day; a nil StartedOn is not recorded (periods opened by the migration), a
-// nil EndedOn is open. At most one is open, and none overlap.
+// nil EndedOn is open. A person may be employed by several companies at once
+// (WARE-88): at most one period is open per company, and periods at the same
+// company never overlap; periods at different companies may.
 type Employment struct {
 	ID         uuid.UUID `json:"id"`
 	EmployeeID uuid.UUID `json:"employee_id"`
@@ -61,9 +63,13 @@ type Employment struct {
 // Open reports whether the period has not ended.
 func (m Employment) Open() bool { return m.EndedOn == nil }
 
-// overlaps reports whether periods a and b share a day: [start, end) with a
-// missing start reaching back and a missing end forward.
+// overlaps reports whether periods a and b, at the same company, share a day:
+// [start, end) with a missing start reaching back and a missing end forward.
+// Periods at different companies never overlap.
 func overlaps(a, b Employment) bool {
+	if a.CompanyID != b.CompanyID {
+		return false
+	}
 	before := func(start, end *string) bool { // start < end, nil start is -inf, nil end +inf
 		return start == nil || end == nil || *start < *end
 	}
@@ -71,13 +77,16 @@ func overlaps(a, b Employment) bool {
 }
 
 // EmployParams are Employ's (and Add New Employee's for an employee): the
-// company and the first day, optional. With EndCurrent (Move to Another
-// Company) an open employment is ended on StartedOn first; without it, an open
-// one refuses (ErrEmployed).
+// company and the first day, optional. An open employment at the same company
+// refuses (ErrEmployed); one at another company stays open, as the person may
+// be employed by several (WARE-88). With EndCurrent (Move to Another Company)
+// the open employment From is ended on StartedOn first; From may be left out
+// while only one employment is open.
 type EmployParams struct {
 	CompanyID  uuid.UUID
 	StartedOn  *string
 	EndCurrent bool
+	From       *uuid.UUID
 }
 
 // Validate checks the company is named and the date's shape; a blank date
@@ -89,6 +98,9 @@ func (p *EmployParams) Validate() error {
 	}
 	if p.EndCurrent && p.StartedOn == nil {
 		return fieldError("started_on", "is required to move to another company")
+	}
+	if !p.EndCurrent && p.From != nil {
+		return fieldError("from_employment_id", "is only for moving to another company")
 	}
 	return checkDate("started_on", p.StartedOn)
 }

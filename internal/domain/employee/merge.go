@@ -75,8 +75,9 @@ type MergeContents struct {
 	// QualificationsStaying is how many of the removed record's tags stay with
 	// it because the record kept holds its own: the review says so.
 	QualificationsStaying int `json:"qualifications_staying"`
-	// BothEmployed: both records have an open employment; Merge refuses
-	// (ErrBothEmployed) until one is ended.
+	// BothEmployed: both records have an open employment at the same
+	// company; Merge refuses (ErrBothEmployed) until one is ended. Open
+	// employments at different companies move and stay open (WARE-88).
 	BothEmployed       bool `json:"both_employed"`
 	KeepHasDocuments   bool `json:"keep_has_documents"`
 	RemoveHasDocuments bool `json:"remove_has_documents"`
@@ -221,8 +222,9 @@ func (s *Service) MergePreview(ctx context.Context, keepID, removeID uuid.UUID) 
 // kept takes p (the values chosen on the review, as Update takes them); the
 // removed one's orders, company assets (its assignments, open or returned)
 // photos and employments move to it, and it is removed, pointing at the one
-// kept; two records employed now are refused (ErrBothEmployed). Orders'
-// and signed forms' snapshots keep the name they were made with. A removed
+// kept; two records employed now by the same company are refused
+// (ErrBothEmployed). Orders' and signed forms' snapshots keep the name they
+// were made with. A removed
 // record with identity documents is refused (ErrMergePersonnel). A Migris
 // submission only the removed record has is kept with it. The route's
 // employees.merge needs employee_profiles.manage and employee_sizes.manage

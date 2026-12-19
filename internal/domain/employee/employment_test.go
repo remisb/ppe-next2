@@ -24,14 +24,24 @@ func (f *fakeRepo) Company(_ context.Context, id uuid.UUID) (CompanyRef, bool, e
 
 func fakeCode(name string) string { return strings.ToUpper(name) }
 
-// refresh sets row id's status and company from its periods.
+// refresh sets row id's status and companies from its periods: the open
+// ones' companies, the one started last first, as Postgres's reads order them.
 func (f *fakeRepo) refresh(id uuid.UUID) {
 	e := f.rows[id]
-	e.Status, e.Company = statusOf(f.jobs[id]), nil
+	e.Status, e.Company, e.Companies = statusOf(f.jobs[id]), nil, []CompanyRef{}
+	var open []Employment
 	for _, m := range f.jobs[id] {
 		if m.Open() {
-			e.Company = &CompanyRef{ID: m.CompanyID, Name: f.companies[m.CompanyID], Code: fakeCode(f.companies[m.CompanyID])}
+			open = append(open, m)
 		}
+	}
+	slices.SortStableFunc(open, func(a, b Employment) int { return -strings.Compare(dateOr(a.StartedOn, ""), dateOr(b.StartedOn, "")) })
+	for _, m := range open {
+		e.Companies = append(e.Companies, CompanyRef{ID: m.CompanyID, Name: f.companies[m.CompanyID], Code: fakeCode(f.companies[m.CompanyID])})
+	}
+	if len(e.Companies) > 0 {
+		first := e.Companies[0]
+		e.Company = &first
 	}
 	f.rows[id] = e
 }
@@ -69,14 +79,15 @@ func (f *fakeRepo) UpdateEmployments(_ context.Context, id uuid.UUID, m Employme
 			next[i] = w
 		}
 	}
-	open := 0
+	// employments_open_company_idx: one open period per company.
+	open := map[uuid.UUID]bool{}
 	for _, o := range next {
 		if o.Open() {
-			open++
+			if open[o.CompanyID] {
+				return Employee{}, ErrEmployed
+			}
+			open[o.CompanyID] = true
 		}
-	}
-	if open > 1 {
-		return Employee{}, ErrEmployed
 	}
 	f.jobs[id] = next
 	f.refresh(id)
@@ -137,8 +148,8 @@ func TestEmployMoveEndRemove(t *testing.T) {
 	if err != nil || got.Status != StatusEmployee || got.Company.ID != a || lastEvent(repo) != EventEmployed {
 		t.Fatalf("Employ = %+v, %v", got, err)
 	}
-	if _, err := svc.Employ(ctx, e.ID, EmployParams{CompanyID: b, StartedOn: sp2("2026-03-01")}, manage, testActor); !errors.Is(err, ErrEmployed) {
-		t.Fatalf("a second open one: err = %v", err)
+	if _, err := svc.Employ(ctx, e.ID, EmployParams{CompanyID: a, StartedOn: sp2("2026-03-01")}, manage, testActor); !errors.Is(err, ErrEmployed) {
+		t.Fatalf("a second open one at the same company: err = %v", err)
 	}
 	if _, err := svc.Employ(ctx, e.ID, EmployParams{CompanyID: b, StartedOn: sp2("2025-12-01"), EndCurrent: true}, manage, testActor); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("moved before the current start: err = %v", err)
@@ -167,8 +178,8 @@ func TestEmployMoveEndRemove(t *testing.T) {
 	if _, err := svc.EndEmployment(ctx, e.ID, open.ID, "2026-07-01", manage, testActor); !errors.Is(err, ErrEnded) {
 		t.Fatalf("ended twice: err = %v", err)
 	}
-	// Re-employed later at A: no overlap with the past periods.
-	if _, err := svc.Employ(ctx, e.ID, EmployParams{CompanyID: a, StartedOn: sp2("2026-05-01")}, manage, testActor); !errors.Is(err, ErrOverlap) {
+	// Re-employed later at A: no overlap with A's past period (B's days do not count).
+	if _, err := svc.Employ(ctx, e.ID, EmployParams{CompanyID: a, StartedOn: sp2("2026-02-01")}, manage, testActor); !errors.Is(err, ErrOverlap) {
 		t.Fatalf("overlapping: err = %v", err)
 	}
 	got, err = svc.Employ(ctx, e.ID, EmployParams{CompanyID: a, StartedOn: sp2("2026-06-30")}, manage, testActor)
@@ -186,6 +197,60 @@ func TestEmployMoveEndRemove(t *testing.T) {
 	}
 	if _, err := svc.RemoveEmployment(ctx, e.ID, uuid.New(), manage, testActor); !errors.Is(err, ErrEmploymentNotFound) {
 		t.Fatalf("unknown period: err = %v", err)
+	}
+}
+
+// TestConcurrentEmployments: a person employed by several companies at once
+// (WARE-88): one open period per company, Move names the one it ends, and the
+// person stays an employee until the last one ends.
+func TestConcurrentEmployments(t *testing.T) {
+	svc, repo := newTestService()
+	ctx := context.Background()
+	a, b, c := employer(repo, "A"), employer(repo, "B"), employer(repo, "C")
+	e, _ := svc.Create(ctx, Params{FirstName: "Ona", LastName: "K", Employment: &EmployParams{CompanyID: a, StartedOn: sp2("2026-01-10")}}, manage, testActor)
+	got, err := svc.Employ(ctx, e.ID, EmployParams{CompanyID: b, StartedOn: sp2("2026-02-01")}, manage, testActor)
+	if err != nil || got.Status != StatusEmployee || len(got.Companies) != 2 || got.Company.ID != b || got.Companies[1].ID != a {
+		t.Fatalf("employed by a second company = %+v, %v", got, err)
+	}
+	if _, err := svc.Employ(ctx, e.ID, EmployParams{CompanyID: a, StartedOn: sp2("2026-03-01")}, manage, testActor); !errors.Is(err, ErrEmployed) {
+		t.Fatalf("a second open one at A: err = %v", err)
+	}
+	if _, err := svc.Employ(ctx, e.ID, EmployParams{CompanyID: c, StartedOn: sp2("2026-03-01"), EndCurrent: true}, manage, testActor); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("Move without naming which of two: err = %v", err)
+	}
+	if _, err := svc.Employ(ctx, e.ID, EmployParams{CompanyID: c, StartedOn: sp2("2026-03-01"), From: &got.Employments[0].ID}, manage, testActor); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("a source without Move: err = %v", err)
+	}
+	if _, err := svc.Employ(ctx, e.ID, EmployParams{CompanyID: c, StartedOn: sp2("2026-03-01"), EndCurrent: true, From: new(uuid.New())}, manage, testActor); !errors.Is(err, ErrEmploymentNotFound) {
+		t.Fatalf("Move from an unknown period: err = %v", err)
+	}
+	if _, err := svc.Employ(ctx, e.ID, EmployParams{CompanyID: b, StartedOn: sp2("2026-03-01"), EndCurrent: true, From: &repo.jobs[e.ID][0].ID}, manage, testActor); !errors.Is(err, ErrEmployed) {
+		t.Fatalf("Move from A to B, open at B: err = %v", err)
+	}
+	// Move from A to C: A ends, B stays open, C opens.
+	fromA := repo.jobs[e.ID][0]
+	got, err = svc.Employ(ctx, e.ID, EmployParams{CompanyID: c, StartedOn: sp2("2026-03-01"), EndCurrent: true, From: &fromA.ID}, manage, testActor)
+	if err != nil || len(got.Companies) != 2 || got.Company.ID != c || got.Companies[1].ID != b {
+		t.Fatalf("Move from A = %+v, %v", got, err)
+	}
+	if m, _ := find(got.Employments, fromA.ID); m.EndedOn == nil || *m.EndedOn != "2026-03-01" {
+		t.Fatalf("A's period = %+v", m)
+	}
+	if _, err := svc.Employ(ctx, e.ID, EmployParams{CompanyID: a, StartedOn: sp2("2026-04-01"), EndCurrent: true, From: &fromA.ID}, manage, testActor); !errors.Is(err, ErrEnded) {
+		t.Fatalf("Move from an ended period: err = %v", err)
+	}
+	// Ending one leaves an employee of the other; ending both, a former employee.
+	for i, want := range []Status{StatusEmployee, StatusFormer} {
+		var open Employment
+		for _, m := range got.Employments {
+			if m.Open() {
+				open = m
+				break
+			}
+		}
+		if got, err = svc.EndEmployment(ctx, e.ID, open.ID, "2026-06-30", manage, testActor); err != nil || got.Status != want || len(got.Companies) != 1-i {
+			t.Fatalf("end %d = %+v, %v", i, got, err)
+		}
 	}
 }
 
@@ -214,11 +279,16 @@ func TestUpdateEmployment(t *testing.T) {
 	if _, err := svc.Employ(ctx, e.ID, EmployParams{CompanyID: a, StartedOn: sp2("2026-03-01")}, manage, testActor); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.UpdateEmployment(ctx, e.ID, job.ID, EmploymentParams{CompanyID: b, StartedOn: sp2("2026-01-12"), EndedOn: sp2("2026-03-02")}, manage, testActor); !errors.Is(err, ErrOverlap) {
-		t.Fatalf("overlap: err = %v", err)
+	if _, err := svc.UpdateEmployment(ctx, e.ID, job.ID, EmploymentParams{CompanyID: a, StartedOn: sp2("2026-01-12"), EndedOn: sp2("2026-03-02")}, manage, testActor); !errors.Is(err, ErrOverlap) {
+		t.Fatalf("overlap at the same company: err = %v", err)
 	}
-	if _, err := svc.UpdateEmployment(ctx, e.ID, job.ID, EmploymentParams{CompanyID: b, StartedOn: sp2("2026-01-12")}, manage, testActor); !errors.Is(err, ErrEmployed) {
-		t.Fatalf("reopened beside an open one: err = %v", err)
+	if _, err := svc.UpdateEmployment(ctx, e.ID, job.ID, EmploymentParams{CompanyID: a, StartedOn: sp2("2026-01-12")}, manage, testActor); !errors.Is(err, ErrEmployed) {
+		t.Fatalf("reopened beside an open one at the same company: err = %v", err)
+	}
+	// At another company the same days are no overlap, and it may stay open (WARE-88).
+	got, err = svc.UpdateEmployment(ctx, e.ID, job.ID, EmploymentParams{CompanyID: b, StartedOn: sp2("2026-01-12")}, manage, testActor)
+	if err != nil || got.Status != StatusEmployee || len(got.Companies) != 2 {
+		t.Fatalf("reopened at another company = %+v, %v", got, err)
 	}
 }
 
@@ -237,6 +307,18 @@ func TestOverlaps(t *testing.T) {
 		if got := overlaps(c.a, c.b); got != c.want || overlaps(c.b, c.a) != c.want {
 			t.Errorf("overlaps(%v, %v) = %v, want %v", c.a, c.b, got, c.want)
 		}
+	}
+}
+
+// TestOverlapsAnotherCompany: the same days at two companies are no overlap (WARE-88).
+func TestOverlapsAnotherCompany(t *testing.T) {
+	a := Employment{CompanyID: uuid.New(), StartedOn: sp2("2026-01-01")}
+	b := Employment{CompanyID: uuid.New(), StartedOn: sp2("2026-01-01")}
+	if overlaps(a, b) {
+		t.Fatal("periods at different companies overlap")
+	}
+	if b.CompanyID = a.CompanyID; !overlaps(a, b) {
+		t.Fatal("periods at the same company do not overlap")
 	}
 }
 

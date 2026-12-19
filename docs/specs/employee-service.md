@@ -107,9 +107,10 @@ under `FOR UPDATE`. They read on the Audit log and the employee's Changes
 
 ## Employment
 
-A person is employed by one of the organisation's companies ([company-service.md](company-service.md))
+A person is employed by the organisation's companies ([company-service.md](company-service.md))
 for **periods** (`employments`, migration 0058), a child of the employee: each period is
-changed only through the employee, under the employee's row lock.
+changed only through the employee, under the employee's row lock. A person may be employed by
+several companies at the same time (WARE-88, migration 0095).
 
 | Column | Notes |
 | --- | --- |
@@ -117,20 +118,34 @@ changed only through the employee, under the employee's row lock.
 | `started_on` | The first day, `YYYY-MM-DD`; `null` when not recorded (the periods migration 0058 opened) |
 | `ended_on` | The day the person left; `null` while open. Not before `started_on` (`employments_dates_check`) |
 
-- **Status**, derived and never stored: an open period is an **employee**, only ended ones a
-  **former employee**, none a **candidate**. The reads take it with the open period's company
-  (`status`, `company`). A period is read with its company's `company_name` and
-  `company_internal_code` (the internal code, `''` when none; not the registration number).
-- **One open period** at a time (`employments_open_idx`); periods never **overlap**, read as
-  `[started_on, ended_on)` with a missing start reaching back and a missing end forward, so the
-  next period may start the day the last ended (checked by the service, `ErrOverlap`).
+- **Status**, derived and never stored: any open period is an **employee**, only ended ones a
+  **former employee**, none a **candidate**. The reads take it with the open periods' companies
+  (`status`; `companies`, every open period's company, the one started last first, `[]` for none;
+  `company`, the first of them, `null` for none). A period is read with its company's
+  `company_name` and `company_internal_code` (the internal code, `''` when none; not the
+  registration number). The employments are read open first, the one started last first, then
+  the ended ones, newest first.
+- **One open period per company** (`employments_open_company_idx`, migration 0095; until then
+  one per employee, `employments_open_idx`); periods **at the same company** never **overlap**,
+  read as `[started_on, ended_on)` with a missing start reaching back and a missing end forward,
+  so the next period may start the day the last ended (checked by the service, `ErrOverlap`).
+  Periods at different companies may overlap. Migration 0095's down refuses while anyone is
+  employed by two companies.
 - **Add New Employee** adds an employee of a company (the default company chosen first) from a
-  day (today), or a candidate (`employment` left out). **Employ…** opens a period for a candidate
-  or a former employee; one employed now is refused (`ErrEmployed`). **Move to Another
-  Company…** (`end_current`) ends the open period on the new one's first day, which must not be
-  before the open one's start, and opens the next, in one transaction. **End Employment…** ends
-  the open period. **Edit** corrects a period's company and days; **Remove** is for one entered
-  by mistake (a soft delete), and removing the only one makes a candidate again.
+  day (today), or a candidate (`employment` left out). **Employ…** opens a period at a company;
+  one employed now by that company is refused (`ErrEmployed`), one employed by another keeps
+  that period open. **Move to Another Company…** (`end_current`) ends the open period
+  `from_employment_id` on the new one's first day, which must not be before that period's start,
+  and opens the next, in one transaction; `from_employment_id` may be left out while only one
+  period is open, else it is refused (400); an ended one is `ErrEnded`. **End Employment…** ends
+  one open period; the person stays an employee while another is open. **Edit** corrects a
+  period's company and days (opening it again while another at its company is open is
+  `ErrEmployed`); **Remove** is for one entered by mistake (a soft delete), and removing the only
+  one makes a candidate again.
+- **The list's `?company=`** matches anyone employed now by that company, whichever of their
+  companies it is.
+- **A document's employment** (the Document Vault's templates, `employment.*` and `company.*`):
+  the one chosen, else the open one started last, else the latest started.
 - Everyone who sees employees sees their employment; changing it takes **Manage employee
   profiles** (`employee.profile.write`, asked of the Authorizer). No permission of its own.
 - **Candidates may receive orders and company assets** like employees; the pickers say Candidate.
@@ -277,9 +292,11 @@ Ordered share-lock the employee, so neither passes a merge):
 - its photos move, no longer the default when the one kept has one;
 - its qualifications (ADR 0011) move when the record kept holds none (`contents.qualifications`,
   `moveQualifications`, [qualification-service.md](qualification-service.md)); else they stay with it;
-- its employments move, removed ones too; when both records are employed now the merge is
-  refused (409, `employee.ErrBothEmployed`: end one employment first), which the review says
-  (`contents.both_employed`);
+- its employments move, removed ones too; when both records are employed now by the same
+  company the merge is refused (409, `employee.ErrBothEmployed`: end one of those employments
+  first), which the review says (`contents.both_employed`); open periods at different companies
+  move and stay open (WARE-88). Ended periods at the same company that overlap are not checked;
+  Edit corrects them;
 - its Not the Same Person marks go; `ai_usage` and the audit trail stay as they are (append-only);
 - the one kept is written with the chosen values; `employee.merged` on it (the fields changed,
   as `employee.updated` and `employee.sizes_changed` record them, the record merged in, and the

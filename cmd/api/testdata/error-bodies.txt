@@ -274,10 +274,10 @@ employee.ErrHoldsAssets 409 {"error":"employee holds company assets","code":"emp
 employee.ErrHoldsAssets 409 {"error":"employee holds company assets: x","code":"employee.holds_assets"}
 employee.ErrMergePersonnel 409 {"error":"the employee removed has identity documents; keep that record instead","code":"employee.merge_personnel"}
 employee.ErrMergePersonnel 409 {"error":"the employee removed has identity documents; keep that record instead: x","code":"employee.merge_personnel"}
-employee.ErrBothEmployed 409 {"error":"both employees are employed now","code":"employee.both_employed"}
-employee.ErrBothEmployed 409 {"error":"both employees are employed now: x","code":"employee.both_employed"}
-employee.ErrEmployed 409 {"error":"employee is employed already","code":"employee.employed"}
-employee.ErrEmployed 409 {"error":"employee is employed already: x","code":"employee.employed"}
+employee.ErrBothEmployed 409 {"error":"both employees are employed now by the same company","code":"employee.both_employed"}
+employee.ErrBothEmployed 409 {"error":"both employees are employed now by the same company: x","code":"employee.both_employed"}
+employee.ErrEmployed 409 {"error":"employee is employed by this company already","code":"employee.employed"}
+employee.ErrEmployed 409 {"error":"employee is employed by this company already: x","code":"employee.employed"}
 employee.ErrEnded 409 {"error":"employment has ended already","code":"employee.ended"}
 employee.ErrEnded 409 {"error":"employment has ended already: x","code":"employee.ended"}
 employee.ErrOverlap 409 {"error":"employment overlaps another","code":"employee.overlap"}

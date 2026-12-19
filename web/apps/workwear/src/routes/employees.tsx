@@ -149,7 +149,8 @@ export function Employees({
       (e) =>
         (!q || `${e.full_name} ${e.code ?? ''}`.toLowerCase().includes(q)) &&
         (onlyMissing ? e.status !== 'former' && isMissingASize(e) : tab === 'people' ? true : tab === 'migris' ? onMigrisList(e, today) : e.status === tab) &&
-        (!companyShown || !company || e.company?.id === company) &&
+        // Any company the person is employed by now (WARE-88), as the API's ?company= matches.
+        (!companyShown || !company || e.companies.some((c) => c.id === company)) &&
         // The Qualifications filter (WARE-78): any tag chosen, or the welding ones inside one record.
         (!isFiltering(qualificationFilter) ||
           (!!qualifications.data && matchesFilter(qualifications.data.topology, qualifications.data.held.get(e.id) ?? [], qualificationFilter))),

@@ -79,10 +79,10 @@ func TestPostgresEmployments(t *testing.T) {
 	if got.Company.Code != "" || got.Employments[0].CompanyCode != "" || got.Employments[1].CompanyCode != "A" {
 		t.Fatalf("codes after the move = %+v", got)
 	}
-	// The open-period index stands behind the service.
+	// The open-period index stands behind the service: one per company (WARE-88).
 	if _, err := pool.Exec(ctx, `INSERT INTO employments (id, employee_id, company_id, created_at, updated_at, created_by_user_id, updated_by_user_id)
-		VALUES ($1, $2, $3, now(), now(), $4, $4)`, uuid.New(), emp.ID, a, actor); err == nil {
-		t.Fatal("a second open employment was stored")
+		VALUES ($1, $2, $3, now(), now(), $4, $4)`, uuid.New(), emp.ID, b, actor); err == nil {
+		t.Fatal("a second open employment at the same company was stored")
 	}
 	if _, err := pool.Exec(ctx, `UPDATE employments SET ended_on = '2025-01-01' WHERE id = $1`, got.Employments[0].ID); err == nil {
 		t.Fatal("an end before the start was stored")
@@ -148,6 +148,90 @@ func TestPostgresMergeMovesEmployments(t *testing.T) {
 	}
 	got, err := svc.Get(ctx, keep.ID)
 	if err != nil || got.Status != StatusEmployee || len(got.Employments) != 2 {
+		t.Fatalf("kept = %+v, %v", got, err)
+	}
+}
+
+// TestPostgresConcurrentEmployments: a person employed by two companies at
+// once (WARE-88) reads as an employee of both, in the list and its filter's
+// field, and Move ends only the period it names.
+func TestPostgresConcurrentEmployments(t *testing.T) {
+	pool, actor := newTestPool(t)
+	svc := NewService(NewPostgresRepository(pool), WithCompanies(pgCompanies{pool}))
+	ctx := context.Background()
+	a, b, c := insertCompany(t, pool, actor, "UAB A"), insertCompany(t, pool, actor, "UAB B"), insertCompany(t, pool, actor, "UAB C")
+	emp, err := svc.Create(ctx, Params{FirstName: "Ona", LastName: "Dviguba", Employment: &EmployParams{CompanyID: a, StartedOn: sp2("2026-01-10")}}, everything, actor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := svc.Employ(ctx, emp.ID, EmployParams{CompanyID: b, StartedOn: sp2("2026-02-01")}, everything, actor)
+	if err != nil || got.Status != StatusEmployee || len(got.Employments) != 2 || !got.Employments[0].Open() || !got.Employments[1].Open() {
+		t.Fatalf("employed by two = %+v, %v", got, err)
+	}
+	if _, err := svc.Employ(ctx, emp.ID, EmployParams{CompanyID: a, StartedOn: sp2("2026-03-01")}, everything, actor); !errors.Is(err, ErrEmployed) {
+		t.Fatalf("a second at A: %v", err)
+	}
+	read := func() Employee {
+		t.Helper()
+		list, err := svc.List(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		i := slices.IndexFunc(list, func(e Employee) bool { return e.ID == emp.ID })
+		if i < 0 {
+			t.Fatal("not listed")
+		}
+		return list[i]
+	}
+	if e := read(); e.Status != StatusEmployee || e.Company == nil || e.Company.ID != b ||
+		len(e.Companies) != 2 || e.Companies[0].ID != b || e.Companies[1].ID != a || e.Companies[0].Name != "UAB B" {
+		t.Fatalf("listed = %+v (company %+v)", e.Companies, e.Company)
+	}
+	fromA := got.Employments[1]
+	if fromA.CompanyID != a {
+		t.Fatalf("order = %+v", got.Employments)
+	}
+	if _, err := svc.Employ(ctx, emp.ID, EmployParams{CompanyID: c, StartedOn: sp2("2026-04-01"), EndCurrent: true}, everything, actor); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("Move without its source: %v", err)
+	}
+	got, err = svc.Employ(ctx, emp.ID, EmployParams{CompanyID: c, StartedOn: sp2("2026-04-01"), EndCurrent: true, From: &fromA.ID}, everything, actor)
+	if err != nil || len(got.Employments) != 3 {
+		t.Fatalf("moved from A = %+v, %v", got, err)
+	}
+	if m, _ := find(got.Employments, fromA.ID); m.EndedOn == nil || *m.EndedOn != "2026-04-01" {
+		t.Fatalf("A's period = %+v", m)
+	}
+	if e := read(); len(e.Companies) != 2 || e.Company.ID != c || e.Companies[1].ID != b {
+		t.Fatalf("after the move = %+v", e.Companies)
+	}
+	if got, _ := svc.Get(ctx, emp.ID); len(got.Companies) != 2 || got.Status != StatusEmployee {
+		t.Fatalf("Get = %+v", got)
+	}
+	if cand, err := svc.Create(ctx, Params{FirstName: "Lukas", LastName: "K"}, everything, actor); err != nil || cand.Companies == nil {
+		t.Fatalf("a candidate's companies = %#v, %v", cand.Companies, err)
+	} else if got, _ := svc.Get(ctx, cand.ID); got.Companies == nil || len(got.Companies) != 0 {
+		t.Fatalf("a candidate read = %#v", got.Companies)
+	}
+}
+
+// TestPostgresMergeEmployedByDifferentCompanies: two records employed now by
+// different companies merge, both periods open on the one kept (WARE-88).
+func TestPostgresMergeEmployedByDifferentCompanies(t *testing.T) {
+	pool, actor := newTestPool(t)
+	svc := NewService(NewPostgresRepository(pool), WithCompanies(pgCompanies{pool}))
+	ctx := context.Background()
+	a, b := insertCompany(t, pool, actor, "UAB A"), insertCompany(t, pool, actor, "UAB B")
+	keep, _ := svc.Create(ctx, Params{FirstName: "Ona", LastName: "K", Employment: &EmployParams{CompanyID: a, StartedOn: sp2("2026-02-01")}}, everything, actor)
+	remove, _ := svc.Create(ctx, Params{FirstName: "Ona", LastName: "K.", Employment: &EmployParams{CompanyID: b, StartedOn: sp2("2025-01-01")}}, everything, actor)
+	prev, err := svc.MergePreview(ctx, keep.ID, remove.ID)
+	if err != nil || prev.Contents.BothEmployed {
+		t.Fatalf("preview = %+v, %v", prev.Contents, err)
+	}
+	if _, err := svc.Merge(ctx, keep.ID, remove.ID, Params{FirstName: "Ona", LastName: "K"}, everything, actor); err != nil {
+		t.Fatal(err)
+	}
+	got, err := svc.Get(ctx, keep.ID)
+	if err != nil || got.Status != StatusEmployee || len(got.Companies) != 2 || len(got.Employments) != 2 {
 		t.Fatalf("kept = %+v, %v", got, err)
 	}
 }

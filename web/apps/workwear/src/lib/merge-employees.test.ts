@@ -23,6 +23,7 @@ const employee = (over: Partial<Employee>): Employee => ({
   updated_at: '2026-01-01T00:00:00Z',
   status: 'employee',
   company: null,
+  companies: [],
   ...over,
 })
 

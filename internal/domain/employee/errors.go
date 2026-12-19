@@ -23,17 +23,18 @@ var (
 	ErrEmploymentNotFound = apperr.New(apperr.NotFound, "employee.employment_not_found", "employment not found")
 	// ErrCompanyNotFound is a company that is not live (missing or deleted).
 	ErrCompanyNotFound = apperr.New(apperr.Invalid, "employee.company_not_found", "company not found")
-	// ErrEmployed refuses a second open employment: end the current one, or
-	// move to another company.
-	ErrEmployed = apperr.New(apperr.Conflict, "employee.employed", "employee is employed already")
+	// ErrEmployed refuses a second open employment at the same company: end
+	// the open one there, or edit it. Open employments at other companies do
+	// not refuse (WARE-88).
+	ErrEmployed = apperr.New(apperr.Conflict, "employee.employed", "employee is employed by this company already")
 	// ErrEnded refuses ending an employment that has ended.
 	ErrEnded = apperr.New(apperr.Conflict, "employee.ended", "employment has ended already")
 	// ErrOverlap refuses a period that shares days with another of the
-	// employee's.
+	// employee's at the same company.
 	ErrOverlap = apperr.New(apperr.Conflict, "employee.overlap", "employment overlaps another")
 	// ErrBothEmployed refuses merging two records that are both employed
-	// now: end one employment first.
-	ErrBothEmployed = apperr.New(apperr.Conflict, "employee.both_employed", "both employees are employed now")
+	// now by the same company: end one of those employments first.
+	ErrBothEmployed = apperr.New(apperr.Conflict, "employee.both_employed", "both employees are employed now by the same company")
 	// ErrMigrisNotSubmitted refuses Update Migris for a person not submitted
 	// for Migris: Submit for Migris first.
 	ErrMigrisNotSubmitted = apperr.New(apperr.Conflict, "employee.migris_not_submitted", "employee is not submitted for Migris")
