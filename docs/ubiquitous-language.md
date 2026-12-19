@@ -270,12 +270,16 @@ Rules for using it:
 ### Employment
 - **Brief:** a period of a person at a company: from a day (the first day) to the day they
   left, or open.
-- **Detail:** one open at a time, never overlapping. **Employ…**, **Move to Another
-  Company…** (ends the current one the day the next starts), **End Employment…**, and Edit or
-  Remove a period entered by mistake, on the employee's page. Not Personnel's **Mark Employment
-  Ended**, which keeps its own day for retention.
-- **Code:** `employee.Employment`, table `employments` (migration 0058). **UI:** the
-  **Employment** section, **Employed from**, **Employed until**, **Employed by**.
+- **Detail:** a person may be employed by several companies at once (WARE-88): one open
+  employment per company, never overlapping at the same company. **Employ…** (by another
+  company too), **Move to Another Company…** (ends the employment it moves from, **From
+  company** when several are open, the day the next starts), **End Employment…** (asking which
+  company while several are open), and Edit or Remove a period entered by mistake, on the
+  employee's page. Not Personnel's **Mark Employment Ended**, which keeps its own day for
+  retention.
+- **Code:** `employee.Employment`, table `employments` (migrations 0058, 0095). **UI:** the
+  **Employment** section, **Employed from**, **Employed until**, **Employed by** (every open
+  employment), **From company** (LT Iš įmonės, RU Из компании).
 
 ### Migris
 - **Brief:** Lithuania's migration information system, where a foreign person's documents are

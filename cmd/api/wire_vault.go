@@ -339,7 +339,7 @@ func signedFormError(err error) error {
 
 // vaultPeople answers vaultdoc.People: an employee's facts for a template's
 // fields, with one of their employments and its company (the chosen one, else
-// the open one, else the latest).
+// the open one started last, else the latest).
 type vaultPeople struct {
 	employees *employee.Service
 	companies *company.Service
@@ -386,7 +386,9 @@ func (p vaultPeople) Facts(ctx context.Context, id uuid.UUID, employmentID *uuid
 	return f, nil
 }
 
-// pickEmployment is the period with id, else the open one, else the latest started.
+// pickEmployment is the period with id, else the open one started last (the
+// first open in the employments' order, as Employee.Company), else the latest
+// started.
 func pickEmployment(periods []employee.Employment, id *uuid.UUID) (employee.Employment, bool) {
 	if id != nil {
 		i := slices.IndexFunc(periods, func(p employee.Employment) bool { return p.ID == *id })

@@ -77,7 +77,7 @@ func (s *Service) employ(ctx context.Context, e Employee, p EmployParams, actor 
 	return job, *ev, nil
 }
 
-// checkOverlap refuses job when it shares days with another of jobs.
+// checkOverlap refuses job when it shares days with another of jobs at its company.
 func checkOverlap(job Employment, jobs []Employment) error {
 	for _, o := range jobs {
 		if o.ID != job.ID && overlaps(job, o) {
@@ -115,11 +115,13 @@ func guard(may rights, actor uuid.UUID) error {
 	return nil
 }
 
-// Employ opens a period at p's company for a candidate or a former employee,
-// recording employee.employed. An employee employed now is refused
-// (ErrEmployed) unless p.EndCurrent (Move to Another Company), which ends the
-// open period on p.StartedOn first (employee.employment_ended). The new period
-// must not overlap another. It needs may.Profile.
+// Employ opens a period at p's company, recording employee.employed. A person
+// may be employed by several companies at once (WARE-88): only an open period
+// at the same company refuses (ErrEmployed). With p.EndCurrent (Move to
+// Another Company) the open period p.From, or the only open one when From is
+// left out, is ended on p.StartedOn first (employee.employment_ended); with
+// several open, From is required. The new period must not overlap another at
+// its company. It needs may.Profile.
 func (s *Service) Employ(ctx context.Context, id uuid.UUID, p EmployParams, who kit.Principal, actor uuid.UUID) (Employee, error) {
 	may := s.rightsOf(ctx, who)
 	if err := guard(may, actor); err != nil {
@@ -133,23 +135,33 @@ func (s *Service) Employ(ctx context.Context, id uuid.UUID, p EmployParams, who 
 		var writes []Employment
 		var evs []audit.Event
 		others := jobs
-		for i, m := range jobs {
-			if !m.Open() {
-				continue
-			}
-			if !p.EndCurrent {
-				return nil, nil, fmt.Errorf("%w at %s", ErrEmployed, m.CompanyName)
-			}
-			if m.StartedOn != nil && *p.StartedOn < *m.StartedOn {
-				return nil, nil, fieldError("started_on", "must not be before the current employment's start")
-			}
-			ended, ev, err := s.end(cur.ID, m, *p.StartedOn, actor, now)
+		if p.EndCurrent {
+			m, ok, err := moveSource(jobs, p.From)
 			if err != nil {
 				return nil, nil, err
 			}
-			others = append(append([]Employment{}, jobs[:i]...), jobs[i+1:]...)
-			others = append(others, ended)
-			writes, evs = append(writes, ended), append(evs, ev)
+			if ok {
+				if m.StartedOn != nil && *p.StartedOn < *m.StartedOn {
+					return nil, nil, fieldError("started_on", "must not be before the current employment's start")
+				}
+				ended, ev, err := s.end(cur.ID, m, *p.StartedOn, actor, now)
+				if err != nil {
+					return nil, nil, err
+				}
+				others = make([]Employment, 0, len(jobs))
+				for _, o := range jobs {
+					if o.ID == m.ID {
+						o = ended
+					}
+					others = append(others, o)
+				}
+				writes, evs = append(writes, ended), append(evs, ev)
+			}
+		}
+		for _, o := range others {
+			if o.Open() && o.CompanyID == p.CompanyID {
+				return nil, nil, fmt.Errorf("%w at %s", ErrEmployed, o.CompanyName)
+			}
 		}
 		job, ev, err := s.employ(ctx, cur, p, actor, now)
 		if err != nil {
@@ -164,6 +176,30 @@ func (s *Service) Employ(ctx context.Context, id uuid.UUID, p EmployParams, who 
 		return Employee{}, err
 	}
 	return s.withEmployments(ctx, e)
+}
+
+// moveSource is the open period Move to Another Company ends: from, else the
+// only open one. ok is false when none is open (Move then only employs).
+func moveSource(jobs []Employment, from *uuid.UUID) (m Employment, ok bool, err error) {
+	if from != nil {
+		if m, err = find(jobs, *from); err != nil {
+			return Employment{}, false, err
+		}
+		if !m.Open() {
+			return Employment{}, false, ErrEnded
+		}
+		return m, true, nil
+	}
+	for _, o := range jobs {
+		if !o.Open() {
+			continue
+		}
+		if ok {
+			return Employment{}, false, fieldError("from_employment_id", "is required: the employee is employed by several companies")
+		}
+		m, ok = o, true
+	}
+	return m, ok, nil
 }
 
 // end is m ended on day, with its event.
@@ -182,7 +218,8 @@ func (s *Service) end(employeeID uuid.UUID, m Employment, day string, actor uuid
 
 // EndEmployment ends the open period jobID on endedOn (the day the employee
 // left), recording employee.employment_ended; the employee becomes a former
-// employee. An ended period is ErrEnded. It needs may.Profile.
+// employee unless employed by another company too. An ended period is
+// ErrEnded. It needs may.Profile.
 func (s *Service) EndEmployment(ctx context.Context, id, jobID uuid.UUID, endedOn string, who kit.Principal, actor uuid.UUID) (Employee, error) {
 	may := s.rightsOf(ctx, who)
 	if err := guard(may, actor); err != nil {
@@ -217,8 +254,8 @@ func (s *Service) EndEmployment(ctx context.Context, id, jobID uuid.UUID, endedO
 
 // UpdateEmployment replaces period jobID's company and dates (correcting a
 // mistake), recording employee.employment_changed with what changed. Opening
-// an ended period while another is open is ErrEmployed; the period must not
-// overlap another. It needs may.Profile.
+// an ended period while another at its company is open is ErrEmployed; the
+// period must not overlap another at its company. It needs may.Profile.
 func (s *Service) UpdateEmployment(ctx context.Context, id, jobID uuid.UUID, p EmploymentParams, who kit.Principal, actor uuid.UUID) (Employee, error) {
 	may := s.rightsOf(ctx, who)
 	if err := guard(may, actor); err != nil {
@@ -246,7 +283,7 @@ func (s *Service) UpdateEmployment(ctx context.Context, id, jobID uuid.UUID, p E
 		}
 		if next.Open() {
 			for _, o := range jobs {
-				if o.ID != m.ID && o.Open() {
+				if o.ID != m.ID && o.Open() && o.CompanyID == next.CompanyID {
 					return nil, nil, fmt.Errorf("%w at %s", ErrEmployed, o.CompanyName)
 				}
 			}

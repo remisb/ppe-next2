@@ -38,16 +38,16 @@ contact, IBAN, notes), managed on Administration's **Suppliers** (`catalogue.sup
 an item names one optionally (`catalogue_items.supplier_id`, chosen on Edit Item, checked through `catalogue.Suppliers`),
 and a deleted supplier reads as none (the catalogue's reads join live suppliers only). An item reads its supplier's
 name and internal code with it; the staff app shows the code as a tag beside the item's name (`SupplierCode`, WARE-68).
-**Companies and employment** (migrations 0057, 0058; specs `docs/specs/company-service.md` and "Employment" in
+**Companies and employment** (migrations 0057, 0058, 0095; specs `docs/specs/company-service.md` and "Employment" in
 `employee-service.md`): the organisation's companies (`internal/domain/company`, Administration's **Companies**,
 `workwear.company.write`, Administrator; name required, optional internal code, legal details), one the **default company**
 (the first added; **Make Default**), which Add New Employee chooses first and `{{company.name}}` writes (Settings'
 Company name became it in 0057). An employee's **employments** (`employments`, a child of the employee under its row
-lock: one open, none overlapping) make a record an employee, a **candidate** (none; may be employed later, may still
+lock: one open per company, none overlapping at a company; several companies at once since WARE-88, migration 0095) make a record an employee, a **candidate** (none; may be employed later, may still
 receive orders and assets) or a **former employee** (`Employee.status`, derived; the list's tabs and `?status=`);
 Employ…, Move to Another Company…, End Employment… on the employee's page (`components/employment-section.tsx`),
 `employee.profile.write`. The names stay `employee*` (the sealed audit trail's events included): People is ADR 0001's
-later step. Merge moves the periods and refuses two records employed now. `TRUNCATE users CASCADE` empties `companies`
+later step. Merge moves the periods and refuses two records employed now by the same company. `TRUNCATE users CASCADE` empties `companies`
 too, so a test that adds employees adds a company first (e2e's Companies step does).
 **The employee's page** (WARE-47, WARE-65; `docs/ux/employee-page.md`): the People list opens an employee beside it
 (`/people/<id>`, one column of closed sections; `/employees/…` still opens it); every other link opens `/people/<id>/page`, the same `EmployeeDetail`

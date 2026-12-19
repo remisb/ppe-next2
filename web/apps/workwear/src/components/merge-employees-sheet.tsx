@@ -8,7 +8,7 @@ import { type FormEvent, type ReactNode, useEffect, useId, useMemo, useState } f
 import { EmployeeCard } from '@/components/duplicate-employees'
 import { EmployeePicker } from '@/components/employee-picker'
 import { languages, t } from '@/i18n'
-import { mergedInput, mergeDefaults, type MergeField, type MergeChoices, olderOf } from '@/lib/merge-employees'
+import { mergedInput, mergeDefaults, type MergeField, type MergeChoices, olderOf, sharedCompanies } from '@/lib/merge-employees'
 import { clothingBands, clothingSizeLabel, formatSize } from '@/lib/utils'
 
 /**
@@ -96,7 +96,7 @@ export function MergeEmployeesSheet({
   }, [keepId, removeId, client])
 
   const bothHaveDocuments = preview ? preview.contents.keep_has_documents && preview.contents.remove_has_documents : false
-  // Both employed now: one employment is ended first (the API refuses too).
+  // Both employed now by the same company: that employment is ended first (the API refuses too).
   const bothEmployed = preview?.contents.both_employed ?? false
   const keepLocked = preview ? preview.contents.keep_has_documents : false
 
@@ -265,7 +265,7 @@ export function MergeEmployeesSheet({
         ) : null}
         {bothEmployed && preview ? (
           <p role="alert" className="text-sm text-destructive">
-            {t.employees.merge.bothEmployed(preview.keep.company?.name ?? '', preview.remove.company?.name ?? '')}
+            {t.employees.merge.bothEmployed(sharedCompanies(preview.keep, preview.remove).map((c) => c.name).join(', '))}
           </p>
         ) : null}
         <ActionError error={action.error} />

@@ -14,7 +14,7 @@ import { t } from '@/i18n'
 import { todayIn } from '@/lib/assets'
 import type { Due, EmployeeItem } from '@/lib/employee-items'
 import { type Attention, type EmployeeTab, needsAttention } from '@/lib/employee-page'
-import { jobCompany, openEmployment } from '@/lib/employment'
+import { jobCompany, openEmployments } from '@/lib/employment'
 import { validityLines } from '@/lib/identity'
 import { type Route, linkTo } from '@/lib/router'
 import { CompanyShort } from './company-short'
@@ -103,7 +103,8 @@ export function EmployeeOverview({
   const has = (tab: EmployeeTab) => tabs.includes(tab)
 
   // The cards: each area the viewer sees, its figure, a line, and the way to its tab.
-  const job = openEmployment(e.employments ?? [])
+  // Every company employing them now, each its own line (WARE-88).
+  const jobs = openEmployments(e.employments ?? [])
   const lastJob = e.employments?.find((m) => m.ended_on !== null)
   const replaceCount = due.filter((d) => d.dueSoon && !d.reordered).length
   const holding = (data.held ?? []).filter((h) => h.returned_date === null && h.not_returned_at === null)
@@ -128,11 +129,13 @@ export function EmployeeOverview({
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-3">
         <AreaCard icon={<Briefcase />} title={t.employees.page.tabs.employment} figure={t.employment.status[e.status]} onOpen={has('employment') ? () => onTab('employment') : undefined}>
           {/* The company by its internal code, its name on pointing at it (WARE-87). */}
-          {job ? (
-            <>
-              <CompanyShort company={jobCompany(job)} />
-              {job.started_on ? `, ${t.employment.since(formatDay(job.started_on))}` : ''}
-            </>
+          {jobs.length > 0 ? (
+            jobs.map((job) => (
+              <span key={job.id} className="block">
+                <CompanyShort company={jobCompany(job)} />
+                {job.started_on ? `, ${t.employment.since(formatDay(job.started_on))}` : ''}
+              </span>
+            ))
           ) : lastJob?.ended_on ? (
             <>
               <CompanyShort company={jobCompany(lastJob)} />, {t.employment.until(formatDay(lastJob.ended_on))}

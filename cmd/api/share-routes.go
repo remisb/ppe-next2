@@ -43,7 +43,7 @@ var employeeShareFields = map[string][]string{
 	"first_name":  {"first_name"},
 	"last_name":   {"last_name"},
 	"status":      {"status"},
-	"company":     {"company"},
+	"company":     {"company", "companies"}, // every company employing them now (WARE-88)
 	"code":        {"code"},
 	"height":      {"height_cm"},
 	"clothing":    {"clothing_size"},

@@ -107,7 +107,7 @@ func readPair(ctx context.Context, q querier, keepID, removeID uuid.UUID, lock b
 // ones too, its assignments, open and returned, and its live photos, each
 // oldest first), how many of the assignments are open, and whether either
 // record has identity documents (a person in the vault, vault.people, ADR 0010), its live employments,
-// and whether both are employed now.
+// and whether both are employed now by the same company.
 func contentsOf(ctx context.Context, q querier, keepID, removeID uuid.UUID) (MergeContents, error) {
 	c := MergeContents{}
 	ids := func(sql string) ([]uuid.UUID, error) {
@@ -149,8 +149,9 @@ func contentsOf(ctx context.Context, q querier, keepID, removeID uuid.UUID) (Mer
 				AND EXISTS (SELECT FROM competence.person_tags WHERE employee_id = $1)),
 			EXISTS (SELECT FROM vault.people WHERE employee_id = $1),
 			EXISTS (SELECT FROM vault.people WHERE employee_id = $2),
-			EXISTS (SELECT FROM employments WHERE employee_id = $1 AND ended_on IS NULL AND deleted_at IS NULL)
-				AND EXISTS (SELECT FROM employments WHERE employee_id = $2 AND ended_on IS NULL AND deleted_at IS NULL)`, keepID, removeID).
+			EXISTS (SELECT FROM employments k JOIN employments r ON r.company_id = k.company_id
+				WHERE k.employee_id = $1 AND k.ended_on IS NULL AND k.deleted_at IS NULL
+				AND r.employee_id = $2 AND r.ended_on IS NULL AND r.deleted_at IS NULL)`, keepID, removeID).
 		Scan(&c.OpenAssignments, &c.Qualifications, &c.QualificationsStaying, &c.KeepHasDocuments, &c.RemoveHasDocuments, &c.BothEmployed)
 	return c, err
 }

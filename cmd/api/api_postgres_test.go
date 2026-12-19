@@ -301,6 +301,23 @@ func TestPostgresSharesHTTP(t *testing.T) {
 		}
 	}
 
+	// The Company column holds every company employing them now (WARE-88), and the first as before.
+	rec = api.do(t, "POST", "/api/v1/shares", staff, map[string]any{"kind": "employees", "name": "Companies", "columns": []string{"name", "company"}, "ids": []string{ona}, "days": 1})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("company share = %d %s", rec.Code, rec.Body)
+	}
+	byCompany := decode[struct {
+		Share map[string]any `json:"share"`
+		URL   string         `json:"url"`
+	}](t, rec.Body.Bytes())
+	rec = api.do(t, "POST", "/api/v1/shares/view", "", map[string]any{"token": byCompany.URL[strings.LastIndex(byCompany.URL, "/shared/")+len("/shared/"):]})
+	if view := rec.Body.String(); !strings.Contains(view, `"companies":[]`) || !strings.Contains(view, `"company":null`) {
+		t.Errorf("company view = %s", view)
+	}
+	if rec := api.do(t, "DELETE", "/api/v1/shares/"+byCompany.Share["id"].(string), staff, nil); rec.Code != http.StatusNoContent {
+		t.Fatalf("revoke the company share = %d %s", rec.Code, rec.Body)
+	}
+
 	// A sharer who may not see sizes or profiles shares the names alone.
 	rec = api.do(t, "POST", "/api/v1/shares", namesOnly, body)
 	if rec.Code != http.StatusCreated {
@@ -2678,6 +2695,9 @@ func TestPostgresCompaniesAndEmploymentHTTP(t *testing.T) {
 			ID   string `json:"id"`
 			Name string `json:"name"`
 		} `json:"company"`
+		Companies []struct {
+			ID string `json:"id"`
+		} `json:"companies"`
 		Employments []struct {
 			ID        string  `json:"id"`
 			StartedOn *string `json:"started_on"`
@@ -2728,8 +2748,18 @@ func TestPostgresCompaniesAndEmploymentHTTP(t *testing.T) {
 	if got := decode[employeeJSON](t, rec.Body.Bytes()); rec.Code != http.StatusOK || got.Status != "employee" || len(got.Employments) != 1 {
 		t.Fatalf("Employ = %d %s", rec.Code, rec.Body)
 	}
-	if rec := api.do(t, "POST", "/api/v1/employees/"+cand.ID+"/employments", manager, map[string]any{"company_id": a.ID, "started_on": "2026-11-05"}); rec.Code != http.StatusConflict {
-		t.Fatalf("a second open employment = %d, want 409", rec.Code)
+	if rec := api.do(t, "POST", "/api/v1/employees/"+cand.ID+"/employments", manager, map[string]any{"company_id": b.ID, "started_on": "2026-11-05"}); rec.Code != http.StatusConflict {
+		t.Fatalf("a second open employment at the same company = %d, want 409", rec.Code)
+	}
+	// Employed by a third company too, from before (WARE-88): the company is the one started last.
+	rec = api.do(t, "POST", "/api/v1/companies", adminTok, map[string]string{"name": "UAB Trečias"})
+	c := decode[companyJSON](t, rec.Body.Bytes())
+	rec = api.do(t, "POST", "/api/v1/employees/"+cand.ID+"/employments", manager, map[string]any{"company_id": c.ID, "started_on": "2026-10-01"})
+	if got := decode[employeeJSON](t, rec.Body.Bytes()); rec.Code != http.StatusOK || len(got.Companies) != 2 || got.Company == nil || got.Company.ID != b.ID {
+		t.Fatalf("employed by two = %d %s", rec.Code, rec.Body)
+	}
+	if rec := api.do(t, "POST", "/api/v1/employees/"+cand.ID+"/employments", manager, map[string]any{"company_id": a.ID, "started_on": "2026-12-01", "end_current": true}); rec.Code != http.StatusBadRequest {
+		t.Fatalf("Move without from_employment_id while employed by two = %d %s, want 400", rec.Code, rec.Body)
 	}
 	// Move Ona to the other company, then end it.
 	rec = api.do(t, "POST", "/api/v1/employees/"+emp.ID+"/employments", manager, map[string]any{"company_id": b.ID, "started_on": "2026-06-01", "end_current": true})
@@ -2753,7 +2783,7 @@ func TestPostgresCompaniesAndEmploymentHTTP(t *testing.T) {
 	}
 
 	// The list filters by status and company.
-	for q, want := range map[string]int{"": 2, "?status=employee": 1, "?status=former": 1, "?status=candidate": 0, "?company=" + b.ID: 1, "?company=" + a.ID: 0} {
+	for q, want := range map[string]int{"": 2, "?status=employee": 1, "?status=former": 1, "?status=candidate": 0, "?company=" + b.ID: 1, "?company=" + a.ID: 0, "?company=" + c.ID: 1} {
 		rec := api.do(t, "GET", "/api/v1/employees"+q, staff, nil)
 		if list := decode[[]employeeJSON](t, rec.Body.Bytes()); rec.Code != http.StatusOK || len(list) != want {
 			t.Errorf("list%s = %d %s, want %d", q, rec.Code, rec.Body, want)

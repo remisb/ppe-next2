@@ -155,13 +155,14 @@ func (s *Service) Create(ctx context.Context, p Params, who kit.Principal, actor
 		return Employee{}, err
 	}
 	evs := []audit.Event{*ev}
-	e.Status, e.Employments = StatusCandidate, []Employment{}
+	e.Status, e.Companies, e.Employments = StatusCandidate, []CompanyRef{}, []Employment{}
 	if p.Employment != nil {
 		job, ev, err := s.employ(ctx, e, *p.Employment, actor, now)
 		if err != nil {
 			return Employee{}, err
 		}
-		e.Status, e.Company, e.Employments = StatusEmployee, &CompanyRef{ID: job.CompanyID, Name: job.CompanyName, Code: job.CompanyCode}, []Employment{job}
+		c := CompanyRef{ID: job.CompanyID, Name: job.CompanyName, Code: job.CompanyCode}
+		e.Status, e.Company, e.Companies, e.Employments = StatusEmployee, &c, []CompanyRef{c}, []Employment{job}
 		evs = append(evs, ev)
 	}
 	if err := s.repo.Create(ctx, e, evs); err != nil {

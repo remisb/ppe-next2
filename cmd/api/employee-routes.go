@@ -114,16 +114,18 @@ type createEmployeeRequest struct {
 	Employment *employRequest `json:"employment"`
 }
 
-// employRequest opens a period: Employ, Move to Another Company (end_current)
-// and Add New Employee's employment. started_on is YYYY-MM-DD, optional.
+// employRequest opens a period: Employ, Move to Another Company (end_current,
+// ending from_employment_id, which may be left out while one employment is
+// open) and Add New Employee's employment. started_on is YYYY-MM-DD, optional.
 type employRequest struct {
-	CompanyID  uuid.UUID `json:"company_id"`
-	StartedOn  *string   `json:"started_on"`
-	EndCurrent bool      `json:"end_current"`
+	CompanyID        uuid.UUID  `json:"company_id"`
+	StartedOn        *string    `json:"started_on"`
+	EndCurrent       bool       `json:"end_current"`
+	FromEmploymentID *uuid.UUID `json:"from_employment_id"`
 }
 
 func (req employRequest) params() employee.EmployParams {
-	return employee.EmployParams{CompanyID: req.CompanyID, StartedOn: req.StartedOn, EndCurrent: req.EndCurrent}
+	return employee.EmployParams{CompanyID: req.CompanyID, StartedOn: req.StartedOn, EndCurrent: req.EndCurrent, From: req.FromEmploymentID}
 }
 
 // employmentRequest replaces a period's company and dates (Edit Employment).
@@ -145,7 +147,7 @@ type employeeSizesRequest struct {
 }
 
 // list is every live employee; ?status=employee|candidate|former and
-// ?company=<id> (the open employment's) narrow it.
+// ?company=<id> (any open employment's) narrow it.
 func (h *employeeHandler) list(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	status := employee.Status(q.Get("status"))
@@ -169,7 +171,8 @@ func (h *employeeHandler) list(w http.ResponseWriter, r *http.Request) {
 	}
 	if status != "" || company != nil {
 		es = slices.DeleteFunc(es, func(e employee.Employee) bool {
-			return (status != "" && e.Status != status) || (company != nil && (e.Company == nil || e.Company.ID != *company))
+			return (status != "" && e.Status != status) ||
+				(company != nil && !slices.ContainsFunc(e.Companies, func(c employee.CompanyRef) bool { return c.ID == *company }))
 		})
 	}
 	writeJSON(w, http.StatusOK, toEmployeesJSON(r, es))

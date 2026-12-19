@@ -23,6 +23,7 @@ const ruta: Employee = {
   updated_at: '2026-03-01T08:00:00Z',
   status: 'employee',
   company: null,
+  companies: [],
 }
 
 describe('employeeExportColumns', () => {
@@ -77,5 +78,16 @@ describe('employeeExportColumns', () => {
     expect(value.language).toBe('Lietuvių')
     expect(value.status).toBe('Employee')
     expect(value.company).toBeNull()
+  })
+
+  it('names every company employing them now (WARE-88)', () => {
+    const companies = [
+      { id: 's', name: 'UAB Statyba', code: '' },
+      { id: 'g', name: 'UAB Gavort', code: 'GV' },
+    ]
+    const company = employeeExportColumns({ sizes: false, profile: false }).find((c) => c.key === 'company')!
+    expect(company.value({ ...ruta, company: companies[0]!, companies })).toBe('UAB Statyba, UAB Gavort')
+    // A Share Link's row from before WARE-88 holds company alone.
+    expect(company.value({ ...ruta, company: companies[1]!, companies: undefined } as unknown as Employee)).toBe('UAB Gavort')
   })
 })

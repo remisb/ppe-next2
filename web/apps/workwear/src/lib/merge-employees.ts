@@ -60,3 +60,11 @@ export function mergedInput(keep: Employee, remove: Employee, choices: MergeChoi
     preferred_language: from('preferred_language').preferred_language,
   }
 }
+
+/**
+ * The companies both records are employed by now (WARE-88), the kept one's order: the merge is
+ * refused while there is any, as two open employments at one company cannot be joined.
+ */
+export function sharedCompanies(keep: Pick<Employee, 'companies'>, remove: Pick<Employee, 'companies'>): Employee['companies'] {
+  return keep.companies.filter((c) => remove.companies.some((r) => r.id === c.id))
+}

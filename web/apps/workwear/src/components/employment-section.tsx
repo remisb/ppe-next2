@@ -8,12 +8,12 @@ import { FormSheet, FormSheetActions } from '@ppe/ui/components/form-sheet'
 import { useAction } from '@ppe/ui/lib/use-action'
 import { errorText, useLoad } from '@ppe/ui/lib/use-load'
 import { Pencil, Trash2 } from 'lucide-react'
-import { type FormEvent, useEffect, useId, useState } from 'react'
+import { type ComponentProps, type FormEvent, useEffect, useId, useState } from 'react'
 
 import { t } from '@/i18n'
 import { todayIn } from '@/lib/assets'
 import { CompanyShort } from '@/components/company-short'
-import { type PeriodDraft, type PeriodErrors, checkEnd, checkPeriod, defaultCompanyId, jobCompany, openEmployment, periodText } from '@/lib/employment'
+import { type PeriodDraft, type PeriodErrors, checkEnd, checkPeriod, defaultCompanyId, jobCompany, openEmployments, periodText } from '@/lib/employment'
 
 /** A candidate's or a former employee's badge; an employee has none. */
 export function StatusBadge({ status, className }: { status: Employee['status']; className?: string }) {
@@ -25,7 +25,11 @@ export function StatusBadge({ status, className }: { status: Employee['status'];
   )
 }
 
-export type EmploymentSheet = { kind: 'employ' } | { kind: 'move' } | { kind: 'end'; job: Employment } | { kind: 'edit'; job: Employment }
+/**
+ * A sheet to open. Move and End act on one open employment: `job`, else the only one open, else
+ * the sheet asks which (a person may be employed by several companies at once, WARE-88).
+ */
+export type EmploymentSheet = { kind: 'employ' } | { kind: 'move'; job?: Employment } | { kind: 'end'; job?: Employment } | { kind: 'edit'; job: Employment }
 
 /**
  * Employ…, Move to Another Company…, End Employment… and a period's Edit, held
@@ -41,15 +45,16 @@ export function useEmploymentSheets(employee: Employee | undefined, timeZone: st
   const element = employee ? (
     <>
       <PeriodSheet sheet={sheet?.kind === 'end' ? null : sheet} employee={employee} timeZone={timeZone} onClose={() => setSheet(null)} onSaved={saved} />
-      <EndSheet job={sheet?.kind === 'end' ? sheet.job : null} employee={employee} timeZone={timeZone} onClose={() => setSheet(null)} onSaved={saved} />
+      <EndSheet sheet={sheet?.kind === 'end' ? sheet : null} employee={employee} timeZone={timeZone} onClose={() => setSheet(null)} onSaved={saved} />
     </>
   ) : null
   return { open: setSheet, element }
 }
 
 /**
- * The person's employment: the company they are employed by now and from
- * when, the earlier periods, and, with Manage employee profiles, Employ…,
+ * The person's employment: every company they are employed by now and from
+ * when (several at once, WARE-88), the earlier periods, and, with Manage
+ * employee profiles, Employ… (by another company too),
  * Move to Another Company…, End Employment… and each period's Edit and
  * Remove (for one entered by mistake). Every change answers with the employee,
  * handed to onChanged.
@@ -68,8 +73,10 @@ export function EmploymentSection({
   const { client } = useApi()
   const manages = useSession().can('employee.profile.write')
   const jobs = employee.employments ?? []
-  const open = openEmployment(jobs)
-  const earlier = jobs.filter((m) => m !== open)
+  const opens = openEmployments(jobs)
+  const earlier = jobs.filter((m) => m.ended_on !== null)
+  const employedId = useId()
+  const earlierId = useId()
   const setSheet = onOpen
   const [done, setDone] = useState('')
   const action = useAction()
@@ -104,42 +111,50 @@ export function EmploymentSection({
         </h2>
         {manages ? (
           <div className="flex flex-wrap gap-2">
-            {open ? (
+            {opens.length > 0 ? (
               <>
                 <Button size="sm" variant="outline" onClick={() => setSheet({ kind: 'move' })}>
                   {t.employment.move}
                 </Button>
-                <Button size="sm" variant="outline" onClick={() => setSheet({ kind: 'end', job: open })}>
+                <Button size="sm" variant="outline" onClick={() => setSheet({ kind: 'end' })}>
                   {t.employment.end}
                 </Button>
               </>
-            ) : (
-              <Button size="sm" variant="outline" onClick={() => setSheet({ kind: 'employ' })}>
-                {t.employment.employ}
-              </Button>
-            )}
+            ) : null}
+            {/* Someone employed now may be employed by another company too (WARE-88). */}
+            <Button size="sm" variant="outline" onClick={() => setSheet({ kind: 'employ' })}>
+              {t.employment.employ}
+            </Button>
           </div>
         ) : null}
       </div>
-      {open ? (
-        <div className="flex items-start justify-between gap-2">
-          <dl>
-            <dt className="text-muted-foreground">{t.employment.employedBy}</dt>
-            <dd className="mt-0.5 font-medium">
-              {/* By its internal code, as the header (WARE-87); the sheets and their buttons name it in full. */}
-              <CompanyShort company={jobCompany(open)} />
-            </dd>
-            <dd className="text-muted-foreground">{periodText(open)}</dd>
-          </dl>
-          {periodTools(open)}
+      {opens.length > 0 ? (
+        <div>
+          <h3 id={employedId} className="text-muted-foreground">
+            {t.employment.employedBy}
+          </h3>
+          <ul aria-labelledby={employedId} className="mt-1 divide-y divide-border">
+            {opens.map((m) => (
+              <li key={m.id} className="flex items-start justify-between gap-2 py-1.5">
+                <span className="min-w-0">
+                  {/* By its internal code, as the header (WARE-87); the sheets and their buttons name it in full. */}
+                  <CompanyShort company={jobCompany(m)} className="block font-medium" />
+                  <span className="block text-muted-foreground">{periodText(m)}</span>
+                </span>
+                {periodTools(m)}
+              </li>
+            ))}
+          </ul>
         </div>
       ) : (
         <p className="text-muted-foreground">{employee.status === 'candidate' ? t.employment.candidateNote : t.employment.formerNote}</p>
       )}
       {earlier.length > 0 ? (
         <div className="mt-3">
-          <h3 className="text-muted-foreground">{t.employment.earlier}</h3>
-          <ul className="mt-1 divide-y divide-border">
+          <h3 id={earlierId} className="text-muted-foreground">
+            {t.employment.earlier}
+          </h3>
+          <ul aria-labelledby={earlierId} className="mt-1 divide-y divide-border">
             {earlier.map((m) => (
               <li key={m.id} className="flex items-center justify-between gap-2 py-1.5">
                 <span className="min-w-0">
@@ -184,32 +199,39 @@ function PeriodSheet({
   const editing = sheet?.kind === 'edit' ? sheet.job : undefined
   const move = sheet?.kind === 'move'
   const [d, setD] = useState<PeriodDraft>({ companyId: '', startedOn: '', endedOn: '' })
-  const [errors, setErrors] = useState<PeriodErrors>({})
+  // Move's open employment it moves from: asked only while several are open (WARE-88).
+  const [fromId, setFromId] = useState('')
+  const [errors, setErrors] = useState<PeriodErrors & { fromId?: string }>({})
   const [notDate, setNotDate] = useState<{ startedOn?: string | undefined; endedOn?: string | undefined }>({})
   const [failure, setFailure] = useState<string>()
   const [busy, setBusy] = useState(false)
   const jobs = employee.employments ?? []
+  const opens = openEmployments(jobs)
+  const from = move ? opens.find((m) => m.id === fromId) : undefined
+
+  // Employ and Move offer the companies not employing the person now; Edit every one.
+  const choices = (companies.data ?? []).filter((c) => editing || !opens.some((m) => m.company_id === c.id))
+  // A period at a company deleted since keeps it as a choice.
+  const keeps = editing && !choices.some((c) => c.id === editing.company_id) ? { id: editing.company_id, name: editing.company_name } : null
 
   useEffect(() => {
     if (!sheet) return
     setD(
       editing
         ? { companyId: editing.company_id, startedOn: editing.started_on ?? '', endedOn: editing.ended_on ?? '' }
-        : { companyId: move ? '' : defaultCompanyId(companies.data ?? []), startedOn: todayIn(timeZone), endedOn: '' },
+        : { companyId: move ? '' : defaultCompanyId(choices), startedOn: todayIn(timeZone), endedOn: '' },
     )
+    setFromId(sheet.kind === 'move' ? (sheet.job?.id ?? (opens.length === 1 ? opens[0]!.id : '')) : '')
     setErrors({})
     setNotDate({})
     setFailure(undefined)
   }, [sheet, companies.data, timeZone])
 
-  const choices = (companies.data ?? []).filter((c) => !move || c.id !== openEmployment(jobs)?.company_id)
-  // A period at a company deleted since keeps it as a choice.
-  const keeps = editing && !choices.some((c) => c.id === editing.company_id) ? { id: editing.company_id, name: editing.company_name } : null
-
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!sheet) return
-    const v = checkPeriod(d, jobs, editing ? { move, editing } : { move })
+    const v: PeriodErrors & { fromId?: string } = checkPeriod(d, jobs, editing ? { editing } : from ? { move: from } : {})
+    if (move && !from) v.fromId = t.employment.chooseCompany
     setErrors(v)
     setFailure(undefined)
     if (Object.keys(v).length > 0 || notDate.startedOn || notDate.endedOn) return
@@ -219,9 +241,12 @@ function PeriodSheet({
       if (editing) {
         await client.employees.updateEmployment(employee.id, editing.id, { company_id: d.companyId, started_on: d.startedOn || null, ended_on: d.endedOn || null })
         onSaved(t.employment.saved)
+      } else if (from) {
+        await client.employees.employ(employee.id, { company_id: d.companyId, started_on: d.startedOn || null, end_current: true, from_employment_id: from.id })
+        onSaved(t.employment.moved(employee.full_name, company))
       } else {
-        await client.employees.employ(employee.id, { company_id: d.companyId, started_on: d.startedOn || null, end_current: move })
-        onSaved(move ? t.employment.moved(employee.full_name, company) : t.employment.employed(employee.full_name, company))
+        await client.employees.employ(employee.id, { company_id: d.companyId, started_on: d.startedOn || null })
+        onSaved(t.employment.employed(employee.full_name, company))
       }
     } catch (err) {
       setFailure(errorText(err))
@@ -243,6 +268,11 @@ function PeriodSheet({
       }
     >
       <form id={formId} onSubmit={(e) => void submit(e)} className="grid gap-4 sm:grid-cols-2" noValidate>
+        {move && opens.length > 1 ? (
+          <Field label={t.employment.moveFrom} required error={errors.fromId} className="sm:col-span-2">
+            {(p) => <OpenSelect {...controlProps(p)} opens={opens} value={fromId} onChange={setFromId} />}
+          </Field>
+        ) : null}
         <Field label={t.employment.company} required error={errors.companyId} className="sm:col-span-2">
           {(p) => (
             <Select {...controlProps(p)} value={d.companyId} onChange={(e) => setD((cur) => ({ ...cur, companyId: e.target.value }))}>
@@ -261,6 +291,7 @@ function PeriodSheet({
             <DateInput
               {...controlProps(p)}
               value={d.startedOn}
+              min={from?.started_on ?? undefined}
               onChange={(v, problem) => {
                 setD((cur) => ({ ...cur, startedOn: v }))
                 setNotDate((n) => ({ ...n, startedOn: problem }))
@@ -293,15 +324,37 @@ function PeriodSheet({
   )
 }
 
-/** End Employment…: the day the person left; they become a former employee. */
+/** One of the open employments, by its company's name: Move's From company and End's Company. */
+function OpenSelect({
+  opens,
+  value,
+  onChange,
+  ...rest
+}: Omit<ComponentProps<typeof Select>, 'value' | 'onChange'> & { opens: readonly Employment[]; value: string; onChange: (id: string) => void }) {
+  return (
+    <Select {...rest} value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">{t.employment.chooseCompany}</option>
+      {opens.map((m) => (
+        <option key={m.id} value={m.id}>
+          {m.company_name}
+        </option>
+      ))}
+    </Select>
+  )
+}
+
+/**
+ * End Employment…: the day the person left the company. They become a former
+ * employee once no other employment is open (WARE-88).
+ */
 function EndSheet({
-  job,
+  sheet,
   employee,
   timeZone,
   onClose,
   onSaved,
 }: {
-  job: Employment | null
+  sheet: Extract<EmploymentSheet, { kind: 'end' }> | null
   employee: Employee
   timeZone: string | undefined
   onClose: () => void
@@ -309,29 +362,37 @@ function EndSheet({
 }) {
   const { client } = useApi()
   const formId = useId()
+  const opens = openEmployments(employee.employments ?? [])
+  const [jobId, setJobId] = useState('')
   const [day, setDay] = useState('')
   const [problem, setProblem] = useState<string>()
+  const [jobProblem, setJobProblem] = useState<string>()
   const [failure, setFailure] = useState<string>()
   const [busy, setBusy] = useState(false)
+  const job = opens.find((m) => m.id === jobId)
+  const staying = opens.filter((m) => m.id !== jobId)
 
   useEffect(() => {
-    if (!job) return
+    if (!sheet) return
+    setJobId(sheet.job?.id ?? (opens.length === 1 ? opens[0]!.id : ''))
     setDay(todayIn(timeZone))
     setProblem(undefined)
+    setJobProblem(undefined)
     setFailure(undefined)
-  }, [job, timeZone])
+  }, [sheet, timeZone])
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!job) return
-    const p = problem ?? checkEnd(day, job)
+    if (!sheet) return
+    setJobProblem(job ? undefined : t.employment.chooseCompany)
+    const p = problem ?? checkEnd(day, job ?? { started_on: null })
     setProblem(p)
-    if (p) return
+    if (p || !job) return
     setBusy(true)
     setFailure(undefined)
     try {
       await client.employees.endEmployment(employee.id, job.id, day)
-      onSaved(t.employment.ended(employee.full_name))
+      onSaved(t.employment.ended(employee.full_name, job.company_name))
     } catch (err) {
       setFailure(errorText(err))
     } finally {
@@ -339,15 +400,25 @@ function EndSheet({
     }
   }
 
+  const description = !job
+    ? t.employment.endChoose
+    : staying.length > 0
+      ? t.employment.endDescriptionStays(job.company_name, staying.map((m) => m.company_name).join(', '))
+      : t.employment.endDescription(job.company_name)
   return (
     <FormSheet
-      open={job !== null}
+      open={sheet !== null}
       onClose={onClose}
       title={t.employment.endTitle(employee.full_name)}
-      description={job ? t.employment.endDescription(job.company_name) : ''}
+      description={description}
       footer={<FormSheetActions form={formId} onCancel={onClose} busy={busy} submitLabel={t.employment.endButton} />}
     >
       <form id={formId} onSubmit={(e) => void submit(e)} className="grid gap-4" noValidate>
+        {opens.length > 1 ? (
+          <Field label={t.employment.company} required error={jobProblem}>
+            {(p) => <OpenSelect {...controlProps(p)} opens={opens} value={jobId} onChange={setJobId} />}
+          </Field>
+        ) : null}
         <Field label={t.employment.endedOn} required hint={t.employment.endedOnHint} error={problem}>
           {(p) => (
             <DateInput

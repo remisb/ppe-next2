@@ -178,8 +178,16 @@ export interface Employee {
   migris: Migris | null
   /** Derived from the employments: one open is an employee, only ended ones a former employee, none a candidate. */
   status: EmployeeStatus
-  /** The open employment's company, with its internal code ('' when it has none); null for a candidate or a former employee. */
+  /**
+   * The company of the open employment started last (the first of `companies`), with its internal
+   * code ('' when it has none); null for a candidate or a former employee.
+   */
   company: { id: string; name: string; code: string } | null
+  /**
+   * Every open employment's company, the one started last first: a person may be employed by several
+   * at once (WARE-88). Empty for a candidate or a former employee.
+   */
+  companies: { id: string; name: string; code: string }[]
   /** The periods at companies, open first, then newest; GET /employees/{id} and the employment routes send them, lists leave them out. */
   employments?: Employment[]
   created_at: string
@@ -238,12 +246,17 @@ export interface Employment {
   updated_at: string
 }
 
-/** Body of POST /employees/{id}/employments (Employ; Move to Another Company with end_current). */
+/**
+ * Body of POST /employees/{id}/employments (Employ; Move to Another Company with end_current). An open
+ * employment at the same company is refused (409); one at another company stays open (WARE-88).
+ */
 export interface EmployInput {
   company_id: string
   started_on: string | null
-  /** Ends the open employment on started_on first; without it an open one is refused (409). */
+  /** Ends the open employment from_employment_id on started_on first. */
   end_current?: boolean
+  /** The open employment Move to Another Company ends; may be left out while only one is open (else 400). */
+  from_employment_id?: string
 }
 
 /** Body of PUT /employees/{id}/employments/{eid} (Edit Employment): every field is replaced. */
@@ -324,7 +337,7 @@ export interface EmployeeMergePreview {
     qualifications: number
     /** How many of its qualifications stay with it, because the record kept holds its own. */
     qualifications_staying: number
-    /** Both are employed now: the merge is refused until one employment ends. */
+    /** Both are employed now by the same company: the merge is refused until one of those employments ends. */
     both_employed: boolean
     keep_has_documents: boolean
     /** A record with identity documents cannot be the one removed: keep it instead. */

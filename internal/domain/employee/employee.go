@@ -56,9 +56,14 @@ type Employee struct {
 	Migris *Migris `json:"migris"`
 	// Status is derived from the employments; reads fill it.
 	Status Status `json:"status"`
-	// Company is the open employment's company; nil for a candidate or a
-	// former employee. Reads fill it.
+	// Company is the company of the open employment that started last (the
+	// first of Companies); nil for a candidate or a former employee. Reads fill it.
 	Company *CompanyRef `json:"company"`
+	// Companies are the companies of every open employment, in the
+	// employments' order (the one started last first): a person may be
+	// employed by several at once (WARE-88). Empty for a candidate or a former
+	// employee. Reads fill it.
+	Companies []CompanyRef `json:"companies"`
 	// Employments are the live periods, open first, then newest; Get fills
 	// them (Create the one it opens), lists leave them out.
 	Employments     []Employment `json:"employments,omitempty"`

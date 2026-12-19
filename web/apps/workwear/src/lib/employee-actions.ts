@@ -105,7 +105,7 @@ export function returnable(state: Pick<EmployeeState, 'held'>, can: Pick<Employe
 
 /**
  * The main action follows where the person stands (WARE-66): Employ… for a
- * candidate, to whoever may employ (anyone else orders); New Order for an
+ * candidate (an employee has it under Actions ▾, by another company, WARE-88), to whoever may employ (anyone else orders); New Order for an
  * employee; for a former employee, Return… while they hold something the
  * viewer may take back, else Employ… again, else nothing.
  */
@@ -138,7 +138,7 @@ export function employeeRecordActions(state: EmployeeState, can: EmployeeCan, ru
   const place = (id: 'employ' | 'newOrder' | 'return') => (main === id ? 'main' : 'menu')
 
   // Employment.
-  add({ id: 'employ', label: t.employment.employ, group: g.employment, icon: main === 'employ' ? 'add' : undefined, place: place('employ'), asks: main !== 'employ', run: run.employ }, can.employ && state.status !== 'employee')
+  add({ id: 'employ', label: t.employment.employ, group: g.employment, icon: main === 'employ' ? 'add' : undefined, place: place('employ'), asks: main !== 'employ', run: run.employ }, can.employ)
   add({ id: 'move', label: t.employment.move, group: g.employment, place: 'menu', asks: true, run: run.move }, can.employ && state.status === 'employee')
   add({ id: 'end', label: t.employment.end, group: g.employment, place: 'menu', asks: true, run: run.end }, can.employ && state.status === 'employee')
   // Workwear.

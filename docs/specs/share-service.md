@@ -16,7 +16,7 @@ Package `internal/domain/share`, routes `cmd/api/share-routes.go`, migration 006
 | --- | --- |
 | `kind` | what is shared: `employees` (the only kind) |
 | `name` | 1–100 characters, the sharer's (the screen proposes the people's names) |
-| `columns` | the export columns chosen, 1–50, each once; for employees the keys of `web/apps/workwear/src/lib/employee-export.ts` (`name`, `first_name`, `last_name`, `status`, `company`, `code`, `height`, `clothing`, `shoes`, `language`, `notes`, `birth_date`, `nationality`, `sex`, `added`) |
+| `columns` | the export columns chosen, 1–50, each once; for employees the keys of `web/apps/workwear/src/lib/employee-export.ts` (`name`, `first_name`, `last_name`, `status`, `company`, `code`, `height`, `clothing`, `shoes`, `language`, `notes`, `birth_date`, `nationality`, `sex`, `added`; a row's `company` holds `company` and `companies`, every company employing them now, WARE-88) |
 | `rows` | 1–10, one per employee, in the order chosen; the employees' ids are `subject_ids` (each once) |
 | `days` | how long it is open: 1, 7 or 30 (`share.Durations`); `expires_at` is created + days |
 

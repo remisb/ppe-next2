@@ -31,32 +31,29 @@ func NewPostgresRepository(pool *pgxpool.Pool) *PostgresRepository {
 }
 
 // columns are what scan reads, in its order: the employee's own columns, the
-// default photo's id, the identity document's fields, Migris's, and the open
-// employment's company (its name and internal code) and whether there was any
-// employment (the status).
+// default photo's id, the identity document's fields, Migris's, the open
+// employments' companies (id, name and internal code, in jobOrder: the one
+// started last first) and whether there was any employment (the status).
 const columns = `id, first_name, last_name, code, height_cm, clothing_size, shoe_size, notes, preferred_language,
 	created_at, updated_at, deleted_at, created_by_user_id, updated_by_user_id, deleted_by_user_id,
 	(SELECT p.id FROM employee_photos p WHERE p.employee_id = employees.id AND p.is_default AND p.deleted_at IS NULL) AS default_photo_id,
 	birth_date::text, nationality, sex,
 	migris_submitted_on::text, migris_status, migris_responded_on::text, migris_notes, migris_valid_until::text,
-	(SELECT m.company_id FROM employments m WHERE m.employee_id = employees.id AND m.ended_on IS NULL AND m.deleted_at IS NULL) AS company_id,
-	(SELECT c.name FROM employments m JOIN companies c ON c.id = m.company_id
-		WHERE m.employee_id = employees.id AND m.ended_on IS NULL AND m.deleted_at IS NULL) AS company_name,
-	(SELECT c.code FROM employments m JOIN companies c ON c.id = m.company_id
-		WHERE m.employee_id = employees.id AND m.ended_on IS NULL AND m.deleted_at IS NULL) AS company_code,
+	(SELECT coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'name', c.name, 'code', c.code)
+			ORDER BY m.started_on DESC NULLS LAST, m.created_at DESC, m.id), '[]'::jsonb)
+		FROM employments m JOIN companies c ON c.id = m.company_id
+		WHERE m.employee_id = employees.id AND m.ended_on IS NULL AND m.deleted_at IS NULL) AS open_companies,
 	EXISTS (SELECT 1 FROM employments m WHERE m.employee_id = employees.id AND m.deleted_at IS NULL) AS ever_employed`
 
 // scan reads one row of columns; ErrNotFound when there is none. Times are UTC.
 func scan(row pgx.Row) (Employee, error) {
 	var e Employee
-	var companyID *uuid.UUID
-	var companyName, companyCode *string
 	var ever bool
 	var mSubmitted, mStatus, mResponded, mValidUntil *string
 	var mNotes string
 	err := row.Scan(&e.ID, &e.FirstName, &e.LastName, &e.Code, &e.HeightCm, &e.ClothingSize, &e.ShoeSize, &e.Notes, &e.PreferredLanguage,
 		&e.CreatedAt, &e.UpdatedAt, &e.DeletedAt, &e.CreatedByUserID, &e.UpdatedByUserID, &e.DeletedByUserID, &e.DefaultPhotoID,
-		&e.BirthDate, &e.Nationality, &e.Sex, &mSubmitted, &mStatus, &mResponded, &mNotes, &mValidUntil, &companyID, &companyName, &companyCode, &ever)
+		&e.BirthDate, &e.Nationality, &e.Sex, &mSubmitted, &mStatus, &mResponded, &mNotes, &mValidUntil, &e.Companies, &ever)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Employee{}, ErrNotFound
 	}
@@ -68,14 +65,9 @@ func scan(row pgx.Row) (Employee, error) {
 		e.Migris = &Migris{SubmittedOn: *mSubmitted, Status: MigrisStatus(*mStatus), RespondedOn: mResponded, Notes: mNotes, ValidUntil: mValidUntil}
 	}
 	switch {
-	case companyID != nil:
-		e.Status, e.Company = StatusEmployee, &CompanyRef{ID: *companyID}
-		if companyName != nil {
-			e.Company.Name = *companyName
-		}
-		if companyCode != nil {
-			e.Company.Code = *companyCode
-		}
+	case len(e.Companies) > 0:
+		first := e.Companies[0]
+		e.Status, e.Company = StatusEmployee, &first
 	case ever:
 		e.Status = StatusFormer
 	default:
@@ -312,7 +304,7 @@ func translate(err error) error {
 	}
 	switch pgErr.Code {
 	case "23505":
-		if pgErr.ConstraintName == "employments_open_idx" {
+		if pgErr.ConstraintName == "employments_open_company_idx" {
 			return ErrEmployed
 		}
 		return ErrCodeTaken
