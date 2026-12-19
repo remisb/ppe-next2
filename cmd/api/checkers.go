@@ -43,20 +43,21 @@ func (c catalogueChecker) MissingItems(ctx context.Context, ids []uuid.UUID) ([]
 	return missing, nil
 }
 
-// employeeCompanies answers employee.Companies: a live company's name.
+// employeeCompanies answers employee.Companies: a live company's name and
+// internal code.
 type employeeCompanies struct{ companies *company.Service }
 
 var _ employee.Companies = employeeCompanies{}
 
-func (c employeeCompanies) CompanyName(ctx context.Context, id uuid.UUID) (string, bool, error) {
+func (c employeeCompanies) Company(ctx context.Context, id uuid.UUID) (employee.CompanyRef, bool, error) {
 	co, err := c.companies.Get(ctx, id)
 	switch {
 	case errors.Is(err, company.ErrNotFound):
-		return "", false, nil
+		return employee.CompanyRef{}, false, nil
 	case err != nil:
-		return "", false, err
+		return employee.CompanyRef{}, false, err
 	}
-	return co.Name, true, nil
+	return employee.CompanyRef{ID: co.ID, Name: co.Name, Code: co.Code}, true, nil
 }
 
 // catalogueSuppliers answers catalogue.Suppliers.

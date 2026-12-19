@@ -3,6 +3,7 @@ package employee
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/google/uuid"
@@ -14,13 +15,13 @@ import (
 // adapter answers it from the company service.
 type pgCompanies struct{ pool *pgxpool.Pool }
 
-func (c pgCompanies) CompanyName(ctx context.Context, id uuid.UUID) (string, bool, error) {
-	var name string
-	err := c.pool.QueryRow(ctx, `SELECT name FROM companies WHERE id = $1 AND deleted_at IS NULL`, id).Scan(&name)
+func (c pgCompanies) Company(ctx context.Context, id uuid.UUID) (CompanyRef, bool, error) {
+	co := CompanyRef{ID: id}
+	err := c.pool.QueryRow(ctx, `SELECT name, code FROM companies WHERE id = $1 AND deleted_at IS NULL`, id).Scan(&co.Name, &co.Code)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return "", false, nil
+		return CompanyRef{}, false, nil
 	}
-	return name, err == nil, err
+	return co, err == nil, err
 }
 
 func insertCompany(t *testing.T, pool *pgxpool.Pool, actor uuid.UUID, name string) uuid.UUID {
@@ -38,6 +39,10 @@ func TestPostgresEmployments(t *testing.T) {
 	svc := NewService(NewPostgresRepository(pool), WithCompanies(pgCompanies{pool}))
 	ctx := context.Background()
 	a, b := insertCompany(t, pool, actor, "UAB A"), insertCompany(t, pool, actor, "UAB B")
+	// A's internal code, which reads carry beside its name (WARE-87); B has none.
+	if _, err := pool.Exec(ctx, `UPDATE companies SET code = 'A' WHERE id = $1`, a); err != nil {
+		t.Fatal(err)
+	}
 
 	cand, err := svc.Create(ctx, Params{FirstName: "Lukas", LastName: "Kandidatas"}, everything, actor)
 	if err != nil {
@@ -49,9 +54,12 @@ func TestPostgresEmployments(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := svc.Get(ctx, emp.ID)
-	if err != nil || got.Status != StatusEmployee || got.Company == nil || got.Company.Name != "UAB A" ||
-		len(got.Employments) != 1 || *got.Employments[0].StartedOn != "2026-01-10" {
+	if err != nil || got.Status != StatusEmployee || got.Company == nil || got.Company.Name != "UAB A" || got.Company.Code != "A" ||
+		len(got.Employments) != 1 || *got.Employments[0].StartedOn != "2026-01-10" || got.Employments[0].CompanyCode != "A" {
 		t.Fatalf("employee = %+v, %v", got, err)
+	}
+	if list, err := svc.List(ctx); err != nil || !slices.ContainsFunc(list, func(e Employee) bool { return e.ID == emp.ID && e.Company != nil && e.Company.Code == "A" }) {
+		t.Fatalf("List = %+v, %v", list, err)
 	}
 	if got, _ := svc.Get(ctx, cand.ID); got.Status != StatusCandidate || got.Company != nil || len(got.Employments) != 0 {
 		t.Fatalf("candidate = %+v", got)
@@ -67,6 +75,9 @@ func TestPostgresEmployments(t *testing.T) {
 	}
 	if got.Employments[1].EndedOn == nil || *got.Employments[1].EndedOn != "2026-04-01" {
 		t.Fatalf("the old period = %+v", got.Employments[1])
+	}
+	if got.Company.Code != "" || got.Employments[0].CompanyCode != "" || got.Employments[1].CompanyCode != "A" {
+		t.Fatalf("codes after the move = %+v", got)
 	}
 	// The open-period index stands behind the service.
 	if _, err := pool.Exec(ctx, `INSERT INTO employments (id, employee_id, company_id, created_at, updated_at, created_by_user_id, updated_by_user_id)

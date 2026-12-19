@@ -24,10 +24,13 @@ func (s Status) Valid() bool {
 	return s == StatusEmployee || s == StatusFormer || s == StatusCandidate
 }
 
-// CompanyRef names a company: the employer of the open employment.
+// CompanyRef names a company: the employer of the open employment. Code is
+// its internal code, empty when it has none; screens show it in place of the
+// name (WARE-87).
 type CompanyRef struct {
 	ID   uuid.UUID `json:"id"`
 	Name string    `json:"name"`
+	Code string    `json:"code"`
 }
 
 // Employment is one period of an employee at a company (migration 0058), a
@@ -41,7 +44,10 @@ type Employment struct {
 	EmployeeID uuid.UUID `json:"employee_id"`
 	CompanyID  uuid.UUID `json:"company_id"`
 	// CompanyName is the company's name now, deleted or not; reads fill it.
-	CompanyName     string     `json:"company_name"`
+	CompanyName string `json:"company_name"`
+	// CompanyCode is the company's internal code now, empty when it has none
+	// (not its registration number); reads fill it.
+	CompanyCode     string     `json:"company_internal_code"`
 	StartedOn       *string    `json:"started_on"`
 	EndedOn         *string    `json:"ended_on"`
 	CreatedAt       time.Time  `json:"created_at"`

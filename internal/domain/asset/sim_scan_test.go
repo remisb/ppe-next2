@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -148,7 +149,7 @@ func TestAddSIMs(t *testing.T) {
 	v, _ := f.svc.Get(f.ctx, added[0].ID)
 	body, _ := json.Marshal(v)
 	events, _ := json.Marshal(f.repo.events)
-	for _, b := range [][]byte{body, events} {
+	for _, b := range [][]byte{withoutIDs(body), withoutIDs(events)} {
 		if bytes.Contains(b, []byte("0306")) || bytes.Contains(b, []byte("93691381")) {
 			t.Errorf("the codes leak: %s", b)
 		}
@@ -297,6 +298,7 @@ func TestShowSetClearSIMCodes(t *testing.T) {
 		t.Errorf("Clear twice = %v", err)
 	}
 	evs, _ := json.Marshal(f.repo.events)
+	evs = withoutIDs(evs)
 	if bytes.Contains(evs, []byte("8134")) || bytes.Contains(evs, []byte("90651799")) {
 		t.Errorf("events hold the codes: %s", evs)
 	}
@@ -315,6 +317,13 @@ func TestShowSetClearSIMCodes(t *testing.T) {
 		t.Errorf("Show without a sealer = %v", err)
 	}
 }
+
+// uuidPattern is a UUID as JSON writes it.
+var uuidPattern = regexp.MustCompile(`[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`)
+
+// withoutIDs is b with its UUIDs blanked: a random id may hold a PIN's four
+// digits ("ac47c681346f" holds 8134), which is no leak.
+func withoutIDs(b []byte) []byte { return uuidPattern.ReplaceAll(b, []byte("<id>")) }
 
 // changingRepo is a repository where someone sets a card's codes again just
 // after ResealSIMCodes has listed them.

@@ -26,25 +26,25 @@ const (
 	EventEmploymentRemoved = "employee.employment_removed"
 )
 
-// Companies answers whether a company is live, and its name (Companies,
-// docs/specs/company-service.md); adapted in cmd/api.
+// Companies answers whether a company is live, and its name and internal
+// code (Companies, docs/specs/company-service.md); adapted in cmd/api.
 type Companies interface {
-	CompanyName(ctx context.Context, id uuid.UUID) (name string, ok bool, err error)
+	Company(ctx context.Context, id uuid.UUID) (c CompanyRef, ok bool, err error)
 }
 
-// companyName is the live company's name, or ErrCompanyNotFound.
-func (s *Service) companyName(ctx context.Context, id uuid.UUID) (string, error) {
+// company is the live company's name and code, or ErrCompanyNotFound.
+func (s *Service) company(ctx context.Context, id uuid.UUID) (CompanyRef, error) {
 	if s.companies == nil {
-		return "", ErrCompanyNotFound
+		return CompanyRef{}, ErrCompanyNotFound
 	}
-	name, ok, err := s.companies.CompanyName(ctx, id)
+	c, ok, err := s.companies.Company(ctx, id)
 	switch {
 	case err != nil:
-		return "", err
+		return CompanyRef{}, err
 	case !ok:
-		return "", ErrCompanyNotFound
+		return CompanyRef{}, ErrCompanyNotFound
 	}
-	return name, nil
+	return c, nil
 }
 
 // periodJSON is a period as its events record it.
@@ -62,12 +62,12 @@ func periodOf(m Employment) periodJSON {
 
 // employ builds a new open period of e at p's company and its event.
 func (s *Service) employ(ctx context.Context, e Employee, p EmployParams, actor uuid.UUID, now time.Time) (Employment, audit.Event, error) {
-	name, err := s.companyName(ctx, p.CompanyID)
+	c, err := s.company(ctx, p.CompanyID)
 	if err != nil {
 		return Employment{}, audit.Event{}, err
 	}
 	job := Employment{
-		ID: s.newID(), EmployeeID: e.ID, CompanyID: p.CompanyID, CompanyName: name, StartedOn: p.StartedOn,
+		ID: s.newID(), EmployeeID: e.ID, CompanyID: p.CompanyID, CompanyName: c.Name, CompanyCode: c.Code, StartedOn: p.StartedOn,
 		CreatedAt: now, UpdatedAt: now, CreatedByUserID: actor, UpdatedByUserID: actor,
 	}
 	ev, err := s.event(actor, EventEmployed, e.ID, now, nil, periodOf(job))
@@ -235,9 +235,11 @@ func (s *Service) UpdateEmployment(ctx context.Context, id, jobID uuid.UUID, p E
 		next := m
 		next.CompanyID, next.StartedOn, next.EndedOn = p.CompanyID, p.StartedOn, p.EndedOn
 		if next.CompanyID != m.CompanyID {
-			if next.CompanyName, err = s.companyName(ctx, next.CompanyID); err != nil {
+			c, err := s.company(ctx, next.CompanyID)
+			if err != nil {
 				return nil, nil, err
 			}
+			next.CompanyName, next.CompanyCode = c.Name, c.Code
 		}
 		if next.CompanyID == m.CompanyID && eqPtr(next.StartedOn, m.StartedOn) && eqPtr(next.EndedOn, m.EndedOn) {
 			return nil, nil, nil

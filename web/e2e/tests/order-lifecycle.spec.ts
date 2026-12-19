@@ -2406,8 +2406,13 @@ test('People: a candidate is employed, moved to another company and their employ
   await move.getByLabel('Company').selectOption({ label: 'UAB Gavort' })
   await move.getByRole('button', { name: 'Move', exact: true }).click()
   await expect(move).toBeHidden()
-  await expect(employment.getByRole('definition').first()).toHaveText('UAB Gavort')
+  // The company by its internal code, its name on pointing at it and after it for a screen reader (WARE-87):
+  // in the Employment section, the header and the list; UAB Statyba has no code, so its name.
+  await expect(employment.getByRole('definition').first()).toHaveText('GV, UAB Gavort')
+  await expect(employment.getByTitle('UAB Gavort', { exact: true })).toHaveText('GV, UAB Gavort')
   await expect(employment.getByRole('listitem')).toContainText(['UAB Statyba'])
+  await expect(pane.getByTitle('UAB Gavort', { exact: true })).toHaveCount(2)
+  await expect(row.getByTitle('UAB Gavort', { exact: true }).filter({ visible: true })).toHaveText('GV, UAB Gavort')
 
   // End Employment: a former employee, the badge says so.
   await employment.getByRole('button', { name: 'End Employment…' }).click()

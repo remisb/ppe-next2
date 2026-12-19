@@ -12,7 +12,8 @@ import { type FormEvent, useEffect, useId, useState } from 'react'
 
 import { t } from '@/i18n'
 import { todayIn } from '@/lib/assets'
-import { type PeriodDraft, type PeriodErrors, checkEnd, checkPeriod, defaultCompanyId, openEmployment, periodText } from '@/lib/employment'
+import { CompanyShort } from '@/components/company-short'
+import { type PeriodDraft, type PeriodErrors, checkEnd, checkPeriod, defaultCompanyId, jobCompany, openEmployment, periodText } from '@/lib/employment'
 
 /** A candidate's or a former employee's badge; an employee has none. */
 export function StatusBadge({ status, className }: { status: Employee['status']; className?: string }) {
@@ -124,7 +125,10 @@ export function EmploymentSection({
         <div className="flex items-start justify-between gap-2">
           <dl>
             <dt className="text-muted-foreground">{t.employment.employedBy}</dt>
-            <dd className="mt-0.5 font-medium">{open.company_name}</dd>
+            <dd className="mt-0.5 font-medium">
+              {/* By its internal code, as the header (WARE-87); the sheets and their buttons name it in full. */}
+              <CompanyShort company={jobCompany(open)} />
+            </dd>
             <dd className="text-muted-foreground">{periodText(open)}</dd>
           </dl>
           {periodTools(open)}
@@ -139,7 +143,7 @@ export function EmploymentSection({
             {earlier.map((m) => (
               <li key={m.id} className="flex items-center justify-between gap-2 py-1.5">
                 <span className="min-w-0">
-                  <span className="block">{m.company_name}</span>
+                  <CompanyShort company={jobCompany(m)} className="block" />
                   <span className="block text-muted-foreground">{periodText(m)}</span>
                 </span>
                 {periodTools(m)}

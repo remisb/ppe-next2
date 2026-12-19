@@ -32,7 +32,8 @@ func NewPostgresRepository(pool *pgxpool.Pool) *PostgresRepository {
 
 // columns are what scan reads, in its order: the employee's own columns, the
 // default photo's id, the identity document's fields, Migris's, and the open
-// employment's company and whether there was any employment (the status).
+// employment's company (its name and internal code) and whether there was any
+// employment (the status).
 const columns = `id, first_name, last_name, code, height_cm, clothing_size, shoe_size, notes, preferred_language,
 	created_at, updated_at, deleted_at, created_by_user_id, updated_by_user_id, deleted_by_user_id,
 	(SELECT p.id FROM employee_photos p WHERE p.employee_id = employees.id AND p.is_default AND p.deleted_at IS NULL) AS default_photo_id,
@@ -41,19 +42,21 @@ const columns = `id, first_name, last_name, code, height_cm, clothing_size, shoe
 	(SELECT m.company_id FROM employments m WHERE m.employee_id = employees.id AND m.ended_on IS NULL AND m.deleted_at IS NULL) AS company_id,
 	(SELECT c.name FROM employments m JOIN companies c ON c.id = m.company_id
 		WHERE m.employee_id = employees.id AND m.ended_on IS NULL AND m.deleted_at IS NULL) AS company_name,
+	(SELECT c.code FROM employments m JOIN companies c ON c.id = m.company_id
+		WHERE m.employee_id = employees.id AND m.ended_on IS NULL AND m.deleted_at IS NULL) AS company_code,
 	EXISTS (SELECT 1 FROM employments m WHERE m.employee_id = employees.id AND m.deleted_at IS NULL) AS ever_employed`
 
 // scan reads one row of columns; ErrNotFound when there is none. Times are UTC.
 func scan(row pgx.Row) (Employee, error) {
 	var e Employee
 	var companyID *uuid.UUID
-	var companyName *string
+	var companyName, companyCode *string
 	var ever bool
 	var mSubmitted, mStatus, mResponded, mValidUntil *string
 	var mNotes string
 	err := row.Scan(&e.ID, &e.FirstName, &e.LastName, &e.Code, &e.HeightCm, &e.ClothingSize, &e.ShoeSize, &e.Notes, &e.PreferredLanguage,
 		&e.CreatedAt, &e.UpdatedAt, &e.DeletedAt, &e.CreatedByUserID, &e.UpdatedByUserID, &e.DeletedByUserID, &e.DefaultPhotoID,
-		&e.BirthDate, &e.Nationality, &e.Sex, &mSubmitted, &mStatus, &mResponded, &mNotes, &mValidUntil, &companyID, &companyName, &ever)
+		&e.BirthDate, &e.Nationality, &e.Sex, &mSubmitted, &mStatus, &mResponded, &mNotes, &mValidUntil, &companyID, &companyName, &companyCode, &ever)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Employee{}, ErrNotFound
 	}
@@ -69,6 +72,9 @@ func scan(row pgx.Row) (Employee, error) {
 		e.Status, e.Company = StatusEmployee, &CompanyRef{ID: *companyID}
 		if companyName != nil {
 			e.Company.Name = *companyName
+		}
+		if companyCode != nil {
+			e.Company.Code = *companyCode
 		}
 	case ever:
 		e.Status = StatusFormer
@@ -113,8 +119,8 @@ func (r *PostgresRepository) Create(ctx context.Context, e Employee, evs []audit
 }
 
 // jobColumns are an employment's (m) columns as scanJob reads them, with its
-// company's name (c).
-const jobColumns = `m.id, m.employee_id, m.company_id, c.name, m.started_on::text, m.ended_on::text,
+// company's name and internal code (c).
+const jobColumns = `m.id, m.employee_id, m.company_id, c.name, c.code, m.started_on::text, m.ended_on::text,
 	m.created_at, m.updated_at, m.created_by_user_id, m.updated_by_user_id`
 
 // jobOrder is the employments' order: open first, then newest.
@@ -131,7 +137,7 @@ func readJobs(ctx context.Context, q interface {
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (Employment, error) {
 		var m Employment
-		err := row.Scan(&m.ID, &m.EmployeeID, &m.CompanyID, &m.CompanyName, &m.StartedOn, &m.EndedOn,
+		err := row.Scan(&m.ID, &m.EmployeeID, &m.CompanyID, &m.CompanyName, &m.CompanyCode, &m.StartedOn, &m.EndedOn,
 			&m.CreatedAt, &m.UpdatedAt, &m.CreatedByUserID, &m.UpdatedByUserID)
 		m.CreatedAt, m.UpdatedAt = m.CreatedAt.UTC(), m.UpdatedAt.UTC()
 		return m, err

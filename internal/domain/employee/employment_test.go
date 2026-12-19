@@ -15,11 +15,14 @@ import (
 
 func (f *fakeRepo) companyLive(id uuid.UUID) bool { _, ok := f.companies[id]; return ok }
 
-// CompanyName answers Companies from the fake's companies.
-func (f *fakeRepo) CompanyName(_ context.Context, id uuid.UUID) (string, bool, error) {
+// Company answers Companies from the fake's companies; a company's code is
+// its name in capitals.
+func (f *fakeRepo) Company(_ context.Context, id uuid.UUID) (CompanyRef, bool, error) {
 	name, ok := f.companies[id]
-	return name, ok, nil
+	return CompanyRef{ID: id, Name: name, Code: fakeCode(name)}, ok, nil
 }
+
+func fakeCode(name string) string { return strings.ToUpper(name) }
 
 // refresh sets row id's status and company from its periods.
 func (f *fakeRepo) refresh(id uuid.UUID) {
@@ -27,7 +30,7 @@ func (f *fakeRepo) refresh(id uuid.UUID) {
 	e.Status, e.Company = statusOf(f.jobs[id]), nil
 	for _, m := range f.jobs[id] {
 		if m.Open() {
-			e.Company = &CompanyRef{ID: m.CompanyID, Name: f.companies[m.CompanyID]}
+			e.Company = &CompanyRef{ID: m.CompanyID, Name: f.companies[m.CompanyID], Code: fakeCode(f.companies[m.CompanyID])}
 		}
 	}
 	f.rows[id] = e
@@ -102,7 +105,8 @@ func TestCreateCandidateOrEmployee(t *testing.T) {
 	}
 	emp, err := svc.Create(ctx, Params{FirstName: "Jonas", LastName: "Darbuotojas",
 		Employment: &EmployParams{CompanyID: gavort, StartedOn: sp2("2026-11-02")}}, manage, testActor)
-	if err != nil || emp.Status != StatusEmployee || emp.Company == nil || emp.Company.Name != "UAB Gavort" {
+	if err != nil || emp.Status != StatusEmployee || emp.Company == nil || emp.Company.Name != "UAB Gavort" ||
+		emp.Company.Code != "UAB GAVORT" || emp.Employments[0].CompanyCode != "UAB GAVORT" {
 		t.Fatalf("employee = %+v, %v", emp, err)
 	}
 	if got := repo.events[len(repo.events)-2:]; got[0].Event != EventCreated || got[1].Event != EventEmployed {

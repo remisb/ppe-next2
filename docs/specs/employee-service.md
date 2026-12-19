@@ -24,7 +24,7 @@ them to People is ADR 0001's later step.
 | `birth_date`, `nationality`, `sex` | Response only, `null` until an identity document saved with Add to Employee Record fills them (Personnel files, [personnel-service.md](personnel-service.md); migration 0048). The employee's routes never accept or change them |
 | `full_name` | Derived, response only |
 | `status` | Derived from the employments, response only: `employee`, `candidate` or `former` (Employment, below) |
-| `company` | The open employment's company `{id, name}`, or `null`; response only |
+| `company` | The open employment's company `{id, name, code}` (`code` its internal code, `''` when it has none), or `null`; response only |
 | `employments` | The periods, open first, then newest; response only, on `GET /employees/{id}` and the employment routes (lists leave it out) |
 | `migris` | `{submitted_on, status, responded_on, notes}` or `null` before Submit for Migris; response only, changed by the Migris routes (Migris, below) |
 
@@ -119,7 +119,8 @@ changed only through the employee, under the employee's row lock.
 
 - **Status**, derived and never stored: an open period is an **employee**, only ended ones a
   **former employee**, none a **candidate**. The reads take it with the open period's company
-  (`status`, `company`).
+  (`status`, `company`). A period is read with its company's `company_name` and
+  `company_internal_code` (the internal code, `''` when none; not the registration number).
 - **One open period** at a time (`employments_open_idx`); periods never **overlap**, read as
   `[started_on, ended_on)` with a missing start reaching back and a missing end forward, so the
   next period may start the day the last ended (checked by the service, `ErrOverlap`).
@@ -158,7 +159,11 @@ since WARE-85) (with counts, each status's badge on a row
 where statuses mix;
 **Missing a size** counts anyone not a former employee), a **Company** column and filter when
 there is more than one company (not on Candidates and Former), and Status and Company in Export
-(`web/apps/workwear/src/routes/employees.tsx`, `lib/employee-export.ts`); the employee's page has
+(`web/apps/workwear/src/routes/employees.tsx`, `lib/employee-export.ts`). The list, the employee's
+header, the Overview's Employment card and the Employment section name the company by its internal code, its
+name on pointing at it and after it for a screen reader, and by its name when it has none (WARE-87,
+`components/company-short.tsx`); the Company sort follows what is shown, while the filter, Export, the
+Employment sheets and their confirmations keep the name. The employee's page has
 the **Employment** section (`components/employment-section.tsx`, rules `lib/employment.ts`) and a
 Candidate or Former employee badge under the name.
 

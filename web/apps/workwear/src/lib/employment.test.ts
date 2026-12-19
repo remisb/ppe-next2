@@ -1,13 +1,14 @@
 import type { Employment } from '@ppe/api-client'
 import { describe, expect, it } from 'vitest'
 
-import { checkEnd, checkPeriod, countByStatus, defaultCompanyId, openEmployment, overlaps, periodText } from './employment'
+import { checkEnd, checkPeriod, companyShort, companyTitle, countByStatus, defaultCompanyId, jobCompany, openEmployment, overlaps, periodText } from './employment'
 
 const job = (over: Partial<Employment>): Employment => ({
   id: 'm1',
   employee_id: 'e1',
   company_id: 'a',
   company_name: 'UAB A',
+  company_internal_code: 'A',
   started_on: '2026-01-10',
   ended_on: null,
   created_at: '',
@@ -25,6 +26,14 @@ describe('the list', () => {
     expect(defaultCompanyId([{ id: 'a', is_default: false }])).toBe('a')
     expect(defaultCompanyId([{ id: 'a', is_default: false }, { id: 'b', is_default: false }])).toBe('')
     expect(defaultCompanyId([])).toBe('')
+  })
+
+  it('shows a company by its internal code, its name on pointing at it, else by its name (WARE-87)', () => {
+    expect(companyShort({ name: 'UAB Pavyzdys', code: 'PV' })).toBe('PV')
+    expect(companyTitle({ name: 'UAB Pavyzdys', code: 'PV' })).toBe('UAB Pavyzdys')
+    expect(companyShort({ name: 'UAB Pavyzdys', code: '' })).toBe('UAB Pavyzdys')
+    expect(companyTitle({ name: 'UAB Pavyzdys', code: '' })).toBeUndefined()
+    expect(jobCompany(job({}))).toEqual({ name: 'UAB A', code: 'A' })
   })
 })
 
