@@ -160,9 +160,10 @@ where statuses mix;
 **Missing a size** counts anyone not a former employee), a **Company** column and filter when
 there is more than one company (not on Candidates and Former), and Status and Company in Export
 (`web/apps/workwear/src/routes/employees.tsx`, `lib/employee-export.ts`). The list, the employee's
-header and the Overview's Employment card name the company by its internal code, its name on pointing at it,
-and by its name when it has none (WARE-87, `lib/employment.ts`' `companyShort`); the Company sort follows what
-is shown, while the filter, Export and the Employment section keep the name. The employee's page has
+header, the Overview's Employment card and the Employment section name the company by its internal code, its
+name on pointing at it and after it for a screen reader, and by its name when it has none (WARE-87,
+`components/company-short.tsx`); the Company sort follows what is shown, while the filter, Export, the
+Employment sheets and their confirmations keep the name. The employee's page has
 the **Employment** section (`components/employment-section.tsx`, rules `lib/employment.ts`) and a
 Candidate or Former employee badge under the name.
 

@@ -26,6 +26,7 @@ import { ChevronRight, Download, Link2, Plus, Share2, Users } from 'lucide-react
 import { type FormEvent, useEffect, useMemo, useState } from 'react'
 
 import { EmployeeDetail } from '@/routes/employee'
+import { CompanyShort } from '@/components/company-short'
 import { EmployeeForm } from '@/components/employee-form'
 import { MergeEmployeesSheet } from '@/components/merge-employees-sheet'
 import { t } from '@/i18n'
@@ -36,7 +37,7 @@ import { EmployeeAvatar } from '@/components/employee-photo'
 import { addPhotos, photoRefusal, useRowFileDrop } from '@/lib/photo-drop'
 import { employeeActions } from '@/lib/employee-actions'
 import { employeeExportColumns } from '@/lib/employee-export'
-import { STATUSES, companyShort, companyTitle, countByStatus } from '@/lib/employment'
+import { STATUSES, companyShort, countByStatus } from '@/lib/employment'
 import { StatusBadge } from '@/components/employment-section'
 import { MigrisTag } from '@/components/migris'
 import { todayIn } from '@/lib/assets'
@@ -404,8 +405,8 @@ export function Employees({
                           </span>
                           {/* The company (its code, WARE-87) under the name where its column has no room. */}
                           {e.company && columns.some((c) => c.key === 'company') ? (
-                            <p className="truncate text-xs font-normal text-muted-foreground stacked:hidden @6xl/table:hidden" title={companyTitle(e.company)}>
-                              {companyShort(e.company)}
+                            <p className="truncate text-xs font-normal text-muted-foreground stacked:hidden @6xl/table:hidden">
+                              <CompanyShort company={e.company} />
                             </p>
                           ) : null}
                           {/* The note under the name, two lines at most, in full on hover and on the employee's page. */}
@@ -424,9 +425,10 @@ export function Employees({
                       ) : null}
                     </TableCell>
                     <TableCell className="hidden stacked:col-start-2 stacked:row-start-2 stacked:block stacked:text-xs stacked:text-muted-foreground">
-                      {[columns.some((c) => c.key === 'company') && e.company ? companyShort(e.company) : null, employeeFacts(e, bands) || (seesSizes ? t.employees.noSizesSaved : null)]
-                        .filter(Boolean)
-                        .join(' · ')}
+                      {/* The company (its code, WARE-87), then the sizes. */}
+                      {columns.some((c) => c.key === 'company') && e.company ? <CompanyShort company={e.company} /> : null}
+                      {columns.some((c) => c.key === 'company') && e.company && (employeeFacts(e, bands) || seesSizes) ? ' · ' : null}
+                      {employeeFacts(e, bands) || (seesSizes ? t.employees.noSizesSaved : null)}
                     </TableCell>
                     {e.notes ? (
                       <TableCell className="hidden stacked:col-start-2 stacked:row-start-3 stacked:block">
@@ -444,9 +446,7 @@ export function Employees({
                     ) : null}
                     {columns.some((c) => c.key === 'company') ? (
                       // The company's internal code, its name on pointing at it; the name where it has none (WARE-87).
-                      <TableCell className="hidden truncate @6xl/table:table-cell stacked:hidden" title={e.company ? companyTitle(e.company) : undefined}>
-                        {e.company ? companyShort(e.company) : '–'}
-                      </TableCell>
+                      <TableCell className="hidden truncate @6xl/table:table-cell stacked:hidden">{e.company ? <CompanyShort company={e.company} /> : '–'}</TableCell>
                     ) : null}
                     {seesProfile ? <TableCell className="stacked:hidden">{e.code ?? '–'}</TableCell> : null}
                     <TableCell aria-hidden className="hidden stacked:col-start-3 stacked:flex stacked:[grid-row:1/span_3]">

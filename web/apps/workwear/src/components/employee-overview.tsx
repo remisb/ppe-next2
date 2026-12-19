@@ -14,9 +14,10 @@ import { t } from '@/i18n'
 import { todayIn } from '@/lib/assets'
 import type { Due, EmployeeItem } from '@/lib/employee-items'
 import { type Attention, type EmployeeTab, needsAttention } from '@/lib/employee-page'
-import { companyShort, companyTitle, jobCompany, openEmployment } from '@/lib/employment'
+import { jobCompany, openEmployment } from '@/lib/employment'
 import { validityLines } from '@/lib/identity'
 import { type Route, linkTo } from '@/lib/router'
+import { CompanyShort } from './company-short'
 import { formatDate } from './dashboard'
 
 /**
@@ -129,12 +130,12 @@ export function EmployeeOverview({
           {/* The company by its internal code, its name on pointing at it (WARE-87). */}
           {job ? (
             <>
-              <span title={companyTitle(jobCompany(job))}>{companyShort(jobCompany(job))}</span>
+              <CompanyShort company={jobCompany(job)} />
               {job.started_on ? `, ${t.employment.since(formatDay(job.started_on))}` : ''}
             </>
           ) : lastJob?.ended_on ? (
             <>
-              <span title={companyTitle(jobCompany(lastJob))}>{companyShort(jobCompany(lastJob))}</span>, {t.employment.until(formatDay(lastJob.ended_on))}
+              <CompanyShort company={jobCompany(lastJob)} />, {t.employment.until(formatDay(lastJob.ended_on))}
             </>
           ) : (
             t.employment.candidateNote
