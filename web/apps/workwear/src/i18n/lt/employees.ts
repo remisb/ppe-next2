@@ -148,7 +148,7 @@ export const employees: EmployeesText = {
     snapshotsKept: 'Kvituose ir pasirašytose formose lieka vardas, su kuriuo jie pasirašyti.',
     documentsKept: (name: string) => `${name} turi asmens dokumentų, todėl paliekamas šis įrašas.`,
     bothHaveDocuments: 'Abu įrašai turi asmens dokumentų, todėl jų sujungti negalima. Pirma pašalinkite vieno įrašo dokumentus.',
-    bothEmployed: (a: string, b: string) => `Abu įrašai šiuo metu įdarbinti (${a}, ${b}), todėl jų sujungti negalima. Pirmiausia baikite vieną darbą – įraše, kuris bus pašalintas.`,
+    bothEmployed: (company: string) => `Abu įrašai šiuo metu dirba įmonėje ${company}, todėl jų sujungti negalima. Pirmiausia baikite tą darbą – įraše, kuris bus pašalintas.`,
     submit: 'Sujungti darbuotojus',
     confirm: (removed: string, kept: string) => `Sujungti ${removed} su ${kept}? To atšaukti negalima.`,
     merged: (removed: string, kept: string) => `${removed} sujungtas su ${kept}.`,

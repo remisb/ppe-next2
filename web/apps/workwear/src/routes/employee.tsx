@@ -18,7 +18,7 @@ import { cn } from '@ppe/ui/lib/utils'
 import { Download, FileText, Pencil, RotateCcw } from 'lucide-react'
 import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 
-import { CompanyShort } from '@/components/company-short'
+import { CompaniesShort } from '@/components/company-short'
 import { OrderStatusBadge } from '@/components/order-status'
 import { formatDate } from '@/components/dashboard'
 import { EmployeePhotos, useEmployeePhotos } from '@/components/employee-photos'
@@ -31,7 +31,6 @@ import { QualificationsSection, useQualificationsSheet } from '@/components/qual
 import { migrisView } from '@/lib/migris'
 import { useFileDrop } from '@/lib/photo-drop'
 import { employeeRecordActions } from '@/lib/employee-actions'
-import { openEmployment } from '@/lib/employment'
 import { EmployeeForm } from '@/components/employee-form'
 import { MergeEmployeesSheet } from '@/components/merge-employees-sheet'
 import { HeldAssets, useAssetSheets } from '@/components/held-assets'
@@ -313,10 +312,8 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
         },
         employ: () => employmentSheets.open({ kind: 'employ' }),
         move: () => employmentSheets.open({ kind: 'move' }),
-        end: () => {
-          const job = openEmployment(emp.employments ?? [])
-          if (job) employmentSheets.open({ kind: 'end', job })
-        },
+        // The sheet asks which employment ends while several are open (WARE-88).
+        end: () => employmentSheets.open({ kind: 'end' }),
         giveSim: () => assetSheets.giveTo('SIM'),
         giveAsset: () => assetSheets.giveTo('EQUIPMENT'),
         returnAsset: (h) => assetSheets.startReturn(h),
@@ -694,11 +691,11 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
               grouped={{ label: t.employees.recordActions.menu, search: t.employees.recordActions.search, noMatch: t.employees.recordActions.noMatch }}
               moreLabel={t.common.moreActions(e.full_name)}
             >
-              {/* Where the person stands: the company they work for, or a Candidate or Former employee badge; their Migris tag (WARE-70). */}
+              {/* Where the person stands: the companies they work for (several at once, WARE-88), or a Candidate or Former employee badge; their Migris tag (WARE-70). */}
               <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                 <StatusBadge status={e.status} />
-                {/* The company by its internal code, its name on pointing at it (WARE-87). */}
-                {e.company ? <CompanyShort company={e.company} /> : null}
+                {/* Each company by its internal code, its name on pointing at it (WARE-87). */}
+                {e.companies.length > 0 ? <CompaniesShort companies={e.companies} /> : null}
                 {e.code ? <span>{t.employees.codeIs(e.code)}</span> : null}
                 {/* Migris (lib/migris.ts): a candidate not submitted grey; waiting, its weeks (WARE-73); a permit ending. */}
                 {seesProfile ? <MigrisTag migris={e.migris} view={migrisView(e, todayIn(tz))} /> : null}

@@ -301,6 +301,23 @@ func TestPostgresSharesHTTP(t *testing.T) {
 		}
 	}
 
+	// The Company column holds every company employing them now (WARE-88), and the first as before.
+	rec = api.do(t, "POST", "/api/v1/shares", staff, map[string]any{"kind": "employees", "name": "Companies", "columns": []string{"name", "company"}, "ids": []string{ona}, "days": 1})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("company share = %d %s", rec.Code, rec.Body)
+	}
+	byCompany := decode[struct {
+		Share map[string]any `json:"share"`
+		URL   string         `json:"url"`
+	}](t, rec.Body.Bytes())
+	rec = api.do(t, "POST", "/api/v1/shares/view", "", map[string]any{"token": byCompany.URL[strings.LastIndex(byCompany.URL, "/shared/")+len("/shared/"):]})
+	if view := rec.Body.String(); !strings.Contains(view, `"companies":[]`) || !strings.Contains(view, `"company":null`) {
+		t.Errorf("company view = %s", view)
+	}
+	if rec := api.do(t, "DELETE", "/api/v1/shares/"+byCompany.Share["id"].(string), staff, nil); rec.Code != http.StatusNoContent {
+		t.Fatalf("revoke the company share = %d %s", rec.Code, rec.Body)
+	}
+
 	// A sharer who may not see sizes or profiles shares the names alone.
 	rec = api.do(t, "POST", "/api/v1/shares", namesOnly, body)
 	if rec.Code != http.StatusCreated {

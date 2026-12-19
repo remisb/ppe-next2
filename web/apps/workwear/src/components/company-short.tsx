@@ -1,3 +1,5 @@
+import { Fragment } from 'react'
+
 import { type CompanyNamed, companyShort, companyTitle } from '@/lib/employment'
 
 /**
@@ -12,6 +14,20 @@ export function CompanyShort({ company, className }: { company: CompanyNamed; cl
     <span className={className} title={name}>
       {companyShort(company)}
       <span className="sr-only">, {name}</span>
+    </span>
+  )
+}
+
+/** The companies a person is employed by now (WARE-88), each as CompanyShort, comma-separated. */
+export function CompaniesShort({ companies, className }: { companies: readonly CompanyNamed[]; className?: string }) {
+  return (
+    <span className={className}>
+      {companies.map((c, i) => (
+        <Fragment key={`${c.name}-${c.code}`}>
+          {i > 0 ? ', ' : null}
+          <CompanyShort company={c} />
+        </Fragment>
+      ))}
     </span>
   )
 }

@@ -49,12 +49,13 @@ describe('employeeRecordActions', () => {
     }
   })
 
-  it("an employee's: New Order first; Move and End; giving; the tools; Merge and Delete last, each in its area", () => {
+  it("an employee's: New Order first; Employ… by another company (WARE-88), Move and End; giving; the tools; Merge and Delete last, each in its area", () => {
     const actions = employeeRecordActions(state('employee', { replace: 2, waiting: [{ id: 'o1', record: 'WE-000245' }], held: [laptop], hasPhoto: true }), all, run)
     const main = actions.find((a) => a.place === 'main')
     expect(main?.id).toBe('newOrder')
     expect(actions.filter((a) => a.place === 'tool').map((a) => a.id)).toEqual(['editDetails', 'addPhoto', 'copyLink'])
     expect(actions.map((a) => a.id)).toEqual([
+      'employ',
       'move',
       'end',
       'newOrder',
@@ -74,6 +75,7 @@ describe('employeeRecordActions', () => {
       'merge',
       'delete',
     ])
+    expect(actions.find((a) => a.id === 'employ')).toMatchObject({ place: 'menu', asks: true, group: 'Employment' })
     expect(actions.find((a) => a.id === 'reorder')?.label).toBe('Reorder all 2')
     expect(actions.find((a) => a.id === 'order-o1')?.label).toBe('Open WE-000245')
     expect(actions.find((a) => a.id === 'delete')).toMatchObject({ destructive: true, group: 'Record' })

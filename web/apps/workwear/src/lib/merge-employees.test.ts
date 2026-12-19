@@ -1,7 +1,7 @@
 import type { Employee } from '@ppe/api-client'
 import { describe, expect, it } from 'vitest'
 
-import { joinedNotes, mergeDefaults, mergedInput, olderOf } from './merge-employees'
+import { joinedNotes, mergeDefaults, mergedInput, olderOf, sharedCompanies } from './merge-employees'
 
 const employee = (over: Partial<Employee>): Employee => ({
   id: 'x',
@@ -62,5 +62,15 @@ describe('Merge Employees', () => {
     expect(joinedNotes(older, { ...newer, notes: 'Night shift' })).toBe('Night shift')
     expect(joinedNotes(older, { ...newer, notes: 'Left-handed' })).toBe('Night shift\nLeft-handed')
     expect(joinedNotes({ ...older, notes: '' }, { ...newer, notes: 'Left-handed' })).toBe('Left-handed')
+  })
+})
+
+describe('sharedCompanies', () => {
+  const gv = { id: 'gv', name: 'UAB Gavort', code: 'GV' }
+  const st = { id: 'st', name: 'UAB Statyba', code: '' }
+  it('names only the companies both records are employed by now (WARE-88)', () => {
+    expect(sharedCompanies(employee({ companies: [gv] }), employee({ companies: [st] }))).toEqual([])
+    expect(sharedCompanies(employee({ companies: [st, gv] }), employee({ companies: [gv] }))).toEqual([gv])
+    expect(sharedCompanies(employee({ companies: [] }), employee({ companies: [gv] }))).toEqual([])
   })
 })

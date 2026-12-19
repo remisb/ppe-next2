@@ -370,7 +370,19 @@ the proposed way.
 - **Overview** (`ww/components/employee-overview.tsx`):
   - Needs attention.
   - Cards for Employment, Workwear, Company assets and Identity, each with Open <tab> →.
+    The Employment card has a line per company employing the person now (WARE-88).
   - The latest three changes.
+- **Employment** (`ww/components/employment-section.tsx`; added 19 Dec 2026, WARE-88): a
+  person may be employed by several companies at once.
+  - **Employed by** lists every open employment (the one started last first), each with its
+    period and Edit and Remove; **Earlier** the ended ones.
+  - The header names every company employing them now, comma-separated, as the People list's
+    Company column, the line under the name and the stacked row do.
+  - **Employ…** is offered to an employee too (under Actions ▾, not the main action), with the
+    companies not employing them now.
+  - **Move to Another Company…** and **End Employment…** act on one open employment: with
+    several open, Move asks **From company** and End asks **Company**; with one, neither asks.
+    End says whether the person stays employed by the others or becomes a former employee.
 - **Needs attention** (`needsAttention`, from data the app has today), worst first:
   - Items overdue or due within 30 days and not reordered (Reorder).
   - Missing sizes (Edit Sizes).

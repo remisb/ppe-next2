@@ -178,9 +178,16 @@ there is more than one company (not on Candidates and Former), and Status and Co
 header, the Overview's Employment card and the Employment section name the company by its internal code, its
 name on pointing at it and after it for a screen reader, and by its name when it has none (WARE-87,
 `components/company-short.tsx`); the Company sort follows what is shown, while the filter, Export, the
-Employment sheets and their confirmations keep the name. The employee's page has
+Employment sheets and their confirmations keep the name. Where several companies employ the
+person now (WARE-88), each is shown: the list's Company column, the line under the name, the stacked
+row and the header join them with commas (`CompaniesShort`), Export joins their names, and the
+Overview's card has a line each. The employee's page has
 the **Employment** section (`components/employment-section.tsx`, rules `lib/employment.ts`) and a
-Candidate or Former employee badge under the name.
+Candidate or Former employee badge under the name: **Employed by** lists every open employment;
+**Employ…** is offered to an employee too, with the companies not employing them now; **Move to
+Another Company…** (with **From company** while several are open, sent as `from_employment_id`) and
+**End Employment…** (asking which company while several are open) act on one of them. Merge's
+refusal names the company both records are employed by.
 
 ## Migris
 

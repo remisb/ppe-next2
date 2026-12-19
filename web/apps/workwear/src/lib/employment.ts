@@ -56,9 +56,14 @@ export function periodText(m: Pick<Employment, 'started_on' | 'ended_on'>): stri
   return t.employment.datesNotRecorded
 }
 
-/** The open period, if any. */
-export function openEmployment(jobs: readonly Employment[]): Employment | undefined {
-  return jobs.find((m) => m.ended_on === null)
+/** The open periods, as the API reads them (the one started last first): one per company at most (WARE-88). */
+export function openEmployments(jobs: readonly Employment[]): Employment[] {
+  return jobs.filter((m) => m.ended_on === null)
+}
+
+/** The open period at a company, if any. */
+export function openEmployment(jobs: readonly Employment[], companyId: string): Employment | undefined {
+  return jobs.find((m) => m.ended_on === null && m.company_id === companyId)
 }
 
 /** Whether periods a and b share a day: a missing start reaches back, a missing end forward. */
@@ -78,25 +83,29 @@ export type PeriodErrors = Partial<Record<keyof PeriodDraft, string>>
 
 /**
  * The form's problems. `jobs` are the person's periods (`editing` the one
- * edited, left out); `move` is Move to Another Company, which ends the open one
- * on the new start, so it needs a start no earlier than the open one's.
+ * edited, left out). `move` is Move to Another Company's open period it moves
+ * from, which ends on the new start, so the start is no earlier than its. A
+ * person may be employed by several companies at once (WARE-88): being employed
+ * and overlapping count only at the same company.
  */
-export function checkPeriod(d: PeriodDraft, jobs: readonly Employment[], opts: { move?: boolean; editing?: Employment } = {}): PeriodErrors {
+export function checkPeriod(d: PeriodDraft, jobs: readonly Employment[], opts: { move?: Employment; editing?: Employment } = {}): PeriodErrors {
   const errors: PeriodErrors = {}
+  const from = opts.move
   if (!d.companyId) errors.companyId = t.employment.chooseCompany
   const start = d.startedOn || null
   const end = d.endedOn || null
-  const open = openEmployment(jobs)
-  if (opts.move) {
+  if (from) {
     if (!start) errors.startedOn = t.employment.enterStart
-    else if (open?.started_on && start < open.started_on) errors.startedOn = t.employment.moveBeforeStart(formatDay(open.started_on))
-    else if (open && open.company_id === d.companyId) errors.companyId = t.employment.sameCompany
+    else if (from.started_on && start < from.started_on) errors.startedOn = t.employment.moveBeforeStart(from.company_name, formatDay(from.started_on))
+    else if (from.company_id === d.companyId) errors.companyId = t.employment.sameCompany
   }
   if (start && end && end < start) errors.endedOn = t.employment.endBeforeStart
   if (Object.keys(errors).length > 0) return errors
-  const others = jobs.filter((m) => m.id !== opts.editing?.id && !(opts.move && m === open))
-  if (!opts.move && !opts.editing && open) errors.companyId = t.employment.alreadyEmployed(open.company_name)
-  else if (opts.editing && !end && others.some((m) => m.ended_on === null)) errors.endedOn = t.employment.anotherOpen
+  // The periods at the company chosen, but the one edited.
+  const others = jobs.filter((m) => m.id !== opts.editing?.id && m.company_id === d.companyId)
+  const open = others.find((m) => m.ended_on === null)
+  if (!opts.editing && open) errors.companyId = t.employment.alreadyEmployed(open.company_name)
+  else if (opts.editing && !end && open) errors.endedOn = t.employment.anotherOpen(open.company_name)
   else {
     const clash = others.find((m) => overlaps({ started_on: start, ended_on: end }, m))
     if (clash) errors.startedOn = t.employment.overlaps(clash.company_name, periodText(clash))

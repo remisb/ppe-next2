@@ -145,7 +145,7 @@ export const employees = {
     snapshotsKept: 'Receipts and signed forms keep the name they were signed with.',
     documentsKept: (name: string) => `${name} has identity documents, so that record is the one kept.`,
     bothHaveDocuments: 'Both records have identity documents, so they cannot be merged. Remove one record’s documents first.',
-    bothEmployed: (a: string, b: string) => `Both records are employed now (${a}, ${b}), so they cannot be merged. End one employment first, on the record that will be removed.`,
+    bothEmployed: (company: string) => `Both records are employed now by ${company}, so they cannot be merged. End that employment first, on the record that will be removed.`,
     submit: 'Merge Employees',
     confirm: (removed: string, kept: string) => `Merge ${removed} into ${kept}? This cannot be undone.`,
     merged: (removed: string, kept: string) => `${removed} merged into ${kept}.`,

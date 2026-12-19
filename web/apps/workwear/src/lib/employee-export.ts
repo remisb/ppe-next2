@@ -20,7 +20,13 @@ export function employeeExportColumns(
     { key: 'last_name', label: t.employees.lastName, value: (e) => e.last_name },
     // Employment: everyone's who sees the employee.
     { key: 'status', label: t.employees.exportColumns.status, value: (e) => t.employment.status[e.status], shown: true },
-    { key: 'company', label: t.employment.company, value: (e) => e.company?.name ?? null, shown: true },
+    // Every company employing them now (WARE-88), by name; a Share Link's rows from before it hold company alone.
+    {
+      key: 'company',
+      label: t.employment.company,
+      value: (e) => (e.companies ?? (e.company ? [e.company] : [])).map((c) => c.name).join(', ') || null,
+      shown: true,
+    },
     { key: 'code', label: t.employees.code, value: (e) => e.code, shown: true, needs: 'profile' },
     { key: 'height', label: t.employees.heightLabel, value: (e) => e.height_cm, shown: true, needs: 'sizes' },
     // The EU number as saved (46), so a spreadsheet sorts and counts it; the screen's "S (44–46)" is a label of it.

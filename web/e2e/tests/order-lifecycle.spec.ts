@@ -2285,7 +2285,7 @@ test('People: a possible duplicate is caught on Add and merged', async () => {
   await expect(edit).toBeHidden()
 })
 
-test('People: a candidate is employed, moved to another company and their employment ended; the tabs follow', async () => {
+test('People: a candidate is employed, moved to another company, employed by a second one and their employments ended; the tabs follow', async () => {
   await openTab('People')
   const tabs = page.getByRole('group', { name: 'Show' })
   // The list opens on All, everyone (WARE-72; People was its name before WARE-83); the statuses follow it, Employed
@@ -2408,15 +2408,49 @@ test('People: a candidate is employed, moved to another company and their employ
   await expect(move).toBeHidden()
   // The company by its internal code, its name on pointing at it and after it for a screen reader (WARE-87):
   // in the Employment section, the header and the list; UAB Statyba has no code, so its name.
-  await expect(employment.getByRole('definition').first()).toHaveText('GV, UAB Gavort')
-  await expect(employment.getByTitle('UAB Gavort', { exact: true })).toHaveText('GV, UAB Gavort')
-  await expect(employment.getByRole('listitem')).toContainText(['UAB Statyba'])
+  const employedBy = employment.getByRole('list', { name: 'Employed by' })
+  const earlier = employment.getByRole('list', { name: 'Earlier' })
+  await expect(employedBy.getByRole('listitem')).toHaveCount(1)
+  await expect(employedBy.getByTitle('UAB Gavort', { exact: true })).toHaveText('GV, UAB Gavort')
+  await expect(earlier.getByRole('listitem')).toContainText(['UAB Statyba'])
   await expect(pane.getByTitle('UAB Gavort', { exact: true })).toHaveCount(2)
   await expect(row.getByTitle('UAB Gavort', { exact: true }).filter({ visible: true })).toHaveText('GV, UAB Gavort')
 
-  // End Employment: a former employee, the badge says so.
+  // Employed by two companies at once (WARE-88): Employ… is an employee's too, offering the companies not employing him.
+  await employment.getByRole('button', { name: 'Employ…' }).click()
+  await expect(employ.getByLabel('Company').locator('option')).not.toContainText(['UAB Gavort'])
+  await employ.getByLabel('Company').selectOption({ label: 'UAB Statyba' })
+  await employ.getByRole('button', { name: 'Employ', exact: true }).click()
+  await expect(employ).toBeHidden()
+  // Both under Employed by, in the header and in the list; the earlier period at UAB Statyba stays under Earlier.
+  await expect(employedBy.getByRole('listitem')).toHaveCount(2)
+  await expect(employedBy).toContainText('UAB Statyba')
+  await expect(employedBy.getByTitle('UAB Gavort', { exact: true })).toHaveText('GV, UAB Gavort')
+  await expect(earlier.getByRole('listitem')).toHaveCount(1)
+  await expect(pane.getByTitle('UAB Gavort', { exact: true })).toHaveCount(2)
+  await expect(row).toContainText('UAB Statyba')
+  await expect(row.getByTitle('UAB Gavort', { exact: true }).filter({ visible: true })).toHaveText('GV, UAB Gavort')
+
+  // End Employment… asks which one ends; he stays an employee of the other.
   await employment.getByRole('button', { name: 'End Employment…' }).click()
   const end = page.getByRole('dialog', { name: 'End Employment: Lukas Kandidatas' })
+  await expect(end).toContainText('Employed by several companies: choose the one they leave.')
+  await end.getByLabel('Company').selectOption({ label: 'UAB Statyba' })
+  await expect(end).toContainText('At UAB Statyba. They stay employed by UAB Gavort')
+  await end.getByRole('button', { name: 'End Employment', exact: true }).click()
+  await expect(end).toBeHidden()
+  await expect(page.getByText('Lukas Kandidatas’s employment at UAB Statyba ended.')).toBeVisible()
+  await expect(employedBy.getByRole('listitem')).toHaveCount(1)
+  await expect(employedBy.getByTitle('UAB Gavort', { exact: true })).toHaveText('GV, UAB Gavort')
+  await expect(earlier.getByRole('listitem')).toHaveCount(2)
+  await expect(pane.getByText('Former employee', { exact: true })).toHaveCount(0)
+  await expect(row).toBeVisible()
+  await expect(row).not.toContainText('UAB Statyba')
+
+  // End Employment of the last one, asking no more which: a former employee, the badge says so.
+  await employment.getByRole('button', { name: 'End Employment…' }).click()
+  await expect(end.getByLabel('Company')).toHaveCount(0)
+  await expect(end).toContainText('At UAB Gavort. They become a former employee')
   await end.getByRole('button', { name: 'End Employment', exact: true }).click()
   await expect(end).toBeHidden()
   await expect(employment).toContainText('Not employed now: a former employee.')
