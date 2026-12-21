@@ -23,9 +23,15 @@ export {
   filterSections,
   isFiltering,
   matchesFilter,
+  matchesPickerFilter,
   noFilter,
+  noPickerFilter,
+  type PickerCondition,
+  pickerConditions,
+  type PickerFilter,
   type QualificationFilter,
   sharedOutsideRecords,
+  unretired,
 } from './filter.ts'
 export { type OutlineEntry, type OutlineGroup, type OutlineTag, outline } from './outline.ts'
 export {

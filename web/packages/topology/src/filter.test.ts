@@ -2,7 +2,8 @@ import type { Topology, TopologyHolding } from '@ppe/api-client'
 
 import seedJSON from '../../../../internal/competence/topology/seed.json' with { type: 'json' }
 
-import { filterSections, matchesFilter, noFilter, sharedOutsideRecords } from './filter.ts'
+import { filterSections, matchesFilter, matchesPickerFilter, noFilter, noPickerFilter, type PickerFilter, pickerConditions, sharedOutsideRecords } from './filter.ts'
+import { normalize } from './picker.ts'
 
 const seed = seedJSON as Topology
 const pf: TopologyHolding = { path: 'positions', tag: 'pipefitter', role: 'main' }
@@ -67,5 +68,50 @@ describe('filterSections', () => {
     expect(s[0]?.groups.map((g) => g.group.code)).toEqual(['positions', 'level', 'pf_skills', 'methods', 'work_type', 'sf_skills'])
     expect(s[1]?.groups.map((g) => g.group.code)).toEqual(['process', 'scope', 'material'])
     expect(s[2]?.groups.map((g) => g.group.code)).toEqual(['cutting', 'systems', 'pipes', 'driving', 'leadership'])
+  })
+})
+
+describe('the picker as a filter (WARE-90)', () => {
+  const person = (...hs: TopologyHolding[]) => hs
+  const pipefitter1st = person({ path: 'positions', tag: 'pipefitter', role: 'main' }, { path: 'positions/pipefitter/level', tag: 'l1' })
+  const steel1st = person({ path: 'positions', tag: 'steel_fitter', role: 'main' }, { path: 'positions/steel_fitter/level', tag: 'l1' })
+  const welder = person(
+    { path: 'welding/process', tag: 'tig', record: 'a' },
+    { path: 'welding/scope', tag: 'pipe', record: 'a' },
+    { path: 'welding/process', tag: 'mma', record: 'b' },
+    { path: 'welding/material', tag: 'stainless', record: 'b' },
+    { path: 'other/systems', tag: 'hydraulics' },
+  )
+  const filter = (join: 'or' | 'and', ...holdings: TopologyHolding[]): PickerFilter => ({ join, draft: normalize({ holdings, order: [] }) })
+
+  test('no card passes everyone', () => {
+    expect(matchesPickerFilter(seed, [], noPickerFilter)).toBe(true)
+  })
+
+  test('a position card: the position with its tags at their paths, so Level 1st under Pipefitter is not Steel Fitter\'s', () => {
+    const f = filter('or', { path: 'positions', tag: 'pipefitter' }, { path: 'positions/pipefitter/level', tag: 'l1' })
+    expect(pickerConditions(seed, f)).toEqual([{ holdings: [{ path: 'positions', tag: 'pipefitter' }, { path: 'positions/pipefitter/level', tag: 'l1' }] }])
+    expect(matchesPickerFilter(seed, pipefitter1st, f)).toBe(true)
+    expect(matchesPickerFilter(seed, steel1st, f)).toBe(false)
+  })
+
+  test('a welding card: one record holding all its tags', () => {
+    const tigStainless = filter('or', { path: 'welding/process', tag: 'tig', record: 'x' }, { path: 'welding/material', tag: 'stainless', record: 'x' })
+    expect(matchesPickerFilter(seed, welder, tigStainless)).toBe(false)
+    const mmaStainless = filter('or', { path: 'welding/process', tag: 'mma', record: 'x' }, { path: 'welding/material', tag: 'stainless', record: 'x' })
+    expect(matchesPickerFilter(seed, welder, mmaStainless)).toBe(true)
+  })
+
+  test('OR passes any card; AND needs every card; each Other Skills tag is a condition of its own', () => {
+    const cards: TopologyHolding[] = [
+      { path: 'positions', tag: 'pipefitter' },
+      { path: 'welding/process', tag: 'tig', record: 'x' },
+      { path: 'other/systems', tag: 'hydraulics' },
+      { path: 'other/driving', tag: 'driving' },
+    ]
+    expect(pickerConditions(seed, filter('or', ...cards))).toHaveLength(4)
+    expect(matchesPickerFilter(seed, welder, filter('or', ...cards))).toBe(true)
+    expect(matchesPickerFilter(seed, welder, filter('and', ...cards))).toBe(false)
+    expect(matchesPickerFilter(seed, [...welder, { path: 'positions', tag: 'pipefitter', role: 'main' }, { path: 'other/driving', tag: 'driving' }], filter('and', ...cards))).toBe(true)
   })
 })

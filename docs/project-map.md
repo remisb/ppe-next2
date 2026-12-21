@@ -73,8 +73,9 @@ group `qualification`), Merge Employees' `moveQualifications`; the staff app's Q
 attention's `qualifications` row, and
 `@ppe/ui`'s `useLongPress`.
 **The People list's qualifications** (slice Q3, WARE-78): `GET /api/v1/qualifications/employees` (every live person's tags), the
-compact line under each name, the Qualifications filter (`ww/components/qualifications-filter.tsx` over `@ppe/topology`'s `filter.ts`:
-OR, the Welding Capability tags inside one record) and Export's Qualifications column (`ww/routes/employees.tsx`, `lib/employee-export.ts`).
+compact line under each name, the Qualifications filter (`ww/components/qualifications-filter.tsx` over `@ppe/topology`'s `filter.ts`,
+in three tabs since WARE-90: B - qualification, the picker's cards as conditions by OR or AND (`matchesPickerFilter`);
+A - Tag field, `ww/components/qualifications-tag-field.tsx`; Old, the chips: OR, the Welding Capability tags inside one record) and Export's Qualifications column (`ww/routes/employees.tsx`, `lib/employee-export.ts`).
 **Administration's Qualifications topology** (slice Q4, WARE-79): read-only, `/admin/qualifications[/<n>]`
 (`apps/admin/src/routes/qualifications.tsx`): a version picker, the outline (`@ppe/topology`'s `outline.ts`) and the card preview
 (`@ppe/qualifications`' `QualificationPicker`, unsaved). See the qualifications topology opens it and is in `ADMINISTRATION_PERMISSIONS` and the
