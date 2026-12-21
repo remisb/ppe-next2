@@ -69,7 +69,7 @@ TypeScript twin; both read `testdata/topology/vectors.json`.
 (migration 0093: `competence.person_tags`, one row per held tag by path, and `person_cards`, the version each card was saved
 against), `GET`/`PUT /api/v1/qualifications/employees/{id}`, `competence.qualifications_changed` on the person's Changes (field
 group `qualification`), Merge Employees' `moveQualifications`; the staff app's Qualifications tab and Edit Qualifications…
-(`ww/components/qualifications.tsx`, its editor `@ppe/qualifications`' `CardEditor` over `@ppe/topology`'s `card-model.ts`), Needs
+(`ww/components/qualifications.tsx`, edited in place by `useQualificationsEdit` with `@ppe/qualifications`' `QualificationPicker`, the one box to type tags in, over `@ppe/topology`'s `picker.ts` and `card-model.ts`), Needs
 attention's `qualifications` row, and
 `@ppe/ui`'s `useLongPress`.
 **The People list's qualifications** (slice Q3, WARE-78): `GET /api/v1/qualifications/employees` (every live person's tags), the
@@ -77,7 +77,7 @@ compact line under each name, the Qualifications filter (`ww/components/qualific
 OR, the Welding Capability tags inside one record) and Export's Qualifications column (`ww/routes/employees.tsx`, `lib/employee-export.ts`).
 **Administration's Qualifications topology** (slice Q4, WARE-79): read-only, `/admin/qualifications[/<n>]`
 (`apps/admin/src/routes/qualifications.tsx`): a version picker, the outline (`@ppe/topology`'s `outline.ts`) and the card preview
-(`@ppe/qualifications`' `CardEditor`, unsaved). See the qualifications topology opens it and is in `ADMINISTRATION_PERMISSIONS` and the
+(`@ppe/qualifications`' `QualificationPicker`, unsaved). See the qualifications topology opens it and is in `ADMINISTRATION_PERMISSIONS` and the
 Administration tile's audience, so a Manager has Administration with this screen alone (the Overview is not theirs).
 **The topology's draft** (slice Q5a, WARE-80): `internal/competence/topology`'s `edit.go` (item saves, `CheckDraft`), `diff.go`
 (the changes), `effects.go` (the cards they break, over the port `People`, wired in `cmd/api/wire_competence.go`'s `newCompetence`);

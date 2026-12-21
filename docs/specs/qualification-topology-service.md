@@ -172,7 +172,7 @@ topology**, read-only; in More on a phone.
   comes last, marked.
 - **Card preview:** Edit Qualifications as the version builds it, from an empty card, with the
   problems and warnings as on the staff app and the Employees list's compact line; **Clear the card**;
-  nothing is saved. The editor is `@ppe/qualifications`' `CardEditor`, the staff app's too.
+  nothing is saved. The editor is `@ppe/qualifications`' `QualificationPicker`, the staff app's too.
 - **Who:** `competence.topology.read` is in `ADMINISTRATION_PERMISSIONS` and the Administration tile's
   audience (`cmd/api/launcher.go`'s `administration`), so the built-in Manager has Administration with
   this screen alone (decided 15 Dec 2026); the Overview opens for every other Administration
@@ -342,7 +342,7 @@ versions (an existing built-in keeps its stored permissions).
   `lib/topology-draft.test.ts` (the Locked mark).
 - Administration: `routes/qualifications.test.tsx` (the outline's words, the empty preview, Russian),
   `lib/router.test.ts` (the version in the address; See the topology alone opens this screen, not the
-  Overview); `@ppe/qualifications`' `card-editor.test.tsx`; e2e: a manager's Administration is this
+  Overview); `@ppe/qualifications`' `picker.test.tsx`; e2e: a manager's Administration is this
   screen, and it fits a phone, tablet and desktop.
 - `cmd/api`: `routes_test.go` (policy), `http_errors_test.go`,
   `qualification_postgres_test.go` (`TestPostgresQualificationTopologyHTTP`, as `ppe_app`).

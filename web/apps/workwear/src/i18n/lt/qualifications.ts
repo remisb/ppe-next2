@@ -6,8 +6,7 @@ export const qualifications: typeof en = {
   description: 'Pozicijos, lygiai, suvirinimo gebėjimai ir kiti įgūdžiai, pasirenkami iš kvalifikacijų topologijos.',
   none: 'Kvalifikacijų neįrašyta.',
   edit: 'Keisti kvalifikacijas…',
-  editTitle: (name) => `Keisti kvalifikacijas: ${name}`,
-  editDescription: 'Pozicija rodo tik savo grupes; pašalinus pasirinkimą, pašalinami ir po juo esantys.',
+  editForm: 'Keisti kvalifikacijas',
   saved: (name) => `${name} kvalifikacijos išsaugotos.`,
   filter: (n) => (n === 0 ? 'Kvalifikacijos' : `Kvalifikacijos (${n})`),
   filterTitle: 'Filtruoti pagal kvalifikacijas',
@@ -18,4 +17,5 @@ export const qualifications: typeof en = {
   exportColumn: 'Kvalifikacijos',
   needsFixing: 'Kvalifikacijos pažeidžia taisyklę, pakeistą po jų išsaugojimo.',
   needsFixingHint: 'Ką pakeisti, rodo „Keisti kvalifikacijas…“.',
+  topologyChanged: (n: number) => `Kol redagavote, kvalifikacijų topologija pasikeitė į ${n} versiją. Jūsų pasirinkimai išlikę: pataisykite pažymėtus ir išsaugokite.`,
 }

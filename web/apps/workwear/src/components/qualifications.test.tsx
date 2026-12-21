@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 import seedJSON from '../../../../../internal/competence/topology/seed.json' with { type: 'json' }
 import { setLanguage } from '@/i18n'
 
-import { QualificationsSection } from './qualifications'
+import { type QualificationsEdit, QualificationsSection } from './qualifications'
 
 const topology = seedJSON as Topology
 const card = (over: Partial<QualificationsView> = {}): QualificationsView => ({
@@ -19,6 +19,24 @@ const card = (over: Partial<QualificationsView> = {}): QualificationsView => ({
   warnings: [],
   ...over,
 })
+
+/** A manager's edit, not started. */
+const notEditing: QualificationsEdit = {
+  editing: false,
+  start: () => {},
+  cancel: () => {},
+  topology,
+  draft: { holdings: [], order: [] },
+  saved: { holdings: [], order: [] },
+  setDraft: () => {},
+  problems: [],
+  warnings: [],
+  shown: false,
+  changedTo: undefined,
+  failure: undefined,
+  busy: false,
+  save: async () => {},
+}
 
 afterAll(() => setLanguage('en'))
 
@@ -47,7 +65,7 @@ describe('QualificationsSection', () => {
 
   it('says when nothing is recorded, offers Edit to a manager, and asks to fix a card a newer rule breaks', () => {
     const html = renderToStaticMarkup(
-      <QualificationsSection data={{ topology, card: card({ problems: [{ code: 'too_many', path: 'welding/material', record: 'r1' }] }) }} error={undefined} onEdit={() => {}} />,
+      <QualificationsSection data={{ topology, card: card({ problems: [{ code: 'too_many', path: 'welding/material', record: 'r1' }] }) }} error={undefined} edit={notEditing} />,
     )
     expect(html).toContain('No qualifications recorded.')
     expect(html).toContain('aria-label="Edit Qualifications…"')

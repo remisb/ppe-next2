@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "description": "A person's qualifications card (ADR 0011): the editor built from a topology version (positions with Main or Additional, the groups each opens, Welding Capability's records, Other Skills, descriptions by hover, ⓘ or long press, the problems and warnings), for the staff app's Edit Qualifications and Administration's card preview.",
+  "description": "A person's qualifications card (ADR 0011): the qualification picker, one box to type tags in, built from a topology version (positions, the first Main; Welding Capability's records started by their Process; Other Skills; a list or All tags as the context; Required; Undo last edit and Start over; descriptions by hover, ⓘ or long press; the problems and warnings), for the staff app's Edit Qualifications and Administration's card preview.",
   "exports": { ".": "./src/index.ts" },
   "types": "./src/index.ts",
   "scripts": {

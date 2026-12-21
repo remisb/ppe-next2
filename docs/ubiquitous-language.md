@@ -1687,16 +1687,25 @@ Documents sections); sealed types, templates, the worker and moving the records 
 - **Detail:** having no position is allowed and warned of; a Welder with no Welding Capability is
   warned of. A position shows only the groups it opens (Pipefitter: Level, Pipefitter Skills).
 - **Code:** `topology.PositionsGroup` (`positions`), `RoleMain`, `RoleAdditional`. **UI:**
-  Positions, Main, Additional, Not held.
+  Positions, Main, Additional (the first position on the card is Main).
 
 ### Edit Qualifications…
 - **Brief:** changing a person's qualifications on their Qualifications tab.
 - **Detail:** the card is built from the newest published topology; a problem (no Main among
   held positions, a required group left empty) stops Save, a warning (no position, a Welder
   without Welding Capability) does not. A tag's description shows on hover, by its ⓘ and by a
-  long press.
-- **Code:** `components/qualifications.tsx` (its editor `@ppe/qualifications`' `CardEditor`), `PUT /api/v1/qualifications/employees/{id}`. **UI:**
-  Qualifications (tab), Edit Qualifications…, Add Welding Capability.
+  long press. Edited in place on the tab with the **qualification picker**: one box to type tags
+  in, adding to a card (a position, a Welding Capability record started by its Process, Other
+  Skills), a list (Positions, Welding Capability, Other Skills) or **All tags**; the first
+  position is Main, moved by ↑ ↓; **Required ·** names what the cards still lack; **Undo last
+  edit**, **Start over**, **Save**, **Cancel**. A save refused because a newer version was
+  published while the card was open shows the cards built from that version, the unsaved choices
+  kept.
+- **Code:** `components/qualifications.tsx` (`useQualificationsEdit`; its editor `@ppe/qualifications`' `QualificationPicker` over `@ppe/topology`'s `picker.ts`), `PUT /api/v1/qualifications/employees/{id}`. **UI:**
+  Qualifications (tab), Edit Qualifications…, Add a tag to *part* (LT Pridėti žymą, RU Добавить
+  метку), Tags for *part*, All tags (LT Visos žymos, RU Все метки), Required · (LT Privaloma, RU
+  Обязательно), Undo last edit (LT Atšaukti paskutinį keitimą, RU Отменить последнее изменение),
+  Start over (LT Pradėti iš naujo, RU Начать заново), Move *position* up / down, Remove *card*.
 
 ### Draft, Edit draft, Check draft, Publish, Discard draft
 - **Brief:** the one shared **draft** of the qualifications topology, which whoever may manage the
@@ -1734,7 +1743,7 @@ Documents sections); sealed types, templates, the worker and moving the records 
   preview** (Edit Qualifications as that version builds it, to try; nothing is saved).
 - **Detail:** opened by See the qualifications topology (WARE-79). The outline is the canvas's
   list form, for a phone and a screen reader; the canvas itself comes with editing (Q5).
-- **Code:** `@ppe/topology` `outline`, `@ppe/qualifications` `CardEditor`, `apps/admin/src/routes/qualifications.tsx`.
+- **Code:** `@ppe/topology` `outline`, `@ppe/qualifications` `QualificationPicker`, `apps/admin/src/routes/qualifications.tsx`.
   **UI:** Qualifications topology, Read-only, Version, Outline, Card preview, Clear the card.
 
 ### Welding Capability

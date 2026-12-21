@@ -7,9 +7,13 @@ export {
   draftFindings,
   findingsAt,
   type GroupNode,
+  matchSuggestions,
   type OptionNode,
   removeRecord,
   setRole,
+  type Suggestion,
+  type Suggestions,
+  suggest,
   type TopNode,
   toggle,
 } from './card-model.ts'
@@ -24,3 +28,23 @@ export {
   sharedOutsideRecords,
 } from './filter.ts'
 export { type OutlineEntry, type OutlineGroup, type OutlineTag, outline } from './outline.ts'
+export {
+  draftOf,
+  headingGroup,
+  matchGroups,
+  movePosition,
+  normalize,
+  pathLabels,
+  pick,
+  type PickerCard,
+  type PickerChip,
+  type PickerContext,
+  type PickerDraft,
+  type PickerOption,
+  pickerCards,
+  pickerNeeded,
+  pickerOptions,
+  placePosition,
+  removeCard,
+  removeChip,
+} from './picker.ts'

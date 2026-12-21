@@ -27,7 +27,7 @@ import { IdentitySection } from '@/components/identity-section'
 import { DocumentsSection } from '@/components/documents-section'
 import { EmploymentSection, StatusBadge, useEmploymentSheets } from '@/components/employment-section'
 import { MigrisTag, useMigrisSheets } from '@/components/migris'
-import { QualificationsSection, useQualificationsSheet } from '@/components/qualifications'
+import { QualificationsSection, useQualificationsEdit } from '@/components/qualifications'
 import { migrisView } from '@/lib/migris'
 import { useFileDrop } from '@/lib/photo-drop'
 import { employeeRecordActions } from '@/lib/employee-actions'
@@ -263,8 +263,8 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
     // The list beside it shows the tag too.
     onChanged()
   })
-  // Edit Qualifications… (WARE-77), opened from the section and Needs attention.
-  const qualificationsSheet = useQualificationsSheet(e, qualifications.data, (_card, m) => {
+  // Edit Qualifications… (WARE-77), in place on the tab (the qualification picker), started from the section and Needs attention.
+  const qualificationsEdit = useQualificationsEdit(e, qualifications.data, (_card, m) => {
     setNotice(m)
     qualifications.reload()
   })
@@ -480,7 +480,7 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
     )
     const employmentPart = <EmploymentSection employee={e} onOpen={employmentSheets.open} onChanged={reload} />
     const qualificationsPart = seesQualifications ? (
-      <QualificationsSection data={qualifications.data} error={qualifications.error} onEdit={managesQualifications ? qualificationsSheet.open : undefined} />
+      <QualificationsSection data={qualifications.data} error={qualifications.error} edit={managesQualifications ? qualificationsEdit : undefined} />
     ) : null
     const photosPart = seesProfile ? <EmployeePhotos employee={e} state={photos} rememberAs={photosKey} /> : null
     const identityPart = <IdentitySection employeeId={e.id} timeZone={tz} />
@@ -595,7 +595,14 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
               : undefined
           }
           onSubmitMigris={managesProfile && seesProfile ? () => migrisSheets.open('submit') : undefined}
-          onEditQualifications={managesQualifications && qualifications.data ? qualificationsSheet.open : undefined}
+          onEditQualifications={
+            managesQualifications && qualificationsEdit
+              ? () => {
+                  qualificationsEdit.start()
+                  place.onTab('qualifications')
+                }
+              : undefined
+          }
           navigate={navigate}
         />
       ),
@@ -706,7 +713,6 @@ export function EmployeeDetail({ id, place, navigate }: { id: string; place: Emp
             {photos.editor}
             {employmentSheets.element}
             {migrisSheets.element}
-            {qualificationsSheet.element}
             {assetSheets.element}
             <input
               ref={photoInput}
