@@ -1,8 +1,8 @@
-import type { Topology, TopologyGroup, TopologyHolding, TopologySummary } from '@ppe/api-client'
+import type { Topology, TopologyGroup, TopologySummary } from '@ppe/api-client'
 import { useApi } from '@ppe/app-shell'
 import { currentLang } from '@ppe/i18n'
-import { CardEditor, roleWords } from '@ppe/qualifications'
-import { compactLines, draftFindings, labelIn, type OutlineEntry, type OutlineGroup, outline } from '@ppe/topology'
+import { QualificationPicker, roleWords } from '@ppe/qualifications'
+import { compactLines, draftFindings, labelIn, type OutlineEntry, type OutlineGroup, outline, type PickerDraft } from '@ppe/topology'
 import { Badge } from '@ppe/ui/components/badge'
 import { Button } from '@ppe/ui/components/button'
 import { Select } from '@ppe/ui/components/field'
@@ -18,6 +18,9 @@ import type { Route } from '@/lib/router'
 
 import { TopologyCanvas, useTopologyView, ViewSwitch } from './qualifications-canvas'
 import { DraftEditor } from './qualifications-draft'
+
+/** The card preview starts empty; Start over and Clear the card return to it. */
+const empty: PickerDraft = { holdings: [], order: [] }
 
 const lang = () => currentLang()
 const name = (labels: TopologyGroup['labels']) => labelIn(labels, lang())
@@ -233,11 +236,10 @@ function GroupLines({ node, entry, pick }: { node: OutlineGroup; entry?: Outline
 export function Preview({ topology }: { topology: Topology }) {
   const headingId = useId()
   const w = t.qualifications
-  const [holdings, setHoldings] = useState<TopologyHolding[]>([])
-  const [records, setRecords] = useState<string[]>([])
+  const [draft, setDraft] = useState<PickerDraft>(empty)
   const [opening, setOpening] = useState(0)
-  const found = draftFindings(topology, holdings, [], records)
-  const lines = compactLines(topology, holdings, lang(), roleWords())
+  const found = draftFindings(topology, draft.holdings, [], [])
+  const lines = compactLines(topology, draft.holdings, lang(), roleWords())
   return (
     <section aria-labelledby={headingId} className="grid gap-4 rounded-xl border border-border bg-muted/40 p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -251,10 +253,9 @@ export function Preview({ topology }: { topology: Topology }) {
           type="button"
           variant="outline"
           size="sm"
-          disabled={holdings.length === 0 && records.length === 0}
+          disabled={draft.holdings.length === 0}
           onClick={() => {
-            setHoldings([])
-            setRecords([])
+            setDraft(empty)
             setOpening((n) => n + 1)
           }}
         >
@@ -262,16 +263,15 @@ export function Preview({ topology }: { topology: Topology }) {
         </Button>
       </div>
       <div className="grid gap-6 rounded-lg border border-border bg-background p-4">
-        <CardEditor
+        <QualificationPicker
           key={opening}
           topology={topology}
-          holdings={holdings}
-          records={records}
+          draft={draft}
+          saved={empty}
           problems={found.problems}
           warnings={found.warnings}
           shown
-          onChange={setHoldings}
-          onRecordsChange={setRecords}
+          onChange={setDraft}
         />
       </div>
       <div className="grid gap-1 rounded-lg border border-border bg-background p-4 text-sm">

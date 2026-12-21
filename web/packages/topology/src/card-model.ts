@@ -220,6 +220,8 @@ export interface Suggestion {
   trail: string[]
   /** The group holds fewer than its minimum. */
   required: boolean
+  /** In a group of one that holds a choice: the tag this one replaces (the choices under it go with it, its siblings stay). */
+  replaces?: TopologyTag
 }
 
 /** What suggest answers: the tags to choose, and the groups shown that still hold fewer than their minimum, each as its trail. */
@@ -232,10 +234,11 @@ export interface Suggestions {
  * The tags still to choose under nodes (one part of the card, as buildCard
  * draws it), in card order with the tags of a group short of its minimum
  * first: each tag not held and not retired, in every group the card shows
- * (a held tag's opened groups included), except a group of one that already
- * holds its choice (its chip replaces it). The same tag in two places (Level
- * under two positions, TIG in two records) is two suggestions, by path and
- * record.
+ * (a held tag's opened groups included); in a group of one that already holds
+ * its choice, each other tag replaces it (Level 1st to 2nd, a record's Process
+ * TIG to MMA with its Scope and Material kept). The same tag in two places
+ * (Level under two positions, TIG in two records) is two suggestions, by path
+ * and record.
  */
 export function suggest(nodes: readonly GroupNode[], lang: Lang): Suggestions {
   const choices: Suggestion[] = []
@@ -245,13 +248,13 @@ export function suggest(nodes: readonly GroupNode[], lang: Lang): Suggestions {
     const held = n.options.filter((o) => o.held).length
     const required = held < n.group.min
     if (required) needed.push(trail)
-    if (!(n.group.choice === 'one' && held > 0)) {
-      for (const o of n.options) {
-        if (o.held || o.tag.retired) continue
-        const s: Suggestion = { path: n.path, tag: o.tag, trail, required }
-        if (n.record) s.record = n.record
-        choices.push(s)
-      }
+    const replaced = n.group.choice === 'one' ? n.options.find((o) => o.held)?.tag : undefined
+    for (const o of n.options) {
+      if (o.held || o.tag.retired) continue
+      const s: Suggestion = { path: n.path, tag: o.tag, trail, required }
+      if (n.record) s.record = n.record
+      if (replaced) s.replaces = replaced
+      choices.push(s)
     }
     for (const o of n.options) if (o.held) for (const g of o.opens) walk(g, [...trail, labelIn(o.tag.labels, lang)])
     for (const c of n.children) walk(c, trail)
@@ -266,7 +269,7 @@ export function suggest(nodes: readonly GroupNode[], lang: Lang): Suggestions {
  * tag's label in any language, its code or a group on its trail, so "level"
  * lists every Level and "suvir" finds Lithuanian labels in an English card.
  */
-export function matchSuggestions(list: readonly Suggestion[], typed: string): Suggestion[] {
+export function matchSuggestions<S extends Suggestion>(list: readonly S[], typed: string): S[] {
   const term = typed.trim().toLowerCase()
   if (!term) return [...list]
   const has = (s: string | undefined) => !!s && s.toLowerCase().includes(term)

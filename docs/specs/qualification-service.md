@@ -16,10 +16,11 @@ Qualifications filter and Export column.
   (`newQualifications`, over the topology service as its port `Topologies`).
 - **Migration:** `0093_competence_person_tags`.
 - **Apps:** the staff app's **Qualifications** tab on the employee page and the part beside the
-  list (`components/qualifications.tsx`: `QualificationsSection`, `useQualificationsSheet`, whose
-  sheet holds `@ppe/qualifications`' `CardEditor`, shared with Administration's card preview since Q4),
-  over `@ppe/topology`'s `buildCard`, `toggle`, `setRole`, `removeRecord`, `draftFindings`,
-  `compactLines`; Needs attention's `qualifications` row (`lib/employee-page.ts`).
+  list (`components/qualifications.tsx`: `QualificationsSection`, edited in place by
+  `useQualificationsEdit` with `@ppe/qualifications`' `QualificationPicker`, shared with
+  Administration's card preview), over `@ppe/topology`'s `picker.ts` (`pickerCards`,
+  `pickerOptions`, `pick`, …), `buildCard`, `toggle`, `draftFindings`, `compactLines`; Needs
+  attention's `qualifications` row (`lib/employee-page.ts`).
 
 ## Storage
 
@@ -81,44 +82,57 @@ They sit under `/qualifications/` because the API's router cannot have
   `compactLines` writes them (`Pipefitter · Main — Tack Welding: MMA`); the warnings in amber; a
   note when a rule tightened since the card was saved, which Needs attention also lists (warning,
   **Edit Qualifications…**).
-- **Edit Qualifications…** (Manage qualifications), a `FormSheet` built from the newest
-  published version (`buildCard`): each position with **Not held**, **Main** or **Additional**
-  (choosing Main makes the earlier Main Additional), a held position's groups under it, Work
-  Type before Level as the topology orders them; a tag that opens groups shows them nested;
-  taking a choice away takes the choices under it; a group of one replaces its choice; Welding
-  Capability's records added (**Add Welding Capability**) and removed; Other Skills' groups. A
-  tag's description shows on hover (`HelpTooltip`), by its ⓘ (below the group, until closed) and
-  by a long press (`@ppe/ui`'s `useLongPress`, 500 ms, which does not toggle the tag). No notes.
-  Retired tags show only where held, marked **Retired**.
-- **Add a tag** (the qualification picker's interactions, December 2026): each held position, each
-  Welding Capability record and Other Skills has a box, **Add a tag to Pipefitter** (its placeholder
-  *Search tags by name or group*), listing that
-  part's tags still to choose (`@ppe/topology`'s `suggest`, over `buildCard`'s nodes: not held, not
-  retired, no group of one that already holds its choice), the tags of a group short of its minimum
-  first, then card order, each with the way down to its group (`Pipefitter Skills › Tack Welding ›
-  Methods · required`) and its description. Typing narrows them (`matchSuggestions`: a label in any
-  language, the code, or a group on the way). A combobox over a list drawn in place under it (no
-  popup), opened by a tap or click, typing or ↓ (tabbing through the sheet opens nothing), and
-  brought into view as it opens: ↑ ↓ Home End move, Enter chooses and keeps the list for the next (it never submits the
-  card: saves stay explicit), Escape closes the list (not the sheet), a tap or click chooses. A
-  choice is made with `toggle` at the suggestion's own path and record, so the same tag in two
-  places (Level under two positions, TIG in two records) is never mixed. Above the box,
-  **Still required:** names the part's groups short of their minimum. The chips stay as they were;
-  `@ppe/qualifications`' `TagFinder`, so Administration's card preview has it too.
-- **A version published while the card is open:** Save is checked by the server against the newest
-  version. When it refuses with `findings`, the sheet reads the newest version
-  (`GET …/topology`) and, if it is newer than the one the page loaded, builds the card from it (in
-  the sheet's state, so no unsaved choice is lost) and says so above the card. The server's
-  findings are shown where they are: a choice it took away is listed under **No longer in the
-  qualifications topology** with **Take away** (so is a choice newly made in a group it retired,
-  which the card no longer draws), a tag newly retired is marked on its chip. The sheet brings the
-  note into view. The
-  next change checks against the new version in the browser too.
-- Save shows the problems beside their
-  groups (`draftFindings`: `validate`'s, and a record just added with nothing chosen) and stops;
-  the API's `findings` are shown the same way. A choice a newer version took away (`unknown_path`,
-  `unknown_tag`, `not_opened`: drawn in no group) is listed under **No longer in the qualifications
-  topology**, each with **Take away** (Q5a, WARE-80).
+- **Edit Qualifications…** (Manage qualifications): **Edit** turns the tab's part into the
+  **qualification picker** in place (December 2026, after the client's *Schema autocomplete*
+  demo), with **Save** and **Cancel** at its foot (sticky above the phone's bar); Needs
+  attention's **Edit Qualifications…** opens the tab and starts it (or returns to the edit in
+  progress, its draft kept). The draft is held by the
+  employee's record (`useQualificationsEdit`), so it outlives a switch of tabs; choosing another
+  person ends it. The picker is `@ppe/qualifications`' `QualificationPicker`, over
+  `@ppe/topology`'s `picker.ts`, built from the newest published version:
+  - **Cards** (`pickerCards`): each held position, the first **Main** and the rest
+    **Additional** (decision 7 kept: exactly one Main), reordered by ↑ ↓ or a drag on a desktop
+    (`movePosition`, `placePosition`; the order of the Additional ones is not saved: a card opens
+    Main first, then the topology's order, `draftOf`); each record of a record group, titled by
+    its heading, its first required group of one (Welding Capability's Process: **TIG**); each
+    other top-level group with choices (**Other Skills**). A card's chips are its held tags, each
+    under its group's name, with × (`removeChip`: the choices under it go too); × on a card takes it
+    away (`removeCard`: a position with everything under it, the next one becoming Main; a record;
+    a group's choices). A tag's description shows on hover (`HelpTooltip`), by its ⓘ (below the
+    card, until closed) and by a long press (`useLongPress`, 500 ms); retired tags show only where
+    held, marked **Retired**. No notes.
+  - **One box** to type tags in, adding to a **context**: a card (chosen by its title), a list
+    (**Positions**, **Welding Capability**, **Other Skills**: the top-level groups) or **All
+    tags**; typing the start of a word of a list's name offers to open it, first (`matchGroups`). It offers (`pickerOptions`)
+    a card's tags still to choose (`suggest`: not held, not retired; a group of one's other tags
+    **replace** its choice, so a record's Process changes and its Scope and Material stay), the tags
+    of a group short of its minimum first, each with the way down to its group (`Pipefitter ›
+    Pipefitter Skills › Tack Welding › Methods · required`) and its description; in Positions, a
+    position (the first Main); in a record group, its heading's tags, each starting a new record
+    (`startsRecord`); in another group, its tags. Typing narrows them (`matchSuggestions`: a label
+    in any language, the code, a group on the way). Choosing a position or starting a record makes
+    its card the context. A combobox over a list drawn in place under it, opened by a tap or click,
+    typing or ↓ (not by tabbing), brought into view as it opens, clear of the sticky Save and Cancel
+    (pressing those, or the picker's buttons, while it is open keeps the focus in the box, so the list
+    does not close and move them from under the pointer): ↑ ↓ Home End move, Enter chooses
+    and keeps the list (it never saves: saves stay explicit), Escape closes the list (never the
+    edit). **Required ·** names the cards' groups still short of their minimum (`pickerNeeded`).
+  - **Undo last edit** steps back one change (every change, a reorder too); **Start over** returns
+    to the card as last saved (itself undone by Undo); **Cancel** drops the edit.
+- **Problems and warnings:** Save checks the card (`draftFindings`, `validate`'s) and stops on a
+  problem, marking its chips and listing each problem by where it is (`Pipefitter › Level: Choose
+  only one.`); a card a tightened rule breaks opens with them shown. Warnings stay amber notes and
+  never stop a save. A choice a newer version took away (`unknown_path`, `unknown_tag`,
+  `not_opened`), or newly made in a group it retired, is drawn on no card: it is listed under **No
+  longer in the qualifications topology**, each with **Take away** (taking away a Main makes the
+  next position Main).
+- **A version published while the card is open:** the server checks Save against the newest
+  version. When it refuses with `findings`, the edit reads the newest version (`GET …/topology`)
+  and, if it is newer than the one the page loaded, builds the cards from it, every unsaved choice
+  kept, says so above them and brings that note into view; the findings show as above, and the next
+  change checks against the new version in the browser too.
+- **Administration's card preview** is the same picker, from an empty card, saving nothing (Start
+  over and **Clear the card** empty it).
 
 ## The Employees list (Q3)
 
@@ -157,16 +171,19 @@ browser, as its tabs do:
   employee role kept out, a merged-away record left out).
 - `@ppe/topology`: `card-model.test.ts` (a Level per position, removing Steel Fitter or Tack
   Welding, a group of one, Main moving, records, the card's tree, the compact line as the handoff
-  writes it); `@ppe/ui` `long-press.test.ts`; the staff app's `employee-page.test.ts` (the tab,
-  the attention row) and `components/qualifications.test.tsx`; the editor's own
-  `@ppe/qualifications` `card-editor.test.tsx`.
-- Add a tag and the refused save: `@ppe/topology` `card-model.test.ts` (*suggestions*: each
-  position's own tags at its paths, required first and Still required, a group of one, two
-  records, retired tags, typing); `@ppe/qualifications` `card-editor.test.tsx` (two positions and
-  Main, Enter choosing without submitting, Escape, Still required, two records) and `text.test.ts`;
-  the staff app's `components/qualifications-sheet.test.tsx` (a version published while open:
-  the card rebuilt from it, the unsaved edit kept, the stale choice listed and taken away, then
-  saved; a choice in a newly retired group listed; Cancel sends nothing); e2e *Edit Qualifications: Add a tag finds each part's own tags…*
-  (from People: the list in view at 375px and on a desktop, two positions, two records, save and
-  reload, the compact line and the filter,
+  writes it; *suggestions*: each position's own tags at its paths, required first, a group of one's
+  replacements, two records, retired tags, typing) and `picker.test.ts` (positions, the first Main,
+  ↑ and a drag, removing Main promoting the next; replacements and a chip taking what is under it;
+  a Process starting a record, changing it keeping Scope and Material, two records apart; Other
+  Skills' card, All tags, a list found by its name; a saved card's order; retired tags never
+  offered); `@ppe/ui` `long-press.test.ts`; the staff app's `employee-page.test.ts` (the tab, the
+  attention row), `components/qualifications.test.tsx` and `components/qualifications-edit.test.tsx`
+  (Edit in place, Save, Cancel sending nothing; a version published while open: the cards rebuilt
+  from it, the unsaved edit kept, the stale choice listed and taken away, a choice in a newly
+  retired group listed); `@ppe/qualifications` `picker.test.tsx` (Positions first, the first chosen
+  Main, two positions and ↑, Required, Enter choosing without submitting, Escape closing only the
+  list, a list opened by its name, records and a replaced Process, Undo and Start over, a chip's ⓘ
+  and ×, the stale list, Lithuanian) and `text.test.ts`; e2e *Edit Qualifications: one box to type
+  tags in…* (from People: the list and Save in view at 375px and on a desktop, two positions and
+  ↑, two records and a replaced Process, Undo, save and reload, the compact line and the filter,
   Cancel, a version published by the API while the card is open).

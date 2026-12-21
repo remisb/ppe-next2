@@ -1706,69 +1706,91 @@ test('Qualifications topology: an administrator edits a draft item by item, Chec
   await page.getByRole('button', { name: 'Open page' }).click()
   await page.getByRole('tablist', { name: 'Parts of the record' }).getByRole('tab', { name: /^Qualifications/ }).click()
   await page.getByRole('button', { name: 'Edit Qualifications…' }).click()
-  const card = page.getByRole('dialog', { name: 'Edit Qualifications: Ona Kazlauskienė' })
-  await expect(card.getByRole('group', { name: 'Scaffolder: not held, Main or Additional' })).toBeVisible()
+  const card = page.getByRole('form', { name: 'Edit Qualifications' })
+  await card.getByRole('combobox', { name: 'Add a tag to Positions' }).click()
+  await expect(card.getByRole('option', { name: /^Scaffolder/ })).toBeVisible()
   await card.getByRole('button', { name: 'Cancel' }).click()
   await expect(card).toHaveCount(0)
 })
 
-test("Edit Qualifications: Add a tag finds each part's own tags, two records stay apart, the card saves and filters, and a version published while it is open is shown, not saved", async () => {
+test('Edit Qualifications: one box to type tags in, as the picker does; two records stay apart; the card saves and filters; a version published while it is open is shown, not saved', async () => {
   // From People, as a manager reaches it; the topology is version 2 (the step before).
   await openTab('People')
   await page.getByRole('link', { name: 'Ona Kazlauskienė' }).click()
   await page.getByRole('button', { name: 'Open page' }).click()
   await page.getByRole('tablist', { name: 'Parts of the record' }).getByRole('tab', { name: /^Qualifications/ }).click()
   await page.getByRole('button', { name: 'Edit Qualifications…' }).click()
-  const card = page.getByRole('dialog', { name: 'Edit Qualifications: Ona Kazlauskienė' })
-  const role = (position: string) => card.getByRole('group', { name: `${position}: not held, Main or Additional` })
-  const addTag = (part: string) => card.getByRole('combobox', { name: `Add a tag to ${part}` })
-  const choose = async (part: string, typed: string) => {
-    await addTag(part).fill(typed)
-    await addTag(part).press('Enter')
+  // Edit turns the tab into the picker, in place.
+  const card = page.getByRole('form', { name: 'Edit Qualifications' })
+  const box = card.getByRole('combobox')
+  const choose = async (typed: string) => {
+    await box.fill(typed)
+    await box.press('Enter')
   }
+  const cardNamed = (name: string) => card.getByRole('listitem', { name, exact: true })
+  const list = (name: string) => card.getByRole('group', { name: 'Lists' }).getByRole('button', { name, exact: true })
 
-  // Two positions: Steel Fitter made Main keeps Pipefitter as Additional; each offers only its own tags.
-  await role('Pipefitter').getByRole('button', { name: 'Main' }).click()
-  await role('Steel Fitter').getByRole('button', { name: 'Main' }).click()
-  await expect(role('Pipefitter').getByRole('button', { name: 'Additional' })).toHaveAttribute('aria-pressed', 'true')
-  await addTag('Pipefitter').fill('work')
-  await expect(card.getByText('No tag matches “work”.')).toBeVisible()
-  await addTag('Pipefitter').press('Escape')
-  await expect(card).toBeVisible()
-  await choose('Pipefitter', '1st')
-  // A click opens the list in view, under the sheet's fold too, on a phone and on a desktop.
+  // The list opens in view, under the fold too, and Save stays in reach, on a phone and on a desktop.
   const desktop = page.viewportSize() ?? { width: 1280, height: 720 }
   for (const size of [{ width: 375, height: 812 }, desktop]) {
     await page.setViewportSize(size)
-    await addTag('Steel Fitter').click()
-    const listed = card.getByRole('listbox', { name: 'Add a tag to Steel Fitter' }).getByRole('option')
+    await box.click()
+    const listed = card.getByRole('listbox', { name: 'Add a tag to Positions' }).getByRole('option')
     await expect(listed.first()).toBeInViewport()
-    await expect(listed.nth(2)).toBeInViewport()
-    await addTag('Steel Fitter').press('Escape')
+    await expect(card.getByRole('button', { name: 'Save' })).toBeInViewport()
+    // In view means clear of the sticky Save and Cancel too, not under them.
+    const third = await listed.nth(2).boundingBox()
+    const save = await card.getByRole('button', { name: 'Save' }).boundingBox()
+    expect(third && save ? third.y + third.height <= save.y : false, `the list clear of Save at ${size.width}px`).toBe(true)
+    await box.press('Escape')
     await expect(card).toBeVisible()
   }
-  await choose('Steel Fitter', 'constr')
-  await choose('Steel Fitter', '2nd')
+
+  // Two positions: the first is Main; each card offers only its own tags; ↑ makes Steel Fitter Main.
+  await choose('pipefitter')
+  await expect(box).toHaveAccessibleName('Add a tag to Pipefitter')
+  await box.fill('work')
+  await expect(card.getByText('No tag matches “work”.')).toBeVisible()
+  await box.press('Escape')
+  await choose('1st')
+  await list('Positions').click()
+  await choose('steel')
+  await choose('constr')
+  await choose('2nd')
   // Enter chose; it never saved the card.
   await expect(card).toBeVisible()
+  await expect(cardNamed('Pipefitter (Main)')).toContainText('1st')
+  await card.getByRole('button', { name: 'Move Steel Fitter up' }).click()
+  await expect(cardNamed('Steel Fitter (Main)')).toContainText('Construction')
+  await expect(cardNamed('Pipefitter (Additional)')).toBeVisible()
+  // A drag on a desktop does the same: Pipefitter dropped on Steel Fitter is Main; ↑ puts Steel Fitter back.
+  await box.press('Escape')
+  await cardNamed('Pipefitter (Additional)').locator('[data-drag-handle]').dragTo(cardNamed('Steel Fitter (Main)'))
+  await expect(cardNamed('Pipefitter (Main)')).toBeVisible()
+  await card.getByRole('button', { name: 'Move Steel Fitter up' }).click()
+  await expect(cardNamed('Steel Fitter (Main)')).toBeVisible()
 
-  // Two Welding Capability records, each chosen in its own box; changing one's Process leaves the other's.
-  await card.getByRole('button', { name: 'Add Welding Capability' }).click()
-  await card.getByRole('button', { name: 'Add Welding Capability' }).click()
-  await expect(card.getByText('Still required: Process; Scope')).toHaveCount(2)
-  await choose('Welding Capability · Record 1', 'TIG')
-  await choose('Welding Capability · Record 1', 'pipe')
-  await choose('Welding Capability · Record 2', 'MMA')
-  await choose('Welding Capability · Record 2', 'plate')
-  const process = card.getByRole('group', { name: /^Process/ })
-  await process.first().getByRole('button', { name: 'MIG/MAG', exact: true }).click()
-  await expect(process.first().getByRole('button', { name: 'TIG', exact: true })).toHaveAttribute('aria-pressed', 'false')
-  await expect(process.nth(1).getByRole('button', { name: 'MMA', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  // Two Welding Capability records, each started by its Process; changing one's Process keeps its Scope and leaves the other.
+  await list('Welding Capability').click()
+  await choose('tig')
+  await expect(card.getByText('Required · TIG › Scope')).toBeVisible()
+  await choose('pipe')
+  await list('Welding Capability').click()
+  await choose('mma')
+  await choose('plate')
+  await card.getByRole('button', { name: 'TIG', exact: true }).click()
+  await choose('mig')
+  await expect(cardNamed('MIG/MAG')).toContainText('Pipe')
+  await expect(cardNamed('MMA')).toContainText('Plate')
+  // Undo last edit steps back to TIG; choosing again makes it MIG/MAG.
+  await card.getByRole('button', { name: 'Undo last edit' }).click()
+  await expect(cardNamed('TIG')).toContainText('Pipe')
+  await choose('mig')
   await card.getByRole('button', { name: 'Save' }).click()
   await expect(card).toHaveCount(0)
   await expect(page.getByText('Ona Kazlauskienė’s qualifications saved.')).toBeVisible()
 
-  // Read again: the right person, the right records.
+  // Read again: the right person, Main first, the right records.
   await page.reload()
   const lines = page.getByRole('region', { name: 'Qualifications' })
   await expect(lines).toContainText('Steel Fitter · Main — Construction · Level 2nd')
@@ -1778,7 +1800,8 @@ test("Edit Qualifications: Add a tag finds each part's own tags, two records sta
 
   // Cancel keeps nothing.
   await page.getByRole('button', { name: 'Edit Qualifications…' }).click()
-  await card.getByRole('region', { name: 'Other Skills' }).getByRole('button', { name: 'Hydraulics', exact: true }).click()
+  await list('Other Skills').click()
+  await choose('hydraulics')
   await card.getByRole('button', { name: 'Cancel' }).click()
   await page.reload()
   await expect(lines).not.toContainText('Hydraulics')
@@ -1808,8 +1831,10 @@ test("Edit Qualifications: Add a tag finds each part's own tags, two records sta
   await page.getByRole('button', { name: 'Open page' }).click()
   await page.getByRole('tablist', { name: 'Parts of the record' }).getByRole('tab', { name: /^Qualifications/ }).click()
   await page.getByRole('button', { name: 'Edit Qualifications…' }).click()
-  await card.getByRole('region', { name: 'Other Skills' }).getByRole('button', { name: 'Hydraulics', exact: true }).click()
-  await choose('Welding Capability · Record 1', 'stainless')
+  await list('Other Skills').click()
+  await choose('hydraulics')
+  await card.getByRole('button', { name: 'MIG/MAG', exact: true }).click()
+  await choose('stainless')
   const api = (method: string, path: string, body?: unknown) =>
     page.evaluate(
       async ([m, p, b]) => {
@@ -1824,24 +1849,24 @@ test("Edit Qualifications: Add a tag finds each part's own tags, two records sta
   const edited = await api('PUT', '/api/v1/qualifications/topology/draft/tags/stainless', { ...stainless, retired: true })
   await api('POST', '/api/v1/qualifications/topology/draft/publish', { seen: edited?.updated_at })
   await card.getByRole('button', { name: 'Save' }).click()
-  await expect(card.getByRole('status')).toContainText('The qualifications topology changed to version 3 while you were editing.')
+  await expect(card.getByRole('status').filter({ hasText: 'The qualifications topology changed to version 3 while you were editing.' })).toBeVisible()
   await expect(card.getByRole('alert').filter({ hasText: 'Stainless: Retired: it can no longer be chosen.' })).toBeVisible()
   // Only the stale choice is taken away; the unrelated edit stays and saves.
-  await card.getByRole('group', { name: /^Material/ }).first().getByRole('button', { name: /^Stainless/ }).click()
-  await expect(card.getByRole('region', { name: 'Other Skills' }).getByRole('button', { name: 'Hydraulics', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await card.getByRole('button', { name: 'Remove Stainless from MIG/MAG › Material' }).click()
+  await expect(cardNamed('Other Skills')).toContainText('Hydraulics')
   await card.getByRole('button', { name: 'Save' }).click()
   await expect(card).toHaveCount(0)
   await expect(lines).toContainText('Other Skills — Hydraulics')
   await expect(lines).toContainText('Welding Capability — MIG/MAG · Pipe')
   await expect(lines).not.toContainText('Stainless')
 
-  // Taking every choice away saves an empty card: her People row is as later steps measure it.
+  // Taking every card away saves an empty card: her People row is as later steps measure it.
   await page.getByRole('button', { name: 'Edit Qualifications…' }).click()
-  await role('Pipefitter').getByRole('button', { name: 'Not held' }).click()
-  await role('Steel Fitter').getByRole('button', { name: 'Not held' }).click()
-  await card.getByRole('button', { name: 'Remove record 1' }).click()
-  await card.getByRole('button', { name: 'Remove record 1' }).click()
-  await card.getByRole('region', { name: 'Other Skills' }).getByRole('button', { name: 'Hydraulics', exact: true }).click()
+  await card.getByRole('button', { name: 'Remove Steel Fitter (Main)' }).click()
+  await card.getByRole('button', { name: 'Remove Pipefitter (Main)' }).click()
+  await card.getByRole('button', { name: 'Remove MIG/MAG' }).click()
+  await card.getByRole('button', { name: 'Remove MMA' }).click()
+  await card.getByRole('button', { name: 'Remove Other Skills' }).click()
   await card.getByRole('button', { name: 'Save' }).click()
   await expect(card).toHaveCount(0)
   await expect(lines).toContainText('No qualifications recorded.')

@@ -1,12 +1,11 @@
-import type { Employee, QualificationsView, Topology, TopologyFinding, TopologyHolding } from '@ppe/api-client'
+import type { Employee, QualificationsView, Topology, TopologyFinding } from '@ppe/api-client'
 import { ApiError } from '@ppe/api-client'
 import { useApi } from '@ppe/app-shell'
 import { currentLang } from '@ppe/i18n'
-import { CardEditor, Warnings, roleWords } from '@ppe/qualifications'
-import { compactLines, draftFindings } from '@ppe/topology'
+import { QualificationPicker, Warnings, roleWords } from '@ppe/qualifications'
+import { compactLines, draftFindings, draftOf, type PickerDraft } from '@ppe/topology'
 import { Button } from '@ppe/ui/components/button'
 import { DisclosureSection } from '@ppe/ui/components/disclosure-section'
-import { FormSheet, FormSheetActions } from '@ppe/ui/components/form-sheet'
 import { errorText } from '@ppe/ui/lib/use-load'
 import { Pencil } from 'lucide-react'
 import { type FormEvent, useEffect, useId, useState } from 'react'
@@ -21,22 +20,137 @@ export interface QualificationsData {
 
 const lang = () => currentLang()
 
+/** Edit Qualifications in place, as the employee's record holds it (useQualificationsEdit). */
+export interface QualificationsEdit {
+  editing: boolean
+  start: () => void
+  cancel: () => void
+  /** The picker's state while editing. */
+  topology: Topology
+  draft: PickerDraft
+  saved: PickerDraft
+  setDraft: (d: PickerDraft) => void
+  problems: TopologyFinding[]
+  warnings: TopologyFinding[]
+  shown: boolean
+  /** The newer topology version a refused save found, once read. */
+  changedTo: number | undefined
+  failure: string | undefined
+  busy: boolean
+  save: () => Promise<void>
+}
+
+/**
+ * Edit Qualifications…, in place on the Qualifications tab (the qualification
+ * picker, December 2026): held by the employee's record, so the draft outlives
+ * a switch of tabs, and Overview's Needs attention starts the same edit. A
+ * problem stops Save and is shown where it is; a warning does not. A save the
+ * server refuses against a version published meanwhile reads that version and
+ * builds the card from it, every unsaved choice kept.
+ */
+export function useQualificationsEdit(employee: Employee | undefined, data: QualificationsData | undefined, onSaved: (card: QualificationsView, message: string) => void): QualificationsEdit | undefined {
+  const { client } = useApi()
+  const [editing, setEditing] = useState(false)
+  const [topology, setTopology] = useState<Topology | undefined>(data?.topology)
+  const [saved, setSaved] = useState<PickerDraft>({ holdings: [], order: [] })
+  const [draft, setDraftState] = useState<PickerDraft>({ holdings: [], order: [] })
+  const [shown, setShown] = useState(false)
+  const [serverProblems, setServerProblems] = useState<TopologyFinding[]>([])
+  const [failure, setFailure] = useState<string>()
+  const [busy, setBusy] = useState(false)
+  const [changedTo, setChangedTo] = useState<number>()
+
+  // Another person: an edit in progress ends with them.
+  const id = employee?.id
+  useEffect(() => {
+    if (id !== undefined) setEditing(false)
+  }, [id])
+
+  if (!employee || !data) return undefined
+  const version = topology ?? data.topology
+  const found = draftFindings(version, draft.holdings, data.card.holdings, [])
+  const problems = serverProblems.length > 0 ? serverProblems : found.problems
+
+  const start = () => {
+    // An edit in progress (started on the tab, then Needs attention) keeps its draft.
+    if (editing) return
+    const d = draftOf(data.topology, data.card.holdings)
+    setTopology(data.topology)
+    setSaved(d)
+    setDraftState(d)
+    // A card a tightened rule breaks shows its problems at once.
+    setShown(data.card.problems.length > 0)
+    setServerProblems([])
+    setFailure(undefined)
+    setChangedTo(undefined)
+    setEditing(true)
+  }
+  const save = async () => {
+    setShown(true)
+    if (found.problems.length > 0) return
+    setBusy(true)
+    setFailure(undefined)
+    try {
+      const card = await client.qualifications.saveCard(employee.id, draft.holdings)
+      setEditing(false)
+      onSaved(card, t.qualifications.saved(employee.full_name))
+    } catch (err) {
+      if (err instanceof ApiError && err.findings) {
+        setServerProblems(err.findings as TopologyFinding[])
+        // The server checks against the newest version: one published while the card was open is read now, so the
+        // card is built from it, its findings drawn where they are and the choices it took away listed, nothing unsaved lost.
+        const latest = await client.qualifications.topology().catch(() => undefined)
+        if (latest && latest.number !== data.card.latest_version) {
+          setTopology(latest.body)
+          setChangedTo(latest.number)
+        }
+      }
+      setFailure(errorText(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return {
+    editing,
+    start,
+    cancel: () => setEditing(false),
+    topology: version,
+    draft,
+    saved,
+    setDraft: (d) => {
+      setDraftState(d)
+      setServerProblems([])
+    },
+    problems,
+    warnings: found.warnings,
+    shown,
+    changedTo,
+    failure,
+    busy,
+    save,
+  }
+}
+
 /**
  * The person's Qualifications (ADR 0011, WARE-77): one line per held position
  * (Main first), per Welding Capability record and for Other Skills, as the
- * Employees list will show them; a note when a rule tightened since the card
- * was saved; Edit Qualifications… with Manage qualifications.
+ * People list shows them; a note when a rule tightened since the card was
+ * saved; with Manage qualifications, Edit turns the part into the picker in
+ * place, with Save and Cancel.
  */
-export function QualificationsSection({
-  data,
-  error,
-  onEdit,
-}: {
-  data: QualificationsData | undefined
-  error: unknown
-  onEdit?: (() => void) | undefined
-}) {
+export function QualificationsSection({ data, error, edit }: { data: QualificationsData | undefined; error: unknown; edit?: QualificationsEdit | undefined }) {
+  const formId = useId()
   const lines = data ? compactLines(data.topology, data.card.holdings, lang(), roleWords()) : []
+  const editing = !!edit?.editing && !!data
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    void edit?.save().then(() => {
+      // The first problem, or the note that the topology changed, may be out of sight: bring it into view once drawn.
+      requestAnimationFrame(() => document.getElementById(formId)?.querySelector('[role="status"][data-changed], [role="alert"]')?.scrollIntoView?.({ block: 'center', behavior: 'smooth' }))
+    })
+  }
+
   return (
     <DisclosureSection
       id="qualifications"
@@ -44,9 +158,9 @@ export function QualificationsSection({
       description={t.qualifications.description}
       defaultOpen
       action={
-        onEdit && data ? (
+        edit && data && !editing ? (
           // A short Edit, its name the whole action's, as the record's other parts have: the long words covered the heading on a phone.
-          <Button size="sm" variant="outline" aria-label={t.qualifications.edit} onClick={onEdit}>
+          <Button size="sm" variant="outline" aria-label={t.qualifications.edit} onClick={edit.start}>
             <Pencil aria-hidden /> {t.common.edit}
           </Button>
         ) : null
@@ -56,11 +170,53 @@ export function QualificationsSection({
         <p role="alert" className="text-sm text-destructive">
           {errorText(error)}
         </p>
-      ) : !data ? null : (
+      ) : !data ? null : editing && edit ? (
+        <form
+          id={formId}
+          aria-label={t.qualifications.editForm}
+          onSubmit={submit}
+          // Save or Cancel pressed while the box's list is open: the focus stays in the box, so the list does not close first
+          // and move the button from under the pointer (the page grows shorter) before the click.
+          onMouseDown={(e) => {
+            if (e.target instanceof Element && e.target.closest('button') && document.activeElement?.getAttribute('role') === 'combobox') e.preventDefault()
+          }}
+          noValidate
+          className="grid gap-4 sm:max-w-2xl"
+        >
+          {edit.changedTo ? (
+            <p role="status" data-changed className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm">
+              {t.qualifications.topologyChanged(edit.changedTo)}
+            </p>
+          ) : null}
+          <QualificationPicker
+            topology={edit.topology}
+            draft={edit.draft}
+            saved={edit.saved}
+            problems={edit.problems}
+            warnings={edit.warnings}
+            shown={edit.shown}
+            onChange={edit.setDraft}
+          />
+          {edit.failure ? (
+            <p role="alert" className="text-sm text-destructive">
+              {edit.failure}
+            </p>
+          ) : null}
+          {/* On a phone the actions stay in reach at the foot of the screen, above the bar, while the card is long. */}
+          <div className="sticky bottom-[var(--bottom-nav)] z-10 -mx-1 flex justify-end gap-2 border-t border-border bg-background/95 px-1 py-2 backdrop-blur">
+            <Button type="button" variant="outline" onClick={edit.cancel} disabled={edit.busy}>
+              {t.common.cancel}
+            </Button>
+            <Button type="submit" disabled={edit.busy}>
+              {edit.busy ? t.common.saving : t.common.save}
+            </Button>
+          </div>
+        </form>
+      ) : (
         <div className="grid gap-3 text-sm sm:max-w-2xl">
           {data.card.problems.length > 0 ? (
             <p role="note" className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2">
-              {t.qualifications.needsFixing} {onEdit ? t.qualifications.needsFixingHint : null}
+              {t.qualifications.needsFixing} {edit ? t.qualifications.needsFixingHint : null}
             </p>
           ) : null}
           {lines.length === 0 ? (
@@ -77,149 +233,4 @@ export function QualificationsSection({
       )}
     </DisclosureSection>
   )
-}
-
-/**
- * Edit Qualifications…, built from the newest published topology: Positions
- * with Not held, Main or Additional each, a held one's groups under it;
- * Welding Capability's records, added and removed; Other Skills. A change
- * takes the choices under it with it (decision 14); a problem stops Save and
- * is shown where it is; a warning does not.
- */
-function QualificationsSheet({
-  open,
-  employee,
-  data,
-  onClose,
-  onSaved,
-}: {
-  open: boolean
-  employee: Employee
-  data: QualificationsData
-  onClose: () => void
-  onSaved: (card: QualificationsView, message: string) => void
-}) {
-  const { client } = useApi()
-  const formId = useId()
-  const [holdings, setHoldings] = useState<TopologyHolding[]>([])
-  const [records, setRecords] = useState<string[]>([])
-  // Counts openings: each one draws the editor afresh (a description left open closes).
-  const [opening, setOpening] = useState(0)
-  const [shown, setShown] = useState(false)
-  const [serverProblems, setServerProblems] = useState<TopologyFinding[]>([])
-  const [failure, setFailure] = useState<string>()
-  const [busy, setBusy] = useState(false)
-  // The version the card is built from: the page's, until a save is refused and a newer one is read (below).
-  const [topology, setTopology] = useState(data.topology)
-  const [changedTo, setChangedTo] = useState<number>()
-
-  useEffect(() => {
-    if (!open) return
-    setHoldings(data.card.holdings)
-    setRecords([])
-    setOpening((n) => n + 1)
-    // A card a tightened rule breaks shows its problems at once.
-    setShown(data.card.problems.length > 0)
-    setServerProblems([])
-    setFailure(undefined)
-    setTopology(data.topology)
-    setChangedTo(undefined)
-  }, [open, data])
-
-  const found = draftFindings(topology, holdings, data.card.holdings, records)
-  const problems = serverProblems.length > 0 ? serverProblems : found.problems
-  const change = (hs: TopologyHolding[]) => {
-    setHoldings(hs)
-    setServerProblems([])
-  }
-
-  // The first problem (or the note that the topology changed) may be out of sight in a long sheet: bring it into view once drawn.
-  const revealFirst = (what: string) =>
-    requestAnimationFrame(() => document.getElementById(formId)?.querySelector(what)?.scrollIntoView?.({ block: 'center', behavior: 'smooth' }))
-  const submit = async (e: FormEvent) => {
-    e.preventDefault()
-    setShown(true)
-    if (found.problems.length > 0) {
-      revealFirst('[role="alert"]')
-      return
-    }
-    setBusy(true)
-    setFailure(undefined)
-    try {
-      const card = await client.qualifications.saveCard(employee.id, holdings)
-      onSaved(card, t.qualifications.saved(employee.full_name))
-    } catch (err) {
-      if (err instanceof ApiError && err.findings) {
-        setServerProblems(err.findings as TopologyFinding[])
-        // The server checks against the newest version: one published while the card was open is read now, so the
-        // card is built from it, its findings drawn where they are and the choices it took away listed, nothing unsaved lost.
-        const latest = await client.qualifications.topology().catch(() => undefined)
-        if (latest && latest.number !== data.card.latest_version) {
-          setTopology(latest.body)
-          setChangedTo(latest.number)
-        }
-      }
-      setFailure(errorText(err))
-      revealFirst('[role="status"], [role="alert"]')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <FormSheet
-      open={open}
-      onClose={onClose}
-      title={t.qualifications.editTitle(employee.full_name)}
-      description={t.qualifications.editDescription}
-      footer={<FormSheetActions form={formId} onCancel={onClose} busy={busy} submitLabel={t.common.save} />}
-    >
-      <form id={formId} onSubmit={(e) => void submit(e)} className="grid gap-6" noValidate>
-        {changedTo ? (
-          <p role="status" className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm">
-            {t.qualifications.topologyChanged(changedTo)}
-          </p>
-        ) : null}
-        <CardEditor
-          key={opening}
-          topology={topology}
-          holdings={holdings}
-          records={records}
-          problems={problems}
-          warnings={found.warnings}
-          shown={shown}
-          onChange={change}
-          onRecordsChange={setRecords}
-        />
-        {failure ? (
-          <p role="alert" className="text-sm text-destructive">
-            {failure}
-          </p>
-        ) : null}
-      </form>
-    </FormSheet>
-  )
-}
-
-/**
- * Edit Qualifications…, held by the employee's record so the section and
- * Needs attention open the same sheet; onSaved has the saved card and the
- * message.
- */
-export function useQualificationsSheet(employee: Employee | undefined, data: QualificationsData | undefined, onSaved: (card: QualificationsView, message: string) => void) {
-  const [open, setOpen] = useState(false)
-  const element =
-    employee && data ? (
-      <QualificationsSheet
-        open={open}
-        employee={employee}
-        data={data}
-        onClose={() => setOpen(false)}
-        onSaved={(card, message) => {
-          setOpen(false)
-          onSaved(card, message)
-        }}
-      />
-    ) : null
-  return { open: () => setOpen(true), element }
 }

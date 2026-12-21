@@ -130,7 +130,7 @@ describe('suggestions', () => {
     expect(suggest(positionPart(toggle(seed, hs, 'positions', 'welder'), 'welder'), 'en')).toEqual({ choices: [], needed: [] })
   })
 
-  test("a held tag's required group comes first and is needed; a group of one stops offering once chosen", () => {
+  test("a held tag's required group comes first and is needed; a group of one offers its other tags as replacements", () => {
     let hs = toggle(seed, [], 'positions', 'pipefitter')
     hs = toggle(seed, hs, 'positions/pipefitter/pf_skills', 'tack_welding')
     hs = toggle(seed, hs, 'positions/pipefitter/level', 'l1')
@@ -139,12 +139,14 @@ describe('suggestions', () => {
       'Pipefitter Skills › Tack Welding › Methods: mma!',
       'Pipefitter Skills › Tack Welding › Methods: mig_mag!',
       'Pipefitter Skills › Tack Welding › Methods: tig!',
+      'Level: l15',
+      'Level: l2',
       'Pipefitter Skills: isometric',
     ])
     expect(s.needed).toEqual([['Pipefitter Skills', 'Tack Welding', 'Methods']])
     const done = suggest(positionPart(toggle(seed, hs, 'positions/pipefitter/pf_skills/tack_welding/methods', 'tig'), 'pipefitter'), 'en')
     expect(done.needed).toEqual([])
-    expect(done.choices.map((c) => c.tag.code)).toEqual(['isometric', 'mma', 'mig_mag'])
+    expect(done.choices.map((c) => `${c.tag.code}${c.replaces ? ` for ${c.replaces.code}` : ''}`)).toEqual(['l15 for l1', 'l2 for l1', 'isometric', 'mma', 'mig_mag'])
   })
 
   test('each Welding Capability record offers its own, by record; retired tags are never offered', () => {
@@ -159,6 +161,8 @@ describe('suggestions', () => {
     expect(listed(r1)).toEqual([
       'Scope: plate@r1!',
       'Scope: pipe@r1!',
+      'Process: mig_mag@r1',
+      'Process: mma@r1',
       'Material: black@r1',
       'Material: stainless@r1',
       'Material: cunife@r1',

@@ -4,8 +4,7 @@ export const qualifications = {
   description: 'Positions, levels, welding capabilities and other skills, chosen from the qualifications topology.',
   none: 'No qualifications recorded.',
   edit: 'Edit Qualifications…',
-  editTitle: (name: string) => `Edit Qualifications: ${name}`,
-  editDescription: 'A position shows only its own groups; taking a choice away takes the choices under it.',
+  editForm: 'Edit Qualifications',
   saved: (name: string) => `${name}’s qualifications saved.`,
   // The Employees list (WARE-78): its filter and Export's column.
   filter: (n: number) => (n === 0 ? 'Qualifications' : `Qualifications (${n})`),
