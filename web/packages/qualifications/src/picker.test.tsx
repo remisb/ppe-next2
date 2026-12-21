@@ -15,23 +15,23 @@ const seed = seedJSON as Topology
 let held: TopologyHolding[] = []
 
 /** The picker as a screen holds it: the draft kept, the problems shown, the card as saved for Start over. */
-function Harness({ start = [] }: { start?: TopologyHolding[] }) {
+function Harness({ start = [], mode = 'card' }: { start?: TopologyHolding[]; mode?: 'card' | 'filter' }) {
   const [saved] = useState<PickerDraft>(() => draftOf(seed, start))
   const [draft, setDraft] = useState<PickerDraft>(saved)
   const found = draftFindings(seed, draft.holdings, start, [])
   held = draft.holdings
   return (
     <form onSubmit={(e) => e.preventDefault()}>
-      <QualificationPicker topology={seed} draft={draft} saved={saved} problems={found.problems} warnings={found.warnings} shown onChange={setDraft} />
+      <QualificationPicker topology={seed} draft={draft} saved={saved} problems={found.problems} warnings={found.warnings} shown onChange={setDraft} mode={mode} />
     </form>
   )
 }
 
 let unmount = () => {}
-function render(start: TopologyHolding[] = []) {
+function render(start: TopologyHolding[] = [], mode: 'card' | 'filter' = 'card') {
   const container = document.body.appendChild(document.createElement('div'))
   const root = createRoot(container)
-  act(() => root.render(<Harness start={start} />))
+  act(() => root.render(<Harness start={start} mode={mode} />))
   unmount = () => {
     act(() => root.unmount())
     container.remove()
@@ -202,6 +202,22 @@ describe('QualificationPicker', () => {
     click(button(root, 'Take away Welding Capability › finish › polished'))
     expect(held).toEqual([{ path: 'other/systems', tag: 'hydraulics' }])
     expect(root.querySelector('[aria-label="No longer in the qualifications topology"]')).toBeNull()
+  })
+
+  it('as a filter (WARE-90): no Main or Additional, no reordering, no Required line or Start over', () => {
+    const root = render([], 'filter')
+    expect(root.textContent).toContain('Each card is one condition.')
+    expect(options(root)).toEqual([])
+    click(box(root))
+    expect(options(root)[0]).toBe('PipefitterPositions')
+    choose(root, 'pipe')
+    choose(root, 'tack')
+    expect(cards(root)).toEqual(['Pipefitter'])
+    expect(root.textContent).not.toContain('Main')
+    expect(root.textContent).not.toContain('Required ·')
+    expect(root.querySelector('button[aria-label="Move Pipefitter up"]')).toBeNull()
+    expect([...root.querySelectorAll('button')].some((b) => b.textContent === 'Start over')).toBe(false)
+    expect(button(root, 'Undo last edit').disabled).toBe(false)
   })
 
   it('speaks Lithuanian, a label with no translation in English', () => {

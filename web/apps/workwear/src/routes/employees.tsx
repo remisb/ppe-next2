@@ -1,7 +1,7 @@
 import { type Employee, type EmployeePair, type EmployeeStatus, SHARE_DAYS, SHARE_MAX_ROWS, type ShareDays, type Sizes } from '@ppe/api-client'
 import { currentLang } from '@ppe/i18n'
 import { roleWords } from '@ppe/qualifications'
-import { compactLines, isFiltering, matchesFilter, noFilter, type QualificationFilter } from '@ppe/topology'
+import { compactLines } from '@ppe/topology'
 import { useApi, useSession } from '@ppe/app-shell'
 import { IssueBadge } from '@ppe/ui/components/issue-badge'
 import { Button } from '@ppe/ui/components/button'
@@ -30,7 +30,13 @@ import { CompaniesShort } from '@/components/company-short'
 import { EmployeeForm } from '@/components/employee-form'
 import { MergeEmployeesSheet } from '@/components/merge-employees-sheet'
 import { t } from '@/i18n'
-import { QualificationsFilter } from '@/components/qualifications-filter'
+import {
+  isQualificationFiltering,
+  matchesQualificationFilter,
+  noQualificationFilter,
+  type PeopleQualificationFilter,
+  QualificationsFilter,
+} from '@/components/qualifications-filter'
 import { isMissingASize } from '@/lib/missing-sizes'
 import { cn } from '@ppe/ui/lib/utils'
 import { EmployeeAvatar } from '@/components/employee-photo'
@@ -117,7 +123,7 @@ export function Employees({
     const [people, topology] = await Promise.all([client.qualifications.people(), client.qualifications.topology()])
     return { held: new Map(people.map((p) => [p.employee_id, p.holdings])), topology: topology.body }
   }, [seesQualifications])
-  const [qualificationFilter, setQualificationFilter] = useState<QualificationFilter>(noFilter)
+  const [qualificationFilter, setQualificationFilter] = useState<PeopleQualificationFilter>(noQualificationFilter)
   // In the language in use: a switch of language draws them again.
   const lang = currentLang()
   const qualificationLines = useMemo(() => {
@@ -152,8 +158,8 @@ export function Employees({
         // Any company the person is employed by now (WARE-88), as the API's ?company= matches.
         (!companyShown || !company || e.companies.some((c) => c.id === company)) &&
         // The Qualifications filter (WARE-78): any tag chosen, or the welding ones inside one record.
-        (!isFiltering(qualificationFilter) ||
-          (!!qualifications.data && matchesFilter(qualifications.data.topology, qualifications.data.held.get(e.id) ?? [], qualificationFilter))),
+        (!isQualificationFiltering(qualificationFilter) ||
+          (!!qualifications.data && matchesQualificationFilter(qualifications.data.topology, qualifications.data.held.get(e.id) ?? [], qualificationFilter))),
     )
     // Migris opens with the most urgent first.
     return sortRows(tab === 'migris' ? mostUrgentFirst(matching, today) : newestFirst(matching), sort, (e, key) => {

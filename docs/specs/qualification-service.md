@@ -144,14 +144,32 @@ browser, as its tabs do:
   record and for Other Skills (`compactLines`), wrapping rather than cut short; on a phone, a
   row of the card.
 - **Qualifications** filter (`components/qualifications-filter.tsx`, rules `@ppe/topology`'s
-  `filter.ts`): a button with how many tags are chosen, opening a sheet of each top-level
-  group's tags at any depth (`filterSections`), retired tags kept and marked. Chosen tags
+  `filter.ts`): a button with how many conditions the open tab's choice makes, opening a sheet of
+  three tabs (WARE-90, ways to filter put side by side for the client to choose from), as tall as
+  the open tab, up to the screen's height. Each tab keeps its choice while another is open; the
+  open tab's filters the list (`PeopleQualificationFilter`, `matchesQualificationFilter`).
+  - **B - qualification** (the default): the qualification picker as on Edit Qualifications
+    (`QualificationPicker` with `mode="filter"`: no Main or Additional, no reordering, no Required
+    line or Start over), each card a condition (`pickerConditions`): a position with each tag on
+    its card held under it, at its path (a Pipefitter at Level 1st, not a Steel Fitter at 1st); a
+    Welding Capability card, one record holding all its tags (several cards, several records);
+    each Other Skills tag, a condition of its own. **OR** (the default) shows people matching any
+    card, **AND** only those matching every card (`matchesPickerFilter`). Retired tags and groups
+    stay choosable (`unretired`), unmarked.
+  - **A - Tag field**: one box with the chosen tags as chips inside it (JetBrains' tag fields),
+    the Welding Capability ones together under *Welding Capability, one record*; typing offers
+    the tags still to choose, grouped by top-level group, each with its groups (a shared tag, MMA,
+    once under Positions and once under Welding Capability), retired ones marked (`tagOptions`,
+    `matchTagOptions`). ↑ ↓ move, Enter adds, Backspace on an empty box takes the last added
+    away, Escape closes the list. The same choice as Old, under the rules below.
+  - **Old**: each top-level group's tags at any depth as toggle chips (`filterSections`), retired
+    tags kept and marked. Chosen tags
   combine with OR, each matched wherever it is held (MIG/MAG under Methods finds tack welders
   and welding records alike); the tags chosen under Welding Capability form one condition, met
   by one record holding them all (TIG + Stainless: only a person with one record holding both),
   OR'd with the rest; when every one of those is a shared tag, holding them anywhere meets it
-  too (ADR 0011 decision 17). **Clear** empties it; it applies on every tab with the search and
-  the company.
+  too (ADR 0011 decision 17). **Clear** empties the open tab's choice; the filter applies on
+  every tab of the list with the search and the company.
 - **Export**: a **Qualifications** column, the lines joined by "; ", offered to readers of
   qualifications only, not shown at first.
 

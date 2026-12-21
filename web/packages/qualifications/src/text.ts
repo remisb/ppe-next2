@@ -9,6 +9,8 @@ const en = {
   retired: 'Retired',
   // The picker: one box to type tags in, the cards it fills.
   hint: 'Type a tag, or a list’s name to switch lists. The first position is Main.',
+  // The People list's filter (WARE-90): the same picker, each card a condition.
+  filterHint: 'Type a tag, or a list’s name to switch lists. Each card is one condition.',
   undo: 'Undo last edit',
   startOver: 'Start over',
   noCards: 'Nothing chosen yet. Type a position to start.',
@@ -66,6 +68,7 @@ const lt: CardText = {
   additional: 'Papildoma',
   retired: 'Nebenaudojama',
   hint: 'Įveskite žymą arba sąrašo pavadinimą, kad pereitumėte į kitą sąrašą. Pirmoji pozicija – pagrindinė.',
+  filterHint: 'Įveskite žymą arba sąrašo pavadinimą, kad pereitumėte į kitą sąrašą. Kiekviena kortelė – viena sąlyga.',
   undo: 'Atšaukti paskutinį keitimą',
   startOver: 'Pradėti iš naujo',
   noCards: 'Dar nieko nepasirinkta. Įveskite poziciją.',
@@ -119,6 +122,7 @@ const ru: CardText = {
   additional: 'Дополнительная',
   retired: 'Выведена',
   hint: 'Введите метку или название списка, чтобы перейти к нему. Первая позиция — основная.',
+  filterHint: 'Введите метку или название списка, чтобы перейти к нему. Каждая карточка — одно условие.',
   undo: 'Отменить последнее изменение',
   startOver: 'Начать заново',
   noCards: 'Пока ничего не выбрано. Введите позицию.',

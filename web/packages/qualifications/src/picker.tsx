@@ -102,6 +102,11 @@ export interface QualificationPickerProps {
   warnings: readonly TopologyFinding[]
   shown: boolean
   onChange: (d: PickerDraft) => void
+  /**
+   * card (default): a person's card, the first position Main. filter: the People list's filter (WARE-90), each card a
+   * condition: no Main or Additional, no reordering, no Required line or Start over.
+   */
+  mode?: 'card' | 'filter'
 }
 
 /**
@@ -114,8 +119,9 @@ export interface QualificationPickerProps {
  * picker, over the card's own. The staff app's Qualifications tab saves it;
  * Administration's card preview never does.
  */
-export function QualificationPicker({ topology, draft, saved, problems, warnings, shown, onChange }: QualificationPickerProps) {
+export function QualificationPicker({ topology, draft, saved, problems, warnings, shown, onChange, mode = 'card' }: QualificationPickerProps) {
   const w = cardText()
+  const filtering = mode === 'filter'
   const cards = pickerCards(topology, draft, lang())
   const firstContext = (cs: readonly PickerCard[]): PickerContext => cs[0]?.context ?? { kind: 'group', group: 'positions' }
   const [context, setContext] = useState<PickerContext>(() => firstContext(cards))
@@ -249,7 +255,7 @@ export function QualificationPicker({ topology, draft, saved, problems, warnings
     const tag = f.tag ? labelIn(topology.tags.find((x) => x.code === f.tag)?.labels ?? { en: f.tag }, lang()) : undefined
     return `${[...where, ...(tag ? [tag] : [])].join(' › ')}: ${findingText(f)}`
   }
-  const cardOf = (c: PickerCard) => (c.kind === 'position' ? `${c.title} (${c.role === 'main' ? w.main : w.additional})` : c.title)
+  const cardOf = (c: PickerCard) => (c.kind === 'position' && !filtering ? `${c.title} (${c.role === 'main' ? w.main : w.additional})` : c.title)
 
   return (
     // While the list is open, pressing one of the picker's buttons keeps the focus in the box: a blur would close the
@@ -263,15 +269,17 @@ export function QualificationPicker({ topology, draft, saved, problems, warnings
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p id={hintId} className="text-sm text-muted-foreground">
-          {w.hint}
+          {filtering ? w.filterHint : w.hint}
         </p>
         <div className="flex gap-1">
           <Button type="button" variant="ghost" size="sm" disabled={history.length === 0} onClick={undo}>
             {w.undo}
           </Button>
-          <Button type="button" variant="ghost" size="sm" disabled={sameDraft(draft, saved)} onClick={() => commit(saved)}>
-            {w.startOver}
-          </Button>
+          {filtering ? null : (
+            <Button type="button" variant="ghost" size="sm" disabled={sameDraft(draft, saved)} onClick={() => commit(saved)}>
+              {w.startOver}
+            </Button>
+          )}
         </div>
       </div>
 
@@ -301,7 +309,7 @@ export function QualificationPicker({ topology, draft, saved, problems, warnings
           const current = sameContext(c.context, ctx)
           const position = c.kind === 'position' ? c.context : undefined
           const index = position && position.kind === 'position' ? draft.order.indexOf(position.tag) : -1
-          const caption = c.kind === 'position' ? (c.role === 'main' ? w.main : w.additional) : c.kind === 'record' ? labelIn(c.top.labels, lang()) : null
+          const caption = c.kind === 'position' ? (filtering ? null : c.role === 'main' ? w.main : w.additional) : c.kind === 'record' ? labelIn(c.top.labels, lang()) : null
           const openChip = c.chips.find((x) => info === `${c.key}|${holdingKey({ path: x.path, record: x.record, tag: x.tag.code })}`)
           const tag: TopologyTag | undefined = c.tag
           return (
@@ -321,7 +329,7 @@ export function QualificationPicker({ topology, draft, saved, problems, warnings
               className={cn('grid gap-2 rounded-lg border p-2.5 transition-colors', current ? 'border-primary bg-primary/5' : 'border-border', dragging && position && 'border-dashed')}
             >
               <div className="flex items-center gap-1.5">
-                {position?.kind === 'position' ? (
+                {position?.kind === 'position' && !filtering ? (
                   <>
                     {/* The handle a desktop drags by (the card's buttons start no drag); ↑ ↓ do the same by key and touch. */}
                     <span
@@ -408,7 +416,7 @@ export function QualificationPicker({ topology, draft, saved, problems, warnings
         })}
       </ul>
 
-      {needed.length > 0 ? (
+      {needed.length > 0 && !filtering ? (
         <p id={neededId} role="status" className="text-sm text-muted-foreground">
           {w.stillRequired(needed.map((n) => n.join(' › ')).join(', '))}
         </p>
@@ -500,7 +508,7 @@ export function QualificationPicker({ topology, draft, saved, problems, warnings
                     <>
                       <span className="text-sm font-medium">{labelIn(o.tag.labels, lang())}</span>
                       <span className="text-xs text-muted-foreground">
-                        {o.position ? (draft.order.length === 0 ? w.main : w.additional) : o.trail.join(' › ')}
+                        {o.position && !filtering ? (draft.order.length === 0 ? w.main : w.additional) : o.trail.join(' › ')}
                         {o.required ? <span className="font-medium text-foreground"> · {w.required}</span> : null}
                         {o.replaces ? ` · ${w.replaces(labelIn(o.replaces.labels, lang()))}` : null}
                       </span>

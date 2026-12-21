@@ -1689,6 +1689,17 @@ Documents sections); sealed types, templates, the worker and moving the records 
 - **Code:** `topology.PositionsGroup` (`positions`), `RoleMain`, `RoleAdditional`. **UI:**
   Positions, Main, Additional (the first position on the card is Main).
 
+### Filter by qualifications
+- **Brief:** the People list's **Qualifications** filter, in three tabs (WARE-90) put side by side
+  for the client to choose one: **B - qualification** (the default; the qualification picker, each
+  card a condition, combined by **OR** or **AND**), **A - Tag field** (one box of tag chips) and
+  **Old** (each group's tags as chips).
+- **Code:** `components/qualifications-filter.tsx`, `components/qualifications-tag-field.tsx`,
+  `@ppe/topology` `matchesPickerFilter`, `matchesFilter`. **UI:** Filter by qualifications,
+  B - qualification (LT B - kvalifikacija, RU B - квалификация), A - Tag field (LT A - žymų laukas,
+  RU A - поле меток), Old (LT Senas, RU Старый), Combine the cards, OR / AND (LT ARBA / IR, RU
+  ИЛИ / И), Welding Capability, one record.
+
 ### Edit Qualifications…
 - **Brief:** changing a person's qualifications on their Qualifications tab.
 - **Detail:** the card is built from the newest published topology; a problem (no Main among
