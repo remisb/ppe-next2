@@ -109,6 +109,9 @@ function QualificationsSheet({
   const [serverProblems, setServerProblems] = useState<TopologyFinding[]>([])
   const [failure, setFailure] = useState<string>()
   const [busy, setBusy] = useState(false)
+  // The version the card is built from: the page's, until a save is refused and a newer one is read (below).
+  const [topology, setTopology] = useState(data.topology)
+  const [changedTo, setChangedTo] = useState<number>()
 
   useEffect(() => {
     if (!open) return
@@ -119,9 +122,10 @@ function QualificationsSheet({
     setShown(data.card.problems.length > 0)
     setServerProblems([])
     setFailure(undefined)
+    setTopology(data.topology)
+    setChangedTo(undefined)
   }, [open, data])
 
-  const topology = data.topology
   const found = draftFindings(topology, holdings, data.card.holdings, records)
   const problems = serverProblems.length > 0 ? serverProblems : found.problems
   const change = (hs: TopologyHolding[]) => {
@@ -129,12 +133,14 @@ function QualificationsSheet({
     setServerProblems([])
   }
 
+  // The first problem (or the note that the topology changed) may be out of sight in a long sheet: bring it into view once drawn.
+  const revealFirst = (what: string) =>
+    requestAnimationFrame(() => document.getElementById(formId)?.querySelector(what)?.scrollIntoView?.({ block: 'center', behavior: 'smooth' }))
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     setShown(true)
     if (found.problems.length > 0) {
-      // The first problem may be out of sight in a long sheet: bring it into view once drawn.
-      requestAnimationFrame(() => document.getElementById(formId)?.querySelector('[role="alert"]')?.scrollIntoView({ block: 'center', behavior: 'smooth' }))
+      revealFirst('[role="alert"]')
       return
     }
     setBusy(true)
@@ -143,8 +149,18 @@ function QualificationsSheet({
       const card = await client.qualifications.saveCard(employee.id, holdings)
       onSaved(card, t.qualifications.saved(employee.full_name))
     } catch (err) {
-      if (err instanceof ApiError && err.findings) setServerProblems(err.findings as TopologyFinding[])
+      if (err instanceof ApiError && err.findings) {
+        setServerProblems(err.findings as TopologyFinding[])
+        // The server checks against the newest version: one published while the card was open is read now, so the
+        // card is built from it, its findings drawn where they are and the choices it took away listed, nothing unsaved lost.
+        const latest = await client.qualifications.topology().catch(() => undefined)
+        if (latest && latest.number !== data.card.latest_version) {
+          setTopology(latest.body)
+          setChangedTo(latest.number)
+        }
+      }
       setFailure(errorText(err))
+      revealFirst('[role="status"], [role="alert"]')
     } finally {
       setBusy(false)
     }
@@ -159,6 +175,11 @@ function QualificationsSheet({
       footer={<FormSheetActions form={formId} onCancel={onClose} busy={busy} submitLabel={t.common.save} />}
     >
       <form id={formId} onSubmit={(e) => void submit(e)} className="grid gap-6" noValidate>
+        {changedTo ? (
+          <p role="status" className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm">
+            {t.qualifications.topologyChanged(changedTo)}
+          </p>
+        ) : null}
         <CardEditor
           key={opening}
           topology={topology}

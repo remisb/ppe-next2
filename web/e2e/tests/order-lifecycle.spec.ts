@@ -1712,6 +1712,141 @@ test('Qualifications topology: an administrator edits a draft item by item, Chec
   await expect(card).toHaveCount(0)
 })
 
+test("Edit Qualifications: Add a tag finds each part's own tags, two records stay apart, the card saves and filters, and a version published while it is open is shown, not saved", async () => {
+  // From People, as a manager reaches it; the topology is version 2 (the step before).
+  await openTab('People')
+  await page.getByRole('link', { name: 'Ona Kazlauskienė' }).click()
+  await page.getByRole('button', { name: 'Open page' }).click()
+  await page.getByRole('tablist', { name: 'Parts of the record' }).getByRole('tab', { name: /^Qualifications/ }).click()
+  await page.getByRole('button', { name: 'Edit Qualifications…' }).click()
+  const card = page.getByRole('dialog', { name: 'Edit Qualifications: Ona Kazlauskienė' })
+  const role = (position: string) => card.getByRole('group', { name: `${position}: not held, Main or Additional` })
+  const addTag = (part: string) => card.getByRole('combobox', { name: `Add a tag to ${part}` })
+  const choose = async (part: string, typed: string) => {
+    await addTag(part).fill(typed)
+    await addTag(part).press('Enter')
+  }
+
+  // Two positions: Steel Fitter made Main keeps Pipefitter as Additional; each offers only its own tags.
+  await role('Pipefitter').getByRole('button', { name: 'Main' }).click()
+  await role('Steel Fitter').getByRole('button', { name: 'Main' }).click()
+  await expect(role('Pipefitter').getByRole('button', { name: 'Additional' })).toHaveAttribute('aria-pressed', 'true')
+  await addTag('Pipefitter').fill('work')
+  await expect(card.getByText('No tag matches “work”.')).toBeVisible()
+  await addTag('Pipefitter').press('Escape')
+  await expect(card).toBeVisible()
+  await choose('Pipefitter', '1st')
+  // A click opens the list in view, under the sheet's fold too, on a phone and on a desktop.
+  const desktop = page.viewportSize() ?? { width: 1280, height: 720 }
+  for (const size of [{ width: 375, height: 812 }, desktop]) {
+    await page.setViewportSize(size)
+    await addTag('Steel Fitter').click()
+    const listed = card.getByRole('listbox', { name: 'Add a tag to Steel Fitter' }).getByRole('option')
+    await expect(listed.first()).toBeInViewport()
+    await expect(listed.nth(2)).toBeInViewport()
+    await addTag('Steel Fitter').press('Escape')
+    await expect(card).toBeVisible()
+  }
+  await choose('Steel Fitter', 'constr')
+  await choose('Steel Fitter', '2nd')
+  // Enter chose; it never saved the card.
+  await expect(card).toBeVisible()
+
+  // Two Welding Capability records, each chosen in its own box; changing one's Process leaves the other's.
+  await card.getByRole('button', { name: 'Add Welding Capability' }).click()
+  await card.getByRole('button', { name: 'Add Welding Capability' }).click()
+  await expect(card.getByText('Still required: Process; Scope')).toHaveCount(2)
+  await choose('Welding Capability · Record 1', 'TIG')
+  await choose('Welding Capability · Record 1', 'pipe')
+  await choose('Welding Capability · Record 2', 'MMA')
+  await choose('Welding Capability · Record 2', 'plate')
+  const process = card.getByRole('group', { name: /^Process/ })
+  await process.first().getByRole('button', { name: 'MIG/MAG', exact: true }).click()
+  await expect(process.first().getByRole('button', { name: 'TIG', exact: true })).toHaveAttribute('aria-pressed', 'false')
+  await expect(process.nth(1).getByRole('button', { name: 'MMA', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await card.getByRole('button', { name: 'Save' }).click()
+  await expect(card).toHaveCount(0)
+  await expect(page.getByText('Ona Kazlauskienė’s qualifications saved.')).toBeVisible()
+
+  // Read again: the right person, the right records.
+  await page.reload()
+  const lines = page.getByRole('region', { name: 'Qualifications' })
+  await expect(lines).toContainText('Steel Fitter · Main — Construction · Level 2nd')
+  await expect(lines).toContainText('Pipefitter · Additional — Level 1st')
+  await expect(lines).toContainText('Welding Capability — MIG/MAG · Pipe')
+  await expect(lines).toContainText('Welding Capability — MMA · Plate')
+
+  // Cancel keeps nothing.
+  await page.getByRole('button', { name: 'Edit Qualifications…' }).click()
+  await card.getByRole('region', { name: 'Other Skills' }).getByRole('button', { name: 'Hydraulics', exact: true }).click()
+  await card.getByRole('button', { name: 'Cancel' }).click()
+  await page.reload()
+  await expect(lines).not.toContainText('Hydraulics')
+
+  // The People list: the compact line, and the filter matching Welding Capability inside one record.
+  await openTab('People')
+  // The table's row and its stacked form both carry it; one is shown.
+  await expect(page.getByText('Steel Fitter · Main — Construction · Level 2nd').filter({ visible: true }).first()).toBeVisible()
+  await page.getByRole('button', { name: /^Qualifications/ }).click()
+  const filter = page.getByRole('dialog', { name: 'Filter by qualifications' })
+  const welding = filter.getByRole('region', { name: 'Welding Capability' })
+  await welding.getByRole('button', { name: 'MIG/MAG', exact: true }).click()
+  await welding.getByRole('button', { name: 'Plate', exact: true }).click()
+  await filter.getByRole('button', { name: 'Done' }).click()
+  await expect(page.getByRole('link', { name: 'Ona Kazlauskienė' })).toHaveCount(0)
+  await page.getByRole('button', { name: /^Qualifications/ }).click()
+  await welding.getByRole('button', { name: 'Plate', exact: true }).click()
+  await welding.getByRole('button', { name: 'Pipe', exact: true }).click()
+  await filter.getByRole('button', { name: 'Done' }).click()
+  await expect(page.getByRole('link', { name: 'Ona Kazlauskienė' })).toBeVisible()
+  await page.getByRole('button', { name: /^Qualifications/ }).click()
+  await filter.getByRole('button', { name: 'Clear' }).click()
+  await filter.getByRole('button', { name: 'Done' }).click()
+
+  // A version published while the card is open: Stainless, just chosen, is retired there.
+  await page.getByRole('link', { name: 'Ona Kazlauskienė' }).click()
+  await page.getByRole('button', { name: 'Open page' }).click()
+  await page.getByRole('tablist', { name: 'Parts of the record' }).getByRole('tab', { name: /^Qualifications/ }).click()
+  await page.getByRole('button', { name: 'Edit Qualifications…' }).click()
+  await card.getByRole('region', { name: 'Other Skills' }).getByRole('button', { name: 'Hydraulics', exact: true }).click()
+  await choose('Welding Capability · Record 1', 'stainless')
+  const api = (method: string, path: string, body?: unknown) =>
+    page.evaluate(
+      async ([m, p, b]) => {
+        const res = await fetch(p, { method: m, headers: { 'X-Requested-With': 'fetch', 'Content-Type': 'application/json' }, body: b === undefined ? null : JSON.stringify(b) })
+        if (!res.ok) throw new Error(`${m} ${p}: ${res.status} ${await res.text()}`)
+        return res.status === 204 ? null : ((await res.json()) as { updated_at: string; body: { tags: { code: string }[] } })
+      },
+      [method, path, body] as const,
+    )
+  const draft = await api('POST', '/api/v1/qualifications/topology/draft')
+  const stainless = draft?.body.tags.find((x) => x.code === 'stainless')
+  const edited = await api('PUT', '/api/v1/qualifications/topology/draft/tags/stainless', { ...stainless, retired: true })
+  await api('POST', '/api/v1/qualifications/topology/draft/publish', { seen: edited?.updated_at })
+  await card.getByRole('button', { name: 'Save' }).click()
+  await expect(card.getByRole('status')).toContainText('The qualifications topology changed to version 3 while you were editing.')
+  await expect(card.getByRole('alert').filter({ hasText: 'Stainless: Retired: it can no longer be chosen.' })).toBeVisible()
+  // Only the stale choice is taken away; the unrelated edit stays and saves.
+  await card.getByRole('group', { name: /^Material/ }).first().getByRole('button', { name: /^Stainless/ }).click()
+  await expect(card.getByRole('region', { name: 'Other Skills' }).getByRole('button', { name: 'Hydraulics', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await card.getByRole('button', { name: 'Save' }).click()
+  await expect(card).toHaveCount(0)
+  await expect(lines).toContainText('Other Skills — Hydraulics')
+  await expect(lines).toContainText('Welding Capability — MIG/MAG · Pipe')
+  await expect(lines).not.toContainText('Stainless')
+
+  // Taking every choice away saves an empty card: her People row is as later steps measure it.
+  await page.getByRole('button', { name: 'Edit Qualifications…' }).click()
+  await role('Pipefitter').getByRole('button', { name: 'Not held' }).click()
+  await role('Steel Fitter').getByRole('button', { name: 'Not held' }).click()
+  await card.getByRole('button', { name: 'Remove record 1' }).click()
+  await card.getByRole('button', { name: 'Remove record 1' }).click()
+  await card.getByRole('region', { name: 'Other Skills' }).getByRole('button', { name: 'Hydraulics', exact: true }).click()
+  await card.getByRole('button', { name: 'Save' }).click()
+  await expect(card).toHaveCount(0)
+  await expect(lines).toContainText('No qualifications recorded.')
+})
+
 test('Security: a failed attempt and a sign-in elsewhere are recorded; an administrator signs that device out and reviews access', async ({ browser }) => {
   // The administrator signs in on a phone too, getting the password wrong first.
   const phone = await (

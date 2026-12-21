@@ -7,9 +7,13 @@ export {
   draftFindings,
   findingsAt,
   type GroupNode,
+  matchSuggestions,
   type OptionNode,
   removeRecord,
   setRole,
+  type Suggestion,
+  type Suggestions,
+  suggest,
   type TopNode,
   toggle,
 } from './card-model.ts'

@@ -1694,9 +1694,14 @@ Documents sections); sealed types, templates, the worker and moving the records 
 - **Detail:** the card is built from the newest published topology; a problem (no Main among
   held positions, a required group left empty) stops Save, a warning (no position, a Welder
   without Welding Capability) does not. A tag's description shows on hover, by its ⓘ and by a
-  long press.
+  long press. Each held position, Welding Capability record and Other Skills has **Add a tag**: a box
+  listing that part's tags still to choose, the required ones first, each with the way down to
+  its group, found by typing; **Still required** names the groups still short of their minimum.
+  A save refused because a newer version was published while the card was open shows the card
+  built from that version, the unsaved choices kept.
 - **Code:** `components/qualifications.tsx` (its editor `@ppe/qualifications`' `CardEditor`), `PUT /api/v1/qualifications/employees/{id}`. **UI:**
-  Qualifications (tab), Edit Qualifications…, Add Welding Capability.
+  Qualifications (tab), Edit Qualifications…, Add Welding Capability, Add a tag to *part*…
+  (LT Pridėti žymą, RU Добавить метку), Still required (LT Dar privaloma, RU Ещё обязательно).
 
 ### Draft, Edit draft, Check draft, Publish, Discard draft
 - **Brief:** the one shared **draft** of the qualifications topology, which whoever may manage the

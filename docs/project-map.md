@@ -69,7 +69,7 @@ TypeScript twin; both read `testdata/topology/vectors.json`.
 (migration 0093: `competence.person_tags`, one row per held tag by path, and `person_cards`, the version each card was saved
 against), `GET`/`PUT /api/v1/qualifications/employees/{id}`, `competence.qualifications_changed` on the person's Changes (field
 group `qualification`), Merge Employees' `moveQualifications`; the staff app's Qualifications tab and Edit Qualifications…
-(`ww/components/qualifications.tsx`, its editor `@ppe/qualifications`' `CardEditor` over `@ppe/topology`'s `card-model.ts`), Needs
+(`ww/components/qualifications.tsx`, its editor `@ppe/qualifications`' `CardEditor` over `@ppe/topology`'s `card-model.ts`, each part's Add a tag its `TagFinder` over `suggest`), Needs
 attention's `qualifications` row, and
 `@ppe/ui`'s `useLongPress`.
 **The People list's qualifications** (slice Q3, WARE-78): `GET /api/v1/qualifications/employees` (every live person's tags), the

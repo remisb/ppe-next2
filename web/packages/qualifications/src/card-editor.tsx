@@ -1,6 +1,6 @@
 import type { Topology, TopologyFinding, TopologyHolding, TopologyTag } from '@ppe/api-client'
 import { currentLang } from '@ppe/i18n'
-import { type GroupNode, type OptionNode, buildCard, findingsAt, labelIn, removeRecord, setRole, toggle } from '@ppe/topology'
+import { buildCard, findingsAt, type GroupNode, labelIn, type OptionNode, removeRecord, resolvePath, type Suggestion, setRole, suggest, toggle } from '@ppe/topology'
 import { Badge } from '@ppe/ui/components/badge'
 import { Button } from '@ppe/ui/components/button'
 import { Segmented } from '@ppe/ui/components/segmented'
@@ -10,6 +10,7 @@ import { cn } from '@ppe/ui/lib/utils'
 import { Info, Plus, Trash2 } from 'lucide-react'
 import { useId, useState } from 'react'
 
+import { TagFinder } from './tag-finder.tsx'
 import { cardText, findingText } from './text.ts'
 
 const lang = () => currentLang()
@@ -208,10 +209,20 @@ export function CardEditor({ topology, holdings, records, problems, warnings, sh
   const draft: DraftProps = { topology, holdings, problems, shown, info, setInfo, onChange }
   const w = cardText()
   const card = buildCard(topology, holdings, records)
+  // Add a tag: a part's suggestion is chosen where it sits, its own path and record (two records, two Levels, never mixed).
+  const pick = (s: Suggestion) => onChange(toggle(topology, holdings, s.path, s.tag.code, s.record))
+  const finder = (part: string, nodes: readonly GroupNode[]) => <TagFinder part={part} suggestions={suggest(nodes, lang())} onPick={pick} />
   const positionProblems = shown ? findingsAt(problems, 'positions').filter((f) => !f.tag) : []
   // Choices a newer version took away: drawn nowhere else, so listed here, whether or not problems are shown yet.
+  // A choice newly made in a group the newer version retired (or under one) is drawn nowhere either (buildCard leaves
+  // retired groups out; a retired tag held before still shows with its groups): listed too.
+  const inRetiredGroup = (path: string) => {
+    const segs = path.split('/')
+    return segs.some((_, i) => resolvePath(topology, segs.slice(0, i + 1).join('/'))?.group.retired === true)
+  }
+  const undrawn = (f: TopologyFinding) => STALE.includes(f.code) || (f.code === 'retired' && f.path !== undefined && inRetiredGroup(f.path))
   const stale = holdings.filter((h) =>
-    problems.some((f) => STALE.includes(f.code) && f.path === h.path && f.tag === h.tag && (f.record ?? '') === (h.record ?? '')),
+    problems.some((f) => undrawn(f) && f.path === h.path && f.tag === h.tag && (f.record ?? '') === (h.record ?? '')),
   )
   return (
     <>
@@ -270,6 +281,7 @@ export function CardEditor({ topology, holdings, records, problems, warnings, sh
                       onChange={(v) => onChange(setRole(holdings, o.tag.code, v === 'none' ? null : v))}
                     />
                   </div>
+                  {o.held ? finder(labelIn(o.tag.labels, lang()), o.opens) : null}
                   {o.opens.map((g) => (
                     <GroupView key={g.path} node={g} depth={0} {...draft} />
                   ))}
@@ -310,6 +322,7 @@ export function CardEditor({ topology, holdings, records, problems, warnings, sh
                       <Trash2 aria-hidden />
                     </Button>
                   </div>
+                  {finder(`${name} · ${w.recordN(i + 1)}`, r.node.children)}
                   {r.node.children.map((c) => (
                     <GroupView key={c.path} node={c} depth={0} {...draft} />
                   ))}
@@ -321,6 +334,7 @@ export function CardEditor({ topology, holdings, records, problems, warnings, sh
         return top.node ? (
           <section key={top.group.code} aria-label={name} className="grid gap-3">
             <h3 className="text-base font-semibold">{name}</h3>
+            {finder(name, top.node.options.length > 0 ? [top.node] : top.node.children)}
             {top.node.options.length > 0 ? <GroupView node={top.node} depth={0} {...draft} /> : top.node.children.map((c) => <GroupView key={c.path} node={c} depth={0} {...draft} />)}
           </section>
         ) : null

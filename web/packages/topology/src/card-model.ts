@@ -206,3 +206,69 @@ export function compactLines(t: Topology, hs: readonly TopologyHolding[], lang: 
   }
   return lines
 }
+
+/**
+ * A tag that can still be chosen under a part of the card (a held position's
+ * groups, a record's, a top-level group's): where it would be held, and the
+ * way down to it, as Edit Qualifications' Add a tag finds it.
+ */
+export interface Suggestion {
+  path: string
+  record?: string
+  tag: TopologyTag
+  /** The groups and held tags from the part down to the group the tag sits in, by label: ["Pipefitter Skills", "Tack Welding", "Methods"]. */
+  trail: string[]
+  /** The group holds fewer than its minimum. */
+  required: boolean
+}
+
+/** What suggest answers: the tags to choose, and the groups shown that still hold fewer than their minimum, each as its trail. */
+export interface Suggestions {
+  choices: Suggestion[]
+  needed: string[][]
+}
+
+/**
+ * The tags still to choose under nodes (one part of the card, as buildCard
+ * draws it), in card order with the tags of a group short of its minimum
+ * first: each tag not held and not retired, in every group the card shows
+ * (a held tag's opened groups included), except a group of one that already
+ * holds its choice (its chip replaces it). The same tag in two places (Level
+ * under two positions, TIG in two records) is two suggestions, by path and
+ * record.
+ */
+export function suggest(nodes: readonly GroupNode[], lang: Lang): Suggestions {
+  const choices: Suggestion[] = []
+  const needed: string[][] = []
+  const walk = (n: GroupNode, above: string[]) => {
+    const trail = [...above, labelIn(n.group.labels, lang)]
+    const held = n.options.filter((o) => o.held).length
+    const required = held < n.group.min
+    if (required) needed.push(trail)
+    if (!(n.group.choice === 'one' && held > 0)) {
+      for (const o of n.options) {
+        if (o.held || o.tag.retired) continue
+        const s: Suggestion = { path: n.path, tag: o.tag, trail, required }
+        if (n.record) s.record = n.record
+        choices.push(s)
+      }
+    }
+    for (const o of n.options) if (o.held) for (const g of o.opens) walk(g, [...trail, labelIn(o.tag.labels, lang)])
+    for (const c of n.children) walk(c, trail)
+  }
+  for (const n of nodes) walk(n, [])
+  // Stable: card order kept within each half.
+  return { choices: [...choices.filter((c) => c.required), ...choices.filter((c) => !c.required)], needed }
+}
+
+/**
+ * The suggestions that have what was typed (lower case, anywhere) in the
+ * tag's label in any language, its code or a group on its trail, so "level"
+ * lists every Level and "suvir" finds Lithuanian labels in an English card.
+ */
+export function matchSuggestions(list: readonly Suggestion[], typed: string): Suggestion[] {
+  const term = typed.trim().toLowerCase()
+  if (!term) return [...list]
+  const has = (s: string | undefined) => !!s && s.toLowerCase().includes(term)
+  return list.filter((s) => has(s.tag.code) || Object.values(s.tag.labels).some(has) || s.trail.some(has))
+}

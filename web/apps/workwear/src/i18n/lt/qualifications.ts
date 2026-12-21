@@ -18,4 +18,5 @@ export const qualifications: typeof en = {
   exportColumn: 'Kvalifikacijos',
   needsFixing: 'Kvalifikacijos pažeidžia taisyklę, pakeistą po jų išsaugojimo.',
   needsFixingHint: 'Ką pakeisti, rodo „Keisti kvalifikacijas…“.',
+  topologyChanged: (n: number) => `Kol redagavote, kvalifikacijų topologija pasikeitė į ${n} versiją. Jūsų pasirinkimai išlikę: pataisykite pažymėtus ir išsaugokite.`,
 }

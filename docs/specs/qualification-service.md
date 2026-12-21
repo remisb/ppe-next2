@@ -89,7 +89,32 @@ They sit under `/qualifications/` because the API's router cannot have
   Capability's records added (**Add Welding Capability**) and removed; Other Skills' groups. A
   tag's description shows on hover (`HelpTooltip`), by its ⓘ (below the group, until closed) and
   by a long press (`@ppe/ui`'s `useLongPress`, 500 ms, which does not toggle the tag). No notes.
-  Retired tags show only where held, marked **Retired**. Save shows the problems beside their
+  Retired tags show only where held, marked **Retired**.
+- **Add a tag** (the qualification picker's interactions, December 2026): each held position, each
+  Welding Capability record and Other Skills has a box, **Add a tag to Pipefitter** (its placeholder
+  *Search tags by name or group*), listing that
+  part's tags still to choose (`@ppe/topology`'s `suggest`, over `buildCard`'s nodes: not held, not
+  retired, no group of one that already holds its choice), the tags of a group short of its minimum
+  first, then card order, each with the way down to its group (`Pipefitter Skills › Tack Welding ›
+  Methods · required`) and its description. Typing narrows them (`matchSuggestions`: a label in any
+  language, the code, or a group on the way). A combobox over a list drawn in place under it (no
+  popup), opened by a tap or click, typing or ↓ (tabbing through the sheet opens nothing), and
+  brought into view as it opens: ↑ ↓ Home End move, Enter chooses and keeps the list for the next (it never submits the
+  card: saves stay explicit), Escape closes the list (not the sheet), a tap or click chooses. A
+  choice is made with `toggle` at the suggestion's own path and record, so the same tag in two
+  places (Level under two positions, TIG in two records) is never mixed. Above the box,
+  **Still required:** names the part's groups short of their minimum. The chips stay as they were;
+  `@ppe/qualifications`' `TagFinder`, so Administration's card preview has it too.
+- **A version published while the card is open:** Save is checked by the server against the newest
+  version. When it refuses with `findings`, the sheet reads the newest version
+  (`GET …/topology`) and, if it is newer than the one the page loaded, builds the card from it (in
+  the sheet's state, so no unsaved choice is lost) and says so above the card. The server's
+  findings are shown where they are: a choice it took away is listed under **No longer in the
+  qualifications topology** with **Take away** (so is a choice newly made in a group it retired,
+  which the card no longer draws), a tag newly retired is marked on its chip. The sheet brings the
+  note into view. The
+  next change checks against the new version in the browser too.
+- Save shows the problems beside their
   groups (`draftFindings`: `validate`'s, and a record just added with nothing chosen) and stops;
   the API's `findings` are shown the same way. A choice a newer version took away (`unknown_path`,
   `unknown_tag`, `not_opened`: drawn in no group) is listed under **No longer in the qualifications
@@ -135,3 +160,13 @@ browser, as its tabs do:
   writes it); `@ppe/ui` `long-press.test.ts`; the staff app's `employee-page.test.ts` (the tab,
   the attention row) and `components/qualifications.test.tsx`; the editor's own
   `@ppe/qualifications` `card-editor.test.tsx`.
+- Add a tag and the refused save: `@ppe/topology` `card-model.test.ts` (*suggestions*: each
+  position's own tags at its paths, required first and Still required, a group of one, two
+  records, retired tags, typing); `@ppe/qualifications` `card-editor.test.tsx` (two positions and
+  Main, Enter choosing without submitting, Escape, Still required, two records) and `text.test.ts`;
+  the staff app's `components/qualifications-sheet.test.tsx` (a version published while open:
+  the card rebuilt from it, the unsaved edit kept, the stale choice listed and taken away, then
+  saved; a choice in a newly retired group listed; Cancel sends nothing); e2e *Edit Qualifications: Add a tag finds each part's own tags…*
+  (from People: the list in view at 375px and on a desktop, two positions, two records, save and
+  reload, the compact line and the filter,
+  Cancel, a version published by the API while the card is open).

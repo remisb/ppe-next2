@@ -18,4 +18,6 @@ export const qualifications = {
   // Needs attention: a rule tightened since the card was saved (ADR 0011 decision 10).
   needsFixing: 'The qualifications break a rule changed since they were saved.',
   needsFixingHint: 'Edit Qualifications… shows what to change.',
+  // A version published while the card was open: the save was refused, the card is built from the newest version, the choices kept.
+  topologyChanged: (n: number) => `The qualifications topology changed to version ${n} while you were editing. Your choices are kept: fix the ones marked, then save.`,
 }

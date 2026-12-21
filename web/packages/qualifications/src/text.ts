@@ -46,6 +46,14 @@ const en = {
   takeAway: 'Take away',
   takeAwayOf: (choice: string) => `Take away ${choice}`,
   fixBeforeSaving: 'Fix the choices marked in red before saving.',
+  // Add a tag: the tags still to choose in one part of the card (a position, a record, Other Skills), found by typing.
+  addTagTo: (part: string) => `Add a tag to ${part}`,
+  addTagPlaceholder: 'Search tags by name or group',
+  required: 'required',
+  stillRequired: (groups: string) => `Still required: ${groups}`,
+  noMatch: (typed: string) => `No tag matches “${typed}”.`,
+  allChosen: 'Every tag here is chosen.',
+  tagsFound: (n: number) => (n === 1 ? '1 tag' : `${n} tags`),
 }
 
 export type CardText = typeof en
@@ -89,6 +97,13 @@ const lt: CardText = {
   takeAway: 'Pašalinti',
   takeAwayOf: (choice) => `Pašalinti: ${choice}`,
   fixBeforeSaving: 'Prieš išsaugodami pataisykite raudonai pažymėtus pasirinkimus.',
+  addTagTo: (part) => `Pridėti žymą: ${part}`,
+  addTagPlaceholder: 'Ieškoti žymų pagal pavadinimą ar grupę',
+  required: 'privaloma',
+  stillRequired: (groups) => `Dar privaloma: ${groups}`,
+  noMatch: (typed) => `Nė viena žyma neatitinka „${typed}“.`,
+  allChosen: 'Visos čia esančios žymos pasirinktos.',
+  tagsFound: (n) => `Žymų: ${n}`,
 }
 
 const ru: CardText = {
@@ -130,6 +145,13 @@ const ru: CardText = {
   takeAway: 'Снять',
   takeAwayOf: (choice) => `Снять: ${choice}`,
   fixBeforeSaving: 'Перед сохранением исправьте выбор, отмеченный красным.',
+  addTagTo: (part) => `Добавить метку: ${part}`,
+  addTagPlaceholder: 'Поиск меток по названию или группе',
+  required: 'обязательно',
+  stillRequired: (groups) => `Ещё обязательно: ${groups}`,
+  noMatch: (typed) => `Ни одна метка не подходит к «${typed}».`,
+  allChosen: 'Все метки здесь выбраны.',
+  tagsFound: (n) => `Меток: ${n}`,
 }
 
 export const dictionaries: Record<'en' | 'lt' | 'ru', CardText> = { en, lt, ru }
